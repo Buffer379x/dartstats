@@ -251,6 +251,8 @@ export class MatchSession {
         this.emit()
         void this.persist()
       }
+      // The first sync may have run without the lock and sent nothing.
+      if (this.match) this.schedule(0)
       await released
     })
   }

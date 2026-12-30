@@ -187,6 +187,20 @@ describe('match sync', () => {
     expect(second.getView().state?.sides.map((s) => s.points)).toEqual([441, 456])
   })
 
+  it('uploads right away when the lock arrives after the first sync', async () => {
+    server.current.online = false
+    const id = await startMatch()
+    const first = await openSession(id)
+    total(first, 60)
+    await first.settled()
+    const waiting = await openSession(id, false)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    server.current.online = true
+    first.stop()
+    await vi.waitFor(() => expect(stored(id)?.version).toBe(1), 1000)
+    expect(waiting.getView().canScore).toBe(true)
+  })
+
   it('does not bring a match back that another session deleted', async () => {
     server.current.online = false
     const id = await startMatch()

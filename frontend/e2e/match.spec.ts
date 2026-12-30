@@ -86,8 +86,12 @@ test('scoring continues offline and is uploaded later', async ({ page, context }
   const url = await startMatch(page)
   await enter(page, 100)
   const id = url.split('/').pop()!
-  const stored = async () =>
-    ((await (await page.request.get(`/api/v1/matches/${id}`)).json()) as { events: unknown[] }).events.length
+  // The match itself is uploaded in the background too, so the server may not know it yet.
+  const stored = async () => {
+    const response = await page.request.get(`/api/v1/matches/${id}`)
+    if (response.status() === 404) return 0
+    return ((await response.json()) as { events: unknown[] }).events.length
+  }
   await expect.poll(stored).toBe(1)
 
   await context.setOffline(true)

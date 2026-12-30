@@ -47,7 +47,7 @@ Nicht dokumentiert und deshalb vor der ersten Bereitstellung mit `deploy/dartsta
 
 **7. Gäste sind vollwertige Profile.** `players` ist unabhängig von `users`. Bei Einladung mit Gastbezug wird das Gastprofil zum Profil des neuen Kontos. Ein bestehendes Konto stellt einen Antrag; nach Zustimmung werden die Teilnahmen umgehängt, der Gast bleibt als Verweis (`merged_into_id`) erhalten.
 
-**8. Anmeldung per Session-Cookie.** Gleiche Domain, kein Token im JavaScript. Offline-Daten liegen verschlüsselt in IndexedDB (AES-GCM). Der Schlüssel kommt nach der Anmeldung vom Server und liegt nicht extrahierbar im Browser. Beim Abmelden werden alle Daten gelöscht. Läuft die Sitzung ab, wird nur der Schlüssel entfernt: Nicht übertragene Matches bleiben erhalten, sind aber erst nach erneuter Anmeldung lesbar.
+**8. Anmeldung per Session-Cookie.** Gleiche Domain, kein Token im JavaScript. Offline-Daten liegen verschlüsselt in IndexedDB (AES-GCM). Der Schlüssel kommt nach der Anmeldung vom Server und liegt nicht extrahierbar im Browser. Beim Abmelden werden alle Daten gelöscht. Läuft die Sitzung ab, wird nur der Schlüssel entfernt: Nicht übertragene Matches bleiben erhalten, sind aber erst nach erneuter Anmeldung lesbar. Das gilt auch, wenn das Gerät länger offline ist, als die Sitzung dauern darf. Datensätze sind je Konto getrennt, und ein Kontowechsel in einem Tab lädt alle anderen neu.
 
 **9. Service Worker speichert nur die App-Shell.** API-Antworten werden nie dort abgelegt. Eine neue Version wird gemeldet und erst auf Wunsch aktiviert, nie während einer Eingabe.
 

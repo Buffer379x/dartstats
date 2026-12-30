@@ -35,3 +35,9 @@ Die Demo-Umgebung legt `ada` (Admin) und `ben` an, Passwort `dartstats-demo`. De
 | Browsertests | `npm run e2e` in `frontend` |
 | Deployment-Skript | `scripts/test-deployment.sh` |
 | Testvektoren nach Regeländerung | `npm run fixtures` in `frontend` |
+
+Die Browsertests brauchen Chromium und WebKit (`npx playwright install chromium webkit`). Sie prüfen den Produktions-Build in simulierten iPhone-, iPad- und Desktop-Größen. Das ersetzt keinen Test auf echten Geräten. Wo WebKit nicht läuft, starten `scripts/dev-backend.sh` und `npx vite preview --port 4173` auf dem Rechner und die Tests im Container:
+
+```sh
+cd frontend && docker run --rm --network host --ipc=host -v "$PWD:/work" -w /work mcr.microsoft.com/playwright:v1.66.1-noble npx playwright test
+```

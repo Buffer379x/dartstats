@@ -30,7 +30,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek.
 | Nach Doppelversuchen fragen? | `attemptsPossible(before, after, bust, out)` |
 | Kennzahlen im Match | `summarize(state, participantIds)` |
 | lokale Matches in Listen | `loadAllLocal()`, `toListItem()` |
-| neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()` |
+| neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()`, nur wenn das `true` ergibt |
 | Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |
 
 `null` in Statistiken bedeutet „nicht erfasst“ oder „keine Daten“ und wird als „–“ gezeigt, nie als 0.

@@ -70,6 +70,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await accept(await api.session())
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
+      if (!error.isTransient) {
+        // The server was reached and refused, for example a disabled account. No offline access then.
+        await vault.lock()
+        setState({ status: 'anonymous', expired: false, offline: false })
+        return
+      }
       if (current.current.status === 'ready') {
         setState((s) => (s.status === 'ready' ? { ...s, offline: true } : s))
         return

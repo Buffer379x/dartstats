@@ -38,7 +38,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme |
 
-Einladungs- und Reset-Token stehen im URL-Fragment (`/join#token`), damit sie nicht in Server-Logs landen.
+Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect` sagt, welche Art es ist. Das Token steht im URL-Fragment, damit sie nicht in Server-Logs landen.
 
 ## Spieler
 
@@ -75,10 +75,12 @@ In einer Transaktion mit Zeilensperre auf das Match, in dieser Reihenfolge:
 1. Berechtigung prüfen (`permissions.score`).
 2. Bereits gespeicherte Ereignis-IDs dieses Matches am Anfang der Liste überspringen. Sind alle bekannt, folgt sofort die Erfolgsantwort (Wiederholung nach Verbindungsabbruch). Dieselbe ID mit anderem Inhalt → `id_conflict`.
 3. `leaseEpoch` und `deviceId` müssen aktuell sein, sonst `lease_lost`.
-4. `baseVersion` plus Zahl der übersprungenen Ereignisse muss `version` entsprechen, sonst `version_conflict`.
+4. Höchstens 500 Ereignisse je Anfrage. `baseVersion` plus Zahl der übersprungenen Ereignisse muss `version` entsprechen, sonst `version_conflict`.
 5. Match abgebrochen → `match_closed`. Beendete Matches nehmen nur `undo` und `amend` an, höchstens 24 Stunden nach dem Ende (Admin: immer).
 6. Alle Ereignisse mit der Engine nachspielen. Ein Fehler verwirft den ganzen Stapel mit 422.
 7. Speichern, `version` und `revision` erhöhen, bei Statuswechsel Statistik-Projektion neu aufbauen oder entfernen.
+
+Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt. Wurde ein Gast inzwischen zusammengeführt, wird das neue Profil eingetragen.
 
 ## Verwaltung (nur `admin`)
 

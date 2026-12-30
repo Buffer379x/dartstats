@@ -23,6 +23,11 @@ class DemoSeeder extends Seeder
         if (! app()->environment('local', 'testing')) {
             throw new RuntimeException('Demo data is for the local environment only.');
         }
+        DB::transaction(fn () => $this->seed($writer));
+    }
+
+    private function seed(MatchWriter $writer): void
+    {
         mt_srand(501);
         $ada = Accounts::create(['username' => 'ada', 'name' => 'Ada', 'password' => 'dartstats-demo'], 'admin');
         $ben = Accounts::create(['username' => 'ben', 'name' => 'Ben', 'password' => 'dartstats-demo'], 'user');
@@ -46,7 +51,7 @@ class DemoSeeder extends Seeder
     private function play(MatchWriter $writer, User $user, array $players, int $i, CarbonImmutable $time, bool $unfinished): void
     {
         $config = $i % 7 === 3
-            ? ['mode' => 'cricket', 'variant' => 'standard']
+            ? ['mode' => 'cricket', 'variant' => 'noscore']
             : ['mode' => 'x01', 'start' => [501, 501, 301, 701][$i % 4], 'in' => 'straight', 'out' => 'double'];
         $config['format'] = ['type' => 'first_to', 'legs' => count($players) === 2 ? 2 : 1, 'sets' => 1];
         $match = [
@@ -120,10 +125,13 @@ class DemoSeeder extends Seeder
         $open = array_keys(array_filter($side['marks'], fn ($m) => $m < 3));
         $target = (int) ($open ? max(array_diff($open, [25]) ?: [25]) : 20);
         $left = array_sum(array_map(fn ($m) => 3 - $m, $side['marks']));
+        if ($left === 1) {
+            return ['kind' => 'darts', 'darts' => [$target === 25 ? 'SB' : 'S'.$target]];
+        }
         $darts = [];
         while (count($darts) < 3) {
             // Near the end single marks only, so the visit never goes on after the winning dart.
-            $darts[] = $left <= 3 ? (count($darts) === 0 ? ($target === 25 ? 'SB' : 'S'.$target) : 'M')
+            $darts[] = $left < 9 ? (count($darts) === 0 ? ($target === 25 ? 'SB' : 'S'.$target) : 'M')
                 : ($target === 25 ? (mt_rand(0, 3) ? 'M' : 'SB') : $this->aim('T', $target));
         }
 

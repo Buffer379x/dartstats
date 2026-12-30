@@ -22,14 +22,14 @@ Quelle: netcup-Produktseite und Hilfeseiten, gelesen am 30.12.2026.
 
 | Vorgabe | Folge |
 |---|---|
-| PHP 7.2–8.5 wählbar, CLI unter `/usr/local/php84/bin/php` | PHP 8.4, Laravel 13 (braucht mindestens 8.3, Sicherheitsupdates bis Q1 2028) |
+| PHP 7.2–8.5 wählbar, CLI unter `/usr/local/php84/bin/php` | PHP 8.4, Laravel 13 (Sicherheitsupdates bis Q1 2028). Die verwendeten Symfony-Pakete brauchen mindestens PHP 8.4.1 |
 | 1 Datenbank, Version nicht angegeben | Tests gegen MariaDB 10.11 und MySQL 8.4; keine herstellerspezifischen SQL-Funktionen |
 | 1 Cronjob | nur `artisan schedule:run`; nichts Fachliches hängt daran |
 | 128 MB Speicher, 180 s Laufzeit | Backups und Exporte arbeiten in Blöcken |
 | `open_basedir`: nur Document Root oder gesamter Webspace | Einstellung „Webspace“ ist Pflicht, weil `releases/` und `shared/` außerhalb des Document Root liegen |
 | SSH ja, Node.js nein, kein Dauerprozess | Build in GitHub Actions, Polling statt WebSocket, Queue `sync` |
 
-Nicht dokumentiert und deshalb vor der ersten Bereitstellung mit `deploy/remote/check-host.sh` zu prüfen: Datenbankversion, ob SSH und Webserver dieselben absoluten Pfade sehen, ob der Document Root über einen Symlink führen darf. Wegen der Pfadfrage sind alle Symlinks relativ und `config:cache` wird nicht benutzt.
+Nicht dokumentiert und deshalb vor der ersten Bereitstellung mit `deploy/dartstats-deploy check` und der Installationsanleitung zu prüfen: Datenbankversion, ob SSH und Webserver dieselben absoluten Pfade sehen, ob der Document Root über einen Symlink führen darf. Wegen der Pfadfrage sind alle Symlinks relativ und `config:cache` wird nicht benutzt.
 
 ## Entscheidungen
 

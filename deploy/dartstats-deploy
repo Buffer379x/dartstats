@@ -140,7 +140,7 @@ cmd_setup() {
         "APP_KEY=base64:", base64_encode(random_bytes(32)), "\nAPP_URL=", getenv("DS_URL"), "\n\n",
         "DB_CONNECTION=mysql\nDB_HOST=", $q("DS_HOST"), "\nDB_PORT=3306\nDB_DATABASE=", $q("DS_NAME"),
         "\nDB_USERNAME=", $q("DS_USER"), "\nDB_PASSWORD=", $q("DS_PASS"), "\n\n",
-        "SESSION_DRIVER=database\nSESSION_LIFETIME=43200\nSESSION_SECURE_COOKIE=true\nCACHE_STORE=database\nQUEUE_CONNECTION=sync\n",
+        "SESSION_DRIVER=database\nCACHE_STORE=database\nQUEUE_CONNECTION=sync\n",
         "LOG_CHANNEL=daily\nLOG_LEVEL=warning\n\n",
         "# Für die Anzeige verfügbarer Updates, siehe docs/UPDATE-GUIDE.md\nGITHUB_REPOSITORY=\nGITHUB_TOKEN=\n";
     ' > "$SHARED/.env"
@@ -155,7 +155,7 @@ cmd_check() {
   bad() { say "  FEHLT    $*"; problems=$((problems + 1)); }
   say "Voraussetzungen"
   if [ -x "$PHP_BIN" ]; then
-    if "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then ok "PHP $("$PHP_BIN" -r 'echo PHP_VERSION;')"; else bad "PHP 8.3 oder neuer"; fi
+    if "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80401 ? 0 : 1);'; then ok "PHP $("$PHP_BIN" -r 'echo PHP_VERSION;')"; else bad "PHP 8.4.1 oder neuer (gefunden: $("$PHP_BIN" -r 'echo PHP_VERSION;'))"; fi
     for name in ctype curl dom fileinfo filter hash mbstring openssl pcre pdo pdo_mysql session tokenizer xml zip; do
       "$PHP_BIN" -r "exit(extension_loaded('$name') ? 0 : 1);" || bad "PHP-Erweiterung $name"
     done

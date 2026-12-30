@@ -73,7 +73,8 @@ export async function request<T>(method: string, path: string, body?: unknown, s
   if (!response.ok) {
     const error = (json ?? null) as ApiErrorBody | null
     const fallback = response.status >= 500 ? 'server_error' : 'request_failed'
-    if (response.status === 401 && error?.code !== 'invalid_credentials') {
+    const signedOut = response.status === 401 && error?.code !== 'invalid_credentials'
+    if (signedOut || error?.code === 'account_disabled') {
       unauthenticatedListeners.forEach((listener) => listener())
     }
     throw new ApiError(response.status, error?.code ?? fallback, error)

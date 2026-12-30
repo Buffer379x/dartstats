@@ -57,7 +57,7 @@ for mode in symlink rename; do
   health | grep -q "\"$version_a\"" || fail "health after first install: $(health)"
   pass "first install"
 
-  DS_ADMIN_PASSWORD='only-for-this-test' "$php_bin" "$base/current/artisan" dartstats:install --username=admin --name=Admin --no-interaction >/dev/null || fail "install command"
+  "$php_bin" "$base/current/artisan" dartstats:install --username=admin --name=Admin --password=only-for-this-test >/dev/null || fail "install command"
 
   send "$version_b"
   run install "$version_b" "$(sha "$version_b")" || { cat "$work/out.log"; fail "update"; }

@@ -29,7 +29,7 @@ php -r '
 mkdir -p "$root/dist"
 archive="$root/dist/dartstats-$version.tar.gz"
 tar --create --directory="$pkg" --sort=name --mtime="@$stamp" --owner=0 --group=0 --numeric-owner \
-  --exclude=./.env --exclude=./.env.example --exclude=./storage --exclude=./tests --exclude=./phpunit.xml \
+  --exclude=./.env --exclude=./.env.example --exclude=./storage --exclude=./tests --exclude=./database/seeders --exclude=./database/factories --exclude=./phpunit.xml \
   --exclude=./phpstan.neon --exclude=./.gitignore --exclude=./.gitattributes --exclude=./.editorconfig . \
   | gzip -9n > "$archive"
 (cd "$root/dist" && sha256sum "dartstats-$version.tar.gz" > "dartstats-$version.tar.gz.sha256")

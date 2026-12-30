@@ -1,0 +1,89 @@
+name: Deploy
+
+run-name: Deploy ${{ inputs.version || 'latest release' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 1.2.3 (empty = latest release)'
+        type: string
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    env:
+      SSH_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - name: Load the release package
+        id: package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          version="${VERSION#v}"
+          [ -n "$version" ] || version="$(gh release view --json tagName --jq .tagName | sed 's/^v//')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Invalid version" >&2; exit 1; }
+          gh release download "v$version" --pattern "dartstats-$version.tar.gz*"
+          sha256sum --check "dartstats-$version.tar.gz.sha256"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$(cut -d' ' -f1 "dartstats-$version.tar.gz.sha256")" >> "$GITHUB_OUTPUT"
+      - name: Prepare SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          [ -n "$KEY" ] && [ -n "$KNOWN_HOSTS" ] && [ -n "$APP_URL" ] || { echo "Secrets or APP_URL missing, see docs/DEPLOYMENT-NETCUP.md" >&2; exit 1; }
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/deploy; printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts)
+          printf 'Host *\n  Port %s\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ServerAliveInterval 20\n' "${PORT:-22}" > ~/.ssh/config
+      - name: Upload
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: ssh "$SSH_TARGET" "upload $VERSION" < "dartstats-$VERSION.tar.gz"
+      - name: Back up, migrate and activate
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+          SHA: ${{ steps.package.outputs.sha }}
+        run: ssh "$SSH_TARGET" "install $VERSION $SHA"
+      - name: Verify the live version
+        id: verify
+        env:
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          for _ in $(seq 12); do
+            body="$(curl -fsS --max-time 15 "$APP_URL/api/v1/health" || true)"
+            if jq -e --arg v "$VERSION" '.status == "ok" and .version == $v' <<< "$body" >/dev/null 2>&1; then
+              page="$(curl -fsS --max-time 15 "$APP_URL/")"
+              script="$(grep -oE '/assets/[^"]+\.js' <<< "$page" | head -n1)"
+              [ -n "$script" ] && curl -fsS --max-time 15 -o /dev/null "$APP_URL$script"
+              echo "Version $VERSION is live."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check failed, last answer: $body" >&2
+          exit 1
+      - name: Roll back after a failed check
+        if: failure() && steps.verify.outcome == 'failure'
+        run: ssh "$SSH_TARGET" rollback
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy

@@ -1,0 +1,36 @@
+# Frontend
+
+React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek.
+
+| Ordner | Inhalt |
+|---|---|
+| `src/engine` | Spielregeln, Checkout-Vorschläge, Match-Zusammenfassung. Rein, ohne React |
+| `src/api` | Vertrag (`types.ts`), HTTP-Client, Endpunkte |
+| `src/offline` | verschlüsselter Speicher (`vault.ts`), Gerätekennung |
+| `src/match` | laufendes Match: lokaler Stand, Upload, Live-Abfrage |
+| `src/app` | Sitzung, Spielerliste, PWA-Update, Shell und Routen |
+| `src/i18n` | `de.json`, `en.json`, gleiche Schlüssel in beiden |
+| `src/ui` | Designsystem: Tokens, Grundkomponenten, Diagramme, Dartboard |
+| `src/screens` | Ansichten |
+
+## Bausteine für Ansichten
+
+| Aufgabe | Verwenden |
+|---|---|
+| Anmeldestatus | `useSession()`: `state`, `accept`, `signOut`, `unsyncedMatches`, `setMe` |
+| eigenes Konto | `useMe()` hinter der Anmeldung |
+| Spieler, Gäste | `usePlayers()`, `useCreateGuest()`: beide funktionieren offline |
+| Match beginnen | `startMatch({ me, config, context, sides })` → ID, danach zur Match-Ansicht |
+| Match anzeigen | `useMatch(id)` → `view` und `session`; Ansicht mit `key={id}` einbinden |
+| Aufnahme eintragen | `session.score(visit)`, `undo()`, `amend(eventId, visit)`; werfen `EngineError` mit `code` |
+| Eingabe übernehmen | `session.claim()`, wenn `view.canClaim` |
+| Konflikt lösen | `view.match.conflict`: `session.claim()` oder `session.discardLocal()` |
+| Checkout-Weg | `suggestCheckouts(rest, darts, out, { preferredDoubles })` |
+| Braucht der Checkout die Dartzahl? | `minDartsToFinish(rest, out, opened, in) < 3` |
+| Nach Doppelversuchen fragen? | `attemptsPossible(before, after, bust, out)` |
+| Kennzahlen im Match | `summarize(state, participantIds)` |
+| lokale Matches in Listen | `loadAllLocal()`, `toListItem()` |
+| neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()` |
+| Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |
+
+`null` in Statistiken bedeutet „nicht erfasst“ oder „keine Daten“ und wird als „–“ gezeigt, nie als 0.

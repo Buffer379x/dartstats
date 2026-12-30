@@ -1,0 +1,93 @@
+import { ApiError } from '../api/client'
+import type { api } from '../api/endpoints'
+import type { AppendEventsRequest, CreateMatchRequest, MatchDetail, StoredEvent } from '../api/types'
+import { replay } from '../engine'
+
+/** In-memory server with the append rules of docs/API.md and switchable faults. */
+export class FakeServer {
+  online = true
+  /** The request is processed, but its response never arrives. */
+  loseNextResponse = false
+  matches = new Map<string, MatchDetail>()
+  guests = new Map<string, string>()
+  requests = 0
+
+  private async respond<T>(work: () => T): Promise<T> {
+    this.requests++
+    await Promise.resolve()
+    if (!this.online) throw new ApiError(0, 'offline')
+    const result = structuredClone(work())
+    if (this.loseNextResponse) {
+      this.loseNextResponse = false
+      throw new ApiError(0, 'offline')
+    }
+    return result
+  }
+
+  private find(id: string): MatchDetail {
+    const match = this.matches.get(id)
+    if (!match) throw new ApiError(404, 'not_found')
+    return match
+  }
+
+  private fail(status: number, code: string, match: MatchDetail): never {
+    throw new ApiError(status, code, { code, message: code, match: structuredClone(match) })
+  }
+
+  api: Partial<typeof api> = {
+    createGuest: (guest) =>
+      this.respond(() => {
+        this.guests.set(guest.id, guest.name)
+        return { ...guest, type: 'guest' as const, isMe: false, canManage: true, archived: false }
+      }),
+    match: (id) => this.respond(() => this.find(id)),
+    matchChanges: (id, revision, version) =>
+      this.respond(() => {
+        const { events, ...meta } = this.find(id)
+        return meta.revision === revision ? undefined : { meta, events: events.filter((e) => e.seq > version) }
+      }),
+    createMatch: (body: CreateMatchRequest) =>
+      this.respond(() => {
+        const known = this.matches.get(body.id)
+        if (known) return known
+        const match: MatchDetail = {
+          id: body.id, config: body.config, context: body.context, status: 'live', version: 0, revision: 1,
+          leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [],
+          permissions: { score: true, manage: true }, startedAt: body.startedAt, finishedAt: null, winner: null, events: [],
+          sides: body.sides.map((s) => ({
+            name: s.name,
+            members: s.members.map((m) => ({ ...m, name: m.playerId, type: 'user' as const, consent: 'accepted' as const })),
+          })),
+        }
+        this.matches.set(body.id, match)
+        return match
+      }),
+    appendEvents: (id: string, body: AppendEventsRequest) =>
+      this.respond(() => {
+        const match = this.find(id)
+        const known = new Set(match.events.map((e) => e.id))
+        let skipped = 0
+        while (skipped < body.events.length && known.has(body.events[skipped].id)) skipped++
+        const fresh = body.events.slice(skipped)
+        if (fresh.length > 0) {
+          if (match.leaseEpoch !== body.leaseEpoch || match.controllerDeviceId !== body.deviceId) this.fail(409, 'lease_lost', match)
+          if (body.baseVersion + skipped !== match.version) this.fail(409, 'version_conflict', match)
+          const events: StoredEvent[] = [...match.events, ...fresh.map((e, i) => ({ ...e, seq: match.version + i + 1 }))]
+          const state = replay(match.config, match.sides.map((s) => ({ members: s.members.map((m) => m.id) })), events)
+          Object.assign(match, {
+            events, version: events.length, revision: match.revision + 1, status: state.status, winner: state.winner,
+          })
+        }
+        const { events: _events, ...meta } = match
+        return meta
+      }),
+    claimMatch: (id, device) =>
+      this.respond(() => {
+        const match = this.find(id)
+        match.leaseEpoch++
+        match.revision++
+        match.controllerDeviceId = device
+        return match
+      }),
+  }
+}

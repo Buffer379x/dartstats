@@ -1,0 +1,190 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Me, Player } from '../api/types'
+import { deviceId } from '../offline/device'
+import * as vault from '../offline/vault'
+import { FakeServer } from '../test/fakeServer'
+import { countUnsynced, uploadPending } from './background'
+import { newLocalMatch, saveLocal } from './localMatch'
+import { MatchSession } from './session'
+
+const server = vi.hoisted(() => ({ current: null as unknown as FakeServer }))
+vi.mock('../api/endpoints', () => ({
+  api: new Proxy({}, { get: (_t, name) => (server.current.api as Record<string, unknown>)[name as string] }),
+}))
+
+const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))
+const OTHER_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)))
+const me = { id: 1, name: 'Ada', playerId: 'ada' } as Me
+const player = (id: string): Player => ({ id, name: id, type: 'user', isMe: false, canManage: false, archived: false })
+
+async function startMatch(start = 501) {
+  const match = newLocalMatch({
+    me, deviceId: deviceId(), context: 'match',
+    config: { mode: 'x01', start, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } },
+    sides: [{ name: null, players: [player('ada')] }, { name: null, players: [player('guest')] }],
+    newGuests: [{ id: 'guest', name: 'Guest' }, { id: 'unused', name: 'Unused' }],
+  })
+  await saveLocal(match)
+  return match.id
+}
+
+const open: MatchSession[] = []
+async function openSession(id: string) {
+  const session = new MatchSession(id)
+  open.push(session)
+  await session.start()
+  await vi.waitFor(() => expect(session.getView().phase).toBe('ready'))
+  return session
+}
+const total = (session: MatchSession, value: number) =>
+  session.score({ participant: session.getView().state?.thrower as string, kind: 'total', total: value })
+const synced = (session: MatchSession) => vi.waitFor(() => expect(session.getView().sync).toBe('synced'), 3000)
+const stored = (id: string) => server.current.matches.get(id)
+
+beforeEach(async () => {
+  server.current = new FakeServer()
+  await vault.unlock(1, KEY, 60)
+})
+afterEach(async () => {
+  open.splice(0).forEach((s) => s.stop())
+  await vault.wipe()
+})
+
+describe('match sync', () => {
+  it('uploads guests, match and entries once', async () => {
+    const id = await startMatch()
+    const session = await openSession(id)
+    total(session, 60)
+    total(session, 45)
+    session.undo()
+    await synced(session)
+    expect([...server.current.guests.keys()]).toEqual(['guest'])
+    expect(stored(id)?.events.map((e) => e.type)).toEqual(['visit', 'visit', 'undo'])
+    expect(session.getView().state?.sides.map((s) => s.points)).toEqual([441, 501])
+  })
+
+  it('does not book twice when a response is lost', async () => {
+    const id = await startMatch()
+    const session = await openSession(id)
+    await synced(session)
+    server.current.loseNextResponse = true
+    total(session, 60)
+    await vi.waitFor(() => expect(session.getView().sync).toBe('offline'))
+    expect(stored(id)?.version).toBe(1)
+    total(session, 45)
+    await session.flush()
+    expect(stored(id)?.version).toBe(2)
+    expect(session.getView().match?.outbox).toHaveLength(0)
+  })
+
+  it('survives closing the app offline and uploads later', async () => {
+    server.current.online = false
+    const id = await startMatch(100)
+    const first = await openSession(id)
+    total(first, 60)
+    total(first, 26)
+    await first.settled()
+    first.stop()
+    vault.forgetForTest()
+
+    expect(await vault.resume()).toBe(1)
+    const second = await openSession(id)
+    expect(second.getView().state?.sides.map((s) => s.points)).toEqual([40, 74])
+    second.score({ participant: second.getView().state?.thrower as string, kind: 'darts', darts: ['D20'] })
+    await second.settled()
+    second.stop()
+
+    expect(await countUnsynced()).toBe(1)
+    server.current.online = true
+    await vi.waitFor(async () => expect(await uploadPending()).toBe(0))
+    expect(stored(id)).toMatchObject({ status: 'finished', winner: 0, version: 3 })
+    expect(await countUnsynced()).toBe(0)
+  })
+
+  it('stops a stale device after a takeover and keeps its input until decided', async () => {
+    const id = await startMatch()
+    const session = await openSession(id)
+    total(session, 60)
+    await synced(session)
+    server.current.online = false
+    total(session, 100)
+    await vi.waitFor(() => expect(session.getView().sync).toBe('offline'))
+    server.current.online = true
+    await server.current.api.claimMatch?.(id, 'other-device')
+    await session.flush()
+    expect(session.getView()).toMatchObject({ sync: 'conflict', canScore: false })
+    expect(session.getView().match?.conflict?.reason).toBe('lease_lost')
+    expect(stored(id)?.version).toBe(1)
+
+    // Nobody scored on the other device: taking over again keeps the entry.
+    await session.claim()
+    await synced(session)
+    expect(stored(id)?.version).toBe(2)
+    expect(session.getView().canScore).toBe(true)
+  })
+
+  it('drops local input when the server moved on', async () => {
+    const id = await startMatch()
+    const session = await openSession(id)
+    await synced(session)
+    server.current.online = false
+    total(session, 100)
+    await vi.waitFor(() => expect(session.getView().sync).toBe('offline'))
+    server.current.online = true
+    const match = await server.current.api.claimMatch?.(id, 'other-device')
+    await server.current.api.appendEvents?.(id, {
+      deviceId: 'other-device', leaseEpoch: 2, baseVersion: 0,
+      events: [{ id: 'x', type: 'visit', createdAt: '', payload: { participant: match!.sides[0].members[0].id, kind: 'total', total: 26 } }],
+    })
+    await session.flush()
+    await session.discardLocal()
+    expect(session.getView().state?.sides[0].points).toBe(475)
+    expect(session.getView()).toMatchObject({ canScore: false, canClaim: true, sync: 'synced' })
+  })
+
+  it('rejects invalid input without storing it', async () => {
+    const session = await openSession(await startMatch())
+    expect(() => total(session, 179)).toThrow('impossible_total')
+    expect(session.events).toHaveLength(0)
+  })
+})
+
+describe('vault', () => {
+  const raw = async () => {
+    const request = indexedDB.open('dartstats')
+    const db = await new Promise<IDBDatabase>((resolve) => (request.onsuccess = () => resolve(request.result)))
+    const all = db.transaction('records').objectStore('records').getAll()
+    return new Promise<vault.VaultRecord[]>((resolve) => (all.onsuccess = () => resolve(all.result as vault.VaultRecord[])))
+  }
+
+  it('stores nothing in clear text', async () => {
+    await vault.save('cache', 'me', { name: 'Ada Lovelace' })
+    const [record] = await raw()
+    expect(new TextDecoder().decode(record.sealed.data)).not.toContain('Lovelace')
+  })
+
+  it('keeps only unsynced matches after the session expired, readable after sign-in', async () => {
+    await vault.save('cache', 'me', { name: 'Ada' })
+    await vault.save('match', 'match:1', { a: 1 }, true)
+    await vault.lock()
+    expect((await raw()).map((r) => r.id)).toEqual(['match:1'])
+    await expect(vault.load('match:1')).rejects.toThrow()
+    expect(await vault.resume()).toBeNull()
+    await vault.unlock(2, OTHER_KEY, 60)
+    expect(await vault.load('match:1')).toBeNull()
+    await vault.unlock(1, KEY, 60)
+    expect(await vault.load('match:1')).toEqual({ a: 1 })
+  })
+
+  it('locks itself when the session lifetime has passed offline', async () => {
+    await vault.unlock(1, KEY, -1)
+    vault.forgetForTest()
+    expect(await vault.resume()).toBeNull()
+  })
+
+  it('removes everything on sign-out', async () => {
+    await vault.save('match', 'match:1', { a: 1 }, true)
+    await vault.wipe()
+    expect(await raw()).toHaveLength(0)
+  })
+})

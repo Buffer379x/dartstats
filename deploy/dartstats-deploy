@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+#
+# DartStats: Installation, Update und Rollback auf dem Webspace.
+# Eine einzelne Datei ohne Abhängigkeiten außer bash, tar, gzip und PHP.
+# Anleitung: docs/DEPLOYMENT-NETCUP.md
+#
+#   dartstats-deploy setup                 Ordner und Konfiguration anlegen
+#   dartstats-deploy check                 Voraussetzungen des Hostings prüfen
+#   dartstats-deploy upload VERSION        Paket von der Standardeingabe annehmen
+#   dartstats-deploy install VERSION SHA   Hochgeladenes Paket prüfen und aktivieren
+#   dartstats-deploy rollback [VERSION]    Auf eine vorhandene Version zurückwechseln
+#   dartstats-deploy status                Installierte Versionen anzeigen
+#   dartstats-deploy gate                  Für authorized_keys: erlaubt nur obige Befehle
+#
+set -Eeuo pipefail
+umask 077
+
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+BASE="${DARTSTATS_BASE:-$(dirname "$(dirname "$SELF")")}"
+PHP_BIN=/usr/local/php84/bin/php
+# symlink: "current" ist ein Verweis, der Wechsel ist atomar.
+# rename:  "current" ist ein echter Ordner. Für Hostings, deren Document Root keinen Verweis erlaubt.
+SWITCH_MODE=symlink
+KEEP_RELEASES=3
+# shellcheck source=/dev/null
+[ -f "$BASE/deploy.conf" ] && . "$BASE/deploy.conf"
+
+RELEASES="$BASE/releases"
+SHARED="$BASE/shared"
+CURRENT="$BASE/current"
+INCOMING="$BASE/incoming"
+LOCK="$BASE/.deploy-lock"
+HISTORY="$SHARED/storage/app/private/deployments.jsonl"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
+php() { "$PHP_BIN" -d memory_limit=512M "$@"; }
+
+valid_version() { [[ "${1:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || die "Ungültige Versionsnummer: ${1:-leer}"; }
+
+# version_lt A B: Ist A älter als B? Vorabversionen (1.0.0-rc.1) sind älter als 1.0.0.
+version_lt() { "$PHP_BIN" -r 'exit(version_compare($argv[1], $argv[2], "<") ? 0 : 1);' "$1" "$2"; }
+
+version_in() {
+  [ -f "$1/release.json" ] || return 0
+  "$PHP_BIN" -r 'echo json_decode(file_get_contents($argv[1]), true)["version"] ?? "";' "$1/release.json"
+}
+installed_version() { [ -e "$CURRENT" ] && version_in "$CURRENT" || true; }
+
+lock() {
+  mkdir "$LOCK" 2>/dev/null || die "Es läuft bereits ein Deployment. Falls nicht: Ordner $LOCK löschen."
+  trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+}
+
+# record AKTION VERSION VORHER STATUS [MELDUNG]
+record() {
+  "$PHP_BIN" -r '
+    [$_, $file, $action, $version, $previous, $status, $message] = $argv;
+    file_put_contents($file, json_encode([
+      "version" => $version, "previous" => $previous ?: null, "action" => $action,
+      "status" => $status, "message" => $message ?: null, "at" => gmdate("Y-m-d\TH:i:s\Z"),
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
+  ' "$HISTORY" "$1" "$2" "$3" "$4" "${5:-}" || say "Hinweis: Verlauf konnte nicht geschrieben werden."
+}
+
+# Verweise sind relativ: SSH und Webserver sehen den Webspace unter verschiedenen Pfaden.
+link_shared() { # ORDNER PFAD_ZU_SHARED
+  ln -sfn "$2/.env" "$1/.env"
+  ln -sfn "$2/storage" "$1/storage"
+}
+
+make_shared() {
+  mkdir -p "$RELEASES" "$INCOMING" "$BASE/bin" "$SHARED/storage/app/private/backups" \
+    "$SHARED/storage/app/private/uploads" "$SHARED/storage/app/public" "$SHARED/storage/logs" \
+    "$SHARED/storage/framework/cache/data" "$SHARED/storage/framework/sessions" "$SHARED/storage/framework/views"
+}
+
+# Macht den Release-Ordner lesbar für den Webserver. Geheimes liegt nur in shared/.
+open_release() { find "$1" -type d -exec chmod 755 {} + ; find "$1" -type f -exec chmod 644 {} + ; }
+
+activate() { # VERSION
+  local version="$1" old
+  if [ "$SWITCH_MODE" = rename ]; then
+    old="$(installed_version)"
+    if [ -d "$CURRENT" ]; then
+      [ -n "$old" ] || { say "Version in $CURRENT ist nicht erkennbar."; return 1; }
+      link_shared "$CURRENT" ../../shared
+      mv "$CURRENT" "$RELEASES/$old"
+    fi
+    if ! mv "$RELEASES/$version" "$CURRENT"; then
+      [ -n "$old" ] && mv "$RELEASES/$old" "$CURRENT" && link_shared "$CURRENT" ../shared
+      return 1
+    fi
+    link_shared "$CURRENT" ../shared
+  else
+    [ -L "$CURRENT" ] || [ ! -e "$CURRENT" ] || { say "$CURRENT ist kein Verweis. SWITCH_MODE in deploy.conf prüfen."; return 1; }
+    ln -sfn "releases/$version" "$BASE/.current-new"
+    mv -fT "$BASE/.current-new" "$CURRENT"
+  fi
+}
+
+prune_releases() {
+  local current count=0 version
+  current="$(installed_version)"
+  while IFS= read -r version; do
+    [ -n "$version" ] && [ "$version" != "$current" ] || continue
+    count=$((count + 1))
+    if [ "$count" -ge "$KEEP_RELEASES" ]; then
+      valid_version "$version"
+      rm -rf -- "${RELEASES:?}/$version"
+      say "Alte Version entfernt: $version"
+    fi
+  done < <(cd "$RELEASES" && ls -1t)
+}
+
+cmd_setup() {
+  make_shared
+  if [ "$SELF" != "$BASE/bin/dartstats-deploy" ]; then
+    cp "$SELF" "$BASE/bin/dartstats-deploy"
+    chmod 700 "$BASE/bin/dartstats-deploy"
+  fi
+  if [ ! -f "$BASE/deploy.conf" ]; then
+    printf 'PHP_BIN=%s\nSWITCH_MODE=%s\nKEEP_RELEASES=%s\n' "$PHP_BIN" "$SWITCH_MODE" "$KEEP_RELEASES" > "$BASE/deploy.conf"
+  fi
+  [ -x "$PHP_BIN" ] || die "PHP nicht gefunden: $PHP_BIN. Pfad in $BASE/deploy.conf eintragen und erneut starten."
+  if [ -f "$SHARED/.env" ]; then
+    say "Konfiguration vorhanden: $SHARED/.env (unverändert)"
+  else
+    [ -t 0 ] || die "Für die erste Einrichtung wird ein Terminal gebraucht."
+    local url host name user pass
+    read -rp 'Adresse der App (z. B. https://darts.example.de): ' url
+    [[ "$url" =~ ^https://[^/\ ]+$ ]] || die "Bitte die Adresse mit https:// und ohne Pfad angeben."
+    read -rp 'Datenbank-Server: ' host
+    read -rp 'Datenbank-Name: ' name
+    read -rp 'Datenbank-Benutzer: ' user
+    read -rsp 'Datenbank-Passwort (Eingabe unsichtbar): ' pass; say ''
+    DS_URL="$url" DS_HOST="$host" DS_NAME="$name" DS_USER="$user" DS_PASS="$pass" "$PHP_BIN" -r '
+      $q = fn (string $k) => "\"" . addcslashes((string) getenv($k), "\\\"\$") . "\"";
+      echo "APP_NAME=DartStats\nAPP_ENV=production\nAPP_DEBUG=false\n",
+        "APP_KEY=base64:", base64_encode(random_bytes(32)), "\nAPP_URL=", getenv("DS_URL"), "\n\n",
+        "DB_CONNECTION=mysql\nDB_HOST=", $q("DS_HOST"), "\nDB_PORT=3306\nDB_DATABASE=", $q("DS_NAME"),
+        "\nDB_USERNAME=", $q("DS_USER"), "\nDB_PASSWORD=", $q("DS_PASS"), "\n\n",
+        "SESSION_DRIVER=database\nSESSION_LIFETIME=43200\nSESSION_SECURE_COOKIE=true\nCACHE_STORE=database\nQUEUE_CONNECTION=sync\n",
+        "LOG_CHANNEL=daily\nLOG_LEVEL=warning\n\n",
+        "# Für die Anzeige verfügbarer Updates, siehe docs/UPDATE-GUIDE.md\nGITHUB_REPOSITORY=\nGITHUB_TOKEN=\n";
+    ' > "$SHARED/.env"
+    say "Konfiguration angelegt: $SHARED/.env"
+  fi
+  cmd_check
+}
+
+cmd_check() {
+  local problems=0 name
+  ok() { say "  ok       $*"; }
+  bad() { say "  FEHLT    $*"; problems=$((problems + 1)); }
+  say "Voraussetzungen"
+  if [ -x "$PHP_BIN" ]; then
+    if "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then ok "PHP $("$PHP_BIN" -r 'echo PHP_VERSION;')"; else bad "PHP 8.3 oder neuer"; fi
+    for name in ctype curl dom fileinfo filter hash mbstring openssl pcre pdo pdo_mysql session tokenizer xml zip; do
+      "$PHP_BIN" -r "exit(extension_loaded('$name') ? 0 : 1);" || bad "PHP-Erweiterung $name"
+    done
+  else
+    bad "PHP unter $PHP_BIN"
+  fi
+  for name in tar gzip find; do command -v "$name" >/dev/null || bad "Programm $name"; done
+  if ln -sfn shared "$BASE/.link-test" 2>/dev/null && [ -d "$BASE/.link-test" ]; then ok "Symbolische Verweise"; else bad "Symbolische Verweise"; fi
+  rm -f "$BASE/.link-test"
+  if [ -f "$SHARED/.env" ] && [ -x "$PHP_BIN" ]; then
+    if name="$("$PHP_BIN" -r '
+      $env = parse_ini_file($argv[1], false, INI_SCANNER_RAW) ?: [];
+      $v = fn ($k) => stripslashes(trim($env[$k] ?? "", "\""));
+      if (($env["DB_CONNECTION"] ?? "") !== "mysql") { echo $env["DB_CONNECTION"] ?? "keine"; exit; }
+      try {
+        $db = new PDO("mysql:host=".$v("DB_HOST").";port=".($v("DB_PORT") ?: 3306).";dbname=".$v("DB_DATABASE"), $v("DB_USERNAME"), $v("DB_PASSWORD"), [PDO::ATTR_TIMEOUT => 5]);
+        echo $db->query("select version()")->fetchColumn();
+      } catch (Throwable $e) { echo "Fehlercode ", $e->getCode(); exit(1); }
+    ' "$SHARED/.env")"; then ok "Datenbank $name"; else bad "Datenbankverbindung ($name)"; fi
+  fi
+  say "  Pfad von DartStats über SSH: $BASE"
+  [ "$problems" -eq 0 ] || die "$problems Punkt(e) offen."
+  say "Alles bereit."
+}
+
+cmd_upload() {
+  valid_version "${1:-}"
+  make_shared
+  cat > "$INCOMING/$1.tar.gz.part"
+  mv -f "$INCOMING/$1.tar.gz.part" "$INCOMING/$1.tar.gz"
+  say "Empfangen: $1 ($(wc -c < "$INCOMING/$1.tar.gz") Bytes)"
+}
+
+cmd_install() {
+  local version="${1:-}" expected="${2:-}" archive actual new previous stage=vorbereitung
+  valid_version "$version"
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || die "Prüfsumme (SHA-256) fehlt."
+  archive="$INCOMING/$version.tar.gz"
+  new="$RELEASES/$version"
+  [ -f "$archive" ] || die "Paket $version wurde nicht hochgeladen."
+  [ -f "$SHARED/.env" ] || die "Zuerst 'dartstats-deploy setup' ausführen."
+  lock
+  previous="$(installed_version)"
+  [ "$previous" != "$version" ] || die "Version $version ist bereits installiert."
+  if [ -n "$previous" ] && version_lt "$version" "$previous"; then
+    die "$version ist älter als $previous. Dafür gibt es 'rollback'."
+  fi
+
+  actual="$("$PHP_BIN" -r 'echo hash_file("sha256", $argv[1]);' "$archive")"
+  [ "$actual" = "$expected" ] || die "Prüfsumme stimmt nicht. Es wurde nichts verändert."
+  rm -rf -- "${RELEASES:?}/.new-$version" "${RELEASES:?}/$version"
+  mkdir "$RELEASES/.new-$version"
+  tar -xzf "$archive" -C "$RELEASES/.new-$version" --no-same-owner
+  [ "$(version_in "$RELEASES/.new-$version")" = "$version" ] || die "Das Paket enthält eine andere Version."
+  open_release "$RELEASES/.new-$version"
+  mv "$RELEASES/.new-$version" "$new"
+  link_shared "$new" ../../shared
+  php "$new/artisan" --version >/dev/null || die "Die neue Version startet nicht. Die bisherige läuft unverändert weiter."
+
+  failed() {
+    trap - ERR
+    # Nach dem Wechsel zurück zur alten Version, sonst läuft sie ohnehin noch.
+    if [ "$stage" = aktivierung ] && [ -n "$previous" ] && [ "$(installed_version)" = "$version" ]; then activate "$previous" || true; fi
+    # shellcheck disable=SC2015
+    [ -e "$CURRENT" ] && php "$CURRENT/artisan" up >/dev/null 2>&1 || true
+    record deploy "$version" "$previous" failed "Abbruch bei: $stage"
+    die "Update abgebrochen bei: $stage. Aktiv ist ${previous:-keine Version}."
+  }
+  trap failed ERR
+  if [ -n "$previous" ]; then
+    stage=wartungsmodus; php "$CURRENT/artisan" down --retry=30 >/dev/null
+    stage=datensicherung; php "$CURRENT/artisan" dartstats:backup --reason=pre-update
+  fi
+  stage=datenbank; php "$new/artisan" migrate --force
+  stage=aktivierung; activate "$version"
+  php "$CURRENT/artisan" up >/dev/null
+  trap - ERR
+
+  record deploy "$version" "$previous" success
+  if [ -f "$CURRENT/deploy/dartstats-deploy" ]; then
+    cp "$CURRENT/deploy/dartstats-deploy" "$BASE/bin/.deploy-new"
+    chmod 700 "$BASE/bin/.deploy-new"
+    mv -f "$BASE/bin/.deploy-new" "$BASE/bin/dartstats-deploy"
+  fi
+  rm -f -- "$archive"
+  prune_releases
+  say "Version $version ist aktiv."
+}
+
+cmd_rollback() {
+  local target="${1:-}" current floor
+  lock
+  current="$(installed_version)"
+  [ -n "$current" ] || die "Es ist keine Version installiert."
+  if [ -z "$target" ]; then
+    target="$("$PHP_BIN" -r '
+      $best = "";
+      foreach (glob($argv[1]."/*/release.json") as $f) {
+        $v = json_decode(file_get_contents($f), true)["version"] ?? "";
+        if (version_compare($v, $argv[2], "<") && ($best === "" || version_compare($v, $best, ">"))) $best = $v;
+      }
+      echo $best;' "$RELEASES" "$current")"
+    [ -n "$target" ] || die "Keine ältere Version vorhanden."
+  fi
+  valid_version "$target"
+  [ "$target" != "$current" ] || die "Version $target ist bereits aktiv."
+  [ -f "$RELEASES/$target/release.json" ] || die "Version $target liegt nicht mehr auf dem Server."
+  floor="$(cat "$CURRENT/database/rollback-floor" 2>/dev/null || true)"
+  if [ -n "$floor" ] && version_lt "$target" "$floor"; then
+    die "Die Datenbank von $current passt nicht zu $target (frühestens $floor). Weg über eine Sicherung: docs/BACKUP-RESTORE.md"
+  fi
+  if ! { php "$CURRENT/artisan" down --retry=30 >/dev/null && php "$CURRENT/artisan" dartstats:backup --reason=pre-update && activate "$target"; }; then
+    php "$CURRENT/artisan" up >/dev/null 2>&1 || true
+    record rollback "$target" "$current" failed
+    die "Rollback fehlgeschlagen. Aktiv ist $(installed_version)."
+  fi
+  php "$CURRENT/artisan" up >/dev/null
+  record rollback "$target" "$current" success
+  say "Version $target ist aktiv. Die Datenbank blieb unverändert."
+}
+
+cmd_status() {
+  say "Aktiv: $(installed_version)"
+  say "Vorhanden:"
+  local dir
+  for dir in "$RELEASES"/*/; do [ -d "$dir" ] && say "  $(basename "$dir")"; done
+  return 0
+}
+
+# Der Schlüssel von GitHub Actions darf nur diese Befehle ausführen, keine Shell öffnen.
+cmd_gate() {
+  local -a words
+  read -ra words <<< "${SSH_ORIGINAL_COMMAND:-}"
+  case "${words[0]:-}" in
+    upload|install|rollback|status) exec "$SELF" "${words[@]}" ;;
+    *) die "Nicht erlaubt." ;;
+  esac
+}
+
+command="${1:-}"
+[ $# -gt 0 ] && shift
+case "$command" in
+  setup|check|upload|install|rollback|status|gate) "cmd_$command" "$@" ;;
+  *) sed -n '3,17p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

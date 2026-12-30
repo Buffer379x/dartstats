@@ -1,0 +1,104 @@
+import type {
+  CreateMatchRequest, MatchContext, MatchDetail, MatchListItem, MatchMeta, Me, Player, StoredEvent,
+} from '../api/types'
+import { replay, type GameConfig, type MatchEvent, type MatchState } from '../engine'
+import * as vault from '../offline/vault'
+
+export type OutboxEvent = MatchEvent & { createdAt: string }
+
+/**
+ * Why local input cannot be sent:
+ * - lease_lost: another device took over scoring
+ * - version_conflict: the server holds entries this device does not know
+ * - rejected: the server refused the content
+ */
+export type ConflictReason = 'lease_lost' | 'version_conflict' | 'rejected'
+
+export interface LocalMatch {
+  id: string
+  meta: MatchMeta
+  /** Events the server has confirmed. */
+  acked: StoredEvent[]
+  /** Events only this device has, in order. */
+  outbox: OutboxEvent[]
+  /** Set while the match itself has not been uploaded. */
+  create: CreateMatchRequest | null
+  /** Guests created offline that must exist before the match. */
+  guests: { id: string; name: string }[]
+  conflict: { reason: ConflictReason; code: string; server: MatchDetail | null } | null
+}
+
+export const isUnsynced = (m: LocalMatch) => m.create !== null || m.outbox.length > 0
+
+export const eventsOf = (m: LocalMatch): MatchEvent[] => [...m.acked, ...m.outbox]
+
+export const engineSides = (meta: Pick<MatchMeta, 'sides'>) =>
+  meta.sides.map((s) => ({ members: s.members.map((p) => p.id) }))
+
+export const stateOf = (m: LocalMatch): MatchState => replay(m.meta.config, engineSides(m.meta), eventsOf(m))
+
+export const fromDetail = ({ events, ...meta }: MatchDetail): LocalMatch => ({
+  id: meta.id, meta, acked: events, outbox: [], create: null, guests: [], conflict: null,
+})
+
+export interface NewMatchSide {
+  name: string | null
+  players: Player[]
+}
+
+export function newLocalMatch(input: {
+  me: Me
+  deviceId: string
+  config: GameConfig
+  context: MatchContext
+  sides: NewMatchSide[]
+  /** Players of this list that the server does not know yet. */
+  newGuests: { id: string; name: string }[]
+}): LocalMatch {
+  const id = crypto.randomUUID()
+  const startedAt = new Date().toISOString()
+  const sides = input.sides.map((side) => ({
+    name: side.name,
+    members: side.players.map((p) => ({
+      id: crypto.randomUUID(), playerId: p.id, name: p.name, type: p.type, consent: 'accepted' as const,
+    })),
+  }))
+  const used = new Set(sides.flatMap((s) => s.members.map((m) => m.playerId)))
+  return {
+    id,
+    meta: {
+      id, config: input.config, context: input.context, sides, status: 'live', version: 0, revision: 0,
+      leaseEpoch: 1, controllerDeviceId: input.deviceId, controllerName: input.me.name, createdBy: input.me.id,
+      scorekeepers: [], permissions: { score: true, manage: true }, startedAt, finishedAt: null, winner: null,
+    },
+    acked: [],
+    outbox: [],
+    create: {
+      id, config: input.config, context: input.context, startedAt, deviceId: input.deviceId,
+      sides: sides.map((s) => ({ name: s.name, members: s.members.map((m) => ({ id: m.id, playerId: m.playerId })) })),
+    },
+    guests: input.newGuests.filter((g) => used.has(g.id)),
+    conflict: null,
+  }
+}
+
+export function toListItem(m: LocalMatch): MatchListItem {
+  const state = stateOf(m)
+  return {
+    id: m.id, config: m.meta.config, context: m.meta.context,
+    status: m.meta.status === 'aborted' ? 'aborted' : state.status,
+    startedAt: m.meta.startedAt, finishedAt: m.meta.finishedAt, winner: state.winner,
+    sides: m.meta.sides.map((side, i) => ({
+      name: side.name,
+      members: side.members.map(({ playerId, name }) => ({ playerId, name })),
+      setsWon: state.sides[i].setsWon, legsWon: state.sides[i].legsWon, points: state.sides[i].points,
+    })),
+    myConsent: null,
+  }
+}
+
+const key = (id: string) => `match:${id}`
+export const saveLocal = (m: LocalMatch) => vault.save('match', key(m.id), m, isUnsynced(m))
+export const loadLocal = (id: string) => vault.load<LocalMatch>(key(id))
+export const loadAllLocal = () => vault.loadAll<LocalMatch>('match')
+export const removeLocal = (id: string) => vault.remove(key(id))

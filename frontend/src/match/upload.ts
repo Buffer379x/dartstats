@@ -1,0 +1,59 @@
+import { ApiError } from '../api/client'
+import { api } from '../api/endpoints'
+import type { MatchMeta, StoredEvent } from '../api/types'
+import { deviceId } from '../offline/device'
+import type { ConflictReason, LocalMatch, OutboxEvent } from './localMatch'
+
+const BATCH = 200
+
+/** Outcome of one step. `change` is applied to the latest local match, not a stale copy. */
+export type UploadStep =
+  | { type: 'done' }
+  | { type: 'progress'; change: (m: LocalMatch) => LocalMatch }
+  | { type: 'retry'; error: ApiError }
+  | { type: 'conflict'; change: (m: LocalMatch) => LocalMatch }
+
+const conflictReason = (error: ApiError): ConflictReason =>
+  error.code === 'lease_lost' || error.code === 'version_conflict' ? error.code : 'rejected'
+
+function acknowledge(m: LocalMatch, sent: OutboxEvent[], meta: MatchMeta): LocalMatch {
+  const ids = new Set(sent.map((e) => e.id))
+  const first = m.acked.length
+  const stored: StoredEvent[] = sent.map((event, i) => ({ ...event, seq: first + i + 1 }))
+  return { ...m, meta, acked: [...m.acked, ...stored], outbox: m.outbox.filter((e) => !ids.has(e.id)) }
+}
+
+/**
+ * Sends the next pending piece of a match. Safe to repeat at any point: guests,
+ * match and events carry client-side ids, so a lost response never books twice.
+ */
+export async function uploadStep(match: LocalMatch): Promise<UploadStep> {
+  try {
+    if (match.conflict) return { type: 'done' }
+    if (match.create) {
+      if (match.guests.length > 0) {
+        const guest = match.guests[0]
+        await api.createGuest(guest)
+        return { type: 'progress', change: (m) => ({ ...m, guests: m.guests.filter((g) => g.id !== guest.id) }) }
+      }
+      const detail = await api.createMatch(match.create)
+      const { events: _events, ...meta } = detail
+      return { type: 'progress', change: (m) => ({ ...m, meta, create: null }) }
+    }
+    if (match.outbox.length === 0) return { type: 'done' }
+    const sent = match.outbox.slice(0, BATCH)
+    const meta = await api.appendEvents(match.id, {
+      deviceId: deviceId(),
+      leaseEpoch: match.meta.leaseEpoch,
+      baseVersion: match.acked.length,
+      events: sent,
+    })
+    return { type: 'progress', change: (m) => acknowledge(m, sent, meta) }
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    // 401 and 419 resolve themselves after signing in again.
+    if (error.isTransient || error.status === 401 || error.status === 419) return { type: 'retry', error }
+    const conflict = { reason: conflictReason(error), code: error.code, server: error.body?.match ?? null }
+    return { type: 'conflict', change: (m) => ({ ...m, conflict }) }
+  }
+}

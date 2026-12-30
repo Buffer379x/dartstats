@@ -1,0 +1,139 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ApiError, onUnauthenticated } from '../api/client'
+import { api } from '../api/endpoints'
+import type { Me, Session } from '../api/types'
+import { countUnsynced, uploadPending } from '../match/background'
+import * as vault from '../offline/vault'
+
+export type SessionState =
+  | { status: 'loading' }
+  /** offline: the server could not be reached, so signing in is not possible right now. */
+  | { status: 'anonymous'; expired: boolean; offline: boolean }
+  | { status: 'ready'; me: Me; offline: boolean }
+
+interface SessionApi {
+  state: SessionState
+  /** Call with the result of login or register. */
+  accept(session: Session): Promise<void>
+  setMe(me: Me): void
+  /** Number of matches on this device the server does not have yet. Ask before signOut. */
+  unsyncedMatches(): Promise<number>
+  /** Deletes all data of this user on this device, including unsynced matches. */
+  signOut(): Promise<void>
+  retry(): void
+}
+
+const Context = createContext<SessionApi | null>(null)
+const LOGOUT_PENDING = 'dartstats.logout-pending'
+
+function flag(value?: boolean): boolean {
+  try {
+    if (value === true) localStorage.setItem(LOGOUT_PENDING, '1')
+    if (value === false) localStorage.removeItem(LOGOUT_PENDING)
+    return localStorage.getItem(LOGOUT_PENDING) !== null
+  } catch {
+    return false
+  }
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<SessionState>({ status: 'loading' })
+  const queries = useQueryClient()
+  const current = useRef(state)
+  useEffect(() => {
+    current.current = state
+  }, [state])
+
+  const accept = useCallback(async (session: Session) => {
+    if (!session.user || !session.offlineKey) {
+      const wasSignedIn = (await vault.resume()) !== null
+      await vault.lock()
+      setState({ status: 'anonymous', expired: wasSignedIn, offline: false })
+      return
+    }
+    await vault.unlock(session.user.id, session.offlineKey, session.sessionLifetimeMinutes)
+    await vault.save('cache', 'me', session.user)
+    setState({ status: 'ready', me: session.user, offline: false })
+    void uploadPending()
+  }, [])
+
+  const check = useCallback(async () => {
+    try {
+      if (flag()) {
+        // Signed out while offline: the cookie is still valid and has to go first.
+        await api.logout().catch((error: unknown) => {
+          if (!(error instanceof ApiError) || error.isTransient) throw error
+        })
+        flag(false)
+      }
+      await accept(await api.session())
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      if (current.current.status === 'ready') {
+        setState((s) => (s.status === 'ready' ? { ...s, offline: true } : s))
+        return
+      }
+      const userId = flag() ? null : await vault.resume()
+      const me = userId === null ? null : await vault.load<Me>('me')
+      setState(me ? { status: 'ready', me, offline: true } : { status: 'anonymous', expired: false, offline: true })
+    }
+  }, [accept])
+
+  useEffect(() => {
+    queueMicrotask(() => void check())
+    const online = () => void check()
+    window.addEventListener('online', online)
+    return () => window.removeEventListener('online', online)
+  }, [check])
+
+  useEffect(
+    () =>
+      onUnauthenticated(() => {
+        if (current.current.status !== 'ready') return
+        void vault.lock().then(() => {
+          queries.clear()
+          setState({ status: 'anonymous', expired: true, offline: false })
+        })
+      }),
+    [queries],
+  )
+
+  const value = useMemo<SessionApi>(
+    () => ({
+      state,
+      accept,
+      setMe(me) {
+        void vault.save('cache', 'me', me)
+        setState((s) => (s.status === 'ready' ? { ...s, me } : s))
+      },
+      unsyncedMatches: countUnsynced,
+      async signOut() {
+        flag(true)
+        await vault.wipe()
+        queries.clear()
+        setState({ status: 'anonymous', expired: false, offline: false })
+        await api.logout().then(
+          () => flag(false),
+          () => undefined,
+        )
+      },
+      retry: () => void check(),
+    }),
+    [state, accept, check, queries],
+  )
+  return <Context value={value}>{children}</Context>
+}
+
+export function useSession(): SessionApi {
+  const value = use(Context)
+  if (!value) throw new Error('SessionProvider is missing')
+  return value
+}
+
+/** For everything behind the sign-in. */
+export function useMe(): Me {
+  const { state } = useSession()
+  if (state.status !== 'ready') throw new Error('Not signed in')
+  return state.me
+}

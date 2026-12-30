@@ -1,0 +1,18 @@
+# Changelog
+
+Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
+
+## [0.1.0] - unveröffentlicht
+
+### Neu
+
+- X01 mit freiem Startwert, In- und Out-Regeln, Legs und Sätzen
+- Cricket: Standard, Cut-Throat und No-Score
+- 1 bis 8 Teilnehmer, Teams und Gastspieler
+- Quick und Detailed Scoring, Checkout-Vorschläge, Rückgängig und Korrektur
+- Offline-Spiel mit verschlüsseltem Gerätespeicher und späterer Synchronisation
+- Live-Ansicht auf weiteren Geräten und Übernahme der Eingabe
+- Match-Historie, Statistiken und Trainingsspiele
+- Konten mit Einladungslinks, Zuordnung von Gastprofilen
+- Verwaltung mit Backups und Update-Anzeige
+- Installation, Update und Rollback über GitHub Actions

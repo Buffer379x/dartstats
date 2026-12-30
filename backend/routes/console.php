@@ -23,7 +23,12 @@ Artisan::command('dartstats:tables', function () {
         return 1;
     }
 
-    return $this->call('migrate', ['--force' => true]);
+    $code = $this->call('migrate', ['--force' => true]);
+    if ($code === 0) {
+        Tables::release();
+    }
+
+    return $code;
 });
 // Without --password the environment variable DARTSTATS_ADMIN_PASSWORD is used, then a prompt.
 // --needed only tells whether an administrator is missing.

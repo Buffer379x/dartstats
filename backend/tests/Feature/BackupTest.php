@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\Backups;
+use App\Services\Tables;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -103,12 +104,14 @@ class BackupTest extends TestCase
             $this->assertTrue(Schema::hasTable('matches'));
 
             // Interrupted before the record was written: our own leftovers are replaced.
+            $record = fn () => DB::table('migrations')->where('migration', 'like', '%dartstats_tables');
+            Tables::claim();
+            $record()->delete();
             $this->artisan('dartstats:tables')->assertSuccessful();
-            DB::table('migrations')->where('migration', 'like', '%dartstats_tables')->delete();
-            $this->artisan('dartstats:tables')->assertSuccessful();
-            // The same tables without our note count as foreign and stay.
-            DB::table('migrations')->where('migration', 'like', '%dartstats_tables')->delete();
-            unlink(storage_path('app/private/tables-owned'));
+            $this->assertSame(1, $record()->count());
+            // The same tables without the note count as foreign and stay, also with a doubled record.
+            $record()->delete();
+            DB::table('migrations')->insert(['migration' => '0001_01_01_000000_create_users_table', 'batch' => 1]);
             $this->artisan('dartstats:tables')->assertFailed();
             $this->assertTrue(Schema::hasTable('matches'));
         } finally {

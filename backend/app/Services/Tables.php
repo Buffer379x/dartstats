@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -11,7 +10,8 @@ use RuntimeException;
 /**
  * The database may hold foreign tables, even ones whose name starts with our prefix. Before anything
  * is dropped it has to be certain that a table is ours: either the migrations that create all tables
- * are on record, or this installation noted that none of the names was taken when it began.
+ * are on record, or a note says that this installation is in the middle of creating them. The note
+ * is written only when none of the names was taken or all were ours, and removed at the end.
  */
 final class Tables
 {
@@ -31,17 +31,20 @@ final class Tables
 
     private static function complete(): bool
     {
-        try {
-            return DB::table('migrations')->whereIn('migration', self::CREATED_BY)->count() === count(self::CREATED_BY);
-        } catch (QueryException) {
-            return false;
-        }
+        // Any other database error has to surface: it must never look like an unfinished installation.
+        return Schema::hasColumn('migrations', 'migration')
+            && DB::table('migrations')->whereIn('migration', self::CREATED_BY)->distinct()->count('migration') === count(self::CREATED_BY);
     }
 
-    /** Throws if one of our names belongs to somebody else. */
+    private static function note(): string
+    {
+        return storage_path('app/private/tables-in-progress');
+    }
+
+    /** Throws if one of our names belongs to somebody else. Call release() when the tables are complete. */
     public static function claim(): void
     {
-        $note = storage_path('app/private/tables-owned');
+        $note = self::note();
         $c = DB::connection();
         $id = hash('sha256', json_encode([$c->getConfig('host'), $c->getConfig('port'), $c->getDatabaseName(), $c->getTablePrefix()], JSON_THROW_ON_ERROR));
         $existing = self::existing();
@@ -50,6 +53,11 @@ final class Tables
         }
         File::ensureDirectoryExists(dirname($note), 0700);
         Backups::check(file_put_contents($note, $id) === strlen($id));
+    }
+
+    public static function release(): void
+    {
+        File::delete(self::note());
     }
 
     /** Only after claim(). */
@@ -66,8 +74,8 @@ final class Tables
      */
     public static function prepare(): void
     {
-        self::claim();
         if (! self::complete()) {
+            self::claim();
             self::drop();
         }
     }

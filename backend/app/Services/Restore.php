@@ -136,6 +136,7 @@ final class Restore
                 DB::table('invitations')->whereNull('used_at')->delete();
             });
             $migrator->run(array_values($files));
+            Tables::release();
             if (is_dir($root)) {
                 Backups::check(rename($root, $stage.'-old'));
             }

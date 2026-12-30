@@ -234,6 +234,8 @@ def ssh(work, name, prepare, prefix):
     ])
     base = home / 'dartstats'
     check('Fertig.' in output and f'{prefix}_users' in tables(), output)
+    check([p.name for p in (base / 'shared').glob('.env*')] == ['.env'], 'draft with credentials left behind')
+    check(not list((base / 'shared/storage/app/private').glob('tables-*')), 'note not removed')
     check(not (base / 'current/public/install.php').exists(), 'browser installer left behind')
     check(int(sql(f'select count(*) from {prefix}_users')[0][0]) == 1, 'no administrator')
     foreign_untouched()
@@ -258,6 +260,12 @@ def main():
         update_and_restore(browser(work))
         base = ssh(work, 'home', from_package, 'one')
         ok('guided installation over SSH')
+        # Killed before the link was removed: everything stays as it was.
+        (base / '.switching').write_text(f'- {VERSION}\n')
+        conf = base / 'deploy.conf'
+        conf.write_text(conf.read_text().replace('=symlink', '=rename'))
+        subprocess.run(['bash', base / 'bin/dartstats-deploy', 'rollback'], capture_output=True)
+        check('SWITCH_MODE=symlink' in conf.read_text() and (base / 'current').is_symlink(), 'interrupted use-folder not undone')
         # Killed right after the link was removed: the next call completes the change.
         (base / '.switching').write_text(f'- {VERSION}\n')
         (base / 'current').unlink()

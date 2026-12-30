@@ -101,7 +101,13 @@ open_release() { find "$1" -type d -exec chmod 755 {} + ; find "$1" -type f -exe
 recover_switch() {
   local old new version
   [ -f "$SWITCHING" ] || return 0
-  if [ -L "$CURRENT" ]; then rm -f -- "$SWITCHING"; return 0; fi # noch vor dem ersten Schritt abgebrochen
+  if [ -L "$CURRENT" ]; then
+    # use-folder wurde vor dem ersten Schritt abgebrochen: Es bleibt beim Verweis.
+    sed -i 's/^SWITCH_MODE=.*/SWITCH_MODE=symlink/' "$BASE/deploy.conf"
+    SWITCH_MODE=symlink
+    rm -f -- "$SWITCHING"
+    return 0
+  fi
   read -r old new < "$SWITCHING" || true
   # Die neue zuerst: Zu ihr passt die Datenbank in jedem Fall, zur alten nicht immer.
   for version in "$new" "$old"; do
@@ -123,6 +129,8 @@ fits_schema() { # VERSION ORDNER
   [ -z "$floor" ] || ! version_lt "$1" "$floor"
 }
 
+note_switch() { printf '%s %s\n' "$1" "$2" > "$SWITCHING.new" && mv -f "$SWITCHING.new" "$SWITCHING"; }
+
 activate() { # VERSION
   local version="$1" old=""
   if [ "$SWITCH_MODE" = rename ]; then
@@ -131,7 +139,7 @@ activate() { # VERSION
       old="$(installed_version)"
       [ -n "$old" ] || { say "Version in $CURRENT ist nicht erkennbar."; return 1; }
     fi
-    printf '%s %s\n' "${old:--}" "$version" > "$SWITCHING" || return 1
+    note_switch "${old:--}" "$version" || return 1
     # Verweise der neuen Version vorher umstellen, damit sie nach dem Umbenennen sofort stimmen.
     link_shared "$RELEASES/$version" ../shared || return 1
     if [ -n "$old" ] && ! mv "$CURRENT" "$RELEASES/$old"; then
@@ -206,7 +214,9 @@ probe_database() { # ENV_DATEI
 }
 
 write_config() {
-  local url="" host=localhost port=3306 name="" user="" pass="" prefix=dartstats_ answer state draft="$SHARED/.env.setup"
+  local url="" host=localhost port=3306 name="" user="" pass="" prefix=dartstats_ answer state draft="$SHARED/.env.setup.$$"
+  # shellcheck disable=SC2064
+  trap "rm -f -- '$draft'" EXIT
   say "Neue Installation in $BASE"
   while :; do
     ask url 'Adresse der App, z. B. https://darts.example.de' "$url"
@@ -365,12 +375,12 @@ cmd_use_folder() {
   lock
   version="$(installed_version)"
   [ -n "$version" ] || die "Es ist keine Version installiert."
-  # Erst Umschaltart und Merker, dann der Wechsel: Nach einem Abbruch räumt der nächste Aufruf auf.
+  # Erst Merker und Umschaltart, dann der Wechsel: Nach einem Abbruch räumt der nächste Aufruf auf.
+  if [ -L "$CURRENT" ]; then note_switch - "$version"; fi
   sed -i 's/^SWITCH_MODE=.*/SWITCH_MODE=rename/' "$BASE/deploy.conf"
   grep -q '^SWITCH_MODE=rename$' "$BASE/deploy.conf" || printf 'SWITCH_MODE=rename\n' >> "$BASE/deploy.conf"
   SWITCH_MODE=rename
   if [ -L "$CURRENT" ]; then
-    printf -- '- %s\n' "$version" > "$SWITCHING"
     rm -f -- "$CURRENT"
     activate "$version" || die "Umstellung fehlgeschlagen. Ordner $RELEASES prüfen."
   fi

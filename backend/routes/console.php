@@ -7,11 +7,24 @@ use App\Services\Backups;
 use App\Services\Projection;
 use App\Services\Restore;
 use App\Services\Settings;
+use App\Services\Tables;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 
+// Creates the tables of a new installation. Repeatable after an interruption, refuses foreign tables.
+Artisan::command('dartstats:tables', function () {
+    try {
+        Tables::prepare();
+    } catch (RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    return $this->call('migrate', ['--force' => true]);
+});
 // Without --password the environment variable DARTSTATS_ADMIN_PASSWORD is used, then a prompt.
 // --needed only tells whether an administrator is missing.
 Artisan::command('dartstats:install {--username=} {--name=} {--password=} {--locale=de} {--needed}', function () {
@@ -20,7 +33,7 @@ Artisan::command('dartstats:install {--username=} {--name=} {--password=} {--loc
 
         return 0;
     }
-    if ($this->call('migrate', ['--force' => true]) !== 0) {
+    if ($this->call('dartstats:tables') !== 0) {
         return 1;
     }
     if (User::where('role', 'admin')->exists()) {

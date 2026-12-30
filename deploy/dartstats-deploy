@@ -36,7 +36,8 @@ PHP_BIN=/usr/local/php84/bin/php
 SWITCH_MODE=symlink
 KEEP_RELEASES=3
 # shellcheck source=/dev/null
-[ -f "$BASE/deploy.conf" ] && . "$BASE/deploy.conf"
+if [ -f "$BASE/deploy.conf" ]; then . "$BASE/deploy.conf"
+elif [ -d "$BASE/current" ] && [ ! -L "$BASE/current" ]; then SWITCH_MODE=rename; fi
 
 RELEASES="$BASE/releases"
 SHARED="$BASE/shared"
@@ -45,6 +46,8 @@ INCOMING="$BASE/incoming"
 LOCK="$BASE/.deploy-lock"
 SWITCHING="$BASE/.switching"
 HISTORY="$SHARED/storage/app/private/deployments.jsonl"
+
+TABLES_HINT="Tabellen nicht angelegt. Bei fremden Tabellen mit demselben Präfix: $SHARED/.env löschen und setup erneut starten."
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
@@ -63,7 +66,7 @@ installed_version() { [ -e "$CURRENT" ] && version_in "$CURRENT" || true; }
 
 lock() {
   mkdir "$LOCK" 2>/dev/null || die "Es läuft bereits ein Deployment. Falls nicht: Ordner $LOCK löschen."
-  trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+  trap 'rm -f -- "$BASE/.package.tar.gz"; rmdir "$LOCK" 2>/dev/null || true' EXIT
   recover_switch
 }
 
@@ -98,6 +101,7 @@ open_release() { find "$1" -type d -exec chmod 755 {} + ; find "$1" -type f -exe
 recover_switch() {
   local old new version
   [ -f "$SWITCHING" ] || return 0
+  if [ -L "$CURRENT" ]; then rm -f -- "$SWITCHING"; return 0; fi # noch vor dem ersten Schritt abgebrochen
   read -r old new < "$SWITCHING" || true
   # Die neue zuerst: Zu ihr passt die Datenbank in jedem Fall, zur alten nicht immer.
   for version in "$new" "$old"; do
@@ -163,11 +167,11 @@ prune_releases() {
 
 # Fragt nach einem Wert. Leere Eingabe übernimmt den Vorschlag.
 ask() { # VARIABLE FRAGE [VORSCHLAG]
-  local answer
-  read -rp "$2${3:+ [$3]}: " answer || die "Eingabe abgebrochen."
-  answer="${answer#"${answer%%[![:space:]]*}"}"
-  answer="${answer%"${answer##*[![:space:]]}"}"
-  printf -v "$1" '%s' "${answer:-${3:-}}"
+  local _reply # darf nicht heißen wie eine der gefüllten Variablen
+  read -rp "$2${3:+ [$3]}: " _reply || die "Eingabe abgebrochen."
+  _reply="${_reply#"${_reply%%[![:space:]]*}"}"
+  _reply="${_reply%"${_reply##*[![:space:]]}"}"
+  printf -v "$1" '%s' "${_reply:-${3:-}}"
 }
 
 find_php() {
@@ -202,7 +206,7 @@ probe_database() { # ENV_DATEI
 }
 
 write_config() {
-  local url="" host=localhost port=3306 name="" user="" pass="" prefix=dartstats_ answer state draft="$SHARED/.env.new"
+  local url="" host=localhost port=3306 name="" user="" pass="" prefix=dartstats_ answer state draft="$SHARED/.env.setup"
   say "Neue Installation in $BASE"
   while :; do
     ask url 'Adresse der App, z. B. https://darts.example.de' "$url"
@@ -215,6 +219,10 @@ write_config() {
     if [[ "$host" =~ ^([^:]+):([0-9]+)$ ]]; then host="${BASH_REMATCH[1]}"; port="${BASH_REMATCH[2]}"; fi
     ask name 'Datenbank-Name' "$name"
     ask user 'Datenbank-Benutzer' "$user"
+    if ! [[ "$host" =~ ^[A-Za-z0-9._-]+$ && -n "$user" && "$name" =~ ^[^\;[:cntrl:]]+$ ]]; then
+      say "Die Angaben sind unvollständig oder enthalten ungültige Zeichen."; host=localhost; name=""
+      continue
+    fi
     read -rsp 'Datenbank-Passwort (Eingabe unsichtbar): ' pass || die "Eingabe abgebrochen."; say ''
     while :; do
       ask prefix 'Präfix für alle Tabellen ("-" für keins)' "$prefix"
@@ -239,14 +247,16 @@ write_config() {
     if [ "$state" = 0 ]; then break; fi
     if [ "$state" = 3 ]; then
       say "In dieser Datenbank gibt es schon Tabellen wie \"${prefix}users\"."
-      ask answer 'Gehören sie zu einer früheren DartStats-Installation und sollen weiter benutzt werden? (ja/nein)' nein
+      ask answer 'Gehören sie zu einer früheren oder abgebrochenen DartStats-Installation und sollen weiter benutzt werden? (ja/nein)' nein
       [ "$answer" != ja ] || break
       say "Dann bitte ein anderes Präfix wählen."
     else
       say "Keine Verbindung zur Datenbank ($answer). Bitte die Angaben prüfen."
     fi
   done
-  mv -f "$draft" "$SHARED/.env"
+  # Überschreibt nichts, falls der Browser-Installer inzwischen fertig ist.
+  ln "$draft" "$SHARED/.env" 2>/dev/null || { [ ! -e "$SHARED/.env" ] && mv "$draft" "$SHARED/.env"; } || die "Es gibt inzwischen eine Konfiguration. Bitte setup erneut starten."
+  rm -f -- "$draft"
   say "Konfiguration angelegt: $SHARED/.env"
 }
 
@@ -273,6 +283,7 @@ cmd_update() {
   if [ -f "$file.sha256" ]; then
     read -r sha _ < "$file.sha256" || true
   else
+    say "Hinweis: Ohne $(basename "$file").sha256 wird nur geprüft, ob das Paket lesbar ist."
     sha="$("$PHP_BIN" -r 'echo hash_file("sha256", $argv[1]);' "$file")"
   fi
   say "Paket: $file"
@@ -282,8 +293,13 @@ cmd_update() {
 }
 
 create_admin() {
-  local username="" name="" pass again
-  [ "$(php "$CURRENT/artisan" dartstats:install --needed)" = yes ] || return 0
+  local username="" name="" pass again needed
+  needed="$(php "$CURRENT/artisan" dartstats:install --needed)" || die "Die Datenbank antwortet nicht wie erwartet. Prüfen: dartstats-deploy check"
+  case "$needed" in
+    yes) ;;
+    no) return 0 ;;
+    *) die "Ob es einen Administrator gibt, ließ sich nicht feststellen: $needed" ;;
+  esac
   say ''
   say "Administrator anlegen"
   while :; do
@@ -317,7 +333,6 @@ cmd_setup() {
   chmod 700 "$BASE/bin/dartstats-deploy"
   if [ ! -f "$BASE/deploy.conf" ]; then
     find_php
-    if [ -d "$CURRENT" ] && [ ! -L "$CURRENT" ]; then SWITCH_MODE=rename; fi
     printf 'PHP_BIN=%s\nSWITCH_MODE=%s\nKEEP_RELEASES=%s\n' "$PHP_BIN" "$SWITCH_MODE" "$KEEP_RELEASES" > "$BASE/deploy.conf"
   fi
   [ -x "$PHP_BIN" ] || die "PHP nicht gefunden: $PHP_BIN. Pfad in $BASE/deploy.conf eintragen und erneut starten."
@@ -337,7 +352,7 @@ cmd_setup() {
   elif [ ! -L "$CURRENT" ]; then
     # Vielleicht aus dem Installations-ZIP entpackt: Dann ersetzt dieses Skript den Browser-Installer.
     link_shared "$CURRENT" ../shared
-    php "$CURRENT/artisan" migrate --force >/dev/null
+    php "$CURRENT/artisan" dartstats:tables || die "$TABLES_HINT"
     rm -f -- "$CURRENT/public/install.php" "$SHARED/setup-code.txt"
   fi
   if [ -t 0 ]; then create_admin; fi
@@ -350,13 +365,15 @@ cmd_use_folder() {
   lock
   version="$(installed_version)"
   [ -n "$version" ] || die "Es ist keine Version installiert."
-  if [ -L "$CURRENT" ]; then
-    rm -f -- "$CURRENT"
-    SWITCH_MODE=rename
-    activate "$version" || die "Umstellung fehlgeschlagen. Ordner $RELEASES prüfen."
-  fi
+  # Erst Umschaltart und Merker, dann der Wechsel: Nach einem Abbruch räumt der nächste Aufruf auf.
   sed -i 's/^SWITCH_MODE=.*/SWITCH_MODE=rename/' "$BASE/deploy.conf"
   grep -q '^SWITCH_MODE=rename$' "$BASE/deploy.conf" || printf 'SWITCH_MODE=rename\n' >> "$BASE/deploy.conf"
+  SWITCH_MODE=rename
+  if [ -L "$CURRENT" ]; then
+    printf -- '- %s\n' "$version" > "$SWITCHING"
+    rm -f -- "$CURRENT"
+    activate "$version" || die "Umstellung fehlgeschlagen. Ordner $RELEASES prüfen."
+  fi
   say "Umgestellt. $CURRENT ist jetzt ein echter Ordner mit Version $version."
 }
 
@@ -405,7 +422,7 @@ cmd_upload() {
 }
 
 cmd_install() {
-  local version="${1:-}" expected="${2:-}" archive actual new previous stage=vorbereitung
+  local version="${1:-}" expected="${2:-}" archive package actual new previous stage=vorbereitung
   valid_version "$version"
   [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || die "Prüfsumme (SHA-256) fehlt."
   archive="$INCOMING/$version.tar.gz"
@@ -419,11 +436,14 @@ cmd_install() {
     die "$version ist älter als $previous. Dafür gibt es 'rollback'."
   fi
 
-  actual="$("$PHP_BIN" -r 'echo hash_file("sha256", $argv[1]);' "$archive")"
+  # Geprüft und entpackt wird dieselbe eigene Kopie, auch wenn gerade noch einmal hochgeladen wird.
+  package="$BASE/.package.tar.gz"
+  cp "$archive" "$package"
+  actual="$("$PHP_BIN" -r 'echo hash_file("sha256", $argv[1]);' "$package")"
   [ "$actual" = "$expected" ] || die "Prüfsumme stimmt nicht. Es wurde nichts verändert."
   rm -rf -- "${RELEASES:?}/.new-$version" "${RELEASES:?}/$version"
   mkdir "$RELEASES/.new-$version"
-  tar -xzf "$archive" -C "$RELEASES/.new-$version" --no-same-owner
+  tar -xzf "$package" -C "$RELEASES/.new-$version" --no-same-owner
   [ "$(version_in "$RELEASES/.new-$version")" = "$version" ] || die "Das Paket enthält eine andere Version."
   open_release "$RELEASES/.new-$version"
   mv "$RELEASES/.new-$version" "$new"
@@ -449,6 +469,7 @@ cmd_install() {
     # Eine gescheiterte Version darf nie Ziel eines Rollbacks werden.
     if [ "$active" != "$version" ]; then rm -rf -- "${RELEASES:?}/$version"; fi
     record deploy "$version" "$previous" failed "Abbruch bei: $stage"
+    if [ -z "$previous" ] && [ "$stage" = datenbank ]; then die "$TABLES_HINT"; fi
     die "Update abgebrochen bei: $stage. Aktiv ist ${active:-keine Version}."
   }
   trap failed ERR
@@ -456,7 +477,9 @@ cmd_install() {
     stage=wartungsmodus; php "$CURRENT/artisan" down --retry=30 >/dev/null
     stage=datensicherung; php "$CURRENT/artisan" dartstats:backup --reason=pre-update
   fi
-  stage=datenbank; php "$new/artisan" migrate --force
+  stage=datenbank
+  if [ -n "$previous" ]; then php "$new/artisan" migrate --force
+  else php "$new/artisan" dartstats:tables; fi
   stage=aktivierung; activate "$version"
   php "$CURRENT/artisan" up >/dev/null
   trap - ERR
@@ -524,7 +547,7 @@ cmd_gate() {
   local -a words
   read -ra words <<< "${SSH_ORIGINAL_COMMAND:-}"
   case "${words[0]:-}" in
-    upload|install|rollback|status) exec "$SELF" "${words[@]}" ;;
+    upload|install|rollback|status) exec bash "$SELF" "${words[@]}" ;;
     *) die "Nicht erlaubt." ;;
   esac
 }

@@ -5,7 +5,6 @@ namespace App\Services;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use ZipArchive;
 
@@ -103,6 +102,7 @@ final class Restore
         $migrator = app('migrator');
         $files = $migrator->getMigrationFiles(database_path('migrations'));
         $this->verify($zip, $m, $files);
+        Tables::claim();
         $this->backups->create('pre-restore');
         $root = storage_path('app/private/uploads');
         $stage = $root.'-'.Str::random(12);
@@ -122,9 +122,7 @@ final class Restore
             }
             Backups::check(Artisan::call('down') === 0);
             // Not in a finally block: after a failure the data is incomplete and the app must stay closed.
-            foreach (array_reverse(Backups::TABLES) as $table) {
-                Schema::dropIfExists($table);
-            }
+            Tables::drop();
             $migrator->getRepository()->createRepository();
             $migrator->run(array_slice($files, 0, array_search($m['lastMigration'], array_keys($files), true) + 1));
             DB::transaction(function () use ($zip, $m) {

@@ -101,6 +101,16 @@ class BackupTest extends TestCase
             $this->assertFalse(Schema::hasTable('users'));
             $this->artisan('migrate', ['--force' => true])->assertSuccessful();
             $this->assertTrue(Schema::hasTable('matches'));
+
+            // Interrupted before the record was written: our own leftovers are replaced.
+            $this->artisan('dartstats:tables')->assertSuccessful();
+            DB::table('migrations')->where('migration', 'like', '%dartstats_tables')->delete();
+            $this->artisan('dartstats:tables')->assertSuccessful();
+            // The same tables without our note count as foreign and stay.
+            DB::table('migrations')->where('migration', 'like', '%dartstats_tables')->delete();
+            unlink(storage_path('app/private/tables-owned'));
+            $this->artisan('dartstats:tables')->assertFailed();
+            $this->assertTrue(Schema::hasTable('matches'));
         } finally {
             $this->app->useStoragePath($old);
             File::deleteDirectory($dir);

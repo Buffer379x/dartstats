@@ -53,9 +53,11 @@ Backups sind vom Präfix unabhängig. Deshalb geht der Wechsel über eine Sicher
 /usr/local/php84/bin/php artisan down
 /usr/local/php84/bin/php artisan dartstats:backup
 # jetzt DB_PREFIX in dartstats/shared/.env ändern (höchstens 16 Zeichen, mit _ am Ende)
-/usr/local/php84/bin/php artisan migrate --force
+/usr/local/php84/bin/php artisan dartstats:tables
 /usr/local/php84/bin/php -d memory_limit=512M artisan dartstats:restore DATEINAME.zip
 ```
+
+Meldet `dartstats:tables` fremde Tabellen mit diesem Präfix, ein anderes wählen. Beide Befehle verändern dann nichts.
 
 Die alten Tabellen bleiben liegen, bis du sie von Hand löschst.
 

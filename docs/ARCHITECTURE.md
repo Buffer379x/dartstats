@@ -55,7 +55,7 @@ Nicht dokumentiert und deshalb vom Installer oder mit `dartstats-deploy check` z
 
 **11. Browser-Installer, der sich selbst abschafft.** Die Installations-ZIP enthält die fertige Ordnerstruktur und `current/public/install.php`. Drei Sperren schützen ihn: ein Einmal-Code aus einer Datei außerhalb des Document Root, die Pflicht zu HTTPS und die Prüfung auf `shared/.env`. Diese Datei entsteht erst als letzter Schritt durch Umbenennen; ab dann wird jeder Aufruf abgelehnt und die Datei löscht sich. Update-Pakete enthalten den Installer nicht, und er kann nichts aktualisieren. Entscheidung 10 gilt also weiter.
 
-**12. Präfix für alle Tabellen.** Der Tarif enthält eine Datenbank, also muss DartStats sie teilen können. `DB_PREFIX` gilt für Tabellen, Indizes und Fremdschlüssel. Befehle, die die ganze Datenbank leeren (`migrate:fresh`, `db:wipe`), sind in Produktion gesperrt; die Wiederherstellung löscht nur ihre eigene Tabellenliste.
+**12. Präfix für alle Tabellen.** Der Tarif enthält eine Datenbank, also muss DartStats sie teilen können. `DB_PREFIX` gilt für Tabellen, Indizes und Fremdschlüssel. Befehle, die die ganze Datenbank leeren (`migrate:fresh`, `db:wipe`), sind in Produktion gesperrt. Bevor Installation oder Wiederherstellung Tabellen löschen, prüft `App\Services\Tables`, ob sie wirklich zu DartStats gehören, und bricht sonst ab.
 
 ## Datenmodell
 

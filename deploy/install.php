@@ -61,6 +61,19 @@ function quoted(string $value): string
     return '"'.addcslashes($value, '\\"$').'"';
 }
 
+/** Gives a finished file its final name, without ever replacing an existing one. */
+function publish(string $from, string $to): bool
+{
+    if (function_exists('link') && @link($from, $to)) {
+        @unlink($from);
+
+        return true;
+    }
+    clearstatcache();
+
+    return ! file_exists($to) && @rename($from, $to);
+}
+
 // ---- Locked after the installation ------------------------------------------------------------
 if (is_file($shared.'/.env')) {
     @unlink(__FILE__);
@@ -93,17 +106,26 @@ if (! @is_dir($base) || ! @is_file($release.'/vendor/autoload.php')) {
 } elseif (! is_writable($shared) || ! is_writable($release) || ! is_writable($release.'/bootstrap/cache')) {
     $problems[] = "PHP darf im Ordner $folder nicht schreiben.";
 }
+$codeFormat = '/^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){3}$/D';
+if (! $problems && is_file($codeFile) && fileowner($codeFile) === fileowner(__FILE__) && ! preg_match($codeFormat, trim((string) file_get_contents($codeFile)))) {
+    @unlink($codeFile);
+}
 if (! $problems && ! is_file($codeFile)) {
     $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     $code = '';
     for ($i = 0; $i < 16; $i++) {
         $code .= ($i && $i % 4 === 0 ? '-' : '').$alphabet[random_int(0, 31)];
     }
-    // "x": two first visits at the same time must not produce two codes.
-    if ($file = @fopen($codeFile, 'x')) {
-        fwrite($file, $code."\n");
-        fclose($file);
+    // Complete before it gets its name. link() fails if another visit was faster.
+    $temporary = $codeFile.'.'.bin2hex(random_bytes(6));
+    if (@file_put_contents($temporary, $code."\n") === strlen($code) + 1) {
+        publish($temporary, $codeFile);
     }
+    @unlink($temporary);
+    clearstatcache();
+}
+if (! $problems && ! is_file($codeFile)) {
+    $problems[] = "Die Datei $folder/shared/setup-code.txt lässt sich nicht anlegen. Ist der Speicherplatz voll?";
 }
 if (! $problems && fileowner($codeFile) !== fileowner(__FILE__)) {
     @unlink($codeFile); // Nobody else could read or replace it.
@@ -169,7 +191,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
 
 $expected = trim((string) file_get_contents($codeFile));
 $given = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $in['code']));
-if ($expected === '' || ! hash_equals(str_replace('-', '', $expected), $given)) {
+if (! preg_match($codeFormat, $expected) || ! hash_equals(str_replace('-', '', $expected), $given)) {
     form($in, ['Der Code stimmt nicht. Er steht in der Datei '.$folder.'/shared/setup-code.txt.'], $folder, false);
     exit;
 }
@@ -216,7 +238,7 @@ if (! $errors) {
         $existing = $query->fetchColumn() > 0;
         $db = $query = null;
         if ($existing && $in['reuse'] !== '1') {
-            $errors[] = "In dieser Datenbank gibt es schon Tabellen wie „{$in['prefix']}users“. Bitte ein anderes Präfix wählen. Gehören sie zu einer früheren DartStats-Installation, setze den Haken unter dem Präfix.";
+            $errors[] = "In dieser Datenbank gibt es schon Tabellen wie „{$in['prefix']}users“. Bitte ein anderes Präfix wählen. Gehören sie zu einer früheren oder abgebrochenen DartStats-Installation, setze den Haken unter dem Präfix.";
         }
     } catch (PDOException $exception) {
         $hints = [1045 => 'Benutzer oder Passwort falsch', 1044 => 'der Benutzer darf nicht auf diese Datenbank zugreifen', 1049 => 'diese Datenbank gibt es nicht', 2002 => 'Server nicht erreichbar'];
@@ -249,8 +271,10 @@ try {
         }
     }
     $php = '/usr/local/php'.PHP_MAJOR_VERSION.PHP_MINOR_VERSION.'/bin/php';
-    if (! is_file($base.'/deploy.conf')) {
-        file_put_contents($base.'/deploy.conf', "PHP_BIN=$php\nSWITCH_MODE=rename\nKEEP_RELEASES=3\n");
+    $conf = "PHP_BIN=$php\nSWITCH_MODE=rename\nKEEP_RELEASES=3\n";
+    if (! is_file($base.'/deploy.conf') && file_put_contents($base.'/deploy.conf', $conf) !== strlen($conf)) {
+        @unlink($base.'/deploy.conf');
+        throw new RuntimeException("Die Datei $folder/deploy.conf lässt sich nicht schreiben.");
     }
     $env = "APP_NAME=DartStats\nAPP_ENV=production\nAPP_DEBUG=false\n"
         .'APP_KEY=base64:'.base64_encode(random_bytes(32))."\nAPP_URL={$in['url']}\n\n"
@@ -269,8 +293,8 @@ try {
     $app->loadEnvironmentFrom('.env.new');
     $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
     $kernel->bootstrap();
-    if ($kernel->call('migrate', ['--force' => true]) !== 0) {
-        throw new RuntimeException('Die Tabellen konnten nicht angelegt werden.');
+    if ($kernel->call('dartstats:tables') !== 0) {
+        throw new RuntimeException('Die Tabellen konnten nicht angelegt werden. '.trim($kernel->output()));
     }
     $kernel->call('dartstats:install', ['--needed' => true]);
     $created = trim($kernel->output()) === 'yes';
@@ -285,13 +309,15 @@ try {
         'version' => $info['version'] ?? '', 'previous' => null, 'action' => 'deploy', 'status' => 'success', 'message' => null, 'at' => gmdate('Y-m-d\TH:i:s\Z'),
     ])."\n", FILE_APPEND | LOCK_EX);
     // Last step: from here on the installer is locked.
-    if (! rename($draft, $shared.'/.env')) {
+    if (! publish($draft, $shared.'/.env')) {
         throw new RuntimeException('Die Konfiguration lässt sich nicht aktivieren.');
     }
 } catch (Throwable $exception) {
     @unlink($draft);
-    error_log('DartStats installer: '.$exception->getMessage());
-    form($in, ['Die Installation wurde abgebrochen: '.mb_substr($exception->getMessage(), 0, 400), 'Es ist noch nichts freigeschaltet. Nach der Korrektur einfach noch einmal starten.'], $folder, true);
+    // The message of a query exception contains the values, the one behind it does not.
+    $reason = $exception instanceof PDOException && $exception->getPrevious() ? $exception->getPrevious()->getMessage() : $exception->getMessage();
+    error_log('DartStats installer: '.$reason);
+    form($in, ['Die Installation wurde abgebrochen: '.mb_substr($reason, 0, 400), 'Es ist noch nichts freigeschaltet. Nach der Korrektur einfach noch einmal starten.'], $folder, true);
     exit;
 }
 @unlink($codeFile);

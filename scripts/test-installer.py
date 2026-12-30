@@ -5,7 +5,7 @@ Needs dist/ from scripts/build-release.sh and an empty MariaDB or MySQL database
   DB_HOST=127.0.0.1 DB_PORT=3306 DB_DATABASE=dartstats DB_USERNAME=root DB_PASSWORD=... \
     scripts/test-installer.py 1.2.3
 """
-import html, http.cookiejar, json, os, pty, re, select, shutil, stat, subprocess, sys, tempfile, time
+import html, http.cookiejar, json, os, pty, re, select, shutil, signal, stat, subprocess, sys, tempfile, time
 import urllib.error, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 
@@ -83,8 +83,10 @@ def terminal(command, answers):
         if waiting and waiting[0][0] in output[seen:]:
             seen = output.index(waiting[0][0], seen) + len(waiting[0][0])
             os.write(fd, (waiting.pop(0)[1] + '\n').encode())
+    else:
+        os.kill(pid, signal.SIGKILL)
     code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
-    check(code == 0 and not waiting, f'{command} ended with {code}, open questions {waiting}:\n{output}')
+    check(code == 0 and not waiting, f'{command} ended with {code}, open questions {[question for question, _ in waiting]}:\n{output}')
     return output
 
 
@@ -92,7 +94,7 @@ def browser(work):
     base = unpack(work / 'browser')
     public = base / 'current/public'
     server = subprocess.Popen(
-        [PHP, '-S', f'127.0.0.1:{PORT}', str(ROOT / 'backend/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')],
+        [PHP, '-S', f'127.0.0.1:{PORT}', str(base / 'current/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')],
         cwd=public, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         time.sleep(1.5)
@@ -103,6 +105,8 @@ def browser(work):
         status, body, url = request('/')
         check(status == 200 and url.endswith('/install.php') and '<form' in body, 'start page does not lead to the installer')
         code_file = base / 'shared/setup-code.txt'
+        code_file.write_text('')
+        request('/install.php')
         code = code_file.read_text().strip()
         check(code not in body and stat.S_IMODE(code_file.stat().st_mode) == 0o600, 'code leaked')
         form = {
@@ -121,12 +125,20 @@ def browser(work):
         check(tables() == before and not (base / 'shared/.env').exists(), 'refused input changed something')
         ok('installer asks for the code and checks the input')
 
-        # A migration that fails must not lock the installer or enable the app.
-        broken = base / 'current/database/migrations/2099_01_01_000000_broken.php'
-        broken.write_text('<?php\nreturn new class extends Illuminate\\Database\\Migrations\\Migration { public function up(): void { throw new RuntimeException("broken on purpose"); } };\n')
+        # A foreign table that happens to carry our prefix is found before anything is created.
+        sql('create table darts_sessions (id int)')
+        status, body, _ = request('/install.php', form)
+        check(status == 422 and 'darts_sessions' in body and 'darts_users' not in tables(), 'foreign table with our prefix')
+        sql('drop table darts_sessions')
+
+        # Interrupted between two tables of one migration: MySQL keeps the first ones.
+        broken = base / 'current/database/migrations/2026_12_30_000000_create_dartstats_tables.php'
+        original = broken.read_text()
+        broken.write_text(original.replace("Schema::create('matches'", "throw new RuntimeException('broken on purpose'); Schema::create('matches'"))
         status, body, _ = request('/install.php', form)
         check(status == 422 and 'broken on purpose' in body and not list((base / 'shared').glob('.env*')), 'failed installation left a configuration')
-        broken.unlink()
+        check('darts_players' in tables() and 'darts_matches' not in tables(), 'the migration was not interrupted')
+        broken.write_text(original)
         ok('a failed installation can be repeated')
 
         status, body, _ = request('/install.php', {**form, 'reuse': '1'})
@@ -176,6 +188,8 @@ def update_and_restore(base):
     result = subprocess.run(['bash', tool, 'update'], capture_output=True, text=True)
     check(result.returncode == 0 and f'{newer} ist aktiv' in result.stdout, f'update: {result.stdout}{result.stderr}')
     foreign_untouched()
+    gate = subprocess.run(['bash', tool, 'gate'], env={**os.environ, 'SSH_ORIGINAL_COMMAND': 'status'}, capture_output=True, text=True)
+    check(gate.returncode == 0 and newer in gate.stdout, f'gate after a ZIP installation: {gate.stderr}')
     backup = next((base / 'shared/storage/app/private/backups').glob('*pre-update*.zip')).name
     artisan = [PHP, str(base / 'current/artisan')]
     subprocess.run([*artisan, 'dartstats:restore', backup, '--force'], check=True, capture_output=True)
@@ -191,7 +205,12 @@ def update_and_restore(base):
     subprocess.run([*artisan, 'down'], check=True, capture_output=True)
     backup = subprocess.run([*artisan, 'dartstats:backup'], check=True, capture_output=True, text=True).stdout.strip()
     env.write_text(env.read_text().replace('DB_PREFIX=darts_\n', 'DB_PREFIX=moved_\n'))
-    subprocess.run([*artisan, 'migrate', '--force'], check=True, capture_output=True)
+    sql('create table moved_sessions (id int)')
+    check(subprocess.run([*artisan, 'dartstats:tables'], capture_output=True).returncode != 0, 'foreign table accepted')
+    check(subprocess.run([*artisan, 'dartstats:restore', backup, '--force'], capture_output=True).returncode != 0, 'restore over a foreign table')
+    check('moved_sessions' in tables() and 'moved_users' not in tables(), 'foreign table dropped')
+    sql('drop table moved_sessions')
+    subprocess.run([*artisan, 'dartstats:tables'], check=True, capture_output=True)
     subprocess.run([*artisan, 'dartstats:restore', backup, '--force'], check=True, capture_output=True)
     check(int(sql('select count(*) from moved_users')[0][0]) == 1, 'data missing under the new prefix')
     foreign_untouched()
@@ -239,12 +258,23 @@ def main():
         update_and_restore(browser(work))
         base = ssh(work, 'home', from_package, 'one')
         ok('guided installation over SSH')
+        # Killed right after the link was removed: the next call completes the change.
+        (base / '.switching').write_text(f'- {VERSION}\n')
+        (base / 'current').unlink()
         subprocess.run(['bash', base / 'bin/dartstats-deploy', 'use-folder'], check=True, capture_output=True)
         check((base / 'current').is_dir() and not (base / 'current').is_symlink(), 'use-folder')
         subprocess.run([PHP, str(base / 'current/artisan'), 'dartstats:backup'], check=True, capture_output=True)
         ok('switch from link to folder')
         ssh(work, 'zip', lambda home: unpack(home) / 'bin/dartstats-deploy', 'two')
         ok('installation ZIP over SSH')
+        home = work / 'again'
+        home.mkdir()
+        output = terminal(['/bin/bash', str(from_package(home)), 'setup'], [
+            ('Adresse der App', 'https://localhost'), ('Datenbank-Server', f"{DB['HOST']}:{DB['PORT']}"), ('Datenbank-Name', DB['DATABASE']),
+            ('Datenbank-Benutzer', DB['USERNAME']), ('Datenbank-Passwort', DB['PASSWORD']), ('Präfix', 'two'), ('nein', 'ja')])
+        check('Fertig.' in output and 'Administrator anlegen' not in output, output)
+        check(int(sql('select count(*) from two_users')[0][0]) == 1, 'existing account lost')
+        ok('new installation on existing tables')
     print('All installer tests passed.')
 
 

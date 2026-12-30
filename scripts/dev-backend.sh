@@ -8,7 +8,12 @@ export DB_CONNECTION="${DB_CONNECTION:-sqlite}" DB_DATABASE="${DB_DATABASE:-$PWD
 export SESSION_DRIVER=database CACHE_STORE=database QUEUE_CONNECTION=sync SESSION_SECURE_COOKIE=false
 export APP_KEY="${APP_KEY:-base64:ZGFydHN0YXRzLWRldmVsb3BtZW50LW9ubHkta2V5ISE=}"
 if [ "${1:-}" != --keep ]; then
-  [ "$DB_CONNECTION" != sqlite ] || : > "$DB_DATABASE"
+  if [ "$DB_CONNECTION" = sqlite ]; then
+    : > "$DB_DATABASE"
+  elif [ "${WIPE_DATABASE:-}" != yes ]; then
+    echo "This deletes EVERY table in the database $DB_DATABASE, foreign ones too. Set WIPE_DATABASE=yes or use --keep." >&2
+    exit 1
+  fi
   php artisan migrate:fresh --force --quiet
   php artisan db:seed --class=DemoSeeder --force
 fi

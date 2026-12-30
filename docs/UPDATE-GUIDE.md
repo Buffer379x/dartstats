@@ -6,7 +6,7 @@ GitHub → *Actions* → *Deploy* → *Run workflow* → Version eintragen (leer
 
 ## Ohne GitHub
 
-`dartstats-VERSION.tar.gz` (nicht die Installations-ZIP) im Dateimanager in den Ordner `dartstats` laden, dann per SSH:
+`dartstats-VERSION.tar.gz` (nicht die Installations-ZIP) und die zugehörige `.sha256`-Datei im Dateimanager in den Ordner `dartstats` laden, dann per SSH:
 
 ```sh
 bash dartstats/bin/dartstats-deploy update

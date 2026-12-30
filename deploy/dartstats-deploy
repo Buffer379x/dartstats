@@ -9,6 +9,7 @@
 #   dartstats-deploy upload VERSION        Paket von der Standardeingabe annehmen
 #   dartstats-deploy install VERSION SHA   Hochgeladenes Paket prüfen und aktivieren
 #   dartstats-deploy rollback [VERSION]    Auf eine vorhandene Version zurückwechseln
+#   dartstats-deploy rollback --discard    Zurück und die bisher aktive Version löschen
 #   dartstats-deploy status                Installierte Versionen anzeigen
 #   dartstats-deploy gate                  Für authorized_keys: erlaubt nur obige Befehle
 #
@@ -86,7 +87,8 @@ recover_switch() {
   local old new version
   [ -f "$SWITCHING" ] || return 0
   read -r old new < "$SWITCHING" || true
-  for version in "$old" "$new"; do
+  # Die neue zuerst: Zu ihr passt die Datenbank in jedem Fall, zur alten nicht immer.
+  for version in "$new" "$old"; do
     [[ "$version" =~ ^[0-9] ]] || continue
     if [ ! -e "$CURRENT" ] && [ -d "$RELEASES/$version" ]; then mv "$RELEASES/$version" "$CURRENT"; fi
     if [ -d "$RELEASES/$version" ]; then link_shared "$RELEASES/$version" ../../shared; fi
@@ -96,6 +98,13 @@ recover_switch() {
   rm -f -- "$SWITCHING"
   php "$CURRENT/artisan" up >/dev/null 2>&1 || true
   say "Abgebrochener Wechsel bereinigt. Aktiv ist $(installed_version)."
+}
+
+# Läuft VERSION mit der Datenbank, die der Code in ORDNER hinterlassen hat?
+fits_schema() { # VERSION ORDNER
+  local floor
+  floor="$(cat "$2/database/rollback-floor" 2>/dev/null || true)"
+  [ -z "$floor" ] || ! version_lt "$1" "$floor"
 }
 
 activate() { # VERSION
@@ -247,14 +256,21 @@ cmd_install() {
 
   failed() {
     trap - ERR
-    # Nach dem Wechsel zurück zur alten Version, sonst läuft sie ohnehin noch.
-    if [ "$stage" = aktivierung ] && [ -n "$previous" ] && [ "$(installed_version)" = "$version" ]; then activate "$previous" || true; fi
+    local usable=1 active
+    # Ab dem Wechsel ist die Datenbank schon umgestellt. Dann läuft die alte Version nur, wenn sie dazu passt.
+    if [ "$stage" = aktivierung ] && [ -n "$previous" ] && ! fits_schema "$previous" "$([ -d "$new" ] && echo "$new" || echo "$CURRENT")"; then usable=0; fi
+    if [ "$stage" = aktivierung ] && [ "$usable" = 1 ] && [ -n "$previous" ] && [ "$(installed_version)" = "$version" ]; then activate "$previous" || true; fi
+    active="$(installed_version)"
+    if [ "$usable" = 0 ] && [ "$active" != "$version" ]; then
+      record deploy "$version" "$previous" failed "Abbruch bei: $stage"
+      die "Wechsel abgebrochen. Die Datenbank passt nur noch zu $version, deshalb bleibt der Wartungsmodus an. Ursache beheben und das Update wiederholen."
+    fi
     # shellcheck disable=SC2015
     [ -e "$CURRENT" ] && php "$CURRENT/artisan" up >/dev/null 2>&1 || true
     # Eine gescheiterte Version darf nie Ziel eines Rollbacks werden.
-    if [ "$(installed_version)" != "$version" ]; then rm -rf -- "${RELEASES:?}/$version"; fi
+    if [ "$active" != "$version" ]; then rm -rf -- "${RELEASES:?}/$version"; fi
     record deploy "$version" "$previous" failed "Abbruch bei: $stage"
-    die "Update abgebrochen bei: $stage. Aktiv ist ${previous:-keine Version}."
+    die "Update abgebrochen bei: $stage. Aktiv ist ${active:-keine Version}."
   }
   trap failed ERR
   if [ -n "$previous" ]; then
@@ -278,7 +294,8 @@ cmd_install() {
 }
 
 cmd_rollback() {
-  local target="${1:-}" current floor
+  local target="${1:-}" current discard=0
+  if [ "$target" = --discard ]; then discard=1; target=""; fi
   lock
   current="$(installed_version)"
   [ -n "$current" ] || die "Es ist keine Version installiert."
@@ -301,9 +318,8 @@ cmd_rollback() {
   valid_version "$target"
   [ "$target" != "$current" ] || die "Version $target ist bereits aktiv."
   [ -f "$RELEASES/$target/release.json" ] || die "Version $target liegt nicht mehr auf dem Server."
-  floor="$(cat "$CURRENT/database/rollback-floor" 2>/dev/null || true)"
-  if [ -n "$floor" ] && version_lt "$target" "$floor"; then
-    die "Die Datenbank von $current passt nicht zu $target (frühestens $floor). Weg über eine Sicherung: docs/BACKUP-RESTORE.md"
+  if ! fits_schema "$target" "$CURRENT"; then
+    die "Die Datenbank von $current passt nicht zu $target. Weg über eine Sicherung: docs/BACKUP-RESTORE.md"
   fi
   if ! { php "$CURRENT/artisan" down --retry=30 >/dev/null && php "$CURRENT/artisan" dartstats:backup --reason=pre-update && activate "$target"; }; then
     php "$CURRENT/artisan" up >/dev/null 2>&1 || true
@@ -312,6 +328,7 @@ cmd_rollback() {
   fi
   php "$CURRENT/artisan" up >/dev/null
   record rollback "$target" "$current" success
+  if [ "$discard" = 1 ]; then rm -rf -- "${RELEASES:?}/$current"; fi
   say "Version $target ist aktiv. Die Datenbank blieb unverändert."
 }
 
@@ -337,5 +354,5 @@ command="${1:-}"
 [ $# -gt 0 ] && shift
 case "$command" in
   setup|check|upload|install|rollback|status|gate) "cmd_$command" "$@" ;;
-  *) sed -n '3,17p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '3,18p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

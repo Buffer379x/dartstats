@@ -4,6 +4,7 @@ import { ApiError, onUnauthenticated } from '../api/client'
 import { api } from '../api/endpoints'
 import type { Me, Session } from '../api/types'
 import { countUnsynced, uploadPending } from '../match/background'
+import { usePwaUpdate } from './pwaContext'
 import * as vault from '../offline/vault'
 import { restoreLastSetup } from '../screens/setupStorage'
 
@@ -44,6 +45,7 @@ function flag(value?: boolean): boolean {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<SessionState>({ status: 'loading' })
   const queries = useQueryClient()
+  const { settleMatch } = usePwaUpdate()
   const current = useRef(state)
   useEffect(() => {
     current.current = state
@@ -61,7 +63,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await vault.unlock(session.user.id, session.offlineKey, session.sessionLifetimeMinutes)
     await vault.save('cache', 'me', session.user)
     await restoreLastSetup()
-    if (current.current.status !== 'ready') accounts?.postMessage(session.user.id)
+    const known = current.current.status === 'ready' ? current.current.me.id : null
+    if (known !== session.user.id) accounts?.postMessage(session.user.id)
     setState({ status: 'ready', me: session.user, offline: false })
     void uploadPending()
   }, [queries])
@@ -123,16 +126,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [offline, check])
 
+  // A match can go on offline without any request that would notice the end of the session.
+  const ready = state.status === 'ready'
+  useEffect(() => {
+    if (!ready) return
+    const verify = () => {
+      if (vault.expired()) void check()
+    }
+    const timer = setInterval(verify, 60_000)
+    document.addEventListener('visibilitychange', verify)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', verify)
+    }
+  }, [ready, check])
+
   useEffect(() => {
     if (!accounts) return
     // Another account, or none: a reload drops the key and everything on the screen.
     const changed = ({ data }: MessageEvent<number | null>) => {
       const now = current.current
-      if (now.status !== 'loading' && data !== (now.status === 'ready' ? now.me.id : null)) window.location.reload()
+      if (now.status === 'loading' || data === (now.status === 'ready' ? now.me.id : null)) return
+      // Take the screens away first: no further input or requests with the other account's cookie.
+      const stored = settleMatch()
+      setState({ status: 'loading' })
+      void stored.finally(() => window.location.reload())
     }
     accounts.addEventListener('message', changed)
     return () => accounts.removeEventListener('message', changed)
-  }, [])
+  }, [settleMatch])
 
   useEffect(
     () =>

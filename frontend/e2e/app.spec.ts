@@ -105,3 +105,23 @@ test('signing out in one tab closes the account in the others', async ({ page, c
   await second.goto('/profile')
   await expect(second.locator('#profile-name')).toHaveValue('Ben')
 })
+
+test('registering another account in one tab moves the other tab along', async ({ page, context }) => {
+  await signIn(page)
+  const cookies = await context.cookies()
+  const xsrf = decodeURIComponent(cookies.find((c) => c.name === 'XSRF-TOKEN')?.value ?? '')
+  const answer = await page.request.post('/api/v1/invitations', { data: {}, headers: { 'X-XSRF-TOKEN': xsrf } })
+  const { url } = (await answer.json()) as { url: string }
+  const second = await context.newPage()
+  await second.goto(`/join${new URL(url).hash}`)
+  const name = `tab-${Date.now().toString(36)}`
+  await second.locator('#reg-username').fill(name)
+  await second.locator('#reg-name').fill(name)
+  await second.locator('#reg-password').fill('a-long-password')
+  await second.locator('#reg-confirm').fill('a-long-password')
+  await second.getByRole('button', { name: /Konto (erstellen|anlegen)/ }).click()
+  await expect(second.getByRole('navigation')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await page.goto('/profile')
+  await expect(page.locator('#profile-name')).toHaveValue(name)
+})

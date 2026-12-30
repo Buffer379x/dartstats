@@ -68,7 +68,7 @@ export function getQuickVisitPrompt(
   const isFinish = !bust && after === 0
   const minDarts = isFinish ? minDartsToFinish(before, config.out, opened, config.in) : null
   const askDarts = isFinish && minDarts !== null && minDarts < 3
-  const askAttempts = attemptsPossible(before, after, bust, config.out)
+  const askAttempts = attemptsPossible(before, after, bust, config.out, opened, config.in)
   return {
     isFinish,
     isBust: bust,

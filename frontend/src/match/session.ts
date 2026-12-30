@@ -6,6 +6,7 @@ import { deviceId } from '../offline/device'
 import {
   eventsOf, fromDetail, isUnsynced, loadLocal, removeLocal, saveLocal, stateOf, type LocalMatch, type OutboxEvent,
 } from './localMatch'
+import { lockMatch } from './lock'
 import { uploadStep } from './upload'
 
 export type SyncStatus = 'synced' | 'pending' | 'offline' | 'conflict'
@@ -155,10 +156,11 @@ export class MatchSession {
 
   /** The match exists only here, or no longer on the server. */
   private async drop(): Promise<void> {
-    this.stop()
     this.match = null
+    // Part of the write queue, so that the lock is held until the record is gone.
+    this.writing = this.writing.then(() => removeLocal(this.id)).catch(() => undefined)
+    this.stop()
     await this.writing
-    await removeLocal(this.id)
     this.emit({ phase: 'missing', match: null, state: null })
   }
 
@@ -229,26 +231,27 @@ export class MatchSession {
 
   /** Two tabs share the device id, so only one of them may write. */
   private lockTab(): void {
-    if (!('locks' in navigator)) {
-      this.hasTabLock = true
-      return
-    }
-    void navigator.locks.request(`dartstats-match-${this.id}`, () => {
+    void lockMatch(this.id, async () => {
+      if (this.stopped) return
+      // The previous holder may have written or deleted the match while this one waited.
+      const local = await loadLocal(this.id).catch(() => null)
       if (this.stopped) return
       this.hasTabLock = true
-      return new Promise<void>((resolve) => {
+      const released = new Promise<void>((resolve) => {
         this.releaseTab = resolve
-        // The other tab may have written while this one waited.
-        void loadLocal(this.id).then((local) => {
-          if (this.stopped) return
-          if (local && (!this.match || isUnsynced(local) || local.acked.length >= this.match.acked.length)) {
-            this.apply(local)
-          } else {
-            this.emit()
-            void this.persist()
-          }
-        })
       })
+      if (local && (!this.match || isUnsynced(local) || local.acked.length >= this.match.acked.length)) {
+        this.apply(local)
+      } else if (!local && this.match && isUnsynced(this.match)) {
+        const neverSent = this.match.create !== null
+        this.match = null
+        if (neverSent) this.emit({ phase: 'missing', match: null, state: null })
+        else this.schedule(0)
+      } else {
+        this.emit()
+        void this.persist()
+      }
+      await released
     })
   }
 

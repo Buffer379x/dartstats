@@ -41,6 +41,7 @@ final class Projection
             $totals[$p]['darts'] += $v['dartsThrown'];
             $legDarts[$i] = ($legDarts[$i] ?? 0) + $v['dartsThrown'];
             $winner = $v['finish'] ? $state['legs'][$leg++]['winner'] : null;
+            $opened = $x && ($v['before'] !== $config['start'] || $config['in'] === 'straight');
             $visit = DB::table('match_visits')->insertGetId([
                 'match_id' => $m->id,
                 'participant_id' => $p,
@@ -60,12 +61,12 @@ final class Projection
                 'finish' => $v['finish'],
                 'checkout' => $v['checkout'],
                 'double_attempts' => $v['doubleAttempts'],
-                'relevant' => $x && Finish::attemptsPossible($v['before'], $v['after'], $v['bust'], $config['out']),
+                'relevant' => $x && Finish::attemptsPossible($v['before'], $v['after'], $v['bust'], $config['out'], $opened, $config['in'], $v['dartsThrown']),
                 'won_leg_darts' => $winner === $i && count($sides[$i]['members']) === 1 ? $legDarts[$i] : null,
             ]);
             $lastVisit[$i] = $visit;
             if ($v['darts']) {
-                $details = $x ? X01::details($v['before'], $v['before'] !== $config['start'] || $config['in'] === 'straight', $v['darts'], $config) : [];
+                $details = $x ? X01::details($v['before'], $opened, $v['darts'], $config) : [];
                 $rows = [];
                 foreach ($v['darts'] as $j => $code) {
                     $d = $details[$j] ?? null;

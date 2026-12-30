@@ -1,3 +1,4 @@
+import { tryLockMatch } from './lock'
 import { isUnsynced, loadAllLocal, loadLocal, saveLocal } from './localMatch'
 import { uploadStep } from './upload'
 
@@ -19,9 +20,7 @@ export async function uploadPending(): Promise<number> {
         await saveLocal(step.change(match))
       }
     }
-    const done = 'locks' in navigator
-      ? await navigator.locks.request(`dartstats-match-${id}`, { ifAvailable: true }, (lock) => (lock ? run() : false))
-      : await run()
+    const done = await tryLockMatch(id, run)
     if (!done) waiting++
   }
   return waiting

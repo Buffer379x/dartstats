@@ -29,11 +29,12 @@ async function startMatch(start = 501) {
 }
 
 const open: MatchSession[] = []
-async function openSession(id: string) {
+async function openSession(id: string, waitForLock = true) {
   const session = new MatchSession(id)
   open.push(session)
   await session.start()
   await vi.waitFor(() => expect(session.getView().phase).toBe('ready'))
+  if (waitForLock) await vi.waitFor(() => expect(session.getView().canScore).toBe(true))
   return session
 }
 const total = (session: MatchSession, value: number) =>
@@ -174,7 +175,9 @@ describe('match sync', () => {
     const upload = first.flush()
     await first.settled()
     first.stop()
-    const second = await openSession(id)
+    const second = await openSession(id, false)
+    // The first session still owns the match, so nothing newer can be overwritten.
+    expect(second.getView().canScore).toBe(false)
     answer()
     await upload
     await vi.waitFor(() => expect(second.getView().canScore).toBe(true))
@@ -184,10 +187,34 @@ describe('match sync', () => {
     expect(second.getView().state?.sides.map((s) => s.points)).toEqual([441, 456])
   })
 
+  it('does not bring a match back that another session deleted', async () => {
+    server.current.online = false
+    const id = await startMatch()
+    const first = await openSession(id)
+    total(first, 60)
+    await first.settled()
+    const waiting = await openSession(id, false)
+    await first.abort()
+    await vi.waitFor(() => expect(waiting.getView().phase).toBe('missing'))
+    await waiting.settled()
+    expect(await countUnsynced()).toBe(0)
+  })
+
+  it('does not write for an account that signed out in another tab', async () => {
+    const pending = vault.save('match', 'match:1', { a: 1 }, true)
+    await pending
+    const request = indexedDB.open('dartstats')
+    const db = await new Promise<IDBDatabase>((resolve) => (request.onsuccess = () => resolve(request.result)))
+    const tx = db.transaction('keys', 'readwrite')
+    tx.objectStore('keys').clear()
+    await new Promise((resolve) => (tx.oncomplete = resolve))
+    await expect(vault.save('match', 'match:2', { a: 2 }, true)).rejects.toThrow()
+  })
+
   it('can discard a match the server refuses to create', async () => {
     const id = await startMatch()
     server.current.refuse = true
-    const session = await openSession(id)
+    const session = await openSession(id, false)
     await vi.waitFor(() => expect(session.getView().sync).toBe('conflict'))
     await session.discardLocal()
     expect(session.getView().phase).toBe('missing')

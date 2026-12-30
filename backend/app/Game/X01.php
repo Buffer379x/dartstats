@@ -55,7 +55,7 @@ final class X01 implements GameMode
                 EngineException::check($dartsThrown === 3, 'incomplete_visit');
             }
             $doubleAttempts = $visit['doubleAttempts'] ?? null;
-            if (! Finish::attemptsPossible($before, $after, $bust, $out)) {
+            if (! Finish::attemptsPossible($before, $after, $bust, $out, $opened, $in, $dartsThrown)) {
                 EngineException::check(! $doubleAttempts);
                 $doubleAttempts = 0;
             } elseif ($doubleAttempts !== null) {

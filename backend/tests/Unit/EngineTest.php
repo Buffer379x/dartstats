@@ -30,7 +30,7 @@ class EngineTest extends TestCase
             $this->assertSame($v['totals'], Finish::possibleTotals($v['opened'], $v['in']));
         }
         foreach ($data['attempts'] as $v) {
-            $this->assertSame($v['possible'], Finish::attemptsPossible($v['before'], $v['after'], $v['bust'], $v['out']));
+            $this->assertSame($v['possible'], Finish::attemptsPossible($v['before'], $v['after'], $v['bust'], $v['out'], $v['opened'], $v['in'], $v['darts']));
         }
     }
 

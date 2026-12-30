@@ -84,7 +84,7 @@ jobs:
           exit 1
       - name: Roll back after a failed check
         if: failure() && steps.verify.outcome == 'failure'
-        run: ssh "$SSH_TARGET" rollback
+        run: ssh "$SSH_TARGET" "rollback --discard"
       - name: Remove the key
         if: always()
         run: rm -f ~/.ssh/deploy

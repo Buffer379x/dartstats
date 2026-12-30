@@ -109,6 +109,9 @@ class AuthTest extends TestCase
         $confirm($root);
         $this->patchJson('/api/v1/admin/users/'.$issuer->id, ['role' => 'user'])->assertOk();
         $this->postJson('/api/v1/links/inspect', $links['admin'])->assertNotFound();
+        // Members may not invite by default.
+        $this->postJson('/api/v1/links/inspect', $links['user'])->assertNotFound();
+        $this->putJson('/api/v1/admin/settings', ['membersMayInvite' => true, 'invitationsEnabled' => true, 'automaticBackups' => false, 'backupKeepDays' => 2])->assertOk();
         $this->postJson('/api/v1/links/inspect', $links['user'])->assertOk();
         $this->patchJson('/api/v1/admin/users/'.$issuer->id, ['active' => false])->assertOk();
         $this->postJson('/api/v1/links/inspect', $links['user'])->assertNotFound();

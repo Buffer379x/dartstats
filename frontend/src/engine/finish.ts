@@ -92,10 +92,21 @@ export function possibleTotals(opened: boolean, inRule: SegmentRule): ReadonlySe
   return totals
 }
 
-/** Sums of up to n darts, by index. */
-const sums: ReadonlySet<number>[] = [new Set([0])]
-for (let i = 1; i <= 3; i++) {
-  sums.push(new Set([...sums[i - 1]].flatMap((sum) => ALL_DARTS.map((dart) => sum + dart.value))))
+/** Scores from which the leg is open after exactly n darts (misses included), by n. */
+function openSums(opened: boolean, inRule: SegmentRule): ReadonlySet<number>[] {
+  const result: Set<number>[] = [new Set(opened ? [0] : [])]
+  const opening = opened ? [] : ALL_DARTS.filter((dart) => satisfies(dart, inRule)).map((dart) => dart.value)
+  for (let i = 1; i <= 3; i++) {
+    result.push(new Set([...opening, ...[...result[i - 1]].flatMap((sum) => ALL_DARTS.map((dart) => sum + dart.value))]))
+  }
+  return result
+}
+
+const scored = {
+  open: openSums(true, 'straight'),
+  straight: openSums(false, 'straight'),
+  double: openSums(false, 'double'),
+  master: openSums(false, 'master'),
 }
 
 function canBust(remaining: number, darts: number, out: SegmentRule): boolean {
@@ -108,16 +119,26 @@ function canBust(remaining: number, darts: number, out: SegmentRule): boolean {
 
 /**
  * Could any dart of a visit have been thrown at a finishing segment? True only if
- * some sequence of three darts passes such a position and still gives the reported
+ * some sequence of `darts` darts passes such a position and still gives the reported
  * result. If not, the number of attempts is zero and nobody has to be asked.
  */
-export function attemptsPossible(before: number, after: number, bust: boolean, out: SegmentRule): boolean {
-  for (let thrown = 0; thrown < 3; thrown++) {
-    const left = 3 - thrown
-    for (const sum of sums[thrown]) {
+export function attemptsPossible(
+  before: number,
+  after: number,
+  bust: boolean,
+  out: SegmentRule,
+  opened = true,
+  inRule: SegmentRule = 'straight',
+  darts = 3,
+): boolean {
+  if (!bust && after === 0) return true
+  const start = scored[opened ? 'open' : inRule]
+  for (let thrown = 0; thrown < darts; thrown++) {
+    const left = darts - thrown
+    for (const sum of start[thrown]) {
       const rest = before - sum
       if (!isOneDartFinish(rest, out)) continue
-      if (bust ? canBust(rest, left, out) : sums[left].has(rest - after)) return true
+      if (bust ? canBust(rest, left, out) : scored.open[left].has(rest - after)) return true
     }
   }
   return false

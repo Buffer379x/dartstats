@@ -44,7 +44,7 @@ function applyTotal(state: X01SideState, visit: TotalVisitInput, config: X01Conf
   }
 
   let doubleAttempts = attempts
-  if (!attemptsPossible(before, after, bust, config.out)) {
+  if (!attemptsPossible(before, after, bust, config.out, state.opened, config.in, dartsThrown)) {
     if (attempts !== null && attempts > 0) throw new EngineError('invalid_visit')
     doubleAttempts = 0
   } else if (attempts !== null && (attempts > dartsThrown || (finish && attempts < 1))) {

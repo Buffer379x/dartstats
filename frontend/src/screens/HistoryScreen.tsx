@@ -446,7 +446,7 @@ function MatchHistoryDetail({
                 </Button>
               </div>
             </div>
-          ) : myParticipant && detail.status === 'finished' && detail.sides.length > 1 ? (
+          ) : myParticipant && detail.status === 'finished' ? (
             <div className="row-between muted" style={{ fontSize: 'var(--text-sm)' }}>
               <span>{t('history.consentAccepted')}</span>
               <Button variant="ghost" size="sm" disabled={consentBusy} onClick={() => onConsent('declined')}>

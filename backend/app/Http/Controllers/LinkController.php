@@ -24,6 +24,9 @@ final class LinkController extends Controller
             $q->where('kind', $kind)->lockForUpdate();
         }
         $link = $q->firstOrFail();
+        // A link is worth only as much as its issuer may still do.
+        $issuer = User::where('is_active', true)->findOrFail($link->created_by);
+        abort_unless($issuer->role === 'admin' || ($link->kind === 'register' && $link->role === 'user' && Settings::get()['membersMayInvite']), 404);
         if ($link->kind === 'register') {
             abort_unless(Settings::get()['invitationsEnabled'], 404);
         }
@@ -33,6 +36,7 @@ final class LinkController extends Controller
                 ->whereNull('user_id')
                 ->whereNull('archived_at')
                 ->where('id', $link->guest_player_id)
+                ->when($issuer->role !== 'admin', fn ($q) => $q->where('created_by', $issuer->id))
                 ->firstOrFail()->name;
         }
 

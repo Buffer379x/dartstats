@@ -75,18 +75,19 @@ final class Finish
 
     /**
      * Could any dart of a visit have been thrown at a finishing segment? True only if some
-     * sequence of three darts passes such a position and still gives the reported result.
+     * sequence of $darts darts passes such a position and still gives the reported result.
      */
-    public static function attemptsPossible(int $before, int $after, bool $bust, string $out): bool
+    public static function attemptsPossible(int $before, int $after, bool $bust, string $out, bool $opened = true, string $inRule = 'straight', int $darts = 3): bool
     {
-        for ($thrown = 0; $thrown < 3; $thrown++) {
-            foreach (self::sums($thrown) as $sum => $_) {
+        if (! $bust && $after === 0) {
+            return true;
+        }
+        for ($thrown = 0; $thrown < $darts; $thrown++) {
+            $left = $darts - $thrown;
+            foreach (self::openSums($thrown, $opened ? null : $inRule) as $sum => $_) {
                 $rest = $before - $sum;
-                if (! self::isOneDartFinish($rest, $out)) {
-                    continue;
-                }
-                $left = 3 - $thrown;
-                if ($bust ? self::canBust($rest, $left, $out) : isset(self::sums($left)[$rest - $after])) {
+                if (self::isOneDartFinish($rest, $out)
+                    && ($bust ? self::canBust($rest, $left, $out) : isset(self::openSums($left, null)[$rest - $after]))) {
                     return true;
                 }
             }
@@ -95,21 +96,32 @@ final class Finish
         return false;
     }
 
-    /** @return array<int, true> sums of up to $darts darts as keys */
-    private static function sums(int $darts): array
+    /**
+     * Scores from which the leg is open after exactly $darts darts, misses included.
+     *
+     * @param  ?string  $opening  in-rule still to be met, null if the leg is already open
+     * @return array<int, true> scores as keys
+     */
+    private static function openSums(int $darts, ?string $opening): array
     {
-        static $cache = [[0 => true]];
-        if (! isset($cache[$darts])) {
-            $next = [];
-            foreach (self::sums($darts - 1) as $sum => $_) {
+        static $cache = [];
+        $key = "$darts-$opening";
+        if (! isset($cache[$key])) {
+            $sums = $opening === null && $darts === 0 ? [0 => true] : [];
+            if ($darts > 0) {
                 foreach (Darts::all() as $dart) {
-                    $next[$sum + $dart->value] = true;
+                    if ($opening !== null && $dart->satisfies($opening)) {
+                        $sums[$dart->value] = true;
+                    }
+                    foreach (self::openSums($darts - 1, $opening) as $sum => $_) {
+                        $sums[$sum + $dart->value] = true;
+                    }
                 }
             }
-            $cache[$darts] = $next;
+            $cache[$key] = $sums;
         }
 
-        return $cache[$darts];
+        return $cache[$key];
     }
 
     private static function canBust(int $remaining, int $darts, string $out): bool

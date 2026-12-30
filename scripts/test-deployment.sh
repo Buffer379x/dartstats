@@ -80,16 +80,23 @@ for mode in symlink rename; do
   grep -q "\"$version_a\"" <<< "$(health)" || fail "health after rollback"
   pass "rollback"
 
+  send "$version_b"
+  run install "$version_b" "$(sha "$version_b")" || { cat "$work/out.log"; fail "repeated update"; }
+  run rollback --discard || { cat "$work/out.log"; fail "rollback after a failed check"; }
+  [ "$(active)" = "$version_a" ] && [ ! -e "$base/releases/$version_b" ] || fail "rejected version kept"
+  pass "rollback after a failed check removes the rejected version"
+
   send "$version_floor"
   run install "$version_floor" "$(sha "$version_floor")" || { cat "$work/out.log"; fail "second update"; }
-  run rollback "$version_b" && fail "rollback below the floor accepted"
+  run rollback "$version_a" && fail "rollback below the floor accepted"
   [ "$(active)" = "$version_floor" ] || fail "refused rollback changed the version"
   pass "rollback across an incompatible schema is refused"
 
   if [ "$mode" = rename ]; then
-    # Killed between the two steps of the switch: nothing is active.
+    # Killed between the two steps of the switch: nothing is active. The database already
+    # belongs to the new version, so that one has to come back, not the old one.
     mv "$base/current" "$base/releases/$version_floor"
-    echo "$version_floor $version_b" > "$base/.switching"
+    echo "$version_b $version_floor" > "$base/.switching"
     run rollback "$version_a" && fail "rollback below the floor accepted after an interrupted switch"
     [ "$(active)" = "$version_floor" ] || fail "interrupted switch not repaired"
     grep -q '"ok"' <<< "$(health)" || fail "unhealthy after repairing the switch"
@@ -99,6 +106,6 @@ for mode in symlink rename; do
   run 'sh -c id' && fail "gate ran a foreign command"
   run 'install ../../x 00' && fail "gate accepted a path"
   pass "gate allows only deployment commands"
-  [ "$(wc -l < "$base/shared/storage/app/private/deployments.jsonl")" = 5 ] || fail "deployment history"
+  [ "$(wc -l < "$base/shared/storage/app/private/deployments.jsonl")" = 7 ] || fail "deployment history"
 done
 echo "All deployment tests passed."

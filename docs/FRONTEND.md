@@ -27,7 +27,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek.
 | Konflikt lösen | `view.match.conflict`: `session.claim()` oder `session.discardLocal()` |
 | Checkout-Weg | `suggestCheckouts(rest, darts, out, { preferredDoubles })` |
 | Braucht der Checkout die Dartzahl? | `minDartsToFinish(rest, out, opened, in) < 3` |
-| Nach Doppelversuchen fragen? | `attemptsPossible(before, after, bust, out)` |
+| Nach Doppelversuchen fragen? | `attemptsPossible(before, after, bust, out, opened, in)` |
 | Kennzahlen im Match | `summarize(state, participantIds)` |
 | lokale Matches in Listen | `loadAllLocal()`, `toListItem()` |
 | neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()`, nur wenn das `true` ergibt |

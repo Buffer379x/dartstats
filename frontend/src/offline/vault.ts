@@ -151,7 +151,12 @@ async function seal(kind: VaultRecord['kind'], name: string, value: unknown, uns
   )
   // Signed out while encrypting: do not bring the record back.
   if (active?.userId !== userId) throw new VaultLockedError('vault is locked')
-  await (await db()).put('records', { id, userId, kind, unsynced, sealed: { iv, data } })
+  const tx = (await db()).transaction(['keys', 'records'], 'readwrite')
+  // Another tab may have signed out or changed the account.
+  const allowed = (await tx.objectStore('keys').get('key'))?.userId === userId
+  if (allowed) await tx.objectStore('records').put({ id, userId, kind, unsynced, sealed: { iv, data } })
+  await tx.done
+  if (!allowed) throw new VaultLockedError('vault is locked')
 }
 
 export async function load<T>(name: string): Promise<T | null> {

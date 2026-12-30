@@ -25,7 +25,9 @@
 </IfModule>
 
 <IfModule mod_headers.c>
-    Header always set X-Content-Type-Options "nosniff"
+    Header set X-Content-Type-Options "nosniff"
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
     <FilesMatch "^(sw\.js|manifest\.webmanifest)$">
         Header set Cache-Control "no-cache"
     </FilesMatch>

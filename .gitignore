@@ -1,0 +1,16 @@
+node_modules/
+vendor/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+.vscode/
+/dist/
+/frontend/dist/
+/frontend/dev-dist/
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/.auth/
+._*

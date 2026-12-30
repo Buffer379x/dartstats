@@ -1,0 +1,26 @@
+# Roadmap
+
+## Phase 1 – MVP
+
+| Paket | Inhalt | Zuständig |
+|---|---|---|
+| 1 Grundlagen | Architektur, API-Vertrag, Regeln, Engine (TS), Testvektoren | Claude |
+| 2 Backend | Migrationen, Engine (PHP), Konten, Gäste, Matches, Statistik, Backup, Verwaltung | Codex |
+| 3 Client-Kern | API-Client, Offline-Speicher, Synchronisation, Live-Abfrage | Claude |
+| 4 Oberfläche | Designsystem, Ansichten für iPhone, iPad, Desktop, Icon | Neon (Gemini) |
+| 5 Betrieb | CI, Release-Paket, Deployment, Rollback, Doku | Claude |
+| 6 Abnahme | unabhängiges Review, E2E-Tests, Sichtprüfung | Codex und Claude |
+
+## Phase 2 – Performance und Training
+
+Weitere Spielmodi, Trainingsprogramme, Plätze ausspielen, erweiterte Statistik, Heatmap-Ausbau, Rekorde, Dart Bot, Ghost Opponent, Head-to-Head.
+
+## Phase 3 – Community und Multiplayer
+
+Match-Codes und QR-Einladungen, Zuschauer- und TV-Ansicht, Ranglisten, Turniere, Ligen, Remote-Spiel mit wechselndem Eingabegerät.
+
+## Phase 4 – Erweiterungen
+
+Smart Training, Equipment Tracker, Achievements, Voice Caller, Autodarts.
+
+Bis dahin zeigt die App keine Platzhalter für fehlende Funktionen.

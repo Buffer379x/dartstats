@@ -1,0 +1,259 @@
+/**
+ * API contract, version 1. The backend returns exactly these shapes (camelCase,
+ * ISO 8601 UTC timestamps). Endpoint list and semantics: docs/API.md.
+ */
+import type { GameConfig, MatchEvent } from '../engine/types'
+
+export type Role = 'admin' | 'user'
+export type Locale = 'de' | 'en'
+export type ThemeChoice = 'system' | 'light' | 'dark'
+/** auto: matches entered by others count at once. confirm: only after I accept them. */
+export type ConsentMode = 'auto' | 'confirm'
+export type Consent = 'pending' | 'accepted' | 'declined'
+export type MatchContext = 'match' | 'training'
+export type MatchStatus = 'live' | 'finished' | 'aborted'
+
+export interface UserSettings {
+  locale: Locale
+  theme: ThemeChoice
+  consentMode: ConsentMode
+  /** members: every signed-in user may see my statistics. private: only me. */
+  statsVisibility: 'members' | 'private'
+  /** Best first, 1..20 and 25. */
+  preferredDoubles: number[]
+  inputMode: 'quick' | 'detailed'
+}
+
+export interface Me {
+  id: number
+  username: string
+  role: Role
+  playerId: string
+  name: string
+  settings: UserSettings
+}
+
+export interface Session {
+  user: Me | null
+  /** Base64, 32 bytes. Encrypts offline data on this device. null when signed out. */
+  offlineKey: string | null
+  sessionLifetimeMinutes: number
+  version: string
+}
+
+export interface Player {
+  id: string
+  name: string
+  type: 'user' | 'guest'
+  isMe: boolean
+  /** Guest created by me, or I am an administrator. */
+  canManage: boolean
+  archived: boolean
+}
+
+export interface MatchParticipant {
+  id: string
+  playerId: string
+  name: string
+  type: 'user' | 'guest'
+  consent: Consent
+}
+
+export interface MatchSide {
+  name: string | null
+  members: MatchParticipant[]
+}
+
+export interface MatchPermissions {
+  score: boolean
+  manage: boolean
+}
+
+export interface MatchMeta {
+  id: string
+  config: GameConfig
+  context: MatchContext
+  sides: MatchSide[]
+  status: MatchStatus
+  /** Number of stored events, equals the seq of the last one. */
+  version: number
+  /** Grows with every change, including claims and aborts. Used for polling. */
+  revision: number
+  leaseEpoch: number
+  controllerDeviceId: string | null
+  controllerName: string | null
+  createdBy: number
+  scorekeepers: number[]
+  permissions: MatchPermissions
+  startedAt: string
+  finishedAt: string | null
+  winner: number | null
+}
+
+export type StoredEvent = MatchEvent & { seq: number; createdAt: string }
+
+export interface MatchDetail extends MatchMeta {
+  events: StoredEvent[]
+}
+
+export interface MatchChanges {
+  meta: MatchMeta
+  /** Events with seq greater than the requested version. */
+  events: StoredEvent[]
+}
+
+export interface MatchListItem {
+  id: string
+  config: GameConfig
+  context: MatchContext
+  status: MatchStatus
+  startedAt: string
+  finishedAt: string | null
+  winner: number | null
+  sides: { name: string | null; members: { playerId: string; name: string }[]; setsWon: number; legsWon: number; points: number }[]
+  myConsent: Consent | null
+}
+
+export interface Page<T> {
+  data: T[]
+  nextCursor: string | null
+}
+
+export interface CreateMatchRequest {
+  id: string
+  config: GameConfig
+  context: MatchContext
+  sides: { name: string | null; members: { id: string; playerId: string }[] }[]
+  startedAt: string
+  deviceId: string
+}
+
+export interface AppendEventsRequest {
+  deviceId: string
+  leaseEpoch: number
+  baseVersion: number
+  events: (MatchEvent & { createdAt: string })[]
+}
+
+/** null always means: not recorded or no data. Never shown as 0. */
+export interface PlayerStats {
+  playerId: string
+  matches: { played: number; won: number; lost: number; winRate: number | null; currentStreak: number; bestStreak: number }
+  legs: { won: number; lost: number; bestDarts: number | null; worstDarts: number | null; averageDarts: number | null }
+  sets: { won: number; lost: number }
+  x01: {
+    visits: number
+    darts: number
+    average: number | null
+    first9: number | null
+    bestMatchAverage: number | null
+    highestVisit: number | null
+    highestOpening: number | null
+    /** Standard deviation of the visit scores, busts included as 0. */
+    deviation: number | null
+    ranges: { from: number; to: number; count: number }[]
+    count180: number
+  }
+  checkout: {
+    count: number
+    highest: number | null
+    average: number | null
+    over100: number
+    /** Only from visits whose attempts were recorded. */
+    rate: number | null
+    recordedHits: number
+    recordedAttempts: number
+    /** Visits where attempts mattered / were recorded. */
+    relevantVisits: number
+    recordedVisits: number
+    /** Detailed scoring only. */
+    doubles: { segment: number; hits: number; attempts: number }[]
+  }
+  cricket: { visits: number; darts: number; marksPerRound: number | null }
+  trend: { date: string; average: number | null; darts: number; matches: number }[]
+  opponents: { playerId: string; name: string; played: number; won: number }[]
+  modes: { mode: string; played: number; won: number }[]
+  /** Detailed scoring only. key: dart code (T20, DB, M, ...). */
+  darts: Record<string, number>
+  training: { sessions: number; minutes: number }
+}
+
+export interface PlayerClaim {
+  id: number
+  guest: { id: string; name: string }
+  user: { id: number; name: string }
+  canDecide: boolean
+  createdAt: string
+}
+
+export interface AdminUser {
+  id: number
+  username: string
+  name: string
+  role: Role
+  active: boolean
+  lastLoginAt: string | null
+  createdAt: string
+}
+
+export interface Invitation {
+  id: number
+  role: Role
+  guest: { id: string; name: string } | null
+  createdAt: string
+  expiresAt: string
+  usedAt: string | null
+}
+
+/** The link is only returned once, on creation. */
+export interface CreatedLink {
+  url: string
+  expiresAt: string
+}
+
+export interface AdminSettings {
+  invitationsEnabled: boolean
+  /** May every member invite friends or only administrators? */
+  membersMayInvite: boolean
+  backupKeepDays: number
+  automaticBackups: boolean
+}
+
+export interface BackupInfo {
+  name: string
+  size: number
+  createdAt: string
+  version: string
+  reason: 'manual' | 'scheduled' | 'pre-update' | 'pre-restore'
+}
+
+export interface DeploymentRecord {
+  version: string
+  previous: string | null
+  action: 'deploy' | 'rollback'
+  status: 'success' | 'failed'
+  message: string | null
+  at: string
+}
+
+export interface UpdateStatus {
+  installed: { version: string; commit: string | null; builtAt: string | null }
+  latest: { version: string; publishedAt: string; notes: string; url: string } | null
+  state: 'current' | 'outdated' | 'unknown'
+  /** Why latest is unknown. */
+  reason: 'not_configured' | 'unreachable' | null
+  checkedAt: string | null
+  workflowUrl: string | null
+  workflowRun: { status: string; conclusion: string | null; url: string; at: string } | null
+  deployments: DeploymentRecord[]
+}
+
+export interface ApiErrorBody {
+  /** Stable machine-readable code. The client translates it. */
+  code: string
+  message: string
+  /** Validation errors: field -> codes. */
+  errors?: Record<string, string[]>
+  /** version_conflict and lease_lost carry the current match. */
+  match?: MatchDetail
+}

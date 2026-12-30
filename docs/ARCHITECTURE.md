@@ -1,0 +1,94 @@
+# Architektur
+
+Stand: Phase 1 (MVP). Fachregeln: [GAME-RULES.md](GAME-RULES.md), Schnittstelle: [API.md](API.md), Reihenfolge der Umsetzung: [ROADMAP.md](ROADMAP.md).
+
+## Überblick
+
+```
+iPhone / iPad / Desktop (PWA)                    netcup Webhosting 1000
+┌──────────────────────────────┐                ┌──────────────────────────────┐
+│ React-Oberfläche             │   HTTPS/JSON   │ Laravel (PHP 8.4, zustandslos)│
+│ Engine (TypeScript)          │ ─────────────► │ Engine (PHP), verbindlich    │
+│ IndexedDB: Matches + Outbox  │ ◄── Polling ── │ MySQL/MariaDB                │
+│ Service Worker: nur App-Shell│                │ 1 Cronjob: schedule:run      │
+└──────────────────────────────┘                └──────────────────────────────┘
+```
+
+Ein Repository, zwei Teile: `frontend/` wird beim Release kompiliert und in `backend/public` ausgeliefert. Produktion braucht nur PHP und eine Datenbank.
+
+## Was netcup vorgibt
+
+Quelle: netcup-Produktseite und Hilfeseiten, gelesen am 30.12.2026.
+
+| Vorgabe | Folge |
+|---|---|
+| PHP 7.2–8.5 wählbar, CLI unter `/usr/local/php84/bin/php` | PHP 8.4, Laravel 13 (braucht mindestens 8.3, Sicherheitsupdates bis Q1 2028) |
+| 1 Datenbank, Version nicht angegeben | Tests gegen MariaDB 10.11 und MySQL 8.4; keine herstellerspezifischen SQL-Funktionen |
+| 1 Cronjob | nur `artisan schedule:run`; nichts Fachliches hängt daran |
+| 128 MB Speicher, 180 s Laufzeit | Backups und Exporte arbeiten in Blöcken |
+| `open_basedir`: nur Document Root oder gesamter Webspace | Einstellung „Webspace“ ist Pflicht, weil `releases/` und `shared/` außerhalb des Document Root liegen |
+| SSH ja, Node.js nein, kein Dauerprozess | Build in GitHub Actions, Polling statt WebSocket, Queue `sync` |
+
+Nicht dokumentiert und deshalb vor der ersten Bereitstellung mit `deploy/remote/check-host.sh` zu prüfen: Datenbankversion, ob SSH und Webserver dieselben absoluten Pfade sehen, ob der Document Root über einen Symlink führen darf. Wegen der Pfadfrage sind alle Symlinks relativ und `config:cache` wird nicht benutzt.
+
+## Entscheidungen
+
+**1. Match als Ereignisfolge.** Gespeichert werden die Eingaben (`visit`, `undo`, `amend`), nicht der Spielstand. Der Stand ergibt sich durch Nachspielen. Rückgängig, Korrektur, Wiederaufnahme, Offline-Sync und spätere Statistikänderungen brauchen dadurch keine Sonderlogik.
+
+**2. Engine zweimal, einmal je Sprache.** Offline-Spiel verlangt Regeln auf dem Gerät, die verbindliche Prüfung verlangt sie auf dem Server ohne Node.js. Gegen Auseinanderlaufen schützen gemeinsame Testvektoren mit zufälligen Spielverläufen, die in CI gegen beide laufen.
+
+**3. Genau ein Eingabegerät je Match.** Ein Match hat eine Eingabeberechtigung mit laufender Nummer (`leaseEpoch`), gebunden an ein Gerät. Andere berechtigte Personen können übernehmen; das erhöht die Nummer. Offline-Eingaben des alten Geräts werden danach mit `lease_lost` abgelehnt statt vermischt. Gleichzeitige Offline-Eingaben sind damit gezielt unterbunden. Alle anderen Geräte sehen live zu.
+
+**4. Doppelte Buchungen sind ausgeschlossen.** IDs von Matches, Gästen und Ereignissen entstehen auf dem Gerät (UUID). Der Server erkennt Wiederholungen, prüft `baseVersion` unter Zeilensperre und erzwingt `unique(match_id, seq)`.
+
+**5. Statistik als Projektion.** Beim Matchende entstehen Zeilen je Aufnahme, Dart und Ergebnis. Auswertungen lesen nur diese. `php artisan dartstats:rebuild-stats` baut sie jederzeit neu aus den Ereignissen auf.
+
+**6. Ein Match, viele Profile.** `match_participants` verknüpft Profile mit dem Match. Wer eingetragen wird, sieht das Match und kann die Zuordnung ablehnen; wer will, stellt sein Profil auf „erst nach meiner Bestätigung“. Standard ist automatisch, weil sonst das normale Spiel mit einem Gerät lauter offene Bestätigungen erzeugt.
+
+**7. Gäste sind vollwertige Profile.** `players` ist unabhängig von `users`. Bei Einladung mit Gastbezug wird das Gastprofil zum Profil des neuen Kontos. Ein bestehendes Konto stellt einen Antrag; nach Zustimmung werden die Teilnahmen umgehängt, der Gast bleibt als Verweis (`merged_into_id`) erhalten.
+
+**8. Anmeldung per Session-Cookie.** Gleiche Domain, kein Token im JavaScript. Offline-Daten liegen verschlüsselt in IndexedDB (AES-GCM). Der Schlüssel kommt nach der Anmeldung vom Server und liegt nicht extrahierbar im Browser. Beim Abmelden werden alle Daten gelöscht. Läuft die Sitzung ab, wird nur der Schlüssel entfernt: Nicht übertragene Matches bleiben erhalten, sind aber erst nach erneuter Anmeldung lesbar.
+
+**9. Service Worker speichert nur die App-Shell.** API-Antworten werden nie dort abgelegt. Eine neue Version wird gemeldet und erst auf Wunsch aktiviert, nie während einer Eingabe.
+
+**10. Kein Deployment-Knopf in der App.** Geprüft und verworfen: Er bräuchte ein GitHub-Token mit Schreibrecht auf dem Webspace, ein Einbruch in die App würde damit zum Einbruch in die Lieferkette. Der Adminbereich zeigt Status und verlinkt den Workflow.
+
+## Datenmodell
+
+```
+users 1──0..1 players 1──n match_participants n──1 matches 1──n match_events
+                 │                                    │
+                 └── merged_into_id                   ├──n match_visits ──n match_darts   (Projektion)
+player_claims, invitations, settings                  ├──n match_results                 (Projektion)
+                                                      └──n match_scorekeepers
+```
+
+| Tabelle | Inhalt |
+|---|---|
+| `users` | Zugang: `username` (eindeutig), Passwort-Hash, `role`, `is_active`, `settings` (JSON) |
+| `players` | Profil: UUID, `name`, `user_id` (leer = Gast), `created_by`, `archived_at`, `merged_into_id` |
+| `matches` | UUID, `mode`, `context`, `config` (JSON), `status`, `version`, `revision`, `lease_epoch`, `controller_device_id`, `controller_user_id`, `created_by`, `winner_side`, `summary` (JSON für Listen), Zeiten |
+| `match_participants` | UUID, `match_id`, `player_id`, `side`, `position`, `consent` |
+| `match_events` | `match_id`, `seq`, `event_id` (UUID), `type`, `payload` (JSON), `user_id`, `device_id`, Zeiten; `unique(match_id, seq)`, `unique(match_id, event_id)` |
+| `match_visits` | eine Zeile je gültiger Aufnahme mit den Feldern von `VisitRecord` |
+| `match_darts` | eine Zeile je einzeln erfasstem Dart: Code, Rest davor, Versuch, Treffer |
+| `match_results` | eine Zeile je Teilnehmer: gewonnen, Legs, Sätze, Punkte, Darts |
+| `invitations` | nur Hash des Tokens, Art, Rolle, Gastbezug, Ablauf, Nutzung |
+
+Teams, Training und spätere Modi passen ohne Schemaänderung hinein: Seiten haben beliebig viele Mitglieder, `mode` und `config` sind offen, Projektionen enthalten nur, was erfasst wurde. Turniere, Ligen, Equipment und Achievements bekommen eigene Tabellen, die auf `matches` und `players` verweisen.
+
+Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Release, nachdem kein Code sie mehr liest. Damit bleibt ein Code-Rollback um eine Version möglich.
+
+## Sichtbarkeit
+
+| Wer | darf |
+|---|---|
+| nicht angemeldet | Anmeldung, Einladung einlösen, Health-Check |
+| Mitglied | Spielerliste, Statistiken von Profilen mit `statsVisibility = members`, Matches mit eigener Beteiligung |
+| Ersteller eines Matches | verwalten, Scorekeeper bestimmen |
+| Ersteller und bestimmte Scorekeeper | Punkte eingeben (jeweils ein Gerät) |
+| Admin | Verwaltung, alle Matches |
+
+## Live-Stand
+
+`GET /matches/{id}/changes` antwortet ohne Änderung mit 204 und liest dafür eine Zeile. Zuschauende Geräte fragen alle 2 Sekunden, nach einer Minute ohne Änderung alle 5, im Hintergrund gar nicht. Das eingebende Gerät fragt nicht ab, sondern sendet.

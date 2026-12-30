@@ -1,0 +1,100 @@
+# API v1
+
+Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`](../frontend/src/api/types.ts). JSON in camelCase, Zeiten als ISO 8601 in UTC.
+
+## Grundregeln
+
+- Anmeldung über Session-Cookie (`HttpOnly`, `Secure`, `SameSite=Lax`), gleiche Domain wie die App. Kein Token im Browser.
+- CSRF: Laravel setzt `XSRF-TOKEN`, der Client schickt ihn bei schreibenden Anfragen als `X-XSRF-TOKEN`.
+- Alles außer den mit *öffentlich* markierten Endpunkten verlangt eine Anmeldung. Alle API-Antworten tragen `Cache-Control: no-store`.
+- Fehler: `{ code, message, errors?, match? }`. Der Client übersetzt `code`.
+
+| HTTP | Codes |
+|---|---|
+| 401 | `unauthenticated`, `invalid_credentials` |
+| 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
+| 404 | `not_found` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `claim_conflict` |
+| 419 | `csrf_mismatch` |
+| 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …) |
+| 429 | `too_many_requests` |
+| 503 | `maintenance` |
+
+Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
+
+## Sitzung und Konto
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/health` | *öffentlich*. `{ status: 'ok'\|'error', version }`, 503 bei DB-Fehler oder offenen Migrationen |
+| GET | `/session` | *öffentlich*. `Session`, ohne Anmeldung `user: null` |
+| POST | `/login` | *öffentlich*. `{ username, password, remember }` → `Session` |
+| POST | `/logout` | 204 |
+| POST | `/links/inspect` | *öffentlich*. `{ token }` → `{ kind: 'register'\|'password_reset', guestName, expiresAt }`; ungültig → 404 |
+| POST | `/register` | *öffentlich*. `{ token, username, name, password, locale }` → `Session` |
+| POST | `/password-reset` | *öffentlich*. `{ token, password }` → 204 |
+| PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me` |
+| PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
+| POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
+| GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme |
+
+Einladungs- und Reset-Token stehen im URL-Fragment (`/join#token`), damit sie nicht in Server-Logs landen.
+
+## Spieler
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte |
+| POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id` |
+| PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
+| GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID) |
+| GET | `/claims` | offene Zuordnungswünsche, die mich betreffen, `PlayerClaim[]` |
+| POST | `/players/{guestId}/claims` | „Dieser Gast bin ich“ → `PlayerClaim` |
+| POST | `/claims/{id}/approve` | durch Ersteller des Gasts oder Admin. 409 `claim_conflict`, wenn beide Profile im selben Match vorkommen |
+| POST | `/claims/{id}/reject` | dito, oder Rückzug durch den Antragsteller |
+
+## Matches
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor` |
+| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict` |
+| GET | `/matches/{id}` | `MatchDetail` |
+| GET | `/matches/{id}/changes?revision=R&version=V` | 204, wenn sich nichts geändert hat, sonst `MatchChanges` |
+| POST | `/matches/{id}/events` | `AppendEventsRequest` → `MatchMeta` |
+| POST | `/matches/{id}/claim` | `{ deviceId }` → `MatchDetail`; übernimmt die Eingabe und erhöht `leaseEpoch` |
+| POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta` |
+| DELETE | `/matches/{id}` | nur `manage` |
+| PUT | `/matches/{id}/scorekeepers` | `{ userIds }` → `MatchMeta`, nur `manage` |
+| PUT | `/matches/{id}/participation` | `{ consent: 'accepted'\|'declined' }` für das eigene Profil |
+
+### Eingaben anhängen
+
+In einer Transaktion mit Zeilensperre auf das Match, in dieser Reihenfolge:
+
+1. Berechtigung prüfen (`permissions.score`).
+2. Bereits gespeicherte Ereignis-IDs dieses Matches am Anfang der Liste überspringen. Sind alle bekannt, folgt sofort die Erfolgsantwort (Wiederholung nach Verbindungsabbruch). Dieselbe ID mit anderem Inhalt → `id_conflict`.
+3. `leaseEpoch` und `deviceId` müssen aktuell sein, sonst `lease_lost`.
+4. `baseVersion` plus Zahl der übersprungenen Ereignisse muss `version` entsprechen, sonst `version_conflict`.
+5. Match abgebrochen → `match_closed`. Beendete Matches nehmen nur `undo` und `amend` an, höchstens 24 Stunden nach dem Ende (Admin: immer).
+6. Alle Ereignisse mit der Engine nachspielen. Ein Fehler verwirft den ganzen Stapel mit 422.
+7. Speichern, `version` und `revision` erhöhen, bei Statuswechsel Statistik-Projektion neu aufbauen oder entfernen.
+
+## Verwaltung (nur `admin`)
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/admin/users` | `AdminUser[]` |
+| PATCH | `/admin/users/{id}` | `{ role?, active? }`; der letzte aktive Admin bleibt geschützt |
+| POST | `/admin/users/{id}/reset-link` | `CreatedLink` |
+| DELETE | `/admin/users/{id}` | löscht den Zugang, das Spielerprofil bleibt als Gast |
+| GET/PUT | `/admin/settings` | `AdminSettings` |
+| GET | `/admin/updates` | `UpdateStatus` aus dem Zwischenspeicher |
+| POST | `/admin/updates/check` | fragt GitHub neu ab → `UpdateStatus` |
+| GET/POST | `/admin/backups` | Liste `BackupInfo[]` / Sicherung jetzt erstellen |
+| GET | `/admin/backups/{name}/download` | ZIP ohne `.env` |
+| DELETE | `/admin/backups/{name}` | 204 |
+
+Rollenwechsel, Löschen, Reset-Links und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
+
+Einladungen: `GET/POST /invitations`, `DELETE /invitations/{id}`. POST `{ role?, guestPlayerId?, expiresInDays? }` → `CreatedLink`. Mitglieder dürfen einladen, wenn `membersMayInvite` gesetzt ist, aber nur mit Rolle `user` und nur für eigene Gäste.

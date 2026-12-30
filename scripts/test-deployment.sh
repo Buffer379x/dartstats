@@ -10,7 +10,7 @@ trap 'rm -rf -- "$work"' EXIT
 fail() { echo "TEST FAILED: $*" >&2; exit 1; }
 pass() { echo "ok - $*"; }
 
-version_a=0.0.1; version_b=0.0.2; version_bad=0.0.3; version_floor=0.0.4
+version_a=99.0.1; version_b=99.0.2; version_bad=99.0.3; version_floor=99.0.4
 "$root/scripts/build-release.sh" "$version_a" >/dev/null
 mkdir "$work/pkg"
 

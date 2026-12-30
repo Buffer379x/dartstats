@@ -145,7 +145,7 @@ final class Backups
         self::check(in_array($reason, self::REASONS, true));
         $dir = storage_path('app/private/backups');
         File::ensureDirectoryExists($dir, 0700);
-        $name = now()->format('Ymd-His-u').'-'.Str::random(8);
+        $name = now()->format('Ymd-His-u')."-$reason-".Str::lower(Str::random(6));
         $tmp = "$dir/.$name";
         mkdir($tmp, 0700);
         try {

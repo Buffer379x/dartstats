@@ -601,6 +601,7 @@ export function NewMatchScreen() {
                         </div>
                         <TextInput
                           placeholder={t('newMatch.teamNamePlaceholder')}
+                          maxLength={100}
                           value={team.name}
                           onChange={(e) => {
                             const val = e.target.value
@@ -660,6 +661,7 @@ export function NewMatchScreen() {
                   <TextInput
                     aria-label={t('newMatch.addGuest')}
                     placeholder={t('newMatch.guestNamePlaceholder')}
+                    maxLength={100}
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
                     disabled={addingGuest}

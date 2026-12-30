@@ -72,8 +72,9 @@ jobs:
             body="$(curl -fsS --max-time 15 "$APP_URL/api/v1/health" || true)"
             if jq -e --arg v "$VERSION" '.status == "ok" and .version == $v' <<< "$body" >/dev/null 2>&1; then
               page="$(curl -fsS --max-time 15 "$APP_URL/")"
-              script="$(grep -oE '/assets/[^"]+\.js' <<< "$page" | head -n1)"
-              [ -n "$script" ] && curl -fsS --max-time 15 -o /dev/null "$APP_URL$script"
+              script="$(grep -oE '/assets/[^"]+\.js' <<< "$page" | head -n1 || true)"
+              [ -n "$script" ] || { echo "The start page contains no app." >&2; exit 1; }
+              curl -fsS --max-time 15 -o /dev/null "$APP_URL$script"
               echo "Version $VERSION is live."
               exit 0
             fi

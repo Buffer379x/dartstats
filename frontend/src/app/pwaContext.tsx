@@ -21,9 +21,8 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const triggerUpdate = useCallback(async () => {
-    if (activeSession.current) {
-      await activeSession.current.settled()
-    }
+    // Reloading now would lose input that could not be stored. The match screen says so.
+    if (activeSession.current && !(await activeSession.current.settled())) return
     await applyUpdate()
   }, [])
 

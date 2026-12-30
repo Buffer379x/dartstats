@@ -259,6 +259,7 @@ function InvitationsTab() {
   const [role, setRole] = useState<Role>('user')
   const [guestId, setGuestId] = useState('')
   const [days, setDays] = useState('7')
+  const { withPasswordConfirm } = usePasswordConfirm()
   const [created, setCreated] = useState<CreatedLink | null>(null)
 
   const listQuery = useQuery({
@@ -269,11 +270,13 @@ function InvitationsTab() {
 
   const createMutation = useMutation({
     mutationFn: () =>
-      api.createInvitation({
-        role,
-        guestPlayerId: guestId || null,
-        expiresInDays: Math.min(365, Math.max(1, Number.parseInt(days, 10) || 7)),
-      }),
+      withPasswordConfirm(() =>
+        api.createInvitation({
+          role,
+          guestPlayerId: guestId || null,
+          expiresInDays: Math.min(365, Math.max(1, Number.parseInt(days, 10) || 7)),
+        }),
+      ),
     onSuccess: (link) => {
       setCreated(link)
       setGuestId('')

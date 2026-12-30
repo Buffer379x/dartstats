@@ -76,6 +76,13 @@ final class AdminController extends Controller
             if (! $user->is_active || $delete) {
                 Accounts::revoke($user);
             }
+            // Open links must not outlive the authority of the person who issued them.
+            $links = DB::table('invitations')->where('created_by', $id)->whereNull('used_at');
+            if (! $user->is_active || $delete) {
+                $links->delete();
+            } elseif ($user->role !== 'admin') {
+                $links->where(fn ($q) => $q->where('role', 'admin')->orWhere('kind', 'password_reset'))->delete();
+            }
             if ($delete) {
                 Accounts::changed($user->profile()->id);
                 DB::table('matches')

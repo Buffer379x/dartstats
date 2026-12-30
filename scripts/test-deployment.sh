@@ -72,6 +72,7 @@ for mode in symlink rename; do
   [ "$(active)" = "$version_b" ] || fail "broken update changed the active version"
   [ ! -e "$base/shared/storage/framework/down" ] || fail "maintenance mode left on"
   health | grep -q '"ok"' || fail "old version unhealthy after broken update"
+  [ ! -e "$base/releases/$version_bad" ] || fail "broken version still available for a rollback"
   pass "broken migration leaves the old version running"
 
   run rollback || { cat "$work/out.log"; fail "rollback"; }
@@ -84,6 +85,16 @@ for mode in symlink rename; do
   run rollback "$version_b" && fail "rollback below the floor accepted"
   [ "$(active)" = "$version_floor" ] || fail "refused rollback changed the version"
   pass "rollback across an incompatible schema is refused"
+
+  if [ "$mode" = rename ]; then
+    # Killed between the two steps of the switch: nothing is active.
+    mv "$base/current" "$base/releases/$version_floor"
+    echo "$version_floor $version_b" > "$base/.switching"
+    run rollback "$version_a" && fail "rollback below the floor accepted after an interrupted switch"
+    [ "$(active)" = "$version_floor" ] || fail "interrupted switch not repaired"
+    health | grep -q '"ok"' || fail "unhealthy after repairing the switch"
+    pass "interrupted switch is repaired"
+  fi
 
   run 'sh -c id' && fail "gate ran a foreign command"
   run 'install ../../x 00' && fail "gate accepted a path"

@@ -14,6 +14,7 @@ interface Sealed {
 }
 
 export interface VaultRecord {
+  /** `userId:name`, so accounts on a shared device never overwrite each other. */
   id: string
   userId: number
   kind: 'match' | 'cache'
@@ -105,6 +106,13 @@ export async function wipe(): Promise<void> {
   await tx.done
 }
 
+const recordId = (userId: number, name: string) => `${userId}:${name}`
+
+/** The device was offline for longer than the session may last. */
+export function expired(): boolean {
+  return active !== null && active.validUntil < Date.now()
+}
+
 export class VaultLockedError extends Error {}
 
 function current(): KeyRecord {
@@ -125,15 +133,16 @@ async function open<T>(record: VaultRecord, key: CryptoKey): Promise<T | null> {
   }
 }
 
-export function save(kind: VaultRecord['kind'], id: string, value: unknown, unsynced = false): Promise<void> {
-  const task = seal(kind, id, value, unsynced)
+export function save(kind: VaultRecord['kind'], name: string, value: unknown, unsynced = false): Promise<void> {
+  const task = seal(kind, name, value, unsynced)
   const tracked = task.catch(() => undefined).finally(() => saving.delete(tracked))
   saving.add(tracked)
   return task
 }
 
-async function seal(kind: VaultRecord['kind'], id: string, value: unknown, unsynced: boolean): Promise<void> {
+async function seal(kind: VaultRecord['kind'], name: string, value: unknown, unsynced: boolean): Promise<void> {
   const { key, userId } = current()
+  const id = recordId(userId, name)
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const data = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(id) },
@@ -145,10 +154,10 @@ async function seal(kind: VaultRecord['kind'], id: string, value: unknown, unsyn
   await (await db()).put('records', { id, userId, kind, unsynced, sealed: { iv, data } })
 }
 
-export async function load<T>(id: string): Promise<T | null> {
+export async function load<T>(name: string): Promise<T | null> {
   const { key, userId } = current()
-  const record = await (await db()).get('records', id)
-  return record && record.userId === userId ? open<T>(record, key) : null
+  const record = await (await db()).get('records', recordId(userId, name))
+  return record ? open<T>(record, key) : null
 }
 
 export async function loadAll<T>(kind: VaultRecord['kind']): Promise<T[]> {
@@ -158,8 +167,8 @@ export async function loadAll<T>(kind: VaultRecord['kind']): Promise<T[]> {
   return values.filter((v): v is Awaited<T> & T => v !== null)
 }
 
-export async function remove(id: string): Promise<void> {
-  await (await db()).delete('records', id)
+export async function remove(name: string): Promise<void> {
+  await (await db()).delete('records', recordId(current().userId, name))
 }
 
 /** For tests: forget the in-memory state as if the app had been closed. */

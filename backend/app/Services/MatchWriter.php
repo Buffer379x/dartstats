@@ -133,8 +133,9 @@ final class MatchWriter
         ApiError::ensure($m->status !== 'aborted', 'match_closed', 409);
         if ($m->status === 'finished') {
             $expired = $m->finished_at < now()->subDay()->format('Y-m-d H:i:s.u');
-            $correctionsOnly = ! in_array('visit', array_column($new, 'type'), true);
-            ApiError::ensure($correctionsOnly && (! $expired || $u->role === 'admin'), 'match_closed', 409);
+            // An undo may reopen the match for visits later in the same batch; the replay below checks them.
+            $correction = $new[0]['type'] !== 'visit';
+            ApiError::ensure($correction && (! $expired || $u->role === 'admin'), 'match_closed', 409);
         }
         $state = MatchEngine::replay(json_decode($m->config, true), MatchData::sides($m->id), [...$stored, ...$new]);
         $seq = $m->version;

@@ -110,7 +110,7 @@ it('writes the conformance vectors', () => {
     { opened: false, in: 'master', totals: [...possibleTotals(false, 'master')].sort((a, b) => a - b) },
   ]
   const attempts = rules.flatMap((out) =>
-    [[180, 60], [170, 50], [170, 51], [171, 50], [100, 100], [61, 1], [40, 40], [121, 61]].flatMap(([before, after]) =>
+    [[180, 60], [170, 50], [170, 51], [171, 50], [100, 100], [61, 1], [40, 40], [121, 61], [169, 49], [169, 169], [165, 45], [170, 170], [130, 70], [60, 60], [2, 2], [3, 3]].flatMap(([before, after]) =>
       [true, false].map((bust) => ({ before, after, bust, out, possible: attemptsPossible(before, after, bust, out) })),
     ),
   )

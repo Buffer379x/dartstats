@@ -84,7 +84,8 @@ export interface MatchMeta {
   leaseEpoch: number
   controllerDeviceId: string | null
   controllerName: string | null
-  createdBy: number
+  /** null once the account has been deleted. */
+  createdBy: number | null
   scorekeepers: number[]
   permissions: MatchPermissions
   startedAt: string

@@ -8,6 +8,10 @@ export class FakeServer {
   online = true
   /** The request is processed, but its response never arrives. */
   loseNextResponse = false
+  /** Requests are answered only after this. */
+  delay: Promise<void> | null = null
+  /** New matches are rejected as invalid. */
+  refuse = false
   matches = new Map<string, MatchDetail>()
   guests = new Map<string, string>()
   requests = 0
@@ -17,6 +21,7 @@ export class FakeServer {
     await Promise.resolve()
     if (!this.online) throw new ApiError(0, 'offline')
     const result = structuredClone(work())
+    await this.delay
     if (this.loseNextResponse) {
       this.loseNextResponse = false
       throw new ApiError(0, 'offline')
@@ -48,6 +53,7 @@ export class FakeServer {
       }),
     createMatch: (body: CreateMatchRequest) =>
       this.respond(() => {
+        if (this.refuse) throw new ApiError(422, 'invalid')
         const known = this.matches.get(body.id)
         if (known) return known
         const match: MatchDetail = {

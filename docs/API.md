@@ -76,7 +76,7 @@ In einer Transaktion mit Zeilensperre auf das Match, in dieser Reihenfolge:
 2. Bereits gespeicherte Ereignis-IDs dieses Matches am Anfang der Liste überspringen. Sind alle bekannt, folgt sofort die Erfolgsantwort (Wiederholung nach Verbindungsabbruch). Dieselbe ID mit anderem Inhalt → `id_conflict`.
 3. `leaseEpoch` und `deviceId` müssen aktuell sein, sonst `lease_lost`.
 4. Höchstens 500 Ereignisse je Anfrage. `baseVersion` plus Zahl der übersprungenen Ereignisse muss `version` entsprechen, sonst `version_conflict`.
-5. Match abgebrochen → `match_closed`. Beendete Matches nehmen nur `undo` und `amend` an, höchstens 24 Stunden nach dem Ende (Admin: immer).
+5. Match abgebrochen → `match_closed`. Bei beendeten Matches muss die erste neue Eingabe `undo` oder `amend` sein, höchstens 24 Stunden nach dem Ende (Admin: immer).
 6. Alle Ereignisse mit der Engine nachspielen. Ein Fehler verwirft den ganzen Stapel mit 422.
 7. Speichern, `version` und `revision` erhöhen, bei Statuswechsel Statistik-Projektion neu aufbauen oder entfernen.
 

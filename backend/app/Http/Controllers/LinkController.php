@@ -145,6 +145,9 @@ final class LinkController extends Controller
         $role = $d['role'] ?? 'user';
         $guest = $d['guestPlayerId'] ?? null;
         abort_if(! $admin && $role !== 'user', 403);
+        if ($role === 'admin') {
+            Access::confirmed();
+        }
         if ($guest) {
             $p = DB::table('players')
                 ->where('id', $guest)

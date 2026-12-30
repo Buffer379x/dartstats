@@ -32,6 +32,8 @@ class BackupTest extends TestCase
             $user = User::first();
             $file = storage_path('app/private/uploads/one.txt');
             file_put_contents($file, 'hello');
+            $user->forceFill(['remember_token' => 'old-device'])->save();
+            DB::table('invitations')->insert(['kind' => 'password_reset', 'token_hash' => 'x', 'role' => 'admin', 'user_id' => $user->id, 'created_by' => $user->id, 'created_at' => now(), 'expires_at' => now()->addDay()]);
             $this->artisan('dartstats:backup')->assertSuccessful();
             $b = app(Backups::class);
             $name = $b->all()[0]['name'];
@@ -69,6 +71,8 @@ class BackupTest extends TestCase
             file_put_contents($dir.'/.env', 'TEST=keep');
             $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
             $this->assertDatabaseHas('users', ['username' => 'alice']);
+            $this->assertDatabaseMissing('users', ['remember_token' => 'old-device']);
+            $this->assertDatabaseCount('invitations', 0);
             $this->assertSame('hello', file_get_contents($file));
             $this->assertSame('TEST=keep', file_get_contents($dir.'/.env'));
             $this->assertCount(2, $b->all());

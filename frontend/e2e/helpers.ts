@@ -12,10 +12,6 @@ export async function signIn(page: Page, username = 'ada'): Promise<void> {
 
 /** Straight in, double out, against the guest Cleo. Returns the match address. */
 export async function startMatch(page: Page, start = '301', legs = 1): Promise<string> {
-  // The setup screen remembers the last line-up of this browser.
-  await page.evaluate(() => {
-    for (const key of Object.keys(localStorage)) if (key === 'dartstats.last-setup') localStorage.removeItem(key)
-  })
   await page.goto('/play')
   await page.getByRole('button', { name: start, exact: true }).click()
   await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()

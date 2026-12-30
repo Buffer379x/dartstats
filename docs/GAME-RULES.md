@@ -39,7 +39,7 @@ Weitere Plätze nach dem ersten Sieger ausspielen ist für Phase 2 vorgesehen.
 Ein Versuch ist ein Dart, der bei einem Rest geworfen wird, der mit genau diesem Dart beendet werden könnte.
 
 - *Detailed*: wird Dart für Dart bestimmt. Sonderfall Rest 50 bei Double/Master Out: Die meisten stellen sich dort ein Doppel. Deshalb zählt der Dart nur als Versuch, wenn er der letzte der Aufnahme ist oder 25/Bull trifft.
-- *Quick*: wird abgefragt, wenn in der Aufnahme ein Versuch möglich war. Keine Antwort heißt „nicht erfasst“, nicht 0. War rechnerisch kein Versuch möglich, steht 0 fest.
+- *Quick*: wird abgefragt, wenn in der Aufnahme ein Versuch möglich war, also eine Wurffolge mit diesem Ergebnis über einen Rest führt, der mit einem Dart zu beenden ist (169 → 49 nicht, 100 → 40 schon). Keine Antwort heißt „nicht erfasst“, nicht 0. War rechnerisch kein Versuch möglich, steht 0 fest.
 - Die Checkout-Quote rechnet nur mit Aufnahmen, deren Versuche erfasst sind, und nennt diese Abdeckung.
 
 ## Cricket

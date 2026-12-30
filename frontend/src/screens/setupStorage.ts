@@ -1,4 +1,5 @@
 import type { GameConfig } from '../engine'
+import * as vault from '../offline/vault'
 
 export interface SavedMatchSetup {
   config: GameConfig
@@ -6,24 +7,17 @@ export interface SavedMatchSetup {
   sides: { name: string | null; playerIds: string[] }[]
 }
 
-const KEY = 'dartstats.last-setup'
+const KEY = 'last-setup'
+let last: SavedMatchSetup | null = null
 
-export function loadLastSetup(): SavedMatchSetup | null {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as SavedMatchSetup
-    if (!parsed || !parsed.config || !Array.isArray(parsed.sides)) return null
-    return parsed
-  } catch {
-    return null
-  }
+/** Part of signing in, so that screens can read the setup without waiting. */
+export async function restoreLastSetup(): Promise<void> {
+  last = await vault.load<SavedMatchSetup>(KEY).catch(() => null)
 }
 
+export const loadLastSetup = (): SavedMatchSetup | null => last
+
 export function saveLastSetup(setup: SavedMatchSetup): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(setup))
-  } catch {
-    // Ignore storage quota errors.
-  }
+  last = setup
+  void vault.save('cache', KEY, setup).catch(() => undefined)
 }

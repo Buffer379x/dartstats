@@ -133,6 +133,34 @@ class MatchTest extends TestCase
         $this->assertDatabaseCount('match_darts', 0);
     }
 
+    public function test_offline_undo_and_new_checkout_arrive_together(): void
+    {
+        [$a, $b] = User::factory(2)->create();
+        $game = $this->setupGame($a, $b);
+        $url = '/api/v1/matches/'.$game['id'];
+        [$p, $q] = array_map(fn ($s) => $s['members'][0]['id'], $game['sides']);
+        $this->actingAs($a)->postJson('/api/v1/matches', $game)->assertOk();
+        $d = ['deviceId' => 'one', 'leaseEpoch' => 1];
+        $this->postJson($url.'/events', $d + ['baseVersion' => 0, 'events' => [
+            $this->event($p, ['total' => 60]), $this->event($q, ['total' => 26]), $this->event($p, ['darts' => ['D20']]),
+        ]])->assertOk()->assertJsonPath('status', 'finished');
+        $this->postJson($url.'/events', $d + ['baseVersion' => 3, 'events' => [$this->event($q, ['total' => 26])]])
+            ->assertConflict()->assertJsonPath('code', 'match_closed');
+        $undo = ['type' => 'undo', 'payload' => (object) []] + $this->event($p, ['total' => 0]);
+        $this->postJson($url.'/events', $d + ['baseVersion' => 3, 'events' => [$undo, $this->event($p, ['darts' => ['S20', 'D10']])]])
+            ->assertOk()->assertJsonPath('status', 'finished')->assertJsonPath('version', 5);
+
+        // Ben is only a filter for others as long as Ben agreed to the match.
+        $stats = '/api/v1/players/'.$a->profile()->id.'/stats?opponent='.$b->profile()->id;
+        DB::table('match_participants')->update(['consent' => 'accepted']);
+        $this->getJson($stats)->assertJsonPath('matches.played', 1);
+        $this->flushSession()->actingAs($b)->putJson($url.'/participation', ['consent' => 'declined'])->assertNoContent();
+        $this->getJson($stats)->assertJsonPath('matches.played', 0);
+
+        $a->delete();
+        $this->assertDatabaseHas('matches', ['id' => $game['id'], 'created_by' => null]);
+    }
+
     public function test_guest_claim_conflict_and_reassignment(): void
     {
         [$a,$b,$c] = User::factory(3)->create();

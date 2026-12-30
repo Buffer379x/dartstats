@@ -36,7 +36,7 @@ cd dartstats/current
 
 Der Befehl prüft zuerst alle Prüfsummen und fragt dann nach. Er ändert nie die `.env`. Ein Backup einer neueren DartStats-Version wird abgelehnt: erst DartStats aktualisieren, dann wiederherstellen.
 
-Backups enthalten Passwort-Hashes, aber keine Anmeldesitzungen. Nach einer Wiederherstellung melden sich alle neu an.
+Backups enthalten Passwort-Hashes, aber keine Anmeldesitzungen. Nach einer Wiederherstellung melden sich alle neu an; offene Einladungs- und Reset-Links aus dem Backup sind ungültig und müssen neu erstellt werden.
 
 ## Umzug auf einen anderen Server
 

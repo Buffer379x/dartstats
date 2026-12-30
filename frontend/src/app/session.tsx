@@ -5,6 +5,7 @@ import { api } from '../api/endpoints'
 import type { Me, Session } from '../api/types'
 import { countUnsynced, uploadPending } from '../match/background'
 import * as vault from '../offline/vault'
+import { restoreLastSetup } from '../screens/setupStorage'
 
 export type SessionState =
   | { status: 'loading' }
@@ -25,6 +26,9 @@ interface SessionApi {
 }
 
 const Context = createContext<SessionApi | null>(null)
+/** Tells other tabs which account is signed in now; they share the cookie and the vault. */
+const accounts = 'BroadcastChannel' in globalThis ? new BroadcastChannel('dartstats-account') : null
+
 const LOGOUT_PENDING = 'dartstats.logout-pending'
 
 function flag(value?: boolean): boolean {
@@ -49,12 +53,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!session.user || !session.offlineKey) {
       const wasSignedIn = (await vault.resume()) !== null
       await vault.lock()
+      if (wasSignedIn) accounts?.postMessage(null)
       setState({ status: 'anonymous', expired: wasSignedIn, offline: false })
       return
     }
     if (current.current.status === 'ready' && current.current.me.id !== session.user.id) queries.clear()
     await vault.unlock(session.user.id, session.offlineKey, session.sessionLifetimeMinutes)
     await vault.save('cache', 'me', session.user)
+    await restoreLastSetup()
+    if (current.current.status !== 'ready') accounts?.postMessage(session.user.id)
     setState({ status: 'ready', me: session.user, offline: false })
     void uploadPending()
   }, [queries])
@@ -78,14 +85,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return
       }
       if (current.current.status === 'ready') {
+        if (vault.expired()) {
+          await vault.lock()
+          queries.clear()
+          setState({ status: 'anonymous', expired: true, offline: true })
+          return
+        }
         setState((s) => (s.status === 'ready' ? { ...s, offline: true } : s))
         return
       }
       const userId = flag() ? null : await vault.resume()
       const me = userId === null ? null : await vault.load<Me>('me')
+      if (me) await restoreLastSetup()
       setState(me ? { status: 'ready', me, offline: true } : { status: 'anonymous', expired: false, offline: true })
     }
-  }, [accept])
+  }, [accept, queries])
 
   useEffect(() => {
     queueMicrotask(() => void check())
@@ -108,6 +122,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', retry)
     }
   }, [offline, check])
+
+  useEffect(() => {
+    if (!accounts) return
+    // Another account, or none: a reload drops the key and everything on the screen.
+    const changed = ({ data }: MessageEvent<number | null>) => {
+      const now = current.current
+      if (now.status !== 'loading' && data !== (now.status === 'ready' ? now.me.id : null)) window.location.reload()
+    }
+    accounts.addEventListener('message', changed)
+    return () => accounts.removeEventListener('message', changed)
+  }, [])
 
   useEffect(
     () =>
@@ -135,6 +160,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await vault.wipe()
         queries.clear()
         setState({ status: 'anonymous', expired: false, offline: false })
+        accounts?.postMessage(null)
         await api.logout().then(
           () => flag(false),
           () => undefined,

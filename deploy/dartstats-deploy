@@ -30,6 +30,7 @@ SHARED="$BASE/shared"
 CURRENT="$BASE/current"
 INCOMING="$BASE/incoming"
 LOCK="$BASE/.deploy-lock"
+SWITCHING="$BASE/.switching"
 HISTORY="$SHARED/storage/app/private/deployments.jsonl"
 
 say() { printf '%s\n' "$*"; }
@@ -50,6 +51,7 @@ installed_version() { [ -e "$CURRENT" ] && version_in "$CURRENT" || true; }
 lock() {
   mkdir "$LOCK" 2>/dev/null || die "Es läuft bereits ein Deployment. Falls nicht: Ordner $LOCK löschen."
   trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+  recover_switch
 }
 
 # record AKTION VERSION VORHER STATUS [MELDUNG]
@@ -78,24 +80,49 @@ make_shared() {
 # Macht den Release-Ordner lesbar für den Webserver. Geheimes liegt nur in shared/.
 open_release() { find "$1" -type d -exec chmod 755 {} + ; find "$1" -type f -exec chmod 644 {} + ; }
 
+# Im Modus "rename" besteht der Wechsel aus zwei Schritten. Wurde er dazwischen abgebrochen
+# (Verbindung weg, Prozess beendet), stellt der nächste Aufruf einen vollständigen Zustand her.
+recover_switch() {
+  local old new version
+  [ -f "$SWITCHING" ] || return 0
+  read -r old new < "$SWITCHING" || true
+  for version in "$old" "$new"; do
+    [[ "$version" =~ ^[0-9] ]] || continue
+    if [ ! -e "$CURRENT" ] && [ -d "$RELEASES/$version" ]; then mv "$RELEASES/$version" "$CURRENT"; fi
+    if [ -d "$RELEASES/$version" ]; then link_shared "$RELEASES/$version" ../../shared; fi
+  done
+  [ -d "$CURRENT" ] || die "Der letzte Wechsel wurde abgebrochen und es ist keine Version auffindbar. Ordner $RELEASES prüfen."
+  link_shared "$CURRENT" ../shared
+  rm -f -- "$SWITCHING"
+  php "$CURRENT/artisan" up >/dev/null 2>&1 || true
+  say "Abgebrochener Wechsel bereinigt. Aktiv ist $(installed_version)."
+}
+
 activate() { # VERSION
-  local version="$1" old
+  local version="$1" old=""
   if [ "$SWITCH_MODE" = rename ]; then
-    old="$(installed_version)"
+    [ ! -L "$CURRENT" ] || { say "$CURRENT ist ein Verweis. SWITCH_MODE in deploy.conf prüfen."; return 1; }
     if [ -d "$CURRENT" ]; then
+      old="$(installed_version)"
       [ -n "$old" ] || { say "Version in $CURRENT ist nicht erkennbar."; return 1; }
-      link_shared "$CURRENT" ../../shared
-      mv "$CURRENT" "$RELEASES/$old"
     fi
-    if ! mv "$RELEASES/$version" "$CURRENT"; then
-      [ -n "$old" ] && mv "$RELEASES/$old" "$CURRENT" && link_shared "$CURRENT" ../shared
+    printf '%s %s\n' "${old:--}" "$version" > "$SWITCHING" || return 1
+    # Verweise der neuen Version vorher umstellen, damit sie nach dem Umbenennen sofort stimmen.
+    link_shared "$RELEASES/$version" ../shared || return 1
+    if [ -n "$old" ] && ! mv "$CURRENT" "$RELEASES/$old"; then
+      link_shared "$RELEASES/$version" ../../shared
+      rm -f -- "$SWITCHING"
       return 1
     fi
-    link_shared "$CURRENT" ../shared
+    if ! mv "$RELEASES/$version" "$CURRENT"; then
+      if [ -n "$old" ]; then recover_switch; fi
+      return 1
+    fi
+    if [ -n "$old" ]; then link_shared "$RELEASES/$old" ../../shared || return 1; fi
+    rm -f -- "$SWITCHING"
   else
     [ -L "$CURRENT" ] || [ ! -e "$CURRENT" ] || { say "$CURRENT ist kein Verweis. SWITCH_MODE in deploy.conf prüfen."; return 1; }
-    ln -sfn "releases/$version" "$BASE/.current-new"
-    mv -fT "$BASE/.current-new" "$CURRENT"
+    ln -sfn "releases/$version" "$BASE/.current-new" && mv -fT "$BASE/.current-new" "$CURRENT"
   fi
 }
 
@@ -117,8 +144,8 @@ cmd_setup() {
   make_shared
   if [ "$SELF" != "$BASE/bin/dartstats-deploy" ]; then
     cp "$SELF" "$BASE/bin/dartstats-deploy"
-    chmod 700 "$BASE/bin/dartstats-deploy"
   fi
+  chmod 700 "$BASE/bin/dartstats-deploy"
   if [ ! -f "$BASE/deploy.conf" ]; then
     printf 'PHP_BIN=%s\nSWITCH_MODE=%s\nKEEP_RELEASES=%s\n' "$PHP_BIN" "$SWITCH_MODE" "$KEEP_RELEASES" > "$BASE/deploy.conf"
   fi
@@ -213,7 +240,10 @@ cmd_install() {
   open_release "$RELEASES/.new-$version"
   mv "$RELEASES/.new-$version" "$new"
   link_shared "$new" ../../shared
-  php "$new/artisan" --version >/dev/null || die "Die neue Version startet nicht. Die bisherige läuft unverändert weiter."
+  if ! php "$new/artisan" --version >/dev/null; then
+    rm -rf -- "${RELEASES:?}/$version"
+    die "Die neue Version startet nicht. Die bisherige läuft unverändert weiter."
+  fi
 
   failed() {
     trap - ERR
@@ -221,6 +251,8 @@ cmd_install() {
     if [ "$stage" = aktivierung ] && [ -n "$previous" ] && [ "$(installed_version)" = "$version" ]; then activate "$previous" || true; fi
     # shellcheck disable=SC2015
     [ -e "$CURRENT" ] && php "$CURRENT/artisan" up >/dev/null 2>&1 || true
+    # Eine gescheiterte Version darf nie Ziel eines Rollbacks werden.
+    if [ "$(installed_version)" != "$version" ]; then rm -rf -- "${RELEASES:?}/$version"; fi
     record deploy "$version" "$previous" failed "Abbruch bei: $stage"
     die "Update abgebrochen bei: $stage. Aktiv ist ${previous:-keine Version}."
   }
@@ -251,13 +283,19 @@ cmd_rollback() {
   current="$(installed_version)"
   [ -n "$current" ] || die "Es ist keine Version installiert."
   if [ -z "$target" ]; then
+    # Die Version, die vor der aktiven lief. Ohne Eintrag im Verlauf die höchste ältere.
     target="$("$PHP_BIN" -r '
+      [$_, $releases, $current, $history] = $argv;
+      $usable = fn ($v) => is_string($v) && version_compare($v, $current, "<") && is_file("$releases/$v/release.json");
       $best = "";
-      foreach (glob($argv[1]."/*/release.json") as $f) {
-        $v = json_decode(file_get_contents($f), true)["version"] ?? "";
-        if (version_compare($v, $argv[2], "<") && ($best === "" || version_compare($v, $best, ">"))) $best = $v;
+      foreach (is_file($history) ? file($history) : [] as $line) {
+        $e = json_decode($line, true);
+        if (($e["status"] ?? "") === "success" && $e["action"] === "deploy" && $e["version"] === $current && $usable($e["previous"])) $best = $e["previous"];
       }
-      echo $best;' "$RELEASES" "$current")"
+      if ($best === "") foreach (array_map("basename", glob("$releases/*", GLOB_ONLYDIR)) as $v) {
+        if ($usable($v) && ($best === "" || version_compare($v, $best, ">"))) $best = $v;
+      }
+      echo $best;' "$RELEASES" "$current" "$HISTORY")"
     [ -n "$target" ] || die "Keine ältere Version vorhanden."
   fi
   valid_version "$target"

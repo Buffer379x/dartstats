@@ -382,11 +382,17 @@ function MatchScreenInner({ id }: { id: string }) {
       </header>
 
       {/* Contextual status banners */}
-      {view.otherTab || (!view.canScore && isLive) || legNotice ? (
+      {view.otherTab || view.storageFailed || (!view.canScore && isLive) || legNotice ? (
         <div className="match-banners">
           {legNotice ? (
             <div className="leg-won-banner" role="status">
               {legNotice}
+            </div>
+          ) : null}
+
+          {view.storageFailed ? (
+            <div className="notice notice-danger" role="alert">
+              <span>{t('match.storageFailed')}</span>
             </div>
           ) : null}
 

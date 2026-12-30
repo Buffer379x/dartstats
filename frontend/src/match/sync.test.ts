@@ -142,6 +142,72 @@ describe('match sync', () => {
     expect(session.getView()).toMatchObject({ canScore: false, canClaim: true, sync: 'synced' })
   })
 
+  it('keeps unsent input when taking over after others scored', async () => {
+    const id = await startMatch()
+    const session = await openSession(id)
+    await synced(session)
+    server.current.online = false
+    total(session, 100)
+    await vi.waitFor(() => expect(session.getView().sync).toBe('offline'))
+    server.current.online = true
+    const match = await server.current.api.claimMatch?.(id, 'other-device')
+    await server.current.api.appendEvents?.(id, {
+      deviceId: 'other-device', leaseEpoch: 2, baseVersion: 0,
+      events: [{ id: 'x', type: 'visit', createdAt: '', payload: { participant: match!.sides[0].members[0].id, kind: 'total', total: 26 } }],
+    })
+    await session.flush()
+    await session.claim()
+    expect(session.getView().match?.conflict?.reason).toBe('version_conflict')
+    expect(session.getView().match?.outbox).toHaveLength(1)
+    await session.discardLocal()
+    expect(session.getView().canScore).toBe(true)
+    expect(session.getView().state?.sides[0].points).toBe(475)
+  })
+
+  it('does not lose input when an answer arrives after the match was left and reopened', async () => {
+    const id = await startMatch()
+    const first = await openSession(id)
+    await synced(first)
+    let answer = () => undefined as void
+    server.current.delay = new Promise((resolve) => (answer = resolve))
+    total(first, 60)
+    const upload = first.flush()
+    await first.settled()
+    first.stop()
+    const second = await openSession(id)
+    answer()
+    await upload
+    await vi.waitFor(() => expect(second.getView().canScore).toBe(true))
+    total(second, 45)
+    await synced(second)
+    expect(stored(id)?.version).toBe(2)
+    expect(second.getView().state?.sides.map((s) => s.points)).toEqual([441, 456])
+  })
+
+  it('can discard a match the server refuses to create', async () => {
+    const id = await startMatch()
+    server.current.refuse = true
+    const session = await openSession(id)
+    await vi.waitFor(() => expect(session.getView().sync).toBe('conflict'))
+    await session.discardLocal()
+    expect(session.getView().phase).toBe('missing')
+    expect(await countUnsynced()).toBe(0)
+  })
+
+  it('says so when input cannot be stored on the device', async () => {
+    const session = await openSession(await startMatch())
+    await synced(session)
+    server.current.online = false
+    const save = vi.spyOn(vault, 'save').mockRejectedValue(new Error('quota'))
+    total(session, 60)
+    expect(await session.settled()).toBe(false)
+    expect(session.getView().storageFailed).toBe(true)
+    save.mockRestore()
+    total(session, 45)
+    expect(await session.settled()).toBe(true)
+    expect(session.getView().storageFailed).toBe(false)
+  })
+
   it('rejects invalid input without storing it', async () => {
     const session = await openSession(await startMatch())
     expect(() => total(session, 179)).toThrow('impossible_total')
@@ -167,13 +233,23 @@ describe('vault', () => {
     await vault.save('cache', 'me', { name: 'Ada' })
     await vault.save('match', 'match:1', { a: 1 }, true)
     await vault.lock()
-    expect((await raw()).map((r) => r.id)).toEqual(['match:1'])
+    expect((await raw()).map((r) => r.id)).toEqual(['1:match:1'])
     await expect(vault.load('match:1')).rejects.toThrow()
     expect(await vault.resume()).toBeNull()
     await vault.unlock(2, OTHER_KEY, 60)
     expect(await vault.load('match:1')).toBeNull()
     await vault.unlock(1, KEY, 60)
     expect(await vault.load('match:1')).toEqual({ a: 1 })
+  })
+
+  it('keeps the records of two accounts apart', async () => {
+    await vault.save('match', 'match:1', { by: 'ada' }, true)
+    await vault.lock()
+    await vault.unlock(2, OTHER_KEY, 60)
+    await vault.save('match', 'match:1', { by: 'ben' })
+    await vault.wipe()
+    await vault.unlock(1, KEY, 60)
+    expect(await vault.load('match:1')).toEqual({ by: 'ada' })
   })
 
   it('locks itself when the session lifetime has passed offline', async () => {

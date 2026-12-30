@@ -73,10 +73,57 @@ final class Finish
         return $cache[$key] = array_keys($sums);
     }
 
+    /**
+     * Could any dart of a visit have been thrown at a finishing segment? True only if some
+     * sequence of three darts passes such a position and still gives the reported result.
+     */
     public static function attemptsPossible(int $before, int $after, bool $bust, string $out): bool
     {
-        $max = $out === 'double' ? 50 : 60;
+        for ($thrown = 0; $thrown < 3; $thrown++) {
+            foreach (self::sums($thrown) as $sum => $_) {
+                $rest = $before - $sum;
+                if (! self::isOneDartFinish($rest, $out)) {
+                    continue;
+                }
+                $left = 3 - $thrown;
+                if ($bust ? self::canBust($rest, $left, $out) : isset(self::sums($left)[$rest - $after])) {
+                    return true;
+                }
+            }
+        }
 
-        return $before <= $max + 120 && ($bust || $after <= $max);
+        return false;
+    }
+
+    /** @return array<int, true> sums of up to $darts darts as keys */
+    private static function sums(int $darts): array
+    {
+        static $cache = [[0 => true]];
+        if (! isset($cache[$darts])) {
+            $next = [];
+            foreach (self::sums($darts - 1) as $sum => $_) {
+                foreach (Darts::all() as $dart) {
+                    $next[$sum + $dart->value] = true;
+                }
+            }
+            $cache[$darts] = $next;
+        }
+
+        return $cache[$darts];
+    }
+
+    private static function canBust(int $remaining, int $darts, string $out): bool
+    {
+        if ($darts === 0) {
+            return false;
+        }
+        foreach (Darts::all() as $dart) {
+            $rest = $remaining - $dart->value;
+            if ($rest === 0 ? ! $dart->satisfies($out) : (self::isDeadScore($rest, $out) || self::canBust($rest, $darts - 1, $out))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

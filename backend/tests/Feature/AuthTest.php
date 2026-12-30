@@ -94,6 +94,26 @@ class AuthTest extends TestCase
             ->assertJsonPath('code', 'account_disabled');
     }
 
+    public function test_admin_invitations_need_confirmation_and_end_with_the_issuers_rights(): void
+    {
+        [$root, $issuer] = User::factory(2)->create(['role' => 'admin']);
+        $confirm = fn (User $u) => $this->flushSession()->actingAs($u)->withSession(['confirmed.user' => $u->id, 'confirmed.time' => time()]);
+        $this->actingAs($issuer)->postJson('/api/v1/invitations', ['role' => 'admin'])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'password_confirmation_required');
+        $confirm($issuer);
+        $links = [];
+        foreach (['admin', 'user'] as $role) {
+            $links[$role] = ['token' => explode('#', $this->postJson('/api/v1/invitations', ['role' => $role])->assertOk()->json('url'))[1]];
+        }
+        $confirm($root);
+        $this->patchJson('/api/v1/admin/users/'.$issuer->id, ['role' => 'user'])->assertOk();
+        $this->postJson('/api/v1/links/inspect', $links['admin'])->assertNotFound();
+        $this->postJson('/api/v1/links/inspect', $links['user'])->assertOk();
+        $this->patchJson('/api/v1/admin/users/'.$issuer->id, ['active' => false])->assertOk();
+        $this->postJson('/api/v1/links/inspect', $links['user'])->assertNotFound();
+    }
+
     public function test_updates_are_cached_and_redacted(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));

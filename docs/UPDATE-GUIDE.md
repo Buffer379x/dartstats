@@ -31,7 +31,7 @@ Ein Deployment lässt sich aus der App bewusst nicht starten. Dafür müsste ein
 
 ## Zurückwechseln
 
-*Actions → Rollback → Run workflow*. Ohne Angabe geht es zur vorherigen Version. Die letzten drei Versionen liegen auf dem Server.
+*Actions → Rollback → Run workflow*. Ohne Angabe geht es zu der Version, die vor der aktiven lief. Gescheiterte Updates werden gelöscht und kommen dafür nicht in Frage. Die letzten drei Versionen liegen auf dem Server.
 
 Der Rollback tauscht nur den Programmcode, die Datenbank bleibt. Das geht, weil Datenbankänderungen nur erweitern. Wo das einmal nicht möglich ist, verweigert das Skript den Rollback und verweist auf [BACKUP-RESTORE.md](BACKUP-RESTORE.md).
 

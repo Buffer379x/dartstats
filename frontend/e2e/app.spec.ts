@@ -91,3 +91,17 @@ test('signing out removes the data on this device', async ({ page }) => {
   await page.reload()
   await expect(page.getByLabel('Benutzername')).toBeVisible()
 })
+
+test('signing out in one tab closes the account in the others', async ({ page, context }) => {
+  await signIn(page)
+  const second = await context.newPage()
+  await second.goto('/')
+  await expect(second.getByRole('navigation')).toBeVisible()
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Abmelden' }).click()
+  await expect(second.getByLabel('Benutzername')).toBeVisible()
+  await signIn(page, 'ben')
+  await expect(second.getByRole('navigation')).toBeVisible()
+  await second.goto('/profile')
+  await expect(second.locator('#profile-name')).toHaveValue('Ben')
+})

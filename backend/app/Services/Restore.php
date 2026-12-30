@@ -133,6 +133,9 @@ final class Restore
                         $this->load($zip, $table);
                     }
                 }
+                // Signed-out devices and used links must not come back to life.
+                DB::table('users')->update(['remember_token' => null]);
+                DB::table('invitations')->whereNull('used_at')->delete();
             });
             $migrator->run(array_values($files));
             if (is_dir($root)) {

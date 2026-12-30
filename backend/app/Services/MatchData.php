@@ -151,13 +151,15 @@ final class MatchData
             }
         }
         if (isset($d['opponent'])) {
-            $query->whereExists(function ($q) use ($d, $player) {
+            $query->whereExists(function ($q) use ($d, $player, $list) {
                 $q->from('match_participants as opponent')
                     ->join('match_participants as own', 'own.match_id', 'opponent.match_id')
                     ->whereColumn('opponent.match_id', 'matches.id')
                     ->where('opponent.player_id', $d['opponent'])
                     ->where('own.player_id', $player)
-                    ->whereColumn('own.side', '!=', 'opponent.side');
+                    ->whereColumn('own.side', '!=', 'opponent.side')
+                    // Statistics are visible to others, so a declined participation must not show up there.
+                    ->when(! $list, fn ($q) => $q->where('opponent.consent', 'accepted'));
             });
         }
     }

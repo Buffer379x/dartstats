@@ -12,7 +12,7 @@ return new class extends Migration
             $t->uuid('id')->primary();
             $t->string('name');
             $t->foreignId('user_id')->nullable()->unique()->constrained('users')->nullOnDelete();
-            $t->unsignedBigInteger('created_by')->index();
+            $t->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $t->dateTime('archived_at', 6)->nullable();
             $t->foreignUuid('merged_into_id')->nullable()->constrained('players');
         });
@@ -23,7 +23,7 @@ return new class extends Migration
             $t->string('status', 24);
             $t->dateTime('created_at', 6);
             $t->dateTime('decided_at', 6)->nullable();
-            $t->unsignedBigInteger('decided_by')->nullable()->index();
+            $t->foreignId('decided_by')->nullable()->constrained('users')->nullOnDelete();
         });
         Schema::create('invitations', function (Blueprint $t) {
             $t->id();
@@ -32,7 +32,7 @@ return new class extends Migration
             $t->string('role', 24);
             $t->foreignUuid('guest_player_id')->nullable()->constrained('players');
             $t->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
-            $t->unsignedBigInteger('created_by')->index();
+            $t->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $t->dateTime('created_at', 6);
             $t->dateTime('expires_at', 6)->index();
             $t->dateTime('used_at', 6)->nullable();
@@ -54,7 +54,7 @@ return new class extends Migration
             $t->unsignedInteger('lease_epoch');
             $t->string('controller_device_id');
             $t->foreignId('controller_user_id')->nullable()->constrained('users')->nullOnDelete();
-            $t->unsignedBigInteger('created_by')->index();
+            $t->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $t->unsignedInteger('winner_side')->nullable();
             $t->json('summary');
             $t->dateTime('started_at', 6);
@@ -88,7 +88,7 @@ return new class extends Migration
             $t->uuid('event_id');
             $t->string('type', 24);
             $t->json('payload');
-            $t->unsignedBigInteger('user_id')->index();
+            $t->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $t->string('device_id');
             $t->dateTime('created_at', 6);
             $t->unique(['match_id', 'seq']);

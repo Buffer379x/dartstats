@@ -92,12 +92,33 @@ export function possibleTotals(opened: boolean, inRule: SegmentRule): ReadonlySe
   return totals
 }
 
+/** Sums of up to n darts, by index. */
+const sums: ReadonlySet<number>[] = [new Set([0])]
+for (let i = 1; i <= 3; i++) {
+  sums.push(new Set([...sums[i - 1]].flatMap((sum) => ALL_DARTS.map((dart) => sum + dart.value))))
+}
+
+function canBust(remaining: number, darts: number, out: SegmentRule): boolean {
+  if (darts === 0) return false
+  return ALL_DARTS.some((dart) => {
+    const rest = remaining - dart.value
+    return rest === 0 ? !satisfies(dart, out) : isDeadScore(rest, out) || canBust(rest, darts - 1, out)
+  })
+}
+
 /**
- * Could any dart of a visit have been thrown at a finishing segment? If not, the
- * number of attempts is known to be zero and nobody has to be asked.
+ * Could any dart of a visit have been thrown at a finishing segment? True only if
+ * some sequence of three darts passes such a position and still gives the reported
+ * result. If not, the number of attempts is zero and nobody has to be asked.
  */
 export function attemptsPossible(before: number, after: number, bust: boolean, out: SegmentRule): boolean {
-  const highest = out === 'double' ? 50 : 60
-  if (before > highest + 120) return false
-  return bust || after <= highest
+  for (let thrown = 0; thrown < 3; thrown++) {
+    const left = 3 - thrown
+    for (const sum of sums[thrown]) {
+      const rest = before - sum
+      if (!isOneDartFinish(rest, out)) continue
+      if (bust ? canBust(rest, left, out) : sums[left].has(rest - after)) return true
+    }
+  }
+  return false
 }

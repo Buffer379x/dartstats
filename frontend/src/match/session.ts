@@ -21,6 +21,8 @@ export interface MatchView {
   canClaim: boolean
   /** Same match is being scored in another tab of this browser. */
   otherTab: boolean
+  /** The last input could not be stored on this device and exists only in memory. */
+  storageFailed: boolean
 }
 
 const POLL_FAST = 2_000
@@ -39,6 +41,7 @@ export class MatchSession {
   private match: LocalMatch | null = null
   private view: MatchView = {
     phase: 'loading', match: null, state: null, sync: 'synced', canScore: false, canClaim: false, otherTab: false,
+    storageFailed: false,
   }
   private readonly listeners = new Set<() => void>()
   private writing: Promise<void> = Promise.resolve()
@@ -79,9 +82,13 @@ export class MatchSession {
     document.removeEventListener('visibilitychange', this.wake)
     window.removeEventListener('online', this.wake)
     if (this.timer) clearTimeout(this.timer)
-    this.releaseTab?.()
+    // An answer may still be on its way. The next session of this match has to wait until it is stored.
+    const release = this.releaseTab
     this.releaseTab = null
-    this.hasTabLock = false
+    void Promise.allSettled([this.syncing]).then(() => this.writing).then(() => {
+      if (this.stopped) this.hasTabLock = false
+      release?.()
+    })
   }
 
   /** Throws EngineError for input that breaks the rules. Nothing is stored then. */
@@ -102,16 +109,28 @@ export class MatchSession {
     const detail = await api.claimMatch(this.id, deviceId())
     const outbox = this.match?.outbox ?? []
     // Own unsent input survives only if nobody entered anything in the meantime.
-    const keep = outbox.length > 0 && detail.version === (this.match?.acked.length ?? 0)
-    const next = fromDetail(detail)
-    this.apply(keep ? { ...next, outbox } : next)
+    const keep = detail.version === (this.match?.acked.length ?? 0)
+    if (outbox.length > 0 && !keep) {
+      // Never drop input silently: the user has to discard it explicitly.
+      const conflict = { reason: 'version_conflict' as const, code: 'version_conflict', server: detail }
+      this.apply({ ...this.require(), conflict })
+    } else {
+      this.apply({ ...fromDetail(detail), outbox })
+    }
     await this.persist()
     this.schedule(0)
   }
 
   /** Conflict resolution: drop local input and continue with the server's version. */
   async discardLocal(): Promise<void> {
-    const detail = this.match?.conflict?.server ?? (await api.match(this.id))
+    if (this.require().create) return this.drop()
+    let detail = this.match?.conflict?.server ?? null
+    try {
+      detail ??= await api.match(this.id)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return this.drop()
+      throw error
+    }
     this.apply(fromDetail(detail))
     await this.persist()
     this.schedule(0)
@@ -119,22 +138,28 @@ export class MatchSession {
 
   /** Aborting an unsent match just deletes it. */
   async abort(): Promise<void> {
-    const match = this.require()
-    if (match.create) {
-      this.stop()
-      await this.writing
-      await removeLocal(this.id)
-      return
-    }
+    // An upload under way may just be creating the match on the server.
+    await this.syncing
+    if (this.require().create) return this.drop()
     await this.flush()
-    const meta = await api.abortMatch(this.id, { deviceId: deviceId(), leaseEpoch: match.meta.leaseEpoch })
+    const { leaseEpoch } = this.require().meta
+    const meta = await api.abortMatch(this.id, { deviceId: deviceId(), leaseEpoch })
     this.apply({ ...this.require(), meta })
     await this.persist()
   }
 
-  /** Resolves when everything entered so far is stored on this device. */
-  settled(): Promise<void> {
-    return this.writing
+  /** Resolves when everything entered so far is stored on this device, with false if that failed. */
+  settled(): Promise<boolean> {
+    return this.writing.then(() => !this.view.storageFailed)
+  }
+
+  /** The match exists only here, or no longer on the server. */
+  private async drop(): Promise<void> {
+    this.stop()
+    this.match = null
+    await this.writing
+    await removeLocal(this.id)
+    this.emit({ phase: 'missing', match: null, state: null })
   }
 
   /** Tries to send everything now. */
@@ -188,9 +213,17 @@ export class MatchSession {
 
   private persist(): Promise<void> {
     // Always writes the newest state, one write after the other.
-    this.writing = this.writing.then(() => (this.match ? saveLocal(this.match) : undefined)).catch((error) => {
-      console.error('Match could not be stored on this device', error)
-    })
+    // Tabs that only follow must not write over the input of the scoring tab.
+    this.writing = this.writing
+      .then(async () => {
+        if (!this.match || !this.hasTabLock) return
+        await saveLocal(this.match)
+        if (this.view.storageFailed) this.emit({ storageFailed: false })
+      })
+      .catch((error) => {
+        console.error('Match could not be stored on this device', error)
+        this.emit({ storageFailed: true })
+      })
     return this.writing
   }
 
@@ -207,8 +240,13 @@ export class MatchSession {
         this.releaseTab = resolve
         // The other tab may have written while this one waited.
         void loadLocal(this.id).then((local) => {
-          if (local && !this.stopped) this.apply(local)
-          else this.emit()
+          if (this.stopped) return
+          if (local && (!this.match || isUnsynced(local) || local.acked.length >= this.match.acked.length)) {
+            this.apply(local)
+          } else {
+            this.emit()
+            void this.persist()
+          }
         })
       })
     })
@@ -266,7 +304,7 @@ export class MatchSession {
       this.retryDelay = RETRY_MIN
       this.apply(step.change(this.require()))
       await this.persist()
-      if (step.type === 'conflict') return
+      if (step.type === 'conflict' || this.stopped) return
     }
   }
 
@@ -280,6 +318,7 @@ export class MatchSession {
       } else {
         const changes = await api.matchChanges(this.id, match.meta.revision, match.acked.length)
         // Input may have been added while waiting; the upload sorts that out.
+        if (this.stopped) return
         if (changes && this.match === match) await this.merge(match, changes)
       }
       this.offline = false

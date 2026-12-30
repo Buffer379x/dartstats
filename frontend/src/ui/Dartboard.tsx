@@ -1,0 +1,207 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { DartCode } from '../engine'
+import { fmtInt, formatDartLabel } from './format'
+import './Dartboard.css'
+
+/** Clockwise segment order starting at 12 o'clock. */
+const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5] as const
+
+const CX = 200
+const CY = 200
+const R_MISS = 192
+const R_NUM = 176
+const R_OUTER_D = 158
+const R_INNER_D = 140
+const R_OUTER_T = 104
+const R_INNER_T = 86
+const R_OUTER_BULL = 24
+const R_INNER_BULL = 11
+
+function polar(radius: number, angleDeg: number): [number, number] {
+  const rad = ((angleDeg - 90) * Math.PI) / 180
+  return [CX + radius * Math.cos(rad), CY + radius * Math.sin(rad)]
+}
+
+function arcSector(rInner: number, rOuter: number, startDeg: number, endDeg: number): string {
+  const [x1, y1] = polar(rOuter, startDeg)
+  const [x2, y2] = polar(rOuter, endDeg)
+  const [x3, y3] = polar(rInner, endDeg)
+  const [x4, y4] = polar(rInner, startDeg)
+  return [
+    `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+    `A ${rOuter} ${rOuter} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+    `L ${x3.toFixed(2)} ${y3.toFixed(2)}`,
+    `A ${rInner} ${rInner} 0 0 0 ${x4.toFixed(2)} ${y4.toFixed(2)}`,
+    'Z',
+  ].join(' ')
+}
+
+export interface DartboardProps {
+  /** Scoring mode: clicking a segment calls onSelect with the dart code. */
+  onSelect?: (code: DartCode) => void
+  /** Optional highlight filter (e.g. cricket targets 15..20, 25). Others stay dim. */
+  highlightSegments?: readonly number[]
+  /** Heatmap mode: map of DartCode -> hit count. */
+  heatmap?: Record<string, number>
+  /** Max width of the SVG in px. */
+  maxWidth?: number
+  disabled?: boolean
+}
+
+export function Dartboard({
+  onSelect,
+  highlightSegments,
+  heatmap,
+  maxWidth = 340,
+  disabled = false,
+}: DartboardProps) {
+  const { t } = useTranslation()
+  const [focused, setFocused] = useState<string | null>(null)
+  const interactive = Boolean(onSelect) && !disabled
+
+  const maxHeat = useMemo(() => {
+    if (!heatmap) return 0
+    return Math.max(0, ...Object.values(heatmap))
+  }, [heatmap])
+
+  const heatOpacity = (code: string): number => {
+    if (!heatmap || maxHeat === 0) return 0
+    const count = heatmap[code] ?? 0
+    if (count === 0) return 0
+    return 0.18 + 0.78 * Math.sqrt(count / maxHeat)
+  }
+
+  const isHighlighted = (segment: number) =>
+    !highlightSegments || highlightSegments.includes(segment)
+
+  const select = (code: DartCode) => {
+    if (interactive && onSelect) onSelect(code)
+    else setFocused(code)
+  }
+
+  const focusedCount = focused && heatmap ? (heatmap[focused] ?? 0) : null
+
+  return (
+    <div className="dartboard-wrap">
+      <svg
+        viewBox="0 0 400 400"
+        className={`dartboard-svg ${interactive ? 'dartboard-interactive' : ''}`}
+        style={{ maxWidth }}
+        role="img"
+        aria-label={heatmap ? t('stats.heatmapTitle') : t('match.boardView')}
+      >
+        {/* Outer surround / Miss area */}
+        <circle
+          cx={CX}
+          cy={CY}
+          r={R_MISS}
+          fill="var(--board-bg)"
+          className="dartboard-seg"
+          onClick={() => select('M')}
+          onMouseEnter={() => setFocused('M')}
+          onMouseLeave={() => setFocused(null)}
+        >
+          <title>{heatmap ? `Miss: ${fmtInt(heatmap.M ?? 0)}` : 'Miss'}</title>
+        </circle>
+
+        {ORDER.map((seg, i) => {
+          const start = i * 18 - 9
+          const end = i * 18 + 9
+          const even = i % 2 === 0
+          const dim = !isHighlighted(seg)
+          const singleFill = even ? 'var(--board-dark)' : 'var(--board-light)'
+          const ringFill = even ? 'var(--board-ring-b)' : 'var(--board-ring-a)'
+          const [nx, ny] = polar(R_NUM, i * 18)
+
+          const parts: { code: DartCode; path: string; fill: string }[] = [
+            { code: `D${seg}`, path: arcSector(R_INNER_D, R_OUTER_D, start, end), fill: ringFill },
+            { code: `S${seg}`, path: arcSector(R_OUTER_T, R_INNER_D, start, end), fill: singleFill },
+            { code: `T${seg}`, path: arcSector(R_INNER_T, R_OUTER_T, start, end), fill: ringFill },
+            { code: `S${seg}`, path: arcSector(R_OUTER_BULL, R_INNER_T, start, end), fill: singleFill },
+          ]
+
+          return (
+            <g key={seg} className={dim ? 'dartboard-seg-dim' : undefined}>
+              {parts.map((part, idx) => {
+                const heat = heatOpacity(part.code)
+                return (
+                  <g key={`${part.code}-${idx}`}>
+                    <path
+                      d={part.path}
+                      fill={heatmap ? 'var(--surface-raised)' : part.fill}
+                      className="dartboard-seg"
+                      onClick={() => select(part.code)}
+                      onMouseEnter={() => setFocused(part.code)}
+                      onMouseLeave={() => setFocused(null)}
+                    >
+                      <title>
+                        {heatmap ? `${formatDartLabel(part.code)}: ${fmtInt(heatmap[part.code] ?? 0)}` : part.code}
+                      </title>
+                    </path>
+                    {heat > 0 ? (
+                      <path
+                        d={part.path}
+                        fill="var(--primary)"
+                        fillOpacity={heat}
+                        pointerEvents="none"
+                      />
+                    ) : null}
+                  </g>
+                )
+              })}
+              <text x={nx} y={ny} className="dartboard-number">
+                {seg}
+              </text>
+            </g>
+          )
+        })}
+
+        {/* Outer bull (25) */}
+        <g className={!isHighlighted(25) ? 'dartboard-seg-dim' : undefined}>
+          <circle
+            cx={CX}
+            cy={CY}
+            r={R_OUTER_BULL}
+            fill={heatmap ? 'var(--surface-raised)' : 'var(--board-bull-outer)'}
+            className="dartboard-seg"
+            onClick={() => select('SB')}
+            onMouseEnter={() => setFocused('SB')}
+            onMouseLeave={() => setFocused(null)}
+          >
+            <title>{heatmap ? `25: ${fmtInt(heatmap.SB ?? 0)}` : '25 (SB)'}</title>
+          </circle>
+          {heatOpacity('SB') > 0 ? (
+            <circle cx={CX} cy={CY} r={R_OUTER_BULL} fill="var(--primary)" fillOpacity={heatOpacity('SB')} pointerEvents="none" />
+          ) : null}
+
+          {/* Inner bull (50) */}
+          <circle
+            cx={CX}
+            cy={CY}
+            r={R_INNER_BULL}
+            fill={heatmap ? 'var(--surface-raised)' : 'var(--board-bull-inner)'}
+            className="dartboard-seg"
+            onClick={() => select('DB')}
+            onMouseEnter={() => setFocused('DB')}
+            onMouseLeave={() => setFocused(null)}
+          >
+            <title>{heatmap ? `Bull: ${fmtInt(heatmap.DB ?? 0)}` : 'Bull (DB)'}</title>
+          </circle>
+          {heatOpacity('DB') > 0 ? (
+            <circle cx={CX} cy={CY} r={R_INNER_BULL} fill="var(--accent)" fillOpacity={heatOpacity('DB')} pointerEvents="none" />
+          ) : null}
+        </g>
+      </svg>
+
+      {heatmap ? (
+        <div className="dartboard-legend" style={{ maxWidth }}>
+          <span className="dartboard-hover-pill">
+            {focused ? `${formatDartLabel(focused)}: ${fmtInt(focusedCount)}` : t('match.miss') + ': ' + fmtInt(heatmap.M ?? 0)}
+          </span>
+          <span className="tabular">0 → {fmtInt(maxHeat)}</span>
+        </div>
+      ) : null}
+    </div>
+  )
+}

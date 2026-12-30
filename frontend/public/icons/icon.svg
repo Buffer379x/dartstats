@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#10141C"/>
+  <circle cx="256" cy="256" r="184" stroke="#253041" stroke-width="24"/>
+  <circle cx="256" cy="256" r="118" stroke="#253041" stroke-width="18"/>
+  <!-- Top 20-segment arc (double ring highlight) -->
+  <path d="M 199.1 81.0 A 184 184 0 0 1 312.9 81.0" stroke="#4DE4B3" stroke-width="24" stroke-linecap="butt"/>
+  <!-- Top 20-segment treble arc -->
+  <path d="M 219.5 143.8 A 118 118 0 0 1 292.5 143.8" stroke="#4DE4B3" stroke-width="20" stroke-linecap="butt"/>
+  <!-- Radial spider wires framing top wedge -->
+  <line x1="256" y1="256" x2="195" y2="69" stroke="#181E27" stroke-width="10"/>
+  <line x1="256" y1="256" x2="317" y2="69" stroke="#181E27" stroke-width="10"/>
+  <line x1="256" y1="256" x2="415" y2="348" stroke="#181E27" stroke-width="10"/>
+  <line x1="256" y1="256" x2="97" y2="348" stroke="#181E27" stroke-width="10"/>
+  <!-- Bullseye rings -->
+  <circle cx="256" cy="256" r="46" fill="#181E27" stroke="#4DE4B3" stroke-width="16"/>
+  <circle cx="256" cy="256" r="18" fill="#4DE4B3"/>
+  <!-- Minimal dart shaft + lime flight hitting the bull -->
+  <line x1="266" y1="246" x2="376" y2="136" stroke="#F2F5F9" stroke-width="16" stroke-linecap="round"/>
+  <path d="M 358 154 L 372 96 L 416 140 L 358 154 Z" fill="#C8F558"/>
+</svg>

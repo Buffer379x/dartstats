@@ -110,10 +110,14 @@ class BackupTest extends TestCase
             $this->artisan('dartstats:tables')->assertSuccessful();
             $this->assertSame(1, $record()->count());
             // The same tables without the note count as foreign and stay, also with a doubled record.
+            $doubled = DB::table('migrations')->insertGetId(['migration' => '0001_01_01_000000_create_users_table', 'batch' => 1]);
+            $row = (array) $record()->first();
             $record()->delete();
-            DB::table('migrations')->insert(['migration' => '0001_01_01_000000_create_users_table', 'batch' => 1]);
             $this->artisan('dartstats:tables')->assertFailed();
             $this->assertTrue(Schema::hasTable('matches'));
+            // The clean-up after the test needs the true record.
+            DB::table('migrations')->delete($doubled);
+            DB::table('migrations')->insert($row);
         } finally {
             $this->app->useStoragePath($old);
             File::deleteDirectory($dir);

@@ -54,7 +54,7 @@ for mode in symlink rename; do
   [ ! -e "$base/current" ] || fail "wrong checksum activated something"
   run install "$version_a" "$(sha "$version_a")" || { cat "$work/out.log"; fail "first install"; }
   [ "$(active)" = "$version_a" ] || fail "first install not active"
-  health | grep -q "\"$version_a\"" || fail "health after first install: $(health)"
+  grep -q "\"$version_a\"" <<< "$(health)" || fail "health after first install: $(health)"
   pass "first install"
 
   "$php_bin" "$base/current/artisan" dartstats:install --username=admin --name=Admin --password=only-for-this-test >/dev/null || fail "install command"
@@ -71,13 +71,13 @@ for mode in symlink rename; do
   run install "$version_bad" "$(sha "$version_bad")" && fail "broken update reported success"
   [ "$(active)" = "$version_b" ] || fail "broken update changed the active version"
   [ ! -e "$base/shared/storage/framework/down" ] || fail "maintenance mode left on"
-  health | grep -q '"ok"' || fail "old version unhealthy after broken update"
+  grep -q '"ok"' <<< "$(health)" || fail "old version unhealthy after broken update"
   [ ! -e "$base/releases/$version_bad" ] || fail "broken version still available for a rollback"
   pass "broken migration leaves the old version running"
 
   run rollback || { cat "$work/out.log"; fail "rollback"; }
   [ "$(active)" = "$version_a" ] && [ "$(users)" = 1 ] || fail "rollback"
-  health | grep -q "\"$version_a\"" || fail "health after rollback"
+  grep -q "\"$version_a\"" <<< "$(health)" || fail "health after rollback"
   pass "rollback"
 
   send "$version_floor"
@@ -92,7 +92,7 @@ for mode in symlink rename; do
     echo "$version_floor $version_b" > "$base/.switching"
     run rollback "$version_a" && fail "rollback below the floor accepted after an interrupted switch"
     [ "$(active)" = "$version_floor" ] || fail "interrupted switch not repaired"
-    health | grep -q '"ok"' || fail "unhealthy after repairing the switch"
+    grep -q '"ok"' <<< "$(health)" || fail "unhealthy after repairing the switch"
     pass "interrupted switch is repaired"
   fi
 

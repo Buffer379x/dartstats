@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+final class PlayerStats
+{
+    /**
+     * @return array<mixed>
+     */
+    public function get(string $playerId): array
+    {
+        $base = DB::table('matches')
+            ->join('match_participants as p', 'p.match_id', 'matches.id')
+            ->where('p.player_id', $playerId)
+            ->where('p.consent', 'accepted')
+            ->where('matches.status', 'finished');
+        MatchData::filter($base, $playerId);
+        $results = $base->clone()->join('match_results as r', 'r.participant_id', 'p.id');
+        $visits = $base->clone()->join('match_visits as v', 'v.participant_id', 'p.id');
+        $competitive = $results->clone()->where('matches.context', 'match')->where('matches.side_count', '>=', 2);
+        $played = $won = $currentStreak = $bestStreak = 0;
+        $modes = [];
+        foreach ($competitive->clone()
+            ->orderBy('matches.finished_at')
+            ->orderBy('matches.id')
+            ->select('r.won', 'matches.mode')
+            ->lazy(500) as $r) {
+            $played++;
+            $won += $r->won;
+            $currentStreak = $r->won ? $currentStreak + 1 : 0;
+            $bestStreak = max($currentStreak, $bestStreak);
+            $modes[$r->mode] ??= ['mode' => $r->mode, 'played' => 0, 'won' => 0];
+            $modes[$r->mode]['played']++;
+            $modes[$r->mode]['won'] += $r->won;
+        }
+        $matches = compact('played', 'won', 'currentStreak', 'bestStreak') + ['lost' => $played - $won, 'winRate' => $played ? $won / $played : null];
+        $opponents = $competitive->join('match_participants as o', 'o.match_id', 'matches.id')
+            ->join('players as a', 'a.id', 'o.player_id')
+            ->whereColumn('o.side', '!=', 'p.side')
+            ->where('o.consent', 'accepted')
+            ->groupBy('a.id', 'a.name')
+            ->selectRaw('a.id, a.name, count(*) as played, sum(r.won) as wins')
+            ->orderByDesc('played')
+            ->orderBy('a.id')
+            ->get()
+            ->map(fn ($r) => ['playerId' => $r->id, 'name' => $r->name, 'played' => (int) $r->played, 'won' => (int) $r->wins])
+            ->all();
+        $modes = array_values($modes);
+        $r = $results->clone()
+            ->selectRaw('sum(legs_won) as lw,sum(legs_lost) as ll,sum(sets_won) as sw,sum(sets_lost) as sl')
+            ->firstOrFail();
+        $l = $visits->clone()
+            ->selectRaw('min(won_leg_darts) as best,max(won_leg_darts) as worst,sum(won_leg_darts) as total,count(won_leg_darts) as n')
+            ->firstOrFail();
+        $legs = [
+            'won' => (int) $r->lw,
+            'lost' => (int) $r->ll,
+            'bestDarts' => $l->best,
+            'worstDarts' => $l->worst,
+            'averageDarts' => $l->n ? $l->total / $l->n : null,
+        ];
+        $sets = ['won' => (int) $r->sw, 'lost' => (int) $r->sl];
+        $c = $visits->clone()
+            ->where('matches.mode', 'cricket')
+            ->selectRaw('count(*) as n,sum(marks) as marks,sum(darts_thrown) as thrown')
+            ->firstOrFail();
+        $cricket = [
+            'visits' => (int) $c->n,
+            'darts' => (int) $c->thrown,
+            'marksPerRound' => $c->thrown ? 3 * $c->marks / $c->thrown : null,
+        ];
+        $details = $visits->clone()->join('match_darts as d', 'd.visit_id', 'v.id');
+        $darts = (object) $details->clone()
+            ->selectRaw('d.code,count(*) as n')
+            ->groupBy('d.code')
+            ->pluck('n', 'code')
+            ->map(fn ($n) => (int) $n)
+            ->all();
+        $doubles = $details->whereNotNull('d.double_segment')
+            ->groupBy('d.double_segment')
+            ->orderBy('d.double_segment')
+            ->selectRaw('d.double_segment,count(*) as n,sum(d.hit) as hits')
+            ->get()
+            ->map(fn ($r) => ['segment' => $r->double_segment, 'hits' => (int) $r->hits, 'attempts' => (int) $r->n])
+            ->all();
+        $sessions = $seconds = 0;
+        foreach ($results->clone()
+            ->where('context', 'training')
+            ->orderBy('matches.id')
+            ->select('started_at', 'finished_at')
+            ->lazy(500) as $s) {
+            $sessions++;
+            $seconds += max(0, strtotime($s->finished_at) - strtotime($s->started_at));
+        }
+        $training = ['sessions' => $sessions, 'minutes' => (int) round($seconds / 60)];
+        $trend = $results->clone()
+            ->where('mode', 'x01')
+            ->selectRaw('date(finished_at) as day_key,sum(r.points) as points,sum(r.darts) as thrown,count(*) as n')
+            ->groupByRaw('date(finished_at)')
+            ->orderBy('day_key')
+            ->get()
+            ->map(fn ($t) => [
+                'date' => $t->day_key,
+                'average' => $t->thrown ? 3 * $t->points / $t->thrown : null,
+                'darts' => (int) $t->thrown,
+                'matches' => (int) $t->n,
+            ])->all();
+
+        return compact('playerId', 'matches', 'opponents', 'modes', 'legs', 'sets', 'cricket', 'darts', 'training', 'trend') + $this->scoring($visits->where('mode', 'x01'), $results->where('mode', 'x01'), $doubles);
+    }
+
+    /**
+     * @param  array<mixed>  $doubles
+     * @return array<mixed>
+     */
+    private function scoring(Builder $q, Builder $results, array $doubles): array
+    {
+        $s = $q->clone()->selectRaw(
+            'count(*) as n,sum(score) as points,sum(score*score) as squares,sum(darts_thrown) as thrown,max(score) as highest,
+             max(case when round_no=1 then score end) as opening,
+             sum(case when round_no<=3 then score end) as early_points,
+             sum(case when round_no<=3 then darts_thrown end) as early_darts,
+             count(checkout) as finishes,max(checkout) as high_out,sum(checkout) as out_points,
+             sum(case when checkout>100 then 1 else 0 end) as high_count,
+             sum(double_attempts) as attempts,
+             count(case when double_attempts is not null then checkout end) as hits,
+             sum(relevant) as relevant_count,
+             count(case when relevant=1 then double_attempts end) as recorded')->firstOrFail();
+        $best = $results->where('r.darts', '>', 0)->orderByRaw('3.0*r.points/r.darts desc')->first(['r.points', 'r.darts']);
+        $counts = $q->selectRaw('score,count(*) as n')->groupBy('score')->pluck('n', 'score');
+        $ranges = [];
+        foreach ([[0, 39], [40, 59], [60, 99], [100, 139], [140, 179], [180, 180]] as [$from,$to]) {
+            $count = 0;
+            for ($i = $from; $i <= $to; $i++) {
+                $count += $counts[$i] ?? 0;
+            }
+            $ranges[] = compact('from', 'to', 'count');
+        }
+        $x01 = [
+            'visits' => (int) $s->n,
+            'darts' => (int) $s->thrown,
+            'average' => $s->thrown ? 3 * $s->points / $s->thrown : null,
+            'first9' => $s->early_darts ? 3 * $s->early_points / $s->early_darts : null,
+            'bestMatchAverage' => $best ? 3 * $best->points / $best->darts : null,
+            'highestVisit' => $s->highest,
+            'highestOpening' => $s->opening,
+            'deviation' => $s->n ? sqrt(max(0, $s->squares / $s->n - ($s->points / $s->n) ** 2)) : null,
+            'ranges' => $ranges,
+            'count180' => (int) ($counts[180] ?? 0),
+        ];
+        $checkout = [
+            'count' => (int) $s->finishes,
+            'highest' => $s->high_out,
+            'average' => $s->finishes ? $s->out_points / $s->finishes : null,
+            'over100' => (int) $s->high_count,
+            'rate' => $s->attempts ? $s->hits / $s->attempts : null,
+            'recordedHits' => (int) $s->hits,
+            'recordedAttempts' => (int) $s->attempts,
+            'relevantVisits' => (int) $s->relevant_count,
+            'recordedVisits' => (int) $s->recorded,
+            'doubles' => $doubles,
+        ];
+
+        return compact('x01', 'checkout');
+    }
+}

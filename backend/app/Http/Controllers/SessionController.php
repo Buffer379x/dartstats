@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\ApiError;
+use App\Http\Input;
+use App\Models\User;
+use App\Services\Accounts;
+use App\Services\UpdateStatus;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Timebox;
+use Symfony\Component\HttpFoundation\Response;
+
+final class SessionController extends Controller
+{
+    public function health(): Response
+    {
+        try {
+            $m = app('migrator');
+            $ok = ! array_diff(array_keys($m->getMigrationFiles(database_path('migrations'))), $m->getRepository()->getRan());
+        } catch (\Throwable) {
+            $ok = false;
+        }
+
+        return response()->json(['status' => $ok ? 'ok' : 'error', 'version' => UpdateStatus::installed()['version']], $ok ? 200 : 503);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function session(): array
+    {
+        $user = Auth::user();
+        $offlineKey = null;
+        if ($user) {
+            $label = "dartstats:offline:v1:{$user->id}:{$user->offline_salt}";
+            $offlineKey = base64_encode(hash_hmac('sha256', $label, app('encrypter')->getKey(), true));
+        }
+
+        return [
+            'user' => $user?->me(),
+            'offlineKey' => $offlineKey,
+            'sessionLifetimeMinutes' => config('session.lifetime'),
+            'version' => UpdateStatus::installed()['version'],
+        ];
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function login(): array
+    {
+        $d = Input::read([
+            'username' => Input::USERNAME,
+            'password' => 'required|string|max:1024',
+            'remember' => 'required|boolean:strict',
+        ]);
+        $name = strtolower($d['username']);
+        $key = 'login:'.request()->ip().':'.$name;
+        abort_if(RateLimiter::tooManyAttempts($key, 5), 429);
+        RateLimiter::hit($key);
+        $user = (new Timebox)->call(function () use ($name, $d) {
+            $user = User::where('username', $name)->first();
+            $cost = sprintf('%02d', config('hashing.bcrypt.rounds', 12));
+            $dummy = '$2y$'.$cost.'$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+            ApiError::ensure(Hash::check($d['password'], $user->password ?? $dummy) && $user !== null, 'invalid_credentials', 401);
+
+            return $user;
+        }, 200000);
+        ApiError::ensure((bool) $user->is_active, 'account_disabled', 403);
+        RateLimiter::clear($key);
+
+        return $this->signIn($user, $d['remember']);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function signIn(User $user, bool $remember = false): array
+    {
+        request()->session()->invalidate();
+        Auth::login($user, $remember);
+        request()->session()->regenerate();
+        $user->last_login_at = now();
+        $user->save();
+
+        return $this->session();
+    }
+
+    public function logout(): Response
+    {
+        Auth::logout();
+        request()->session()->invalidate();
+        request()->session()->regenerateToken();
+
+        return response()->noContent();
+    }
+
+    public function confirm(): Response
+    {
+        $d = Input::read(['password' => 'required|string|max:1024']);
+        ApiError::ensure(Hash::check($d['password'], Auth::user()->password), 'invalid_credentials', 401);
+        session(['confirmed' => ['user' => Auth::id(), 'time' => now()->timestamp]]);
+
+        return response()->noContent();
+    }
+
+    public function password(): Response
+    {
+        $d = Input::read(['currentPassword' => 'required|string|max:1024', 'password' => Input::PASSWORD]);
+        $user = Auth::user();
+        DB::transaction(function () use ($user, $d) {
+            $locked = User::lockForUpdate()->findOrFail($user->id);
+            ApiError::ensure(Hash::check($d['currentPassword'], $locked->password), 'invalid_credentials', 401);
+            Accounts::revoke($locked, $d['password'], true);
+        });
+        $user->refresh();
+        session()->forget('confirmed');
+        request()->session()->regenerate(true);
+
+        return response()->noContent();
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function update(): array
+    {
+        $d = Input::read([
+            'name' => 'sometimes|'.Input::NAME,
+            'settings' => 'sometimes|array:locale,theme,consentMode,statsVisibility,preferredDoubles,inputMode',
+            'settings.locale' => 'sometimes|string|in:de,en',
+            'settings.theme' => 'sometimes|string|in:system,light,dark',
+            'settings.consentMode' => 'sometimes|string|in:auto,confirm',
+            'settings.statsVisibility' => 'sometimes|string|in:members,private',
+            'settings.inputMode' => 'sometimes|string|in:quick,detailed',
+            'settings.preferredDoubles' => 'sometimes|array|list|max:21',
+            'settings.preferredDoubles.*' => 'integer:strict|distinct|in:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,25',
+        ]);
+        $user = Auth::user();
+        if (isset($d['name'])) {
+            $p = $user->profile();
+            DB::table('players')->where('id', $p->id)->update(['name' => $d['name']]);
+            Accounts::changed($p->id);
+        }
+        $user->settings = ($d['settings'] ?? []) + $user->settings;
+        $user->save();
+
+        return $user->me();
+    }
+}

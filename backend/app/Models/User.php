@@ -2,31 +2,59 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+/**
+ * @property array<string,mixed> $settings
+ * @property Carbon|null $last_login_at
+ */
+#[Hidden(['password', 'remember_token', 'offline_salt'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory;
+
+    const DEFAULTS = [
+        'locale' => 'de',
+        'theme' => 'system',
+        'consentMode' => 'auto',
+        'statsVisibility' => 'members',
+        'preferredDoubles' => [],
+        'inputMode' => 'quick',
+    ];
 
     /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
+     * @return array<string,string>
      */
     protected function casts(): array
     {
+        return ['settings' => 'array', 'is_active' => 'boolean', 'last_login_at' => 'datetime'];
+    }
+
+    public function profile(): \stdClass
+    {
+        return DB::table('players')->where('user_id', $this->id)->firstOrFail();
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function me(): array
+    {
+        $p = $this->profile();
+
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'id' => $this->id,
+            'username' => $this->username,
+            'name' => $p->name,
+            'role' => $this->role,
+            'playerId' => $p->id,
+            'settings' => $this->settings,
         ];
     }
 }

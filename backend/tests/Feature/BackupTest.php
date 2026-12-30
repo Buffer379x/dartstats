@@ -1,0 +1,105 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\Backups;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+use ZipArchive;
+
+class BackupTest extends TestCase
+{
+    use DatabaseMigrations;
+
+    public function test_round_trip_and_integrity(): void
+    {
+        $dir = sys_get_temp_dir().'/ds-'.Str::random();
+        $old = storage_path();
+        $this->app->useStoragePath($dir);
+        File::ensureDirectoryExists($dir.'/app/private/uploads');
+        File::ensureDirectoryExists($dir.'/framework');
+        $this->app->useEnvironmentPath($dir);
+        file_put_contents($dir.'/.env', 'TEST=original');
+        try {
+            $options = ['--username' => 'alice', '--name' => 'Alice', '--password' => 'longpassword'];
+            $this->artisan('dartstats:install', $options)->assertSuccessful();
+            $this->artisan('dartstats:install', $options)->assertFailed();
+            $user = User::first();
+            $file = storage_path('app/private/uploads/one.txt');
+            file_put_contents($file, 'hello');
+            $this->artisan('dartstats:backup')->assertSuccessful();
+            $b = app(Backups::class);
+            $name = $b->all()[0]['name'];
+            $path = $b->path($name);
+            $this->assertSame(0600, fileperms($path) & 0777);
+            $zip = $b->open($path);
+            $this->assertFalse($zip->locateName('tables/sessions.jsonl'));
+            $zip->close();
+            $this->actingAs($user)->get('/api/v1/admin/backups/'.$name.'/download')->assertForbidden();
+            $this->postJson('/api/v1/me/confirm-password', ['password' => 'longpassword'])->assertNoContent();
+            $res = $this->get('/api/v1/admin/backups/'.$name.'/download')->assertOk();
+            $zip = $b->open($res->baseResponse->getFile()->getPathname());
+            $this->assertFalse($zip->locateName('config/env'));
+            $zip->close();
+            $bad = $dir.'/tamper.zip';
+            copy($path, $bad);
+            $zip = new ZipArchive;
+            $zip->open($bad);
+            $zip->addFromString('tables/users.jsonl', str_replace('alice', 'tampered', $zip->getFromName('tables/users.jsonl')));
+            $zip->close();
+            DB::table('users')->update(['username' => 'changed']);
+            $this->artisan('dartstats:restore', ['file' => $bad, '--force' => true])->assertFailed();
+            $this->assertDatabaseHas('users', ['username' => 'changed']);
+            copy($path, $bad);
+            $zip = new ZipArchive;
+            $zip->open($bad);
+            $manifest = $b->manifest($zip);
+            $manifest['appVersion'] = '999.0.0';
+            $zip->addFromString('manifest.json', json_encode($manifest));
+            $zip->close();
+            $this->artisan('dartstats:restore', ['file' => $bad, '--force' => true])->assertFailed();
+            $this->assertCount(1, $b->all());
+            $this->assertDatabaseHas('users', ['username' => 'changed']);
+            file_put_contents($file, 'changed');
+            file_put_contents($dir.'/.env', 'TEST=keep');
+            $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
+            $this->assertDatabaseHas('users', ['username' => 'alice']);
+            $this->assertSame('hello', file_get_contents($file));
+            $this->assertSame('TEST=keep', file_get_contents($dir.'/.env'));
+            $this->assertCount(2, $b->all());
+            $this->assertContains('pre-restore', array_column($b->all(), 'reason'));
+            // Rows that cannot be loaded: the app must not come back with half its data.
+            copy($path, $bad);
+            $zip = new ZipArchive;
+            $zip->open($bad);
+            $manifest = $b->manifest($zip);
+            $users = str_replace('"username"', '"no_such_column"', $zip->getFromName('tables/users.jsonl'));
+            $manifest['sha256']['tables/users.jsonl'] = hash('sha256', $users);
+            $zip->addFromString('tables/users.jsonl', $users);
+            $zip->addFromString('manifest.json', json_encode($manifest));
+            $zip->close();
+            $this->artisan('dartstats:restore', ['file' => $bad, '--force' => true])->assertFailed();
+            $this->assertTrue(app()->isDownForMaintenance());
+            $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
+            $this->assertDatabaseHas('users', ['username' => 'alice']);
+
+            $this->assertCount(4, $b->all());
+            $this->travel(31)->days();
+            $this->artisan('dartstats:prune')->assertSuccessful();
+            $this->assertCount(3, $b->all());
+            $this->assertFalse(app()->isDownForMaintenance());
+            $this->artisan('migrate:rollback', ['--force' => true])->assertSuccessful();
+            $this->assertFalse(Schema::hasTable('users'));
+            $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+            $this->assertTrue(Schema::hasTable('matches'));
+        } finally {
+            $this->app->useStoragePath($old);
+            File::deleteDirectory($dir);
+        }
+    }
+}

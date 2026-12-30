@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\ApiError;
+use App\Http\Input;
+use App\Models\User;
+use App\Services\Accounts;
+use App\Services\PlayerStats;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response;
+
+final class PlayerController extends Controller
+{
+    /**
+     * @return array<mixed>
+     */
+    private function player(\stdClass $p): array
+    {
+        return [
+            'id' => $p->id,
+            'name' => $p->name,
+            'type' => $p->user_id ? 'user' : 'guest',
+            'isMe' => $p->user_id === Auth::id(),
+            'canManage' => ! $p->user_id && ($p->created_by === Auth::id() || Auth::user()->role === 'admin'),
+            'archived' => $p->archived_at !== null,
+        ];
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function index(): array
+    {
+        return DB::table('players')->whereNull('merged_into_id')->orderBy('name')->get()->map($this->player(...))->all();
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function store(): array
+    {
+        $d = Input::read(['name' => Input::NAME, 'id' => Input::UUID]);
+        $q = DB::table('players')->where('id', $d['id']);
+        if (! $q->exists()) {
+            try {
+                DB::table('players')->insert($d + ['created_by' => Auth::id()]);
+            } catch (UniqueConstraintViolationException) {
+            }
+        }
+        $p = $q->whereNull('merged_into_id')->firstOrFail();
+        ApiError::ensure(! $p->user_id && $p->created_by === Auth::id(), 'id_conflict', 409);
+
+        return $this->player($p);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function update(string $id): array
+    {
+        return DB::transaction(function () use ($id) {
+            $q = DB::table('players')->where('id', $id)->whereNull('merged_into_id');
+            abort_unless($this->player($q->clone()->lockForUpdate()->firstOrFail())['canManage'], 403);
+            $d = Input::read(['name' => 'sometimes|'.Input::NAME, 'archived' => 'sometimes|boolean:strict']);
+            if (isset($d['archived'])) {
+                $d['archived_at'] = $d['archived'] ? Input::now() : null;
+                unset($d['archived']);
+            }
+            if ($d) {
+                $q->update($d);
+                Accounts::changed($id);
+            }
+
+            return $this->player($q->firstOrFail());
+        });
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function stats(string $id, PlayerStats $stats): array
+    {
+        $p = DB::table('players')->where('id', $id)->whereNull('merged_into_id')->firstOrFail();
+        if ($p->user_id && $p->user_id !== Auth::id()) {
+            abort_if(User::findOrFail($p->user_id)->settings['statsVisibility'] === 'private', 404);
+        }
+
+        return $stats->get($id);
+    }
+
+    private function pending(): Builder
+    {
+        $q = DB::table('player_claims as c')
+            ->join('players as g', 'g.id', 'c.guest_id')
+            ->join('players as u', 'u.user_id', 'c.user_id')
+            ->whereNull('g.user_id')
+            ->whereNull('g.merged_into_id')
+            ->where('c.status', 'pending')
+            ->select('c.*', 'g.name as guest', 'g.created_by', 'u.name as claimant', 'u.id as target');
+        if (Auth::user()->role !== 'admin') {
+            $q->where(fn ($b) => $b->where('g.created_by', Auth::id())->orWhere('c.user_id', Auth::id()));
+        }
+
+        return $q;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function resource(\stdClass $c): array
+    {
+        return [
+            'id' => $c->id,
+            'guest' => ['id' => $c->guest_id, 'name' => $c->guest],
+            'user' => ['id' => $c->user_id, 'name' => $c->claimant],
+            'canDecide' => $c->created_by === Auth::id() || Auth::user()->role === 'admin',
+            'createdAt' => Input::iso($c->created_at),
+        ];
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function claims(): array
+    {
+        return $this->pending()->get()->map($this->resource(...))->all();
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function claim(string $id): array
+    {
+        return DB::transaction(function () use ($id) {
+            DB::table('players')->where('id', $id)->whereNull('user_id')->whereNull('merged_into_id')->lockForUpdate()->firstOrFail();
+            $key = ['guest_id' => $id, 'user_id' => Auth::id(), 'status' => 'pending'];
+            if (! DB::table('player_claims')->where($key)->exists()) {
+                DB::table('player_claims')->insert($key + ['created_at' => Input::now()]);
+            }
+
+            return $this->resource($this->pending()->where('guest_id', $id)->where('c.user_id', Auth::id())->firstOrFail());
+        });
+    }
+
+    public function approve(int $id): Response
+    {
+        return $this->decide($id, true);
+    }
+
+    public function reject(int $id): Response
+    {
+        return $this->decide($id, false);
+    }
+
+    private function decide(int $id, bool $approve): Response
+    {
+        DB::transaction(function () use ($id, $approve) {
+            $c = $this->pending()->where('c.id', $id)->lockForUpdate()->firstOrFail();
+            abort_unless($this->resource($c)['canDecide'] || (! $approve && $c->user_id === Auth::id()), 403);
+            $audit = ['decided_at' => Input::now(), 'decided_by' => Auth::id()];
+            if ($approve) {
+                $guest = DB::table('match_participants')->where('player_id', $c->guest_id);
+                $conflict = (clone $guest)
+                    ->whereIn('match_id', DB::table('match_participants')
+                        ->select('match_id')
+                        ->where('player_id', $c->target))
+                    ->exists();
+                ApiError::ensure(! $conflict, 'claim_conflict', 409);
+                Accounts::changed($c->guest_id);
+                $guest->update(['player_id' => $c->target]);
+                DB::table('players')->where('id', $c->guest_id)->update(['merged_into_id' => $c->target]);
+                DB::table('player_claims')
+                    ->where('guest_id', $c->guest_id)
+                    ->where('status', 'pending')
+                    ->update($audit + ['status' => 'rejected']);
+            }
+            DB::table('player_claims')->where('id', $id)->update($audit + ['status' => $approve ? 'approved' : 'rejected']);
+        }, 3);
+
+        return response()->noContent();
+    }
+}

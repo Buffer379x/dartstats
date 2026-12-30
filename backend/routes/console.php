@@ -1,8 +1,89 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
+use App\Http\Input;
+use App\Models\User;
+use App\Services\Accounts;
+use App\Services\Backups;
+use App\Services\Projection;
+use App\Services\Restore;
+use App\Services\Settings;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Validator;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+Artisan::command('dartstats:install {--username=} {--name=} {--password=} {--locale=de}', function () {
+    if ($this->call('migrate', ['--force' => true]) !== 0) {
+        return 1;
+    }
+    if (User::where('role', 'admin')->exists()) {
+        $this->error('An administrator already exists.');
+
+        return 1;
+    }
+    $data = [
+        'username' => $this->option('username') ?? $this->ask('Username'),
+        'name' => $this->option('name') ?? $this->ask('Name'),
+        'password' => $this->option('password') ?? $this->secret('Password'),
+        'locale' => $this->option('locale'),
+    ];
+    if (Validator::make($data, [
+        'username' => Input::USERNAME,
+        'name' => Input::NAME,
+        'password' => Input::PASSWORD,
+        'locale' => 'required|in:de,en',
+    ])->fails()) {
+        $this->error('Invalid account details.');
+
+        return 1;
+    }
+    Accounts::create($data, 'admin');
+    $this->info('Administrator created.');
+
+    return 0;
+});
+Artisan::command('dartstats:backup {--reason=manual}', function (Backups $backups) {
+    try {
+        $this->line($backups->create($this->option('reason'))['name']);
+
+        return 0;
+    } catch (Throwable $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+});
+Artisan::command('dartstats:backup-list', function (Backups $backups) {
+    $this->table(['File', 'Bytes', 'Version', 'Created', 'Reason'], array_map('array_values', $backups->all()));
+});
+Artisan::command('dartstats:restore {file} {--force}', function (Restore $restore) {
+    if (! $this->option('force') && ! $this->confirm('Replace the database and uploads?')) {
+        return 1;
+    }
+    try {
+        if ($restore->run($this->argument('file'))) {
+            $this->warn('Backup contains config/env. The local .env was left unchanged.');
+        }
+        $this->info('Restored.');
+
+        return 0;
+    } catch (Throwable $e) {
+        $this->error($e->getMessage());
+        if (app()->isDownForMaintenance()) {
+            $this->warn('The app stays in maintenance mode because its data is incomplete. Restore the newest pre-restore backup.');
+        }
+
+        return 1;
+    }
+});
+Artisan::command('dartstats:rebuild-stats {--match=}', function () {
+    $id = $this->option('match');
+    foreach (DB::table('matches')->when($id, fn ($q) => $q->where('id', $id))->select('id')->lazyById(100) as $m) {
+        Projection::rebuild($m->id);
+    }
+});
+Artisan::command('dartstats:prune', function (Backups $backups) {
+    $backups->prune();
+});
+Schedule::command('dartstats:backup --reason=scheduled')->dailyAt('02:00')->when(fn () => Settings::get()['automaticBackups']);
+Schedule::command('dartstats:prune')->dailyAt('03:00');

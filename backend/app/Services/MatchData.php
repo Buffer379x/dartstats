@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Services;
+
+use App\Http\Input;
+use App\Models\User;
+use App\Policies\MatchPolicy;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+final class MatchData
+{
+    /**
+     * @param  array<\stdClass>  $matches
+     * @return array<mixed>
+     */
+    public static function page(array $matches, User $user): array
+    {
+        $members = self::participantQuery()->whereIn('match_id', array_column($matches, 'id'))->get()->groupBy('match_id');
+
+        return array_map(fn ($m) => self::resource($m, $user, 'list', $members[$m->id]->all()), $matches);
+    }
+
+    private static function participantQuery(): Builder
+    {
+        return DB::table('match_participants as p')
+            ->join('players as a', 'a.id', 'p.player_id')
+            ->orderBy('side')
+            ->orderBy('position')
+            ->select(['p.*', 'a.name', 'a.user_id']);
+    }
+
+    /** @return list<\stdClass> */
+    public static function participants(string $id): array
+    {
+        return self::participantQuery()->where('match_id', $id)->get()->values()->all();
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public static function sides(string $id): array
+    {
+        $sides = [];
+        foreach (self::participants($id) as $p) {
+            $sides[$p->side]['members'][] = $p->id;
+        }
+
+        return $sides;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public static function events(string $id, int $version = 0): array
+    {
+        return DB::table('match_events')->where('match_id', $id)->where('seq', '>', $version)->orderBy('seq')->get()->map(fn ($e) => [
+            'id' => $e->event_id,
+            'seq' => $e->seq,
+            'type' => $e->type,
+            'payload' => json_decode($e->payload, true),
+            'createdAt' => Input::iso($e->created_at),
+        ])->all();
+    }
+
+    /**
+     * @param  array<mixed>  $events
+     * @return array<mixed>
+     */
+    public static function outputEvents(array $events): array
+    {
+        foreach ($events as &$e) {
+            if ($e['type'] === 'undo') {
+                $e['payload'] = (object) [];
+            }
+        }
+
+        return $events;
+    }
+
+    /**
+     * @param  array<\stdClass>|null  $participants
+     * @return array<mixed>
+     */
+    public static function resource(\stdClass $m, User $u, string $view = 'meta', ?array $participants = null): array
+    {
+        $list = $view === 'list';
+        $names = json_decode($m->side_names, true);
+        $summary = json_decode($m->summary, true);
+        $sides = [];
+        $consent = null;
+        foreach ($participants ?? self::participants($m->id) as $p) {
+            $i = $p->side;
+            $sides[$i] ??= ['name' => $names[$i], 'members' => []] + ($list ? array_intersect_key($summary[$i], array_flip(['setsWon', 'legsWon', 'points'])) : []);
+            $sides[$i]['members'][] = ['playerId' => $p->player_id, 'name' => $p->name] + ($list ? [] : ['id' => $p->id, 'type' => $p->user_id ? 'user' : 'guest', 'consent' => $p->consent]);
+            if ($p->user_id === $u->id) {
+                $consent = $p->consent;
+            }
+        }
+        $data = [
+            'id' => $m->id,
+            'config' => json_decode($m->config, true),
+            'context' => $m->context,
+            'status' => $m->status,
+            'startedAt' => Input::iso($m->started_at),
+            'finishedAt' => Input::iso($m->finished_at),
+            'winner' => $m->winner_side,
+            'sides' => $sides,
+        ];
+        if ($list) {
+            return $data + ['myConsent' => $consent];
+        }
+        $data += [
+            'version' => $m->version,
+            'revision' => $m->revision,
+            'leaseEpoch' => $m->lease_epoch,
+            'controllerDeviceId' => $m->controller_device_id,
+            'controllerName' => $m->controller_user_id ? DB::table('players')->where('user_id', $m->controller_user_id)->value('name') : null,
+            'createdBy' => $m->created_by,
+            'scorekeepers' => DB::table('match_scorekeepers')->where('match_id', $m->id)->orderBy('id')->pluck('user_id')->all(),
+            'permissions' => MatchPolicy::permissions($u, $m),
+        ];
+        if ($view === 'detail') {
+            $data['events'] = self::outputEvents(self::events($m->id));
+        }
+
+        return $data;
+    }
+
+    public static function filter(Builder $query, string $player, bool $list = false): void
+    {
+        $d = Input::read([
+            'from' => 'sometimes|string',
+            'to' => 'sometimes|string',
+            'opponent' => 'sometimes|'.Input::UUID,
+            'context' => 'sometimes|string|in:match,training',
+            'mode' => 'sometimes|string|in:x01,cricket',
+        ] + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512'] : []));
+        foreach (['mode', 'context', 'status'] as $k) {
+            if (isset($d[$k])) {
+                $query->where('matches.'.$k, $d[$k]);
+            }
+        }
+        foreach (['from' => '>=', 'to' => '<='] as $k => $op) {
+            if (isset($d[$k])) {
+                $date = $d[$k];
+                if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
+                    $date .= $k === 'from' ? 'T00:00:00Z' : 'T23:59:59.999999Z';
+                }
+                $query->where('matches.started_at', $op, Input::date($date, false));
+            }
+        }
+        if (isset($d['opponent'])) {
+            $query->whereExists(function ($q) use ($d, $player) {
+                $q->from('match_participants as opponent')
+                    ->join('match_participants as own', 'own.match_id', 'opponent.match_id')
+                    ->whereColumn('opponent.match_id', 'matches.id')
+                    ->where('opponent.player_id', $d['opponent'])
+                    ->where('own.player_id', $player)
+                    ->whereColumn('own.side', '!=', 'opponent.side');
+            });
+        }
+    }
+}

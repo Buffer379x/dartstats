@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\ApiError;
+use App\Http\Input;
+use App\Models\User;
+use App\Policies\MatchPolicy;
+use App\Services\MatchData;
+use App\Services\MatchWriter;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Pagination\Cursor;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+
+final class MatchController extends Controller
+{
+    const DEVICE = 'required|string|max:128';
+
+    public function __construct(private MatchWriter $writer) {}
+
+    private function get(string $id, bool $lock = false): \stdClass
+    {
+        $q = MatchPolicy::visible(Auth::user())->where('id', $id);
+        if ($lock) {
+            $q->lockForUpdate();
+        }
+
+        return $q->firstOrFail();
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function index(): array
+    {
+        $u = Auth::user();
+        $q = MatchPolicy::visible($u);
+        MatchData::filter($q, $u->profile()->id, true);
+        $cursor = request()->query('cursor');
+        if ($cursor) {
+            try {
+                $c = Cursor::fromEncoded($cursor);
+                ApiError::ensure($c !== null && is_string($c->parameter('started_at')) && Str::isUuid($c->parameter('id')));
+            } catch (\Throwable) {
+                throw new ApiError;
+            }
+        }
+        $page = $q->orderByDesc('started_at')->orderByDesc('id')->cursorPaginate(25);
+
+        return ['data' => MatchData::page($page->items(), $u), 'nextCursor' => $page->nextCursor()?->encode()];
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function show(string $id): array
+    {
+        return MatchData::resource($this->get($id), Auth::user(), 'detail');
+    }
+
+    public function changes(string $id): Response
+    {
+        $m = $this->get($id);
+        $d = Input::read(['version' => 'required|integer|min:0', 'revision' => 'required|integer|min:0']);
+        if ((int) $d['revision'] === $m->revision && (int) $d['version'] === $m->version) {
+            return response()->noContent();
+        }
+
+        return response()->json([
+            'meta' => MatchData::resource($m, Auth::user()),
+            'events' => MatchData::outputEvents(MatchData::events($id, (int) $d['version'])),
+        ]);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function store(): array
+    {
+        $d = Input::read([
+            'id' => Input::UUID,
+            'context' => 'required|string|in:match,training',
+            'config' => 'required|array:mode,start,in,out,variant,format',
+            'sides' => 'required|array|list|max:16',
+            'sides.*' => 'array:name,members',
+            'sides.*.name' => 'present|nullable|string|max:100',
+            'sides.*.members' => 'required|array|list|max:8',
+            'sides.*.members.*' => 'array:id,playerId',
+            'sides.*.members.*.id' => Input::UUID.'|distinct:strict',
+            'sides.*.members.*.playerId' => Input::UUID.'|distinct:strict',
+            'startedAt' => 'required|string',
+            'deviceId' => self::DEVICE,
+        ]);
+        $u = Auth::user();
+        $create = fn () => DB::transaction(fn () => MatchData::resource($this->writer->create($u, $d), $u, 'detail'), 3);
+        try {
+            return $create();
+        } catch (UniqueConstraintViolationException) {
+            return $create();
+        }
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function change(string $id, string $permission, \Closure $apply, string $view = 'meta'): array
+    {
+        return DB::transaction(function () use ($id, $permission, $apply, $view) {
+            $m = $this->get($id, true);
+            $u = Auth::user();
+            if ($permission) {
+                abort_unless(MatchPolicy::permissions($u, $m)[$permission], 403);
+            }
+            $apply($m, $u);
+
+            return $view ? MatchData::resource($this->get($id), $u, $view) : [];
+        }, 3);
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function append(string $id): array
+    {
+        return $this->change($id, 'score', function ($m, $u) {
+            $d = Input::read([
+                'deviceId' => self::DEVICE,
+                'leaseEpoch' => 'required|integer:strict|min:1',
+                'baseVersion' => 'required|integer:strict|min:0',
+                'events' => 'required|array|list|max:500',
+                'events.*' => 'array:id,type,payload,createdAt',
+                'events.*.id' => Input::UUID,
+                'events.*.type' => 'required|string|in:visit,undo,amend',
+                'events.*.payload' => 'present|array',
+                'events.*.createdAt' => 'required|string',
+            ]);
+            $this->writer->append($m, $u, $d);
+        });
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function claim(string $id): array
+    {
+        return $this->change($id, 'score', function ($m, $u) {
+            $d = Input::read(['deviceId' => self::DEVICE]);
+            ApiError::ensure($m->status !== 'aborted', 'match_closed', 409);
+            DB::table('matches')->where('id', $m->id)->update([
+                'lease_epoch' => $m->lease_epoch + 1,
+                'controller_device_id' => $d['deviceId'],
+                'controller_user_id' => $u->id,
+                'revision' => $m->revision + 1,
+            ]);
+        }, 'detail');
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function abort(string $id): array
+    {
+        return $this->change($id, 'score', function ($m, $u) {
+            $this->writer->lease($m, $u, Input::read(['deviceId' => self::DEVICE, 'leaseEpoch' => 'required|integer:strict|min:1']));
+            ApiError::ensure($m->status === 'live', 'match_closed', 409);
+            DB::table('matches')->where('id', $m->id)->update(['status' => 'aborted', 'revision' => $m->revision + 1]);
+        });
+    }
+
+    public function destroy(string $id): Response
+    {
+        $this->change($id, 'manage', fn () => DB::table('matches')->where('id', $id)->delete(), '');
+
+        return response()->noContent();
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function scorekeepers(string $id): array
+    {
+        return $this->change($id, 'manage', function () use ($id) {
+            $ids = Input::read(['userIds' => 'present|array|list', 'userIds.*' => 'integer:strict|distinct|min:1'])['userIds'];
+            ApiError::ensure(User::whereIn('id', $ids)->where('is_active', true)->count() === count($ids));
+            DB::table('match_scorekeepers')->where('match_id', $id)->delete();
+            foreach ($ids as $user) {
+                DB::table('match_scorekeepers')->insert(['match_id' => $id, 'user_id' => $user]);
+            }
+            DB::table('matches')->where('id', $id)->increment('revision');
+        });
+    }
+
+    public function participation(string $id): Response
+    {
+        $this->change($id, '', function ($m, $u) {
+            $d = Input::read(['consent' => 'required|string|in:accepted,declined']);
+            $q = DB::table('match_participants')->where('match_id', $m->id)->where('player_id', $u->profile()->id);
+            abort_unless($q->exists(), 403);
+            $q->update($d);
+            DB::table('matches')->where('id', $m->id)->increment('revision');
+        }, '');
+
+        return response()->noContent();
+    }
+}

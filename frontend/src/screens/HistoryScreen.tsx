@@ -5,9 +5,10 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { api, type MatchFilter } from '../api/endpoints'
 import type { MatchDetail } from '../api/types'
 import { usePlayers } from '../app/players'
-import { useSession } from '../app/session'
+import { useMe, useSession } from '../app/session'
 import { replay, summarize, type VisitRecord } from '../engine'
-import { engineSides, loadAllLocal, toListItem } from '../match/localMatch'
+import { engineSides, eventsOf, loadAllLocal, toListItem } from '../match/localMatch'
+import { dayEnd, dayStart } from '../ui/dates'
 import { errorText, fmtDate, fmtDateTime, fmtDec, fmtInt, formatDartLabel } from '../ui/format'
 import { IconChevronLeft, IconChevronRight, IconTrash } from '../ui/icons'
 import { useLayout } from '../ui/layout'
@@ -45,6 +46,7 @@ export function HistoryScreen() {
   const [opponent, setOpponent] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
 
   const playersQuery = usePlayers()
@@ -55,8 +57,8 @@ export function HistoryScreen() {
     if (mode) f.mode = mode
     if (context) f.context = context
     if (opponent) f.opponent = opponent
-    if (from) f.from = from
-    if (to) f.to = to
+    if (from) f.from = dayStart(from)
+    if (to) f.to = dayEnd(to)
     return f
   }, [status, mode, context, opponent, from, to])
 
@@ -82,16 +84,26 @@ export function HistoryScreen() {
         if (status && m.status !== status) return false
         if (mode && m.config.mode !== mode) return false
         if (context && m.context !== context) return false
+        if (opponent && !m.sides.some((s) => s.members.some((p) => p.playerId === opponent))) return false
+        if (from && Date.parse(m.startedAt) < Date.parse(dayStart(from))) return false
+        if (to && Date.parse(m.startedAt) > Date.parse(dayEnd(to))) return false
         return true
       })
     return mergeMatchLists(localItems, serverItems)
-  }, [listQuery.data, localQuery.data, status, mode, context])
+  }, [listQuery.data, localQuery.data, status, mode, context, opponent, from, to])
 
   const detailQuery = useQuery({
     queryKey: ['match-detail', selectedId],
     queryFn: () => api.match(selectedId!),
     enabled: Boolean(selectedId) && !offline,
   })
+
+  // Matches on this device stay readable without a connection.
+  const detail = useMemo<MatchDetail | null>(() => {
+    if (detailQuery.data) return detailQuery.data
+    const local = offline ? localQuery.data?.find((m) => m.id === selectedId) : undefined
+    return local ? { ...local.meta, events: eventsOf(local) as MatchDetail['events'] } : null
+  }, [detailQuery.data, localQuery.data, offline, selectedId])
 
   const participationMutation = useMutation({
     mutationFn: ({ id, consent }: { id: string; consent: 'accepted' | 'declined' }) =>
@@ -140,11 +152,21 @@ export function HistoryScreen() {
           ) : null}
           <h1 className="page-title">{t('history.title')}</h1>
         </div>
+        {layout === 'phone' && !showDetailOnly ? (
+          <Button
+            variant={Object.keys(filter).length > 0 ? 'primary' : 'secondary'}
+            size="sm"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            {t('history.filters')}
+          </Button>
+        ) : null}
       </div>
 
       {offline ? <OfflineBanner /> : null}
 
-      {!showDetailOnly ? (
+      {!showDetailOnly && (layout !== 'phone' || filtersOpen) ? (
         <Card>
           <div className="stats-filter-row">
             <Field label={t('history.filterStatus')} htmlFor="hist-status">
@@ -282,17 +304,22 @@ export function HistoryScreen() {
                   onRetry={() => void detailQuery.refetch()}
                 />
               </Card>
-            ) : detailQuery.data ? (
+            ) : detail ? (
               <MatchHistoryDetail
-                detail={detailQuery.data}
-                onOpenLive={() => navigate(`/match/${detailQuery.data.id}`)}
+                detail={detail}
+                offline={offline}
+                onOpenLive={() => navigate(`/match/${detail.id}`)}
                 onConsent={(consent) =>
-                  participationMutation.mutate({ id: detailQuery.data.id, consent })
+                  participationMutation.mutate({ id: detail.id, consent })
                 }
-                onDelete={() => setDeleteTarget(detailQuery.data.id)}
+                onDelete={() => setDeleteTarget(detail.id)}
                 consentBusy={participationMutation.isPending}
               />
-            ) : null}
+            ) : (
+              <Card>
+                <EmptyState title={t('errors.offline')} />
+              </Card>
+            )}
           </div>
         ) : null}
       </div>
@@ -326,18 +353,21 @@ export function HistoryScreen() {
 
 function MatchHistoryDetail({
   detail,
+  offline,
   onOpenLive,
   onConsent,
   onDelete,
   consentBusy,
 }: {
   detail: MatchDetail
+  offline: boolean
   onOpenLive: () => void
   onConsent: (consent: 'accepted' | 'declined') => void
   onDelete: () => void
   consentBusy: boolean
 }) {
   const { t } = useTranslation()
+  const me = useMe()
   const state = useMemo(
     () => replay(detail.config, engineSides(detail), detail.events),
     [detail],
@@ -352,8 +382,7 @@ function MatchHistoryDetail({
   )
   const names = useMemo(() => new Map(participants.map((p) => [p.id, p.name])), [participants])
 
-  // Check if current user has pending/declined participation
-  const myParticipant = participants.find((p) => p.consent === 'pending' || p.consent === 'declined')
+  const myParticipant = offline ? undefined : participants.find((p) => p.playerId === me.playerId)
 
   const legsGrouped = useMemo(() => {
     const groups = new Map<string, { set: number; leg: number; visits: VisitRecord[] }>()
@@ -385,7 +414,7 @@ function MatchHistoryDetail({
                   {t('history.openMatch')}
                 </Button>
               ) : null}
-              {detail.permissions.manage ? (
+              {detail.permissions.manage && !offline ? (
                 <Button variant="danger-soft" size="sm" onClick={onDelete}>
                   <IconTrash size={16} />
                   {t('history.deleteMatch')}

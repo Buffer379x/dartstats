@@ -6,6 +6,7 @@ import { ApiError } from '../api/client'
 import { api, type StatsFilter } from '../api/endpoints'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
+import { dayEnd, dayOf, dayStart } from '../ui/dates'
 import { RangeBarChart, TrendLineChart } from '../ui/Charts'
 import { Dartboard } from '../ui/Dartboard'
 import { errorText, fmtDec, fmtInt, fmtPct, formatDartLabel, formatDoubleLabel } from '../ui/format'
@@ -27,25 +28,17 @@ import './StatsScreen.css'
 
 type DatePreset = 'today' | '7d' | '30d' | 'month' | 'year' | 'all' | 'custom'
 
-function toDateStr(d: Date): string {
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
-
 function dateRangeFor(preset: DatePreset, customFrom: string, customTo: string): { from?: string; to?: string } {
   const now = new Date()
   if (preset === 'all') return {}
   if (preset === 'custom') {
     const out: { from?: string; to?: string } = {}
-    if (customFrom) out.from = customFrom
-    if (customTo) out.to = customTo
+    if (customFrom) out.from = dayStart(customFrom)
+    if (customTo) out.to = dayEnd(customTo)
     return out
   }
   if (preset === 'today') {
-    const d = toDateStr(now)
-    return { from: d, to: d }
+    return { from: dayStart(dayOf(now)) }
   }
   const start = new Date(now)
   if (preset === '7d') start.setDate(start.getDate() - 6)
@@ -54,7 +47,7 @@ function dateRangeFor(preset: DatePreset, customFrom: string, customTo: string):
   else if (preset === 'year') {
     start.setMonth(0, 1)
   }
-  return { from: toDateStr(start) }
+  return { from: dayStart(dayOf(start)) }
 }
 
 export function StatsScreen() {
@@ -158,7 +151,8 @@ export function StatsScreen() {
       <Card>
         <div className="stats-filters">
           <SegmentedControl
-            ariaLabel={t('stats.rangeCustom')}
+            wrap
+            ariaLabel={t('stats.range')}
             value={preset}
             onChange={setPreset}
             options={[

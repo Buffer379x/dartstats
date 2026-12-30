@@ -139,7 +139,8 @@ class MatchTest extends TestCase
         $id = (string) Str::uuid();
         $guest = ['id' => $id, 'name' => 'Guest'];
         $this->actingAs($a)->postJson('/api/v1/players', $guest)->assertOk();
-        $this->postJson('/api/v1/players', $guest)->assertJsonPath('canManage', true);
+        $this->postJson('/api/v1/players', $guest)->assertJsonPath('canManage', true)->assertJsonPath('userId', null);
+        $this->getJson('/api/v1/players')->assertJsonFragment(['userId' => $a->id]);
         $game = $this->setupGame($a, $b);
         $game['sides'][0]['members'][0]['playerId'] = $id;
         $this->flushSession()->actingAs($b)->patchJson('/api/v1/players/'.$id, ['name' => 'Other'])->assertForbidden();

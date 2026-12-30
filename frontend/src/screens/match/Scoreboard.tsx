@@ -129,7 +129,7 @@ export function Scoreboard({
               <div key={idx} className={`many-mini-card ${isActive ? 'active' : ''}`}>
                 <span className="many-mini-name truncate">{sideDisplayName(side)}</span>
                 <div className="row-between" style={{ gap: 2 }}>
-                  <span className="many-mini-score">{st.points}</span>
+                  <span className="many-mini-score" data-testid={`score-${idx}`}>{st.points}</span>
                   <span className="muted tabular" style={{ fontSize: 10 }}>
                     {showSets ? `${st.setsWon}/${st.legsWon}` : st.legsWon}
                   </span>
@@ -174,7 +174,7 @@ export function Scoreboard({
               </span>
             ) : null}
 
-            <div className="score-main">{displayedPoints}</div>
+            <div className="score-main" data-testid={`score-${idx}`}>{displayedPoints}</div>
 
             <div className="score-meta">
               <span>

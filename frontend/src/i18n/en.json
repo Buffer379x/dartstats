@@ -69,7 +69,8 @@
     "updateAvailable": "A new version is ready.",
     "updateNow": "Update",
     "collapseSidebar": "Collapse sidebar",
-    "expandSidebar": "Expand sidebar"
+    "expandSidebar": "Expand sidebar",
+    "showAll": "Show all {{total}}"
   },
   "nav": {
     "home": "Home",
@@ -135,7 +136,8 @@
     "syncing": "Syncing…",
     "emptyTitle": "No matches yet",
     "emptyDesc": "Start your first match or a solo training session.",
-    "localOnly": "Local"
+    "localOnly": "Local",
+    "noFinished": "No finished match yet."
   },
   "newMatch": {
     "title": "New match",
@@ -263,7 +265,8 @@
     "statsColDoubles": "Doubles",
     "statsColDarts": "Darts",
     "statsColMpr": "MPR",
-    "statsColMarks": "Marks"
+    "statsColMarks": "Marks",
+    "menu": "More actions"
   },
   "training": {
     "title": "Training",
@@ -341,7 +344,8 @@
     "emptyTitle": "No statistics",
     "emptyDesc": "No finished matches match the selected filters.",
     "privateError": "This profile's statistics are private.",
-    "chartDataLabel": "Chart data"
+    "chartDataLabel": "Chart data",
+    "range": "Period"
   },
   "history": {
     "title": "History",
@@ -366,7 +370,8 @@
     "roundShort": "R{{round}}",
     "bustTag": "Bust",
     "checkoutTag": "CO {{value}}",
-    "marksTag": "{{count}} M"
+    "marksTag": "{{count}} M",
+    "filters": "Filters"
   },
   "players": {
     "title": "Players",

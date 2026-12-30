@@ -1,11 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
 import de from '../i18n/de.json'
 import en from '../i18n/en.json'
 import { fmtDate, fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from './format'
 import { StatTile } from './primitives'
 
-afterEach(cleanup)
 
 function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
   const keys: string[] = []

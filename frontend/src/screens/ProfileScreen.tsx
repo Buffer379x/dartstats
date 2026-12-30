@@ -62,6 +62,8 @@ export function ProfileScreen() {
       setMe(updated)
       toast.show(t('common.saved'), 'primary')
     } catch (err) {
+      if (partial.theme) applyTheme(me.settings.theme)
+      if (partial.locale) void i18n.changeLanguage(me.settings.locale)
       toast.show(errorText(err), 'danger')
     }
   }

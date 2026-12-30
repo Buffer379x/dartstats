@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
 import i18n from '../../i18n'
 import type { X01Config } from '../../engine'
@@ -12,7 +12,6 @@ import { evaluateQuickTotal, getQuickVisitPrompt } from './visitLogic'
 import { NewMatchScreen } from '../NewMatchScreen'
 import { ToastProvider } from '../../ui/Toast'
 
-afterEach(cleanup)
 
 const x01Double: X01Config = {
   mode: 'x01',
@@ -224,9 +223,9 @@ vi.mock('../../app/players', () => ({
     isLoading: false,
     isError: false,
     data: [
-      { id: 'p-ada', name: 'Ada', type: 'user', isMe: true, canManage: false, archived: false },
-      { id: 'p-ben', name: 'Ben', type: 'user', isMe: false, canManage: false, archived: false },
-      { id: 'p-cleo', name: 'Cleo', type: 'guest', isMe: false, canManage: true, archived: false },
+      { id: 'p-ada', name: 'Ada', userId: 1, type: 'user', isMe: true, canManage: false, archived: false },
+      { id: 'p-ben', name: 'Ben', userId: 2, type: 'user', isMe: false, canManage: false, archived: false },
+      { id: 'p-cleo', name: 'Cleo', userId: null, type: 'guest', isMe: false, canManage: true, archived: false },
     ],
   }),
   useCreateGuest: () => vi.fn(),

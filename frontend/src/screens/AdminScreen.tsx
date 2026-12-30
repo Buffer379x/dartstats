@@ -46,6 +46,7 @@ export function AdminScreen() {
       {offline ? <OfflineBanner /> : null}
 
       <SegmentedControl<AdminTab>
+        wrap
         ariaLabel={t('admin.title')}
         value={tab}
         onChange={setTab}

@@ -69,8 +69,14 @@ function MatchScreenInner({ id }: { id: string }) {
     return () => {
       registerMatchSession(null)
       setVisitInProgress(false)
+      // Lists and statistics elsewhere have to show what was just played.
+      void session.settled().then(() => {
+        for (const key of ['local-matches', 'matches', 'match-detail', 'stats']) {
+          void queries.invalidateQueries({ queryKey: [key] })
+        }
+      })
     }
-  }, [session, registerMatchSession, setVisitInProgress])
+  }, [session, registerMatchSession, setVisitInProgress, queries])
 
   // Clear leg-won banner automatically
   const legNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -203,6 +209,7 @@ function MatchScreenInner({ id }: { id: string }) {
             id: pid,
             name: found?.name ?? 'Player',
             type: found?.type ?? 'guest',
+            userId: null,
             isMe: pid === me.playerId,
             canManage: false,
             archived: false,
@@ -365,7 +372,7 @@ function MatchScreenInner({ id }: { id: string }) {
               variant="ghost"
               size="sm"
               iconOnly
-              aria-label={t('common.edit')}
+              aria-label={t('match.menu')}
               onClick={() => setMenuOpen(true)}
             >
               <IconMore size={18} />
@@ -434,7 +441,7 @@ function MatchScreenInner({ id }: { id: string }) {
           rematchBusy={busyAction}
         />
       ) : (
-        <div className="match-body">
+        <div className={`match-body ${isX01 ? 'match-x01' : ''}`}>
           <div className="match-left">
             {isX01 ? (
               <Scoreboard
@@ -448,7 +455,7 @@ function MatchScreenInner({ id }: { id: string }) {
               <CricketMarksTable meta={meta} state={state} />
             )}
 
-            {layout !== 'phone' ? (
+            {layout !== 'phone' || (isX01 && view.canScore && meta.sides.length <= 4) ? (
               <VisitHistoryList
                 meta={meta}
                 state={state}
@@ -553,7 +560,7 @@ function MatchScreenInner({ id }: { id: string }) {
       {/* Match Actions Menu */}
       <Modal open={menuOpen} title={formatModeShort(meta.config)} onClose={() => setMenuOpen(false)}>
         <div className="stack-sm">
-          {meta.permissions.manage && me.role === 'admin' && !offline && match.create === null ? (
+          {meta.permissions.manage && !offline && match.create === null ? (
             <Button
               variant="secondary"
               full
@@ -695,29 +702,13 @@ function ScorekeepersForm({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const me = useMe()
   const toast = useToast()
   const [selected, setSelected] = useState<number[]>(initialIds)
-  const [users, setUsers] = useState<{ id: number; name: string }[]>([])
+  const playersQuery = usePlayers()
+  const users = (playersQuery.data ?? []).flatMap((p) =>
+    p.userId !== null && !p.isMe ? [{ id: p.userId, name: p.name }] : [],
+  )
   const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    if (me.role !== 'admin') return
-    let active = true
-    void api.admin
-      .users()
-      .then((list) => {
-        if (active) {
-          setUsers(list.filter((u) => u.active && u.id !== me.id).map((u) => ({ id: u.id, name: u.name })))
-        }
-      })
-      .catch(() => {
-        if (active) setUsers([])
-      })
-    return () => {
-      active = false
-    }
-  }, [me.role, me.id])
 
   const save = async () => {
     setSaving(true)

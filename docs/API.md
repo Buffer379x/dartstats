@@ -44,7 +44,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte |
+| GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte. `userId` ist bei Gästen `null` |
 | POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id` |
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
 | GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID) |

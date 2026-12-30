@@ -184,7 +184,7 @@ final class MatchController extends Controller
     {
         return $this->change($id, 'manage', function () use ($id) {
             $ids = Input::read(['userIds' => 'present|array|list', 'userIds.*' => 'integer:strict|distinct|min:1'])['userIds'];
-            ApiError::ensure(User::whereIn('id', $ids)->where('is_active', true)->count() === count($ids));
+            ApiError::ensure(User::whereIn('id', $ids)->count() === count($ids));
             DB::table('match_scorekeepers')->where('match_id', $id)->delete();
             foreach ($ids as $user) {
                 DB::table('match_scorekeepers')->insert(['match_id' => $id, 'user_id' => $user]);

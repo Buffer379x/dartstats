@@ -1,0 +1,167 @@
+import { expect, test } from '@playwright/test'
+import { confirmDetails, enter, expectNoSidewaysScroll, score, signIn, startMatch } from './helpers'
+
+test('quick scoring: score, undo, correct, finish, statistics', async ({ page }) => {
+  await signIn(page)
+  await startMatch(page)
+
+  await enter(page, 180)
+  await expect(score(page, 0)).toHaveText('121')
+  await enter(page, 60)
+  await expect(score(page, 1)).toHaveText('241')
+
+  await page.getByRole('button', { name: 'Rückgängig' }).click()
+  await expect(score(page, 1)).toHaveText('301')
+  await enter(page, 45)
+  await expect(score(page, 1)).toHaveText('256')
+  await expectNoSidewaysScroll(page)
+
+  // Correct Ada's first visit: 180 becomes 140, everything after it is recalculated.
+  const history = page.getByRole('button', { name: 'Verlauf', exact: true })
+  if (await history.isVisible()) await history.click()
+  await page.getByRole('button', { name: /Ada.*180/ }).last().click()
+  await page.getByRole('spinbutton', { name: 'Summe' }).fill('140')
+  await page.getByRole('button', { name: /Korrektur|Speichern/ }).click()
+  await expect(score(page, 0)).toHaveText('161')
+
+  await enter(page, 161)
+  await confirmDetails(page)
+  await expect(page.getByText('Ada gewinnt das Match')).toBeVisible()
+  await expectNoSidewaysScroll(page)
+
+  await page.getByRole('button', { name: 'Zur Startseite' }).click()
+  await expect(page.getByText('Ada vs. Cleo').first()).toBeVisible()
+})
+
+test('impossible totals are refused and an overthrow is a bust', async ({ page }) => {
+  await signIn(page)
+  await startMatch(page)
+  await page.getByRole('button', { name: '1', exact: true }).click()
+  await page.getByRole('button', { name: '7', exact: true }).click()
+  await page.getByRole('button', { name: '9', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'OK', exact: true })).toBeDisabled()
+  await page.reload()
+  await enter(page, 180)
+  await enter(page, 0)
+  await enter(page, 100)
+  await confirmDetails(page)
+  await enter(page, 0)
+  await expect(score(page, 0)).toHaveText('21')
+  await enter(page, 20)
+  await confirmDetails(page)
+  await expect(score(page, 0)).toHaveText('21')
+})
+
+test('detailed scoring ends the visit after three darts and offers a checkout', async ({ page }) => {
+  await signIn(page)
+  await startMatch(page)
+  await page.getByRole('button', { name: 'Einzeldarts' }).click()
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Triple' }).click()
+    await page.getByRole('button', { name: 'T20', exact: true }).click()
+  }
+  await expect(score(page, 0)).toHaveText('121')
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Miss', exact: true }).click()
+  await expect(page.locator('.checkout-route')).toBeVisible()
+  await page.getByRole('button', { name: 'Triple' }).click()
+  await page.getByRole('button', { name: 'T20', exact: true }).click()
+  await expect(score(page, 0)).toHaveText('61')
+})
+
+test('cricket marks', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/play')
+  await page.getByRole('button', { name: 'Cricket', exact: true }).click()
+  await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()
+  await page.getByRole('button', { name: 'Match starten' }).click()
+  await page.getByRole('button', { name: 'Triple' }).click()
+  await page.getByRole('button', { name: 'T20', exact: true }).click()
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Miss', exact: true }).click()
+  await expect(page.locator('.cricket-table').getByLabel('3', { exact: true })).toHaveCount(1)
+  await expectNoSidewaysScroll(page)
+})
+
+test('scoring continues offline and is uploaded later', async ({ page, context }) => {
+  await signIn(page)
+  const url = await startMatch(page)
+  await enter(page, 100)
+  const id = url.split('/').pop()!
+  const stored = async () =>
+    ((await (await page.request.get(`/api/v1/matches/${id}`)).json()) as { events: unknown[] }).events.length
+  await expect.poll(stored).toBe(1)
+
+  await context.setOffline(true)
+  await enter(page, 60)
+  await enter(page, 85)
+  await expect(score(page, 0)).toHaveText('116')
+  await expect(page.getByText('Offline').first()).toBeVisible()
+
+  await context.setOffline(false)
+  await expect.poll(stored, { timeout: 30_000 }).toBe(3)
+  await page.reload()
+  await expect(score(page, 0)).toHaveText('116')
+  await expect(score(page, 1)).toHaveText('241')
+})
+
+test('another device follows live and takes over the scoring', async ({ page, browser, baseURL }) => {
+  await signIn(page)
+  const url = await startMatch(page)
+  await enter(page, 100)
+
+  const other = await browser.newContext({ baseURL, locale: 'de-DE' })
+  const second = await other.newPage()
+  await signIn(second)
+  await second.goto(url)
+  await expect(score(second, 0)).toHaveText('201')
+  await second.getByRole('button', { name: 'Eingabe übernehmen' }).click()
+  await enter(second, 45)
+  await expect(score(second, 1)).toHaveText('256')
+
+  await expect(page.getByText('Live-Ansicht')).toBeVisible({ timeout: 20_000 })
+  await expect(score(page, 1)).toHaveText('256')
+  await other.close()
+})
+
+test('a member without admin rights can name a scorekeeper', async ({ page }) => {
+  await signIn(page, 'ben')
+  await startMatch(page)
+  await enter(page, 26)
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click()
+  await page.getByRole('button', { name: 'Scorekeeper' }).click()
+  await page.getByRole('dialog').getByText('Ada').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByText('Scorekeeper aktualisiert')).toBeVisible()
+})
+
+test('the app opens without a connection and starts a match', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright emulates offline service workers in Chromium only')
+  await signIn(page)
+  await page.goto('/play')
+  await expect(page.locator('.player-pool').getByRole('button', { name: /^Cleo/ })).toBeVisible()
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await context.setOffline(true)
+  await page.reload()
+  await startMatch(page)
+  await enter(page, 180)
+  await page.reload()
+  await expect(score(page, 0)).toHaveText('121')
+
+  await context.setOffline(false)
+  const id = page.url().split('/').pop()!
+  await expect
+    .poll(async () => (await page.request.get(`/api/v1/matches/${id}`)).status(), { timeout: 40_000 })
+    .toBe(200)
+})
+
+test('scores and keys are both visible on a phone in landscape', async ({ page }) => {
+  await signIn(page)
+  await startMatch(page)
+  await page.setViewportSize({ width: 734, height: 343 })
+  for (const mode of ['Summe', 'Einzeldarts']) {
+    await page.getByRole('button', { name: mode, exact: true }).click()
+    await expect(score(page, 0)).toBeInViewport({ ratio: 1 })
+    await expect(score(page, 1)).toBeInViewport({ ratio: 1 })
+    await expectNoSidewaysScroll(page)
+  }
+})

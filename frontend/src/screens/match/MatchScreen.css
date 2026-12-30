@@ -628,7 +628,7 @@ button.visit-row:hover {
   display: none;
 }
 
-@media (min-width: 1180px) {
+@media (min-width: 1180px) and (pointer: fine) {
   .shortcuts-bar {
     display: flex;
     align-items: center;
@@ -708,4 +708,146 @@ button.visit-row:hover {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--primary);
+}
+
+/* Phone in portrait: scores and keys grow with the screen, the last visits fill what is left. */
+@media (max-width: 743px) {
+  .match-left {
+    flex: 1 1 0;
+    overflow: hidden;
+  }
+
+  .match-left .history-panel {
+    flex: 1 1 0;
+  }
+
+  .sides-1 .score-main,
+  .sides-2 .score-main {
+    font-size: clamp(var(--text-score-md), 9dvh, var(--text-score-xl));
+  }
+
+  .num-key {
+    min-height: clamp(44px, 6.8dvh, 64px);
+  }
+
+  .preset-key {
+    min-height: clamp(32px, 5dvh, 44px);
+  }
+}
+
+@media (max-width: 743px) and (max-height: 720px) {
+  .match-left .history-panel {
+    display: none;
+  }
+}
+
+@media (min-width: 744px) and (min-height: 700px) {
+  .sides-1 .score-main,
+  .sides-2 .score-main {
+    font-size: var(--text-score-xl);
+  }
+
+  .sides-4 .score-main {
+    font-size: var(--text-score-md);
+  }
+
+  .checkout-route {
+    font-size: var(--text-lg);
+  }
+
+  .score-name {
+    font-size: var(--text-lg);
+  }
+
+  .score-meta {
+    font-size: var(--text-sm);
+  }
+
+  .num-key {
+    min-height: clamp(58px, 9dvh, 88px);
+  }
+
+  .preset-key,
+  .seg-key {
+    min-height: 52px;
+  }
+}
+
+/* X01 on a wide screen: scores across the top, visits and keys below. */
+@media (min-width: 960px) and (min-height: 600px) {
+  .match-body.match-x01 {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .match-x01 .match-left {
+    display: contents;
+  }
+
+  .match-x01 .scoreboard {
+    grid-column: 1 / -1;
+  }
+
+  .match-x01 .scoreboard.sides-4 {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+
+  .match-x01 .history-panel {
+    grid-column: 1;
+  }
+
+  .match-x01 .match-right {
+    grid-column: 2;
+  }
+}
+
+/* Phone on its side: scores left, keys right, everything within the height. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .match-body {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .match-topbar {
+    min-height: 40px;
+    padding-block: 0;
+  }
+
+  .match-left,
+  .match-right {
+    overflow-y: auto;
+    margin-top: 0;
+    min-height: 0;
+    justify-content: flex-start;
+  }
+
+  .match-left .history-panel {
+    display: none;
+  }
+
+  .keypad-display {
+    min-height: 40px;
+    padding-block: 0;
+  }
+
+  .num-key,
+  .seg-key,
+  .dart-slot {
+    min-height: clamp(34px, 10.5dvh, 44px);
+    font-size: var(--text-lg);
+  }
+
+  .detailed-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .cricket-table th,
+  .cricket-table td {
+    padding-block: 1px;
+  }
+
+  .cricket-table svg {
+    height: 16px;
+  }
 }

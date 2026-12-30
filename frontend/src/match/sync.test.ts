@@ -15,7 +15,7 @@ vi.mock('../api/endpoints', () => ({
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))
 const OTHER_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)))
 const me = { id: 1, name: 'Ada', playerId: 'ada' } as Me
-const player = (id: string): Player => ({ id, name: id, type: 'user', isMe: false, canManage: false, archived: false })
+const player = (id: string): Player => ({ id, name: id, userId: null, type: 'user', isMe: false, canManage: false, archived: false })
 
 async function startMatch(start = 501) {
   const match = newLocalMatch({

@@ -69,7 +69,8 @@
     "updateAvailable": "Eine neue Version ist bereit.",
     "updateNow": "Aktualisieren",
     "collapseSidebar": "Seitenleiste einklappen",
-    "expandSidebar": "Seitenleiste ausklappen"
+    "expandSidebar": "Seitenleiste ausklappen",
+    "showAll": "Alle {{total}} anzeigen"
   },
   "nav": {
     "home": "Home",
@@ -135,7 +136,8 @@
     "syncing": "Sende …",
     "emptyTitle": "Noch keine Matches",
     "emptyDesc": "Starte dein erstes Match oder eine Trainingsrunde.",
-    "localOnly": "Lokal"
+    "localOnly": "Lokal",
+    "noFinished": "Noch kein beendetes Match."
   },
   "newMatch": {
     "title": "Neues Match",
@@ -263,7 +265,8 @@
     "statsColDoubles": "Doppel",
     "statsColDarts": "Darts",
     "statsColMpr": "MPR",
-    "statsColMarks": "Marks"
+    "statsColMarks": "Marks",
+    "menu": "Weitere Aktionen"
   },
   "training": {
     "title": "Training",
@@ -341,7 +344,8 @@
     "emptyTitle": "Keine Statistiken",
     "emptyDesc": "Für die gewählten Filter liegen noch keine abgeschlossenen Matches vor.",
     "privateError": "Die Statistik dieses Profils ist privat.",
-    "chartDataLabel": "Diagrammdaten"
+    "chartDataLabel": "Diagrammdaten",
+    "range": "Zeitraum"
   },
   "history": {
     "title": "Verlauf",
@@ -366,7 +370,8 @@
     "roundShort": "R{{round}}",
     "bustTag": "Bust",
     "checkoutTag": "CO {{value}}",
-    "marksTag": "{{count}} M"
+    "marksTag": "{{count}} M",
+    "filters": "Filter"
   },
   "players": {
     "title": "Spieler",

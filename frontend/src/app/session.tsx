@@ -52,11 +52,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setState({ status: 'anonymous', expired: wasSignedIn, offline: false })
       return
     }
+    if (current.current.status === 'ready' && current.current.me.id !== session.user.id) queries.clear()
     await vault.unlock(session.user.id, session.offlineKey, session.sessionLifetimeMinutes)
     await vault.save('cache', 'me', session.user)
     setState({ status: 'ready', me: session.user, offline: false })
     void uploadPending()
-  }, [])
+  }, [queries])
 
   const check = useCallback(async () => {
     try {
@@ -92,6 +93,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener('online', online)
     return () => window.removeEventListener('online', online)
   }, [check])
+
+  // The browser reports no "online" event when only the server was away.
+  const offline = state.status !== 'loading' && state.offline
+  useEffect(() => {
+    if (!offline) return
+    const retry = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    const timer = setInterval(retry, 20_000)
+    document.addEventListener('visibilitychange', retry)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', retry)
+    }
+  }, [offline, check])
 
   useEffect(
     () =>

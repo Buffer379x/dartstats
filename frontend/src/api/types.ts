@@ -44,6 +44,8 @@ export interface Session {
 export interface Player {
   id: string
   name: string
+  /** Account behind the player, null for guests. Used to pick scorekeepers. */
+  userId: number | null
   type: 'user' | 'guest'
   isMe: boolean
   /** Guest created by me, or I am an administrator. */

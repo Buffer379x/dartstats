@@ -27,6 +27,8 @@ import { useToast } from '../ui/Toast'
 import { loadLastSetup } from './setupStorage'
 import './HomeScreen.css'
 
+const RUNNING_SHOWN = 3
+
 function thirtyDaysAgoIso(): string {
   const d = new Date()
   d.setDate(d.getDate() - 30)
@@ -45,6 +47,7 @@ export function HomeScreen() {
   const offline = state.status === 'ready' && state.offline
 
   const [syncing, setSyncing] = useState(false)
+  const [showAllRunning, setShowAllRunning] = useState(false)
   const [quickBusy, setQuickBusy] = useState(false)
 
   const lastSetup = useMemo(() => loadLastSetup(), [])
@@ -64,7 +67,7 @@ export function HomeScreen() {
 
   const recentServerQuery = useQuery({
     queryKey: ['matches', 'recent'],
-    queryFn: ({ signal }) => api.matches({}, signal),
+    queryFn: ({ signal }) => api.matches({ status: 'finished' }, signal),
     enabled: !offline,
   })
 
@@ -118,13 +121,18 @@ export function HomeScreen() {
   )
 
   const recentMatches = useMemo(
-    () => mergeMatchLists(localRecentItems, recentServerQuery.data?.data ?? []).slice(0, 6),
+    () => mergeMatchLists(localRecentItems, recentServerQuery.data?.data ?? [])
+        .filter((m) => m.status === 'finished')
+        .slice(0, 6),
     [localRecentItems, recentServerQuery.data],
   )
 
   const pendingConsents = useMemo(
-    () => (recentServerQuery.data?.data ?? []).filter((m) => m.myConsent === 'pending'),
-    [recentServerQuery.data],
+    () =>
+      [...(liveServerQuery.data?.data ?? []), ...(recentServerQuery.data?.data ?? [])].filter(
+        (m) => m.myConsent === 'pending',
+      ),
+    [liveServerQuery.data, recentServerQuery.data],
   )
 
   const pendingClaims = useMemo(
@@ -215,7 +223,7 @@ export function HomeScreen() {
         <section className="stack-sm">
           <h2 className="section-title">{t('home.runningMatches')}</h2>
           <Card className="card-list">
-            {runningMatches.map((m) => (
+            {(showAllRunning ? runningMatches : runningMatches.slice(0, RUNNING_SHOWN)).map((m) => (
               <MatchListRow
                 key={m.id}
                 match={m}
@@ -225,6 +233,11 @@ export function HomeScreen() {
               />
             ))}
           </Card>
+          {runningMatches.length > RUNNING_SHOWN ? (
+            <Button variant="ghost" size="sm" onClick={() => setShowAllRunning((all) => !all)}>
+              {showAllRunning ? t('common.showLess') : t('common.showAll', { total: runningMatches.length })}
+            </Button>
+          ) : null}
         </section>
       ) : null}
 
@@ -390,6 +403,8 @@ export function HomeScreen() {
             message={errorText(recentServerQuery.error)}
             onRetry={() => void recentServerQuery.refetch()}
           />
+        ) : recentMatches.length === 0 && hasAnyMatches ? (
+          <p className="muted">{t('home.noFinished')}</p>
         ) : !hasAnyMatches ? (
           <Card>
             <EmptyState
@@ -463,7 +478,7 @@ function MatchListRow({
           <span>{formatModeShort(match.config)}</span>
           <span>·</span>
           <span>{fmtDate(match.startedAt)}</span>
-          <Badge tone={statusTone}>{statusText}</Badge>
+          {actionLabel ? null : <Badge tone={statusTone}>{statusText}</Badge>}
           {unsynced ? <Badge tone="warning">{t('home.localOnly')}</Badge> : null}
         </span>
       </div>

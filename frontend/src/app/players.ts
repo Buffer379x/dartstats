@@ -11,7 +11,7 @@ const PENDING = 'pending-guests'
 type PendingGuest = { id: string; name: string }
 
 const toPlayer = (g: PendingGuest): Player => ({
-  id: g.id, name: g.name, type: 'guest', isMe: false, canManage: true, archived: false,
+  id: g.id, name: g.name, userId: null, type: 'guest', isMe: false, canManage: true, archived: false,
 })
 
 /** Server list, or the last known one while offline, plus guests created offline. */

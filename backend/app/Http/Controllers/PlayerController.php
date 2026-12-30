@@ -23,6 +23,7 @@ final class PlayerController extends Controller
         return [
             'id' => $p->id,
             'name' => $p->name,
+            'userId' => $p->user_id,
             'type' => $p->user_id ? 'user' : 'guest',
             'isMe' => $p->user_id === Auth::id(),
             'canManage' => ! $p->user_id && ($p->created_by === Auth::id() || Auth::user()->role === 'admin'),

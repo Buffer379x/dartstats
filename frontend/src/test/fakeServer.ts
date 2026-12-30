@@ -38,7 +38,7 @@ export class FakeServer {
     createGuest: (guest) =>
       this.respond(() => {
         this.guests.set(guest.id, guest.name)
-        return { ...guest, type: 'guest' as const, isMe: false, canManage: true, archived: false }
+        return { ...guest, userId: null, type: 'guest' as const, isMe: false, canManage: true, archived: false }
       }),
     match: (id) => this.respond(() => this.find(id)),
     matchChanges: (id, revision, version) =>

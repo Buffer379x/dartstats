@@ -155,16 +155,19 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   full = false,
+  wrap = false,
   ariaLabel,
 }: {
   options: { value: T; label: string; disabled?: boolean }[]
   value: T
   onChange: (value: T) => void
   full?: boolean
+  /** For many options: use several rows on a phone instead of scrolling sideways. */
+  wrap?: boolean
   ariaLabel?: string
 }) {
   return (
-    <div className={`segmented ${full ? 'segmented-full' : ''}`} role="group" aria-label={ariaLabel}>
+    <div className={`segmented ${full ? 'segmented-full' : ''} ${wrap ? 'segmented-wrap' : ''}`} role="group" aria-label={ariaLabel}>
       {options.map((opt) => (
         <button
           key={opt.value}

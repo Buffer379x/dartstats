@@ -93,6 +93,7 @@ export function TrainingScreen() {
       const selfPlayer: Player = {
         id: me.playerId,
         name: me.name,
+        userId: me.id,
         type: 'user',
         isMe: true,
         canManage: false,

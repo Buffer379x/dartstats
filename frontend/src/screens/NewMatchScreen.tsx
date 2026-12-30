@@ -37,6 +37,15 @@ interface TeamDraft {
   playerIds: string[]
 }
 
+function shuffled<T>(items: T[]): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
 function initialMode(cfg: GameConfig | undefined): ModeChoice {
   if (!cfg) return '501'
   if (cfg.mode === 'cricket') return 'cricket'
@@ -201,12 +210,9 @@ export function NewMatchScreen() {
 
   const randomizeOrder = () => {
     if (teamsEnabled) {
-      setTeamDrafts((prev) => {
-        const copy = prev.map((td) => ({ ...td, playerIds: [...td.playerIds].sort(() => Math.random() - 0.5) }))
-        return copy.sort(() => Math.random() - 0.5)
-      })
+      setTeamDrafts((prev) => shuffled(prev.map((td) => ({ ...td, playerIds: shuffled(td.playerIds) }))))
     } else {
-      setSoloIds((prev) => [...prev].sort(() => Math.random() - 0.5))
+      setSoloIds(shuffled)
     }
   }
 

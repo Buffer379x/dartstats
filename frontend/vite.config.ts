@@ -4,6 +4,9 @@ import { defineConfig } from 'vitest/config'
 
 const version = process.env.APP_VERSION ?? 'dev'
 
+const contentSecurityPolicy =
+  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [
@@ -29,7 +32,7 @@ export default defineConfig({
       },
       workbox: {
         // Only the app shell. API responses are personal and never cached here.
-        globPatterns: ['assets/**/*.{js,css,woff2}', 'icons/*.{png,svg}'],
+        globPatterns: ['assets/**/*.{js,css,woff2}', 'icons/*.{png,svg}', 'theme.js'],
         // Laravel serves the shell at "/", there is no public index.html.
         additionalManifestEntries: [{ url: '/', revision: version === 'dev' ? String(Date.now()) : version }],
         navigateFallback: '/',
@@ -39,5 +42,7 @@ export default defineConfig({
     }),
   ],
   server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
+  // Same policy as App\Http\Headers, so the browser tests notice what production would block.
+  preview: { headers: { 'Content-Security-Policy': contentSecurityPolicy } },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], setupFiles: ['src/test/setup.ts'] },
 })

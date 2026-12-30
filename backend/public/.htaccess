@@ -28,7 +28,7 @@
     Header set X-Content-Type-Options "nosniff"
     Header unset X-Powered-By
     Header always unset X-Powered-By
-    <FilesMatch "^(sw\.js|manifest\.webmanifest)$">
+    <FilesMatch "^(sw\.js|theme\.js|manifest\.webmanifest)$">
         Header set Cache-Control "no-cache"
     </FilesMatch>
     # Files in /assets carry a hash in their name and never change.

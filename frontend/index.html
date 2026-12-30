@@ -10,20 +10,7 @@
     <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <title>DartStats</title>
-    <script>
-      ;(function () {
-        try {
-          var pref = localStorage.getItem('dartstats.theme') || 'system'
-          var dark =
-            pref === 'dark' ||
-            (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
-          var resolved = dark ? 'dark' : 'light'
-          document.documentElement.setAttribute('data-theme', resolved)
-          var meta = document.querySelector('meta[name="theme-color"]')
-          if (meta) meta.setAttribute('content', dark ? '#10141C' : '#F4F5F6')
-        } catch (e) {}
-      })()
-    </script>
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

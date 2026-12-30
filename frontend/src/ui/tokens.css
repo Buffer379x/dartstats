@@ -16,6 +16,7 @@
   --text-score-sm: 1.75rem;
   --text-score-md: 2.5rem;
   --text-score-lg: 3.5rem;
+  --text-score-xl: 5rem;
 
   --leading-tight: 1.15;
   --leading-normal: 1.4;
@@ -57,6 +58,9 @@
   --dur-fast: 150ms;
   --dur-med: 210ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Same in both themes: the thumb sits on a coloured track. */
+  --toggle-thumb: #FFFFFF;
 
   /* Z-index layers */
   --z-sticky: 10;

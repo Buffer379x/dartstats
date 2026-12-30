@@ -4,6 +4,16 @@
 
 GitHub → *Actions* → *Deploy* → *Run workflow* → Version eintragen (leer = neueste) → starten. Nach ein bis zwei Minuten läuft die neue Version. Laufende Spiele auf den Geräten gehen weiter und werden danach übertragen.
 
+## Ohne GitHub
+
+`dartstats-VERSION.tar.gz` (nicht die Installations-ZIP) im Dateimanager in den Ordner `dartstats` laden, dann per SSH:
+
+```sh
+bash dartstats/bin/dartstats-deploy update
+```
+
+Das Skript nimmt das neueste Paket, legt ein Backup an und schaltet um, genau wie bei GitHub. Scheitert ein Schritt, bleibt die alte Version aktiv. Prüfen, ob die Webseite antwortet, musst du hier selbst: `bash dartstats/bin/dartstats-deploy check`. Die Paketdatei kann danach weg.
+
 ## Was dabei passiert
 
 1. Das geprüfte Release-Paket wird geladen und seine Prüfsumme kontrolliert.

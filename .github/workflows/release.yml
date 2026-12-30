@@ -55,7 +55,8 @@ jobs:
           flags=()
           [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
           gh release create "$TAG" --verify-tag --title "DartStats $VERSION" --notes-file notes.md "${flags[@]}" \
-            "dist/dartstats-$VERSION.tar.gz" "dist/dartstats-$VERSION.tar.gz.sha256" dist/dartstats-deploy
+            "dist/dartstats-$VERSION.tar.gz" "dist/dartstats-$VERSION.tar.gz.sha256" \
+            "dist/dartstats-install-$VERSION.zip" "dist/dartstats-install-$VERSION.zip.sha256" dist/dartstats-deploy
 
   # Off by default. Set the repository variable AUTO_DEPLOY to "true" to deploy every stable release.
   deploy:

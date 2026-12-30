@@ -12,7 +12,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 
-Artisan::command('dartstats:install {--username=} {--name=} {--password=} {--locale=de}', function () {
+// Without --password the environment variable DARTSTATS_ADMIN_PASSWORD is used, then a prompt.
+// --needed only tells whether an administrator is missing.
+Artisan::command('dartstats:install {--username=} {--name=} {--password=} {--locale=de} {--needed}', function () {
+    if ($this->option('needed')) {
+        $this->line(User::where('role', 'admin')->exists() ? 'no' : 'yes');
+
+        return 0;
+    }
     if ($this->call('migrate', ['--force' => true]) !== 0) {
         return 1;
     }
@@ -24,7 +31,7 @@ Artisan::command('dartstats:install {--username=} {--name=} {--password=} {--loc
     $data = [
         'username' => $this->option('username') ?? $this->ask('Username'),
         'name' => $this->option('name') ?? $this->ask('Name'),
-        'password' => $this->option('password') ?? $this->secret('Password'),
+        'password' => $this->option('password') ?? (getenv('DARTSTATS_ADMIN_PASSWORD') ?: $this->secret('Password')),
         'locale' => $this->option('locale'),
     ];
     if (Validator::make($data, [

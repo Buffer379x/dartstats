@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 final class PlayerStats
 {
+    // Raw SQL must not name tables or aliases: both get the table prefix (DB_PREFIX).
+
     /**
      * @return array<mixed>
      */
@@ -42,7 +44,8 @@ final class PlayerStats
             ->whereColumn('o.side', '!=', 'p.side')
             ->where('o.consent', 'accepted')
             ->groupBy('a.id', 'a.name')
-            ->selectRaw('a.id, a.name, count(*) as played, sum(r.won) as wins')
+            ->select('a.id', 'a.name')
+            ->selectRaw('count(*) as played, sum(won) as wins')
             ->orderByDesc('played')
             ->orderBy('a.id')
             ->get()
@@ -74,7 +77,7 @@ final class PlayerStats
         ];
         $details = $visits->clone()->join('match_darts as d', 'd.visit_id', 'v.id');
         $darts = (object) $details->clone()
-            ->selectRaw('d.code,count(*) as n')
+            ->selectRaw('code,count(*) as n')
             ->groupBy('d.code')
             ->pluck('n', 'code')
             ->map(fn ($n) => (int) $n)
@@ -82,7 +85,7 @@ final class PlayerStats
         $doubles = $details->whereNotNull('d.double_segment')
             ->groupBy('d.double_segment')
             ->orderBy('d.double_segment')
-            ->selectRaw('d.double_segment,count(*) as n,sum(d.hit) as hits')
+            ->selectRaw('double_segment,count(*) as n,sum(hit) as hits')
             ->get()
             ->map(fn ($r) => ['segment' => $r->double_segment, 'hits' => (int) $r->hits, 'attempts' => (int) $r->n])
             ->all();
@@ -98,7 +101,7 @@ final class PlayerStats
         $training = ['sessions' => $sessions, 'minutes' => (int) round($seconds / 60)];
         $trend = $results->clone()
             ->where('mode', 'x01')
-            ->selectRaw('date(finished_at) as day_key,sum(r.points) as points,sum(r.darts) as thrown,count(*) as n')
+            ->selectRaw('date(finished_at) as day_key,sum(points) as points,sum(darts) as thrown,count(*) as n')
             ->groupByRaw('date(finished_at)')
             ->orderBy('day_key')
             ->get()
@@ -129,7 +132,7 @@ final class PlayerStats
              count(case when double_attempts is not null then checkout end) as hits,
              sum(relevant) as relevant_count,
              count(case when relevant=1 then double_attempts end) as recorded')->firstOrFail();
-        $best = $results->where('r.darts', '>', 0)->orderByRaw('3.0*r.points/r.darts desc')->first(['r.points', 'r.darts']);
+        $best = $results->where('r.darts', '>', 0)->orderByRaw('3.0*points/darts desc')->first(['r.points', 'r.darts']);
         $counts = $q->selectRaw('score,count(*) as n')->groupBy('score')->pluck('n', 'score');
         $ranges = [];
         foreach ([[0, 39], [40, 59], [60, 99], [100, 139], [140, 179], [180, 180]] as [$from,$to]) {

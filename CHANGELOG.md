@@ -15,4 +15,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Match-Historie, Statistiken und Trainingsspiele
 - Konten mit Einladungslinks, Zuordnung von Gastprofilen
 - Verwaltung mit Backups und Update-Anzeige
-- Installation, Update und Rollback über GitHub Actions
+- Installation im Browser mit einer ZIP-Datei, alternativ geführt per SSH
+- Tabellenpräfix, damit weitere Tabellen in derselben Datenbank Platz haben
+- Update und Rollback über GitHub Actions oder von Hand

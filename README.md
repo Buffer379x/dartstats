@@ -34,6 +34,7 @@ Die Demo-Umgebung legt `ada` (Admin) und `ben` an, Passwort `dartstats-demo`. De
 | Backend | `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `vendor/bin/phpunit` in `backend` |
 | Browsertests | `npm run e2e` in `frontend` |
 | Deployment-Skript | `scripts/test-deployment.sh` |
+| Erstinstallation | `scripts/build-release.sh VERSION`, dann `scripts/test-installer.py VERSION` mit `DB_*` für eine leere MariaDB |
 | Testvektoren nach Regeländerung | `npm run fixtures` in `frontend` |
 
 Die Browsertests brauchen Chromium und WebKit (`npx playwright install chromium webkit`). Sie prüfen den Produktions-Build in simulierten iPhone-, iPad- und Desktop-Größen. Das ersetzt keinen Test auf echten Geräten. Wo WebKit nicht läuft, starten `scripts/dev-backend.sh` und `npx vite preview --port 4173` auf dem Rechner und die Tests im Container:

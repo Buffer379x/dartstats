@@ -45,8 +45,8 @@ jobs:
       matrix:
         include:
           - { php: '8.4', database: 'mariadb:10.11' }
-          - { php: '8.4', database: 'mysql:8.4' }
-          - { php: '8.5', database: 'mariadb:10.11' }
+          - { php: '8.4', database: 'mysql:8.4', prefix: 'sixteen_chars_a_' }
+          - { php: '8.5', database: 'mariadb:10.11', prefix: 'dartstats_' }
     services:
       database:
         image: ${{ matrix.database }}
@@ -64,6 +64,7 @@ jobs:
       DB_DATABASE: dartstats
       DB_USERNAME: root
       DB_PASSWORD: ci-only
+      DB_PREFIX: ${{ matrix.prefix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,7 +123,14 @@ jobs:
 
   deployment:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    services:
+      database:
+        image: mariadb:10.11
+        env:
+          MYSQL_DATABASE: dartstats
+          MYSQL_ROOT_PASSWORD: ci-only
+        ports: ['3306:3306']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -133,9 +141,17 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.4'
-          extensions: pdo_sqlite, zip
+          extensions: pdo_mysql, pdo_sqlite, zip
           coverage: none
           tools: composer:v2
       - run: shellcheck --severity=warning deploy/dartstats-deploy scripts/*.sh
       - name: Install, update, failed update and rollback with real packages
         run: scripts/test-deployment.sh
+      - name: First installation in the browser and over SSH
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: dartstats
+          DB_USERNAME: root
+          DB_PASSWORD: ci-only
+        run: scripts/test-installer.py 99.0.1

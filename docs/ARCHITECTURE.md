@@ -29,7 +29,7 @@ Quelle: netcup-Produktseite und Hilfeseiten, gelesen am 30.12.2026.
 | `open_basedir`: nur Document Root oder gesamter Webspace | Einstellung „Webspace“ ist Pflicht, weil `releases/` und `shared/` außerhalb des Document Root liegen |
 | SSH ja, Node.js nein, kein Dauerprozess | Build in GitHub Actions, Polling statt WebSocket, Queue `sync` |
 
-Nicht dokumentiert und deshalb vor der ersten Bereitstellung mit `deploy/dartstats-deploy check` und der Installationsanleitung zu prüfen: Datenbankversion, ob SSH und Webserver dieselben absoluten Pfade sehen, ob der Document Root über einen Symlink führen darf. Wegen der Pfadfrage sind alle Symlinks relativ und `config:cache` wird nicht benutzt.
+Nicht dokumentiert und deshalb vom Installer oder mit `dartstats-deploy check` zu prüfen: Datenbankversion, ob SSH und Webserver dieselben absoluten Pfade sehen, ob der Document Root über einen Symlink führen darf. Wegen der Pfadfrage sind alle Symlinks relativ und `config:cache` wird nicht benutzt.
 
 ## Entscheidungen
 
@@ -52,6 +52,10 @@ Nicht dokumentiert und deshalb vor der ersten Bereitstellung mit `deploy/dartsta
 **9. Service Worker speichert nur die App-Shell.** API-Antworten werden nie dort abgelegt. Eine neue Version wird gemeldet und erst auf Wunsch aktiviert, nie während einer Eingabe.
 
 **10. Kein Deployment-Knopf in der App.** Geprüft und verworfen: Er bräuchte ein GitHub-Token mit Schreibrecht auf dem Webspace, ein Einbruch in die App würde damit zum Einbruch in die Lieferkette. Der Adminbereich zeigt Status und verlinkt den Workflow.
+
+**11. Browser-Installer, der sich selbst abschafft.** Die Installations-ZIP enthält die fertige Ordnerstruktur und `current/public/install.php`. Drei Sperren schützen ihn: ein Einmal-Code aus einer Datei außerhalb des Document Root, die Pflicht zu HTTPS und die Prüfung auf `shared/.env`. Diese Datei entsteht erst als letzter Schritt durch Umbenennen; ab dann wird jeder Aufruf abgelehnt und die Datei löscht sich. Update-Pakete enthalten den Installer nicht, und er kann nichts aktualisieren. Entscheidung 10 gilt also weiter.
+
+**12. Präfix für alle Tabellen.** Der Tarif enthält eine Datenbank, also muss DartStats sie teilen können. `DB_PREFIX` gilt für Tabellen, Indizes und Fremdschlüssel. Befehle, die die ganze Datenbank leeren (`migrate:fresh`, `db:wipe`), sind in Produktion gesperrt; die Wiederherstellung löscht nur ihre eigene Tabellenliste.
 
 ## Datenmodell
 

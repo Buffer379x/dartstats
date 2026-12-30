@@ -4,8 +4,10 @@
 # Eine einzelne Datei ohne Abhängigkeiten außer bash, tar, gzip und PHP.
 # Anleitung: docs/DEPLOYMENT-NETCUP.md
 #
-#   dartstats-deploy setup                 Ordner und Konfiguration anlegen
+#   dartstats-deploy setup                 Geführte Installation, beliebig oft wiederholbar
+#   dartstats-deploy update [PAKET]        Update mit einem selbst hochgeladenen Paket
 #   dartstats-deploy check                 Voraussetzungen des Hostings prüfen
+#   dartstats-deploy use-folder            "current" als echten Ordner statt als Verweis führen
 #   dartstats-deploy upload VERSION        Paket von der Standardeingabe annehmen
 #   dartstats-deploy install VERSION SHA   Hochgeladenes Paket prüfen und aktivieren
 #   dartstats-deploy rollback [VERSION]    Auf eine vorhandene Version zurückwechseln
@@ -17,7 +19,17 @@ set -Eeuo pipefail
 umask 077
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-BASE="${DARTSTATS_BASE:-$(dirname "$(dirname "$SELF")")}"
+# Liegt das Skript noch nicht in dartstats/bin, entsteht der Ordner "dartstats" daneben.
+default_base() {
+  local dir
+  dir="$(dirname "$SELF")"
+  case "$(basename "$dir")" in
+    bin) dirname "$dir" ;;
+    dartstats) printf '%s\n' "$dir" ;;
+    *) printf '%s\n' "${dir%/}/dartstats" ;;
+  esac
+}
+BASE="${DARTSTATS_BASE:-$(default_base)}"
 PHP_BIN=/usr/local/php84/bin/php
 # symlink: "current" ist ein Verweis, der Wechsel ist atomar.
 # rename:  "current" ist ein echter Ordner. Für Hostings, deren Document Root keinen Verweis erlaubt.
@@ -149,6 +161,154 @@ prune_releases() {
   done < <(cd "$RELEASES" && ls -1t)
 }
 
+# Fragt nach einem Wert. Leere Eingabe übernimmt den Vorschlag.
+ask() { # VARIABLE FRAGE [VORSCHLAG]
+  local answer
+  read -rp "$2${3:+ [$3]}: " answer || die "Eingabe abgebrochen."
+  answer="${answer#"${answer%%[![:space:]]*}"}"
+  answer="${answer%"${answer##*[![:space:]]}"}"
+  printf -v "$1" '%s' "${answer:-${3:-}}"
+}
+
+find_php() {
+  local candidate path
+  for candidate in "$PHP_BIN" /usr/local/php8[4-9]/bin/php php8.5 php8.4 php; do
+    path="$(type -P "$candidate")" || continue
+    if "$path" -r 'exit(PHP_SAPI === "cli" && PHP_VERSION_ID >= 80401 ? 0 : 1);' 2>/dev/null; then PHP_BIN="$path"; return 0; fi
+  done
+  die "Kein PHP ab 8.4.1 gefunden. Datei $BASE/deploy.conf mit der Zeile PHP_BIN=/pfad/zu/php anlegen und erneut starten."
+}
+
+# Verbindet mit den Werten aus einer .env und nennt die Version. Endet mit 3, wenn es dort
+# schon Tabellen mit dem Präfix gibt.
+probe_database() { # ENV_DATEI
+  "$PHP_BIN" -r '
+    $env = [];
+    foreach (file($argv[1], FILE_IGNORE_NEW_LINES) as $line) {
+      if (! preg_match("/^([A-Z_]+)=(.*)$/", $line, $m)) continue;
+      $env[$m[1]] = preg_match("/^\"(.*)\"$/", $m[2], $q) ? stripslashes($q[1]) : trim($m[2]);
+    }
+    $v = fn ($k) => $env[$k] ?? "";
+    if ($v("DB_CONNECTION") !== "mysql") { echo $v("DB_CONNECTION") ?: "keine"; exit; }
+    try {
+      $db = new PDO("mysql:host=".$v("DB_HOST").";port=".($v("DB_PORT") ?: 3306).";dbname=".$v("DB_DATABASE"), $v("DB_USERNAME"), $v("DB_PASSWORD"), [PDO::ATTR_TIMEOUT => 5, PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+      echo $db->query("select version()")->fetchColumn();
+      $names = implode(",", array_map(fn ($t) => $db->quote($v("DB_PREFIX").$t), ["migrations", "users", "matches"]));
+      if ($db->query("select count(*) from information_schema.tables where table_schema = database() and table_name in ($names)")->fetchColumn() > 0) exit(3);
+    } catch (Throwable $e) {
+      $hint = [1045 => "Benutzer oder Passwort falsch", 1044 => "Benutzer darf nicht auf diese Datenbank zugreifen", 1049 => "Datenbank gibt es nicht", 2002 => "Server nicht erreichbar"][$e->getCode()] ?? "unbekannt";
+      echo "Fehlercode ", $e->getCode(), ", ", $hint; exit(1);
+    }' "$1"
+}
+
+write_config() {
+  local url="" host=localhost port=3306 name="" user="" pass="" prefix=dartstats_ answer state draft="$SHARED/.env.new"
+  say "Neue Installation in $BASE"
+  while :; do
+    ask url 'Adresse der App, z. B. https://darts.example.de' "$url"
+    url="${url%/}"
+    [[ "$url" =~ ^https://[^/\ ]+$ ]] && break
+    say "Bitte mit https:// und ohne Pfad angeben."; url=""
+  done
+  while :; do
+    ask host 'Datenbank-Server' "$host"
+    if [[ "$host" =~ ^([^:]+):([0-9]+)$ ]]; then host="${BASH_REMATCH[1]}"; port="${BASH_REMATCH[2]}"; fi
+    ask name 'Datenbank-Name' "$name"
+    ask user 'Datenbank-Benutzer' "$user"
+    read -rsp 'Datenbank-Passwort (Eingabe unsichtbar): ' pass || die "Eingabe abgebrochen."; say ''
+    while :; do
+      ask prefix 'Präfix für alle Tabellen ("-" für keins)' "$prefix"
+      if [ "$prefix" = - ]; then prefix=""; break; fi
+      prefix="${prefix%_}_"
+      [[ "$prefix" =~ ^[a-z][a-z0-9_]{0,15}$ ]] && break
+      say "Erlaubt sind Kleinbuchstaben, Ziffern und _, zusammen höchstens 16 Zeichen."; prefix=dartstats_
+    done
+    DS_URL="$url" DS_HOST="$host" DS_PORT="$port" DS_NAME="$name" DS_USER="$user" DS_PASS="$pass" DS_PREFIX="$prefix" "$PHP_BIN" -r '
+      $q = fn (string $k) => "\"" . addcslashes((string) getenv($k), "\\\"\$") . "\"";
+      echo "APP_NAME=DartStats\nAPP_ENV=production\nAPP_DEBUG=false\n",
+        "APP_KEY=base64:", base64_encode(random_bytes(32)), "\nAPP_URL=", getenv("DS_URL"), "\n\n",
+        "DB_CONNECTION=mysql\nDB_HOST=", $q("DS_HOST"), "\nDB_PORT=", getenv("DS_PORT"), "\nDB_DATABASE=", $q("DS_NAME"),
+        "\nDB_USERNAME=", $q("DS_USER"), "\nDB_PASSWORD=", $q("DS_PASS"),
+        "\n# Nach der Installation nicht mehr ändern, siehe docs/BACKUP-RESTORE.md\nDB_PREFIX=", getenv("DS_PREFIX"), "\n\n",
+        "SESSION_DRIVER=database\nCACHE_STORE=database\nQUEUE_CONNECTION=sync\n",
+        "LOG_CHANNEL=daily\nLOG_LEVEL=warning\n\n",
+        "# Für die Anzeige verfügbarer Updates, siehe docs/UPDATE-GUIDE.md\nGITHUB_REPOSITORY=\nGITHUB_TOKEN=\n";
+    ' > "$draft"
+    state=0
+    answer="$(probe_database "$draft")" || state=$?
+    if [ "$state" = 0 ]; then break; fi
+    if [ "$state" = 3 ]; then
+      say "In dieser Datenbank gibt es schon Tabellen wie \"${prefix}users\"."
+      ask answer 'Gehören sie zu einer früheren DartStats-Installation und sollen weiter benutzt werden? (ja/nein)' nein
+      [ "$answer" != ja ] || break
+      say "Dann bitte ein anderes Präfix wählen."
+    else
+      say "Keine Verbindung zur Datenbank ($answer). Bitte die Angaben prüfen."
+    fi
+  done
+  mv -f "$draft" "$SHARED/.env"
+  say "Konfiguration angelegt: $SHARED/.env"
+}
+
+# Das neueste Paket neben dem Skript, im Ordner dartstats oder daneben.
+find_package() {
+  "$PHP_BIN" -r '
+    $best = null;
+    foreach (array_slice($argv, 1) as $dir) foreach (glob("$dir/dartstats-*.tar.gz") ?: [] as $file) {
+      if (! preg_match("/^dartstats-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.tar\.gz$/", basename($file), $m)) continue;
+      if ($best === null || version_compare($m[1], $best[0], ">")) $best = [$m[1], $file];
+    }
+    echo $best[1] ?? "";' "$BASE" "$(dirname "$SELF")" "$(dirname "$BASE")"
+}
+
+cmd_update() {
+  local file="${1:-}" version sha
+  [ -n "$file" ] || file="$(find_package)"
+  [ -n "$file" ] || die "Kein Paket gefunden. Datei dartstats-VERSION.tar.gz in den Ordner $BASE hochladen."
+  [ -f "$file" ] || die "Datei nicht gefunden: $file"
+  version="$(basename "$file" .tar.gz)"
+  version="${version#dartstats-}"
+  valid_version "$version"
+  gzip -t "$file" 2>/dev/null || die "Das Paket ist beschädigt oder unvollständig. Bitte erneut hochladen, im Binärmodus: $file"
+  if [ -f "$file.sha256" ]; then
+    read -r sha _ < "$file.sha256" || true
+  else
+    sha="$("$PHP_BIN" -r 'echo hash_file("sha256", $argv[1]);' "$file")"
+  fi
+  say "Paket: $file"
+  make_shared
+  cp "$file" "$INCOMING/$version.tar.gz"
+  cmd_install "$version" "$sha"
+}
+
+create_admin() {
+  local username="" name="" pass again
+  [ "$(php "$CURRENT/artisan" dartstats:install --needed)" = yes ] || return 0
+  say ''
+  say "Administrator anlegen"
+  while :; do
+    ask username 'Benutzername (Buchstaben, Ziffern, Punkt, _ und -)' "$username"
+    ask name 'Anzeigename' "${name:-$username}"
+    read -rsp 'Passwort (mindestens 10 Zeichen, Eingabe unsichtbar): ' pass || die "Eingabe abgebrochen."; say ''
+    read -rsp 'Passwort wiederholen: ' again || die "Eingabe abgebrochen."; say ''
+    if [ "$pass" != "$again" ]; then say "Die Passwörter sind verschieden."; continue; fi
+    if DARTSTATS_ADMIN_PASSWORD="$pass" php "$CURRENT/artisan" dartstats:install --username="$username" --name="$name" --no-interaction >/dev/null; then break; fi
+    say "Angaben ungültig. Bitte noch einmal."
+  done
+  say "Administrator $username angelegt."
+}
+
+next_steps() {
+  local shown="${BASE#"${HOME:-/}"/}"
+  say ''
+  say "Fertig. Es fehlt noch im netcup-Kundenbereich:"
+  say "  1. Document Root der Subdomain: $shown/current/public"
+  say "  2. Geplante Aufgabe, alle 5 Minuten oder stündlich:"
+  say "     $PHP_BIN $shown/current/artisan schedule:run"
+  say "Danach prüfen: bash $shown/bin/dartstats-deploy check"
+  say "APP_KEY aus $shown/shared/.env im Passwortmanager sichern."
+}
+
 cmd_setup() {
   make_shared
   if [ "$SELF" != "$BASE/bin/dartstats-deploy" ]; then
@@ -156,6 +316,8 @@ cmd_setup() {
   fi
   chmod 700 "$BASE/bin/dartstats-deploy"
   if [ ! -f "$BASE/deploy.conf" ]; then
+    find_php
+    if [ -d "$CURRENT" ] && [ ! -L "$CURRENT" ]; then SWITCH_MODE=rename; fi
     printf 'PHP_BIN=%s\nSWITCH_MODE=%s\nKEEP_RELEASES=%s\n' "$PHP_BIN" "$SWITCH_MODE" "$KEEP_RELEASES" > "$BASE/deploy.conf"
   fi
   [ -x "$PHP_BIN" ] || die "PHP nicht gefunden: $PHP_BIN. Pfad in $BASE/deploy.conf eintragen und erneut starten."
@@ -163,26 +325,39 @@ cmd_setup() {
     say "Konfiguration vorhanden: $SHARED/.env (unverändert)"
   else
     [ -t 0 ] || die "Für die erste Einrichtung wird ein Terminal gebraucht."
-    local url host name user pass
-    read -rp 'Adresse der App (z. B. https://darts.example.de): ' url
-    [[ "$url" =~ ^https://[^/\ ]+$ ]] || die "Bitte die Adresse mit https:// und ohne Pfad angeben."
-    read -rp 'Datenbank-Server: ' host
-    read -rp 'Datenbank-Name: ' name
-    read -rp 'Datenbank-Benutzer: ' user
-    read -rsp 'Datenbank-Passwort (Eingabe unsichtbar): ' pass; say ''
-    DS_URL="$url" DS_HOST="$host" DS_NAME="$name" DS_USER="$user" DS_PASS="$pass" "$PHP_BIN" -r '
-      $q = fn (string $k) => "\"" . addcslashes((string) getenv($k), "\\\"\$") . "\"";
-      echo "APP_NAME=DartStats\nAPP_ENV=production\nAPP_DEBUG=false\n",
-        "APP_KEY=base64:", base64_encode(random_bytes(32)), "\nAPP_URL=", getenv("DS_URL"), "\n\n",
-        "DB_CONNECTION=mysql\nDB_HOST=", $q("DS_HOST"), "\nDB_PORT=3306\nDB_DATABASE=", $q("DS_NAME"),
-        "\nDB_USERNAME=", $q("DS_USER"), "\nDB_PASSWORD=", $q("DS_PASS"), "\n\n",
-        "SESSION_DRIVER=database\nCACHE_STORE=database\nQUEUE_CONNECTION=sync\n",
-        "LOG_CHANNEL=daily\nLOG_LEVEL=warning\n\n",
-        "# Für die Anzeige verfügbarer Updates, siehe docs/UPDATE-GUIDE.md\nGITHUB_REPOSITORY=\nGITHUB_TOKEN=\n";
-    ' > "$SHARED/.env"
-    say "Konfiguration angelegt: $SHARED/.env"
+    write_config
   fi
   cmd_check
+  if [ -z "$(installed_version)" ]; then
+    if [ -z "$(find_package)" ]; then
+      say "Noch keine Version installiert. Datei dartstats-VERSION.tar.gz in den Ordner $BASE hochladen und setup erneut starten, oder über GitHub bereitstellen."
+      return 0
+    fi
+    cmd_update
+  elif [ ! -L "$CURRENT" ]; then
+    # Vielleicht aus dem Installations-ZIP entpackt: Dann ersetzt dieses Skript den Browser-Installer.
+    link_shared "$CURRENT" ../shared
+    php "$CURRENT/artisan" migrate --force >/dev/null
+    rm -f -- "$CURRENT/public/install.php" "$SHARED/setup-code.txt"
+  fi
+  if [ -t 0 ]; then create_admin; fi
+  next_steps
+}
+
+# Für Hostings, deren Document Root keinen Verweis akzeptiert.
+cmd_use_folder() {
+  local version
+  lock
+  version="$(installed_version)"
+  [ -n "$version" ] || die "Es ist keine Version installiert."
+  if [ -L "$CURRENT" ]; then
+    rm -f -- "$CURRENT"
+    SWITCH_MODE=rename
+    activate "$version" || die "Umstellung fehlgeschlagen. Ordner $RELEASES prüfen."
+  fi
+  sed -i 's/^SWITCH_MODE=.*/SWITCH_MODE=rename/' "$BASE/deploy.conf"
+  grep -q '^SWITCH_MODE=rename$' "$BASE/deploy.conf" || printf 'SWITCH_MODE=rename\n' >> "$BASE/deploy.conf"
+  say "Umgestellt. $CURRENT ist jetzt ein echter Ordner mit Version $version."
 }
 
 cmd_check() {
@@ -202,15 +377,19 @@ cmd_check() {
   if ln -sfn shared "$BASE/.link-test" 2>/dev/null && [ -d "$BASE/.link-test" ]; then ok "Symbolische Verweise"; else bad "Symbolische Verweise"; fi
   rm -f "$BASE/.link-test"
   if [ -f "$SHARED/.env" ] && [ -x "$PHP_BIN" ]; then
-    if name="$("$PHP_BIN" -r '
-      $env = parse_ini_file($argv[1], false, INI_SCANNER_RAW) ?: [];
-      $v = fn ($k) => stripslashes(trim($env[$k] ?? "", "\""));
-      if (($env["DB_CONNECTION"] ?? "") !== "mysql") { echo $env["DB_CONNECTION"] ?? "keine"; exit; }
-      try {
-        $db = new PDO("mysql:host=".$v("DB_HOST").";port=".($v("DB_PORT") ?: 3306).";dbname=".$v("DB_DATABASE"), $v("DB_USERNAME"), $v("DB_PASSWORD"), [PDO::ATTR_TIMEOUT => 5]);
-        echo $db->query("select version()")->fetchColumn();
-      } catch (Throwable $e) { echo "Fehlercode ", $e->getCode(); exit(1); }
-    ' "$SHARED/.env")"; then ok "Datenbank $name"; else bad "Datenbankverbindung ($name)"; fi
+    local state=0
+    name="$(probe_database "$SHARED/.env")" || state=$?
+    if [ "$state" = 1 ]; then bad "Datenbankverbindung ($name)"; else ok "Datenbank $name"; fi
+    if [ -n "$(installed_version)" ]; then
+      name="$("$PHP_BIN" -r '
+        preg_match("/^APP_URL=(.+)$/m", file_get_contents($argv[1]), $m);
+        $c = curl_init(trim($m[1] ?? "", " \"")."/api/v1/health");
+        curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+        $body = curl_exec($c);
+        $data = json_decode((string) $body, true);
+        echo ($data["status"] ?? "") === "ok" ? "ok" : (curl_error($c) ?: "HTTP ".curl_getinfo($c, CURLINFO_RESPONSE_CODE));' "$SHARED/.env")"
+      if [ "$name" = ok ]; then ok "Webseite antwortet"; else say "  offen    Webseite antwortet noch nicht ($name). Document Root auf current/public gesetzt?"; fi
+    fi
   fi
   say "  Pfad von DartStats über SSH: $BASE"
   [ "$problems" -eq 0 ] || die "$problems Punkt(e) offen."
@@ -353,6 +532,7 @@ cmd_gate() {
 command="${1:-}"
 [ $# -gt 0 ] && shift
 case "$command" in
-  setup|check|upload|install|rollback|status|gate) "cmd_$command" "$@" ;;
-  *) sed -n '3,18p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  setup|update|check|upload|install|rollback|status|gate) "cmd_$command" "$@" ;;
+  use-folder) cmd_use_folder ;;
+  *) sed -n '3,20p' "$SELF" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

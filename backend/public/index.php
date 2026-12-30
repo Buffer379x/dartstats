@@ -3,6 +3,12 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 
+// Only the installation ZIP contains install.php. It deletes itself afterwards.
+if (is_file(__DIR__.'/install.php') && ! is_file(__DIR__.'/../.env')) {
+    header('Location: /install.php', true, 302);
+    exit;
+}
+
 define('LARAVEL_START', microtime(true));
 
 // Determine if the application is in maintenance mode...

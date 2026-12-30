@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds dist/dartstats-VERSION.tar.gz from the committed state. Usage: scripts/build-release.sh 1.2.3
+# Builds from the committed state: dist/dartstats-VERSION.tar.gz for updates and
+# dist/dartstats-install-VERSION.zip for the first installation in the browser. Usage: scripts/build-release.sh 1.2.3
 # Same commit and tool versions give the same archive.
 set -euo pipefail
 version="${1:?Version missing, e.g. 1.2.3}"
@@ -33,5 +34,31 @@ tar --create --directory="$pkg" --sort=name --mtime="@$stamp" --owner=0 --group=
   --exclude=./phpstan.neon --exclude=./.gitignore --exclude=./.gitattributes --exclude=./.editorconfig . \
   | gzip -9n > "$archive"
 (cd "$root/dist" && sha256sum "dartstats-$version.tar.gz" > "dartstats-$version.tar.gz.sha256")
-cp "$root/deploy/dartstats-deploy" "$root/dist/dartstats-deploy"
+cp "$work/deploy/dartstats-deploy" "$root/dist/dartstats-deploy"
+
+# The ZIP holds the folder layout of the webspace, with the installer in the document root.
+tree="$work/install/dartstats"
+mkdir -p "$tree/current" "$tree/shared" "$tree/bin"
+tar -xzf "$archive" -C "$tree/current"
+cp "$work/deploy/install.php" "$tree/current/public/install.php"
+cp "$work/deploy/dartstats-deploy" "$tree/bin/dartstats-deploy"
+installer="$root/dist/dartstats-install-$version.zip"
+rm -f -- "$installer"
+TZ=UTC php -r '
+  [$_, $dir, $file, $stamp] = $argv;
+  $names = [];
+  foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $entry) {
+    $names[] = substr($entry->getPathname(), strlen($dir) + 1).($entry->isDir() ? "/" : "");
+  }
+  sort($names, SORT_STRING);
+  $zip = new ZipArchive;
+  $zip->open($file, ZipArchive::CREATE | ZipArchive::EXCL) === true || exit(1);
+  foreach ($names as $name) {
+    $folder = str_ends_with($name, "/");
+    ($folder ? $zip->addEmptyDir(rtrim($name, "/")) : $zip->addFile("$dir/$name", $name)) || exit(1);
+    $zip->setMtimeName($name, (int) $stamp);
+    $zip->setExternalAttributesName($name, ZipArchive::OPSYS_UNIX, ($folder ? 040755 : 0100644) << 16);
+  }
+  $zip->close() || exit(1);' "$work/install" "$installer" "$stamp"
+(cd "$root/dist" && sha256sum "dartstats-install-$version.zip" > "dartstats-install-$version.zip.sha256")
 echo "Built $archive"

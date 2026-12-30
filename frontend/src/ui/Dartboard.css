@@ -1,0 +1,66 @@
+.dartboard-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+}
+
+.dartboard-svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  display: block;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dartboard-seg {
+  stroke: var(--board-wire);
+  stroke-width: 0.9;
+  transition: opacity var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
+}
+
+.dartboard-interactive .dartboard-seg {
+  cursor: pointer;
+}
+
+.dartboard-interactive .dartboard-seg:hover {
+  filter: brightness(1.22);
+}
+
+.dartboard-interactive .dartboard-seg:active {
+  filter: brightness(1.38);
+}
+
+.dartboard-seg-dim {
+  opacity: 0.32;
+}
+
+.dartboard-number {
+  fill: var(--board-number);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.dartboard-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 340px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  gap: var(--sp-2);
+}
+
+.dartboard-hover-pill {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text);
+}

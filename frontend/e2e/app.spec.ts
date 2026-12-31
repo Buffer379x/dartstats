@@ -47,8 +47,11 @@ test('theme and language are applied and kept', async ({ page }) => {
   await expect(html).toHaveAttribute('data-theme', 'dark')
   await page.getByRole('button', { name: /Englisch|English/ }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Settings|Profile/)
+  // The other tests need the account in German again, so wait until that is saved.
+  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.request().postDataJSON().settings?.locale === 'de')
   await page.getByRole('button', { name: /German|Deutsch/ }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Einstellungen|Profil/)
+  await saved
 })
 
 test('an invitation creates an account that is signed in', async ({ page, browser, baseURL }) => {

@@ -7,7 +7,7 @@ Stand: Phase 1 (MVP). Fachregeln: [GAME-RULES.md](GAME-RULES.md), Schnittstelle:
 ```
 iPhone / iPad / Desktop (PWA)                    netcup Webhosting 1000
 ┌──────────────────────────────┐                ┌──────────────────────────────┐
-│ React-Oberfläche             │   HTTPS/JSON   │ Laravel (PHP 8.4, zustandslos)│
+│ React-Oberfläche             │   HTTPS/JSON   │ Laravel (ab PHP 8.3)         │
 │ Engine (TypeScript)          │ ─────────────► │ Engine (PHP), verbindlich    │
 │ IndexedDB: Matches + Outbox  │ ◄── Polling ── │ MySQL/MariaDB                │
 │ Service Worker: nur App-Shell│                │ 1 Cronjob: schedule:run      │
@@ -22,7 +22,7 @@ Quelle: netcup-Produktseite und Hilfeseiten, gelesen am 30.12.2026.
 
 | Vorgabe | Folge |
 |---|---|
-| PHP 7.2–8.5 wählbar, CLI unter `/usr/local/php84/bin/php` | PHP 8.4, Laravel 13 (Sicherheitsupdates bis Q1 2028). Die verwendeten Symfony-Pakete brauchen mindestens PHP 8.4.1 |
+| PHP 7.2–8.5 wählbar, CLI unter `/usr/local/php84/bin/php` | Mindestens PHP 8.3, empfohlen 8.4 oder neuer. Laravel 13 (Sicherheitsupdates bis Q1 2028) mit Symfony 7.4 LTS: Symfony 8 bräuchte PHP 8.4. `config.platform` in `backend/composer.json` hält die Pakete auf diesem Stand |
 | 1 Datenbank, Version nicht angegeben | Tests gegen MariaDB 10.11 und MySQL 8.4; keine herstellerspezifischen SQL-Funktionen |
 | 1 Cronjob | nur `artisan schedule:run`; nichts Fachliches hängt daran |
 | 128 MB Speicher, 180 s Laufzeit | Backups und Exporte arbeiten in Blöcken |

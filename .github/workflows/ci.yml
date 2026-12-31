@@ -44,7 +44,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { php: '8.4', database: 'mariadb:10.11' }
+          - { php: '8.3', database: 'mariadb:10.11' }
           - { php: '8.4', database: 'mysql:8.4', prefix: 'sixteen_chars_a_' }
           - { php: '8.5', database: 'mariadb:10.11', prefix: 'dartstats_' }
     services:
@@ -140,7 +140,7 @@ jobs:
           node-version: 24
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
-          php-version: '8.4'
+          php-version: '8.3'
           extensions: pdo_mysql, pdo_sqlite, zip
           coverage: none
           tools: composer:v2

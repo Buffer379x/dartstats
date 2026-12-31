@@ -18,7 +18,7 @@ X01 (301 bis 901 und frei), Cricket in drei Varianten, 1 bis 8 Teilnehmer, Teams
 
 ## Entwicklung
 
-Voraussetzungen: PHP ab 8.4.1 mit `pdo_sqlite` und `zip`, Composer, Node.js 24.
+Voraussetzungen: PHP ab 8.3 mit `pdo_sqlite` und `zip`, Composer, Node.js 24.
 
 ```sh
 cd backend && composer install && cd ..

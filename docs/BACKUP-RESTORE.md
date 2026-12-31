@@ -28,6 +28,8 @@ Alte Backups werden nach der eingestellten Frist gelöscht.
 
 Nur per SSH, damit ein gekapertes Admin-Konto keine Daten ersetzen kann. Alle Daten seit dem Backup gehen verloren, vorher entsteht aber automatisch ein `pre-restore`-Backup.
 
+Bei PHP 8.3 in den Befehlen `php83` statt `php84` schreiben.
+
 ```sh
 cd dartstats/current
 /usr/local/php84/bin/php artisan dartstats:backup-list

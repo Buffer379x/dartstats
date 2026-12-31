@@ -88,8 +88,8 @@ if (! $secure) {
 
 // ---- Requirements -----------------------------------------------------------------------------
 $problems = [];
-if (PHP_VERSION_ID < 80401) {
-    $problems[] = 'PHP 8.4.1 oder neuer wird gebraucht, aktiv ist '.PHP_VERSION.'. Bitte bei den PHP-Einstellungen der Domain umstellen.';
+if (PHP_VERSION_ID < 80300) {
+    $problems[] = 'PHP 8.3 oder neuer wird gebraucht, aktiv ist '.PHP_VERSION.'. Bitte bei den PHP-Einstellungen der Domain umstellen.';
 }
 foreach (['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pcre', 'pdo', 'pdo_mysql', 'session', 'tokenizer', 'xml', 'zip'] as $extension) {
     if (! extension_loaded($extension)) {

@@ -10,7 +10,7 @@ Im netcup-Kundenbereich (CCP) und im Webhosting Control Panel (WCP):
 
 1. Subdomain anlegen, zum Beispiel `darts.example.de`.
 2. SSL-Zertifikat (Let's Encrypt) ausstellen und die Umleitung von HTTP auf HTTPS einschalten.
-3. PHP-Version **8.4** wählen. netcup verlangt dafür den Proxy-Modus unter *Hosting & DNS → Apache & nginx → nginx-Einstellungen*.
+3. PHP-Version **8.3 oder neuer** wählen, am besten die neueste angebotene. Fehlen neuere Versionen in der Auswahl, zuerst den Proxy-Modus unter *Hosting & DNS → Apache & nginx → nginx-Einstellungen* einschalten.
 4. In den PHP-Einstellungen `open_basedir` auf die Variante **`{WEBSPACEROOT}…`** stellen.
 5. Datenbank und Datenbankbenutzer anlegen, Server, Name, Benutzer und Passwort notieren. Eine vorhandene Datenbank geht auch: DartStats stellt allen Tabellen ein Präfix voran und fasst andere Tabellen nicht an.
 
@@ -36,7 +36,7 @@ Die ZIP-Datei ist nur für die erste Installation. Updates laufen über GitHub o
 
 Der Tarif enthält einen Cronjob. Er erledigt tägliche Backups und das Aufräumen. Im WCP unter *Geplante Aufgaben* anlegen:
 
-- Befehl: `/usr/local/php84/bin/php dartstats/current/artisan schedule:run`
+- Befehl: `/usr/local/php84/bin/php dartstats/current/artisan schedule:run` (bei PHP 8.3 `php83` statt `php84`, das gilt für alle Befehle in dieser Anleitung)
 - Zeitplan: alle 5 Minuten, falls möglich, sonst **stündlich zur vollen Stunde**
 
 Ohne Cronjob funktioniert alles andere weiter, es fehlen nur die automatischen Backups. Backups vor Updates entstehen immer.

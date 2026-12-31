@@ -184,11 +184,11 @@ ask() { # VARIABLE FRAGE [VORSCHLAG]
 
 find_php() {
   local candidate path
-  for candidate in "$PHP_BIN" /usr/local/php8[4-9]/bin/php php8.5 php8.4 php; do
+  for candidate in "$PHP_BIN" /usr/local/php8[3-9]/bin/php php8.5 php8.4 php8.3 php; do
     path="$(type -P "$candidate")" || continue
-    if "$path" -r 'exit(PHP_SAPI === "cli" && PHP_VERSION_ID >= 80401 ? 0 : 1);' 2>/dev/null; then PHP_BIN="$path"; return 0; fi
+    if "$path" -r 'exit(PHP_SAPI === "cli" && PHP_VERSION_ID >= 80300 ? 0 : 1);' 2>/dev/null; then PHP_BIN="$path"; return 0; fi
   done
-  die "Kein PHP ab 8.4.1 gefunden. Datei $BASE/deploy.conf mit der Zeile PHP_BIN=/pfad/zu/php anlegen und erneut starten."
+  die "Kein PHP ab 8.3 gefunden. Datei $BASE/deploy.conf mit der Zeile PHP_BIN=/pfad/zu/php anlegen und erneut starten."
 }
 
 # Verbindet mit den Werten aus einer .env und nennt die Version. Endet mit 3, wenn es dort
@@ -395,7 +395,7 @@ cmd_check() {
   bad() { say "  FEHLT    $*"; problems=$((problems + 1)); }
   say "Voraussetzungen"
   if [ -x "$PHP_BIN" ]; then
-    if "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80401 ? 0 : 1);'; then ok "PHP $("$PHP_BIN" -r 'echo PHP_VERSION;')"; else bad "PHP 8.4.1 oder neuer (gefunden: $("$PHP_BIN" -r 'echo PHP_VERSION;'))"; fi
+    if "$PHP_BIN" -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);'; then ok "PHP $("$PHP_BIN" -r 'echo PHP_VERSION;')"; else bad "PHP 8.3 oder neuer (gefunden: $("$PHP_BIN" -r 'echo PHP_VERSION;'))"; fi
     for name in ctype curl dom fileinfo filter hash mbstring openssl pcre pdo pdo_mysql session tokenizer xml zip; do
       "$PHP_BIN" -r "exit(extension_loaded('$name') ? 0 : 1);" || bad "PHP-Erweiterung $name"
     done

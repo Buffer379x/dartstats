@@ -41,6 +41,7 @@ export function ResetPlayerDialog({
     <Modal
       open={player !== null}
       title={own ? t('players.resetOwnTitle') : t('players.resetTitle', { name: player?.name })}
+      dismissible={!reset.isPending}
       onClose={onClose}
       footer={
         <>
@@ -72,6 +73,7 @@ function MergeForm({ guest, targets, onClose }: { guest: Player; targets: Player
     <Modal
       open
       title={t('players.mergeTitle', { name: guest.name })}
+      dismissible={!merge.isPending}
       onClose={onClose}
       footer={
         <>
@@ -86,7 +88,7 @@ function MergeForm({ guest, targets, onClose }: { guest: Player; targets: Player
     >
       <div className="stack">
         <Field label={t('players.mergeInto')} htmlFor="merge-into">
-          <SelectInput id="merge-into" value={into} onChange={(e) => setInto(e.target.value)}>
+          <SelectInput id="merge-into" value={into} disabled={merge.isPending} onChange={(e) => setInto(e.target.value)}>
             <option value="" disabled>
               {t('players.mergeChoose')}
             </option>
@@ -129,6 +131,7 @@ export function ResetAllSection() {
       <Modal
         open={open}
         title={t('admin.resetAllTitle')}
+        dismissible={!reset.isPending}
         onClose={() => setOpen(false)}
         footer={
           <>
@@ -144,7 +147,7 @@ export function ResetAllSection() {
         <div className="stack">
           <p>{t('admin.resetAllGone')}</p>
           <Block className="block-rows">
-            <Toggle id="reset-guests" label={t('admin.resetAllGuests')} checked={guests} onChange={setGuests} />
+            <Toggle id="reset-guests" label={t('admin.resetAllGuests')} checked={guests} disabled={reset.isPending} onChange={setGuests} />
           </Block>
           <p className="muted">{t('admin.resetAllStays')}</p>
         </div>

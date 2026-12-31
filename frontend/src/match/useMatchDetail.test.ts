@@ -20,5 +20,7 @@ it('uses the copy on this device without an answer, but not for a deleted match'
   expect(newestDetail(undefined, local(3), null)?.version).toBe(3)
   expect(newestDetail(undefined, local(3), status(500))?.version).toBe(3)
   expect(newestDetail(undefined, local(3), status(404))).toBeNull()
+  // Deleted after it had been loaded once.
+  expect(newestDetail(server(3), local(3), status(404))).toBeNull()
   expect(newestDetail(undefined, local(0, ['e'], {}), status(404))?.events).toHaveLength(1)
 })

@@ -4,25 +4,44 @@ namespace App\Services;
 
 use App\Http\ApiError;
 use App\Http\Input;
+use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /** Merging profiles and emptying them. None of it can be taken back in the app. */
 final class PlayerData
 {
-    /** Everything the guest has played belongs to the other profile from now on. */
-    public static function merge(string $guest, string $target): void
+    /**
+     * Profiles nobody else can change until the transaction ends. Always in this order: a
+     * registration takes the invitation before the guest too.
+     *
+     * @param  list<string>  $ids
+     * @return Collection<string, \stdClass>
+     */
+    public static function lock(array $ids): Collection
     {
-        DB::transaction(function () use ($guest, $target) {
-            // In a fixed order, so that two merges in opposite directions do not wait for each other.
-            $players = DB::table('players')
-                ->whereIn('id', [$guest, $target])
-                ->whereNull('merged_into_id')
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-            abort_unless($players->count() === 2, 404);
+        DB::table('invitations')->whereIn('guest_player_id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);
+        $players = DB::table('players')
+            ->whereIn('id', $ids)
+            ->whereNull('merged_into_id')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+        abort_unless($players->count() === count($ids), 404);
+
+        return $players;
+    }
+
+    /**
+     * Everything the guest has played belongs to the other profile from now on. Unless its owner
+     * asked for it, their setting decides whether that counts right away.
+     */
+    public static function merge(string $guest, string $target, bool $asked = false): void
+    {
+        DB::transaction(function () use ($guest, $target, $asked) {
+            $players = self::lock([$guest, $target]);
             ApiError::ensure($players[$guest]->user_id === null);
             $played = DB::table('match_participants')->where('player_id', $guest);
             $conflict = $played->clone()
@@ -30,6 +49,10 @@ final class PlayerData
                 ->exists();
             ApiError::ensure(! $conflict, 'claim_conflict', 409);
             Accounts::changed($guest);
+            $owner = User::find($players[$target]->user_id);
+            if (! $asked && $owner && $owner->id !== Auth::id() && $owner->settings['consentMode'] === 'confirm') {
+                $played->clone()->where('consent', 'accepted')->update(['consent' => 'pending']);
+            }
             $played->update(['player_id' => $target]);
             DB::table('players')->where('id', $guest)->update(['merged_into_id' => $target]);
             DB::table('invitations')->where('guest_player_id', $guest)->whereNull('used_at')->delete();
@@ -66,10 +89,17 @@ final class PlayerData
         }, 3);
     }
 
-    /** Deletes all matches of everybody, on request the guests too. Accounts, settings and backups stay. */
-    public static function resetAll(bool $guests): void
+    /**
+     * Deletes all matches of everybody, on request the guests too. Accounts, settings and backups
+     * stay. Nothing is deleted that the backup may not contain.
+     */
+    public static function resetAll(bool $guests, \Closure $backup): void
     {
-        DB::transaction(function () use ($guests) {
+        $matches = fn () => DB::table('matches')->orderBy('id');
+        $saved = $matches()->pluck('revision', 'id');
+        $backup();
+        DB::transaction(function () use ($guests, $matches, $saved) {
+            ApiError::ensure($matches()->lockForUpdate()->pluck('revision', 'id')->all() === $saved->all(), 'data_changed', 409);
             // Participants, events and statistics go with their match.
             DB::table('matches')->delete();
             if (! $guests) {

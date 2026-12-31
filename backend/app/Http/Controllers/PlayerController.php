@@ -54,8 +54,12 @@ final class PlayerController extends Controller
             } catch (UniqueConstraintViolationException) {
             }
         }
-        $p = $q->whereNull('merged_into_id')->firstOrFail();
+        $p = $q->firstOrFail();
         ApiError::ensure(! $p->user_id && $p->created_by === Auth::id(), 'id_conflict', 409);
+        // A device may send a guest again that was merged in the meantime.
+        while ($p->merged_into_id) {
+            $p = DB::table('players')->where('id', $p->merged_into_id)->firstOrFail();
+        }
 
         return $this->player($p);
     }
@@ -100,22 +104,25 @@ final class PlayerController extends Controller
     {
         $into = Input::read(['into' => Input::UUID])['into'];
         ApiError::ensure($into !== $id);
-        foreach ([$id, $into] as $player) {
-            $p = DB::table('players')->where('id', $player)->whereNull('merged_into_id')->firstOrFail();
-            abort_unless($this->player($p)['canManage'] || ($player === $into && Auth::user()->role === 'admin'), 403);
-        }
         Access::confirmed();
-        PlayerData::merge($id, $into);
+        DB::transaction(function () use ($id, $into) {
+            foreach (PlayerData::lock([$id, $into]) as $player => $p) {
+                abort_unless($this->player($p)['canManage'] || ($player === $into && Auth::user()->role === 'admin'), 403);
+            }
+            PlayerData::merge($id, $into);
+        }, 3);
 
         return response()->noContent();
     }
 
     public function reset(string $id): Response
     {
-        $p = DB::table('players')->where('id', $id)->whereNull('merged_into_id')->firstOrFail();
-        abort_unless($p->user_id === Auth::id() || $this->player($p)['canManage'] || Auth::user()->role === 'admin', 403);
         Access::confirmed();
-        PlayerData::reset($id);
+        DB::transaction(function () use ($id) {
+            $p = PlayerData::lock([$id])[$id];
+            abort_unless($p->user_id === Auth::id() || $this->player($p)['canManage'] || Auth::user()->role === 'admin', 403);
+            PlayerData::reset($id);
+        }, 3);
 
         return response()->noContent();
     }
@@ -191,7 +198,7 @@ final class PlayerController extends Controller
             abort_unless($this->resource($c)['canDecide'] || (! $approve && $c->user_id === Auth::id()), 403);
             $audit = ['decided_at' => Input::now(), 'decided_by' => Auth::id()];
             if ($approve) {
-                PlayerData::merge($c->guest_id, $c->target);
+                PlayerData::merge($c->guest_id, $c->target, true);
             }
             DB::table('player_claims')->where('id', $id)->update($audit + ['status' => $approve ? 'approved' : 'rejected']);
         }, 3);

@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Http\ApiError;
 use App\Models\User;
 use App\Services\Backups;
+use App\Services\PlayerData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -99,8 +101,46 @@ class PlayerDataTest extends TestCase
         $this->postJson("/api/v1/players/$two/merge", ['into' => $member->profile()->id])->assertConflict()->assertJsonPath('code', 'claim_conflict');
         $this->postJson("/api/v1/players/$two/merge", ['into' => $friend->profile()->id])->assertNoContent();
         $this->getJson('/api/v1/players/'.$friend->profile()->id.'/stats')->assertJsonPath('matches.won', 2);
+        // A device that was offline sends its guest again and learns who that is now.
+        $this->signIn($member);
+        $this->postJson('/api/v1/players', ['id' => $one, 'name' => 'Tom'])->assertOk()->assertJsonPath('id', $friend->profile()->id);
+        $this->signIn($admin);
         // An account does not disappear into another profile.
         $this->postJson('/api/v1/players/'.$friend->profile()->id.'/merge', ['into' => $member->profile()->id])->assertForbidden();
+    }
+
+    public function test_who_confirms_matches_also_confirms_merged_ones(): void
+    {
+        [$member, $admin] = [$this->user(), $this->user('admin')];
+        $member->forceFill(['settings' => ['consentMode' => 'confirm'] + $member->settings])->save();
+        $mine = $member->profile()->id;
+        $this->signIn($admin);
+        [$one, $two] = [$this->guest('One'), $this->guest('Two')];
+        $this->play([$one]);
+        $this->play([$two]);
+        $this->postJson("/api/v1/players/$one/merge", ['into' => $mine])->assertNoContent();
+        $this->assertDatabaseHas('match_participants', ['player_id' => $mine, 'consent' => 'pending']);
+        $this->getJson("/api/v1/players/$mine/stats")->assertJsonPath('x01.visits', 0);
+        // Who asks for it has agreed.
+        $this->signIn($member);
+        $claim = $this->postJson("/api/v1/players/$two/claims")->assertOk()->json('id');
+        $this->signIn($admin);
+        $this->postJson("/api/v1/claims/$claim/approve")->assertNoContent();
+        $this->getJson("/api/v1/players/$mine/stats")->assertJsonPath('x01.visits', 1);
+    }
+
+    public function test_nothing_is_deleted_that_the_backup_does_not_contain(): void
+    {
+        $member = $this->user();
+        $this->signIn($member, false);
+        $id = $this->play([$member->profile()->id], false);
+        try {
+            PlayerData::resetAll(true, fn () => DB::table('matches')->where('id', $id)->increment('revision'));
+            $this->fail();
+        } catch (ApiError $e) {
+            $this->assertSame('data_changed', $e->getMessage());
+        }
+        $this->assertDatabaseCount('matches', 1);
     }
 
     public function test_emptying_one_player_keeps_the_matches_of_the_others(): void

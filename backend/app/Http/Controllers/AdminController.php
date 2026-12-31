@@ -146,8 +146,7 @@ final class AdminController extends Controller
     {
         Access::confirmed();
         $guests = Input::read(['guests' => 'required|boolean:strict'])['guests'];
-        $backups->create('pre-reset');
-        PlayerData::resetAll($guests);
+        PlayerData::resetAll($guests, fn () => $backups->create('pre-reset'));
 
         return response()->noContent();
     }

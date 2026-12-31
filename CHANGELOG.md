@@ -11,6 +11,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - *Verwaltung → System → Alles zurücksetzen* löscht alle Matches und auf Wunsch alle Gäste. Vorher entsteht ein Backup
 - Geräte entfernen ihre Kopien von Matches, die anderswo gelöscht wurden
 
+### Behoben
+
+- Eine Eingabe ging verloren, wenn das Match im selben Moment auf einem anderen Gerät gelöscht wurde
+- In Menüs fehlten Trennlinien
+
 ## [0.3.1] - 2026-12-31
 
 ### Neu

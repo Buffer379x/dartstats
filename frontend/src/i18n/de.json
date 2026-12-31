@@ -37,7 +37,8 @@
     "update_running": "Es läuft bereits ein Update.",
     "update_download_failed": "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert.",
     "update_invalid": "Das Paket ist nicht echt oder beschädigt. Es wurde nichts verändert.",
-    "update_failed": "Das Update ließ sich nicht vorbereiten. Ist genug Speicherplatz frei? Es wurde nichts verändert."
+    "update_failed": "Das Update ließ sich nicht vorbereiten. Ist genug Speicherplatz frei? Es wurde nichts verändert.",
+    "data_changed": "Gerade wird gespielt. Es wurde nichts gelöscht. Versuche es gleich noch einmal."
   },
   "common": {
     "appName": "DartStats",
@@ -412,7 +413,7 @@
     "reset": "Werte zurücksetzen",
     "resetTitle": "Werte von {{name}} zurücksetzen?",
     "resetOwnTitle": "Eigene Werte zurücksetzen?",
-    "resetDesc": "Alle Statistiken werden geleert. Allein gespielte Matches und Trainings werden gelöscht. Gemeinsame Matches bleiben für die Mitspieler erhalten, zählen hier aber nicht mehr. Laufende Matches bleiben unberührt. Das lässt sich nicht rückgängig machen.",
+    "resetDesc": "Alle Statistiken werden geleert. Allein gespielte Matches und Trainings werden endgültig gelöscht. Gemeinsame Matches bleiben für die Mitspieler erhalten, zählen hier aber nicht mehr. Laufende Matches bleiben unberührt.",
     "resetConfirm": "Zurücksetzen",
     "resetDone": "Werte zurückgesetzt"
   },
@@ -537,7 +538,7 @@
     "resetAllStays": "Konten, Einstellungen und Backups bleiben. Vorher entsteht automatisch ein Backup.",
     "resetAllConfirm": "Alles löschen",
     "resetAllBusy": "Wird gelöscht …",
-    "resetAllDone": "DartStats ist wieder leer.",
+    "resetAllDone": "Alles zurückgesetzt",
     "backupReasonPreReset": "Vor dem Zurücksetzen"
   }
 }

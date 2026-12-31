@@ -210,7 +210,7 @@ test.describe('reset everything', () => {
     await page.getByRole('dialog').getByText('Auch alle Gäste löschen').click()
     await expectNoSidewaysScroll(page)
     await page.getByRole('dialog').getByRole('button', { name: 'Alles löschen' }).click()
-    await expect(page.getByText('DartStats ist wieder leer.')).toBeVisible()
+    await expect(page.getByText('Alles zurückgesetzt')).toBeVisible()
     expect(asked).toEqual([{ guests: true }])
   })
 })

@@ -21,7 +21,10 @@ async function loadPlayers(): Promise<Player[]> {
   try {
     players = await api.players()
     for (const guest of pending) {
-      if (!players.some((p) => p.id === guest.id)) players.push(await api.createGuest(guest))
+      if (players.some((p) => p.id === guest.id)) continue
+      const player = await api.createGuest(guest)
+      // It may have been merged into somebody who is on the list already.
+      if (!players.some((p) => p.id === player.id)) players.push(player)
     }
     if (pending.length > 0) await vault.save('cache', PENDING, [])
     pending = []

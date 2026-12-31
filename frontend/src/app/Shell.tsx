@@ -39,7 +39,7 @@ export function Shell({ children }: { children: ReactNode }) {
     queryKey: ['deleted-matches', pathname],
     queryFn: async () => {
       const dropped = await forgetDeleted()
-      if (dropped > 0) void queries.invalidateQueries({ queryKey: ['local-matches'] })
+      if (dropped > 0) void queries.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'deleted-matches' })
       return dropped
     },
     enabled: !offline && !inMatch,

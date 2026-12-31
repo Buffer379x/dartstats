@@ -357,10 +357,12 @@ export class MatchSession {
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (error.status === 404) {
-        await removeLocal(this.id)
+        // Input may have been added while waiting. Uploading it fails, and the user decides about it.
+        if (this.stopped || (this.match && isUnsynced(this.match))) return
         this.match = null
         this.stop()
         this.emit({ phase: 'missing', match: null, state: null })
+        await removeLocal(this.id)
       } else if (error.isTransient) {
         this.offline = true
         this.emit(this.match ? {} : { phase: 'error' })

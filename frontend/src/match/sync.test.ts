@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client'
 import type { Me, Player } from '../api/types'
 import { deviceId } from '../offline/device'
 import * as vault from '../offline/vault'
@@ -84,6 +85,26 @@ describe('match sync', () => {
     expect((await loadAllLocal()).map((m) => m.id).sort()).toEqual([kept, unsent, never].sort())
     server.current.online = false
     await expect(forgetDeleted()).rejects.toThrow()
+  })
+
+  it('keeps input that was made while the server said the match is gone', async () => {
+    const id = await startMatch()
+    const first = await openSession(id)
+    await synced(first)
+    first.stop()
+    let answer = () => {}
+    const asked = new Promise<void>((resolve) => (answer = resolve))
+    server.current.api.matchChanges = () => asked.then(() => Promise.reject(new ApiError(404, 'not_found')))
+    server.current.matches.delete(id)
+    const session = new MatchSession(id)
+    open.push(session)
+    void session.start()
+    await vi.waitFor(() => expect(session.getView().canScore).toBe(true))
+    total(session, 60)
+    answer()
+    await vi.waitFor(() => expect(session.getView().sync).toBe('conflict'))
+    expect(session.getView().state?.visits).toHaveLength(1)
+    expect(await countUnsynced()).toBe(1)
   })
 
   it('does not book twice when a response is lost', async () => {

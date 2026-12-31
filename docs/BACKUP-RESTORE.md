@@ -17,7 +17,7 @@ Beim Download über die App fehlt `config/env`, damit keine Zugangsdaten auf pri
 
 - vor jedem Update und Rollback (`pre-update`), immer
 - vor jeder Wiederherstellung (`pre-restore`), immer
-- vor *Alles zurücksetzen* (`pre-reset`), immer. Scheitert es, wird nichts gelöscht
+- vor *Alles zurücksetzen* (`pre-reset`), immer. Scheitert es oder wird währenddessen gespielt, wird nichts gelöscht
 - täglich (`scheduled`), wenn der Cronjob eingerichtet und die Option in der Verwaltung aktiv ist
 - auf Knopfdruck: *Verwaltung → Backups*
 

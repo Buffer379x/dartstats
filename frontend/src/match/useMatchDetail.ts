@@ -10,9 +10,10 @@ import { eventsOf, isUnsynced, loadAllLocal, type LocalMatch } from './localMatc
  * Without an answer the copy on this device counts, unless the server says the match is gone.
  */
 export function newestDetail(server: MatchDetail | undefined, local: LocalMatch | undefined, error: unknown): MatchDetail | null {
-  if (server && !(local && (isUnsynced(local) || local.meta.version > server.version))) return server
   const gone = error instanceof ApiError && [403, 404].includes(error.status)
-  if (!local || (gone && local.create === null)) return null
+  if (gone && !local?.create) return null
+  if (server && !(local && (isUnsynced(local) || local.meta.version > server.version))) return server
+  if (!local) return null
   return { ...local.meta, events: eventsOf(local) as MatchDetail['events'] }
 }
 

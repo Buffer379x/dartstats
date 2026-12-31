@@ -45,10 +45,10 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte. `userId` ist bei Gästen `null` |
-| POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id` |
+| POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id`. Wurde der Gast inzwischen zusammengeführt, kommt das neue Profil zurück |
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
 | GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID) |
-| POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten |
+| POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten. Will der Besitzer von `into` Matches bestätigen, warten die Teilnahmen auf seine Zustimmung |
 | POST | `/players/{id}/reset` | 204. Allein gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
 | GET | `/claims` | offene Zuordnungswünsche, die mich betreffen, `PlayerClaim[]` |
 | POST | `/players/{guestId}/claims` | „Dieser Gast bin ich“ → `PlayerClaim` |
@@ -97,7 +97,7 @@ Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt
 | GET | `/admin/updates` | `UpdateStatus` aus dem Zwischenspeicher |
 | POST | `/admin/updates/check` | fragt GitHub neu ab → `UpdateStatus` |
 | POST | `/admin/updates/install` | `{ version }` → 202, sobald das Paket geprüft ist. Danach kurz 503; ob es geklappt hat, zeigen `/health` und `deployments` |
-| POST | `/admin/reset` | `{ guests }` → 204. Backup `pre-reset`, danach werden alle Matches gelöscht, mit `guests: true` auch alle Profile ohne Konto |
+| POST | `/admin/reset` | `{ guests }` → 204. Backup `pre-reset`, danach werden alle Matches gelöscht, mit `guests: true` auch alle Profile ohne Konto. 409 `data_changed`, wenn währenddessen gespielt wurde; dann ist nichts gelöscht |
 | GET/POST | `/admin/backups` | Liste `BackupInfo[]` / Sicherung jetzt erstellen |
 | GET | `/admin/backups/{name}/download` | ZIP ohne `.env` |
 | DELETE | `/admin/backups/{name}` | 204 |

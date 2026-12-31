@@ -37,7 +37,8 @@
     "update_running": "An update is already running.",
     "update_download_failed": "The update could not be downloaded. Nothing was changed.",
     "update_invalid": "The package is not genuine or is damaged. Nothing was changed.",
-    "update_failed": "The update could not be prepared. Is there enough free disk space? Nothing was changed."
+    "update_failed": "The update could not be prepared. Is there enough free disk space? Nothing was changed.",
+    "data_changed": "Somebody is playing right now. Nothing was deleted. Try again in a moment."
   },
   "common": {
     "appName": "DartStats",
@@ -412,7 +413,7 @@
     "reset": "Reset statistics",
     "resetTitle": "Reset the statistics of {{name}}?",
     "resetOwnTitle": "Reset your own statistics?",
-    "resetDesc": "All statistics will be emptied. Matches and training sessions played alone are deleted. Matches with others stay for the other players but no longer count here. Running matches are not touched. This cannot be undone.",
+    "resetDesc": "All statistics will be emptied. Matches and training sessions played alone are deleted for good. Matches with others stay for the other players but no longer count here. Running matches are not touched.",
     "resetConfirm": "Reset",
     "resetDone": "Statistics reset"
   },
@@ -537,7 +538,7 @@
     "resetAllStays": "Accounts, settings and backups stay. A backup is made first.",
     "resetAllConfirm": "Delete everything",
     "resetAllBusy": "Deleting …",
-    "resetAllDone": "DartStats is empty again.",
+    "resetAllDone": "Everything has been reset",
     "backupReasonPreReset": "Before a reset"
   }
 }

@@ -39,7 +39,7 @@ final class MatchEngine
         $mode->validate($config, is_array($sides) ? count($sides) : 0);
         $format = $config['format'] ?? null;
         EngineException::check(is_array($format)
-            && count($format) === 3
+            && count($format) === (array_key_exists('places', $format) ? 4 : 3)
             && in_array($format['type'] ?? null, ['first_to', 'best_of'], true)
             && self::countIn($format['legs'] ?? null, 1, 99)
             && self::countIn($format['sets'] ?? null, 1, 99), 'invalid_config');
@@ -55,6 +55,9 @@ final class MatchEngine
             }
         }
         EngineException::check($format['type'] !== 'best_of' || (count($sides) <= 2 && $format['legs'] % 2 && $format['sets'] % 2), 'invalid_config');
+        // With fewer than three sides nobody is left to play against.
+        EngineException::check(! array_key_exists('places', $format)
+            || ($format['places'] === true && $mode->places() && count($sides) >= 3 && $format['legs'] === 1 && $format['sets'] === 1), 'invalid_config');
         if ($mode->solo($config)) {
             EngineException::check(count($sides) === 1, 'invalid_sides');
             EngineException::check($format['legs'] === 1 && $format['sets'] === 1, 'invalid_config');
@@ -111,9 +114,13 @@ final class MatchEngine
                     EngineException::check((bool) $visits, 'nothing_to_undo');
                     array_pop($visits);
                     break;
+                case 'stop':
+                    EngineException::check(! $p);
+                    $visits[$id] = ['id' => $id, 'input' => null];
+                    break;
                 case 'amend':
                     EngineException::check(count($p) === 2 && self::id($p['target'] ?? null));
-                    EngineException::check(isset($visits[$p['target']]), 'unknown_target');
+                    EngineException::check(isset($visits[$p['target']]['input']), 'unknown_target');
                     self::validateVisit($p['visit'] ?? null);
                     $visits[$p['target']]['input'] = $p['visit'];
                     break;
@@ -141,6 +148,14 @@ final class MatchEngine
         $winner = null;
         $states = $initial = array_fill(0, $count, $mode->initial($config));
         $rounds = array_fill(0, $count, 0);
+        $playPlaces = isset($format['places']);
+        $places = array_fill(0, $count, null);
+        // Places are played out in one leg, so its winner has won the match.
+        $endWithPlaces = function () use (&$places, &$legs, &$score, &$winner, $set, $leg, $starter) {
+            $winner = array_search(1, $places, true);
+            $legs[] = compact('set', 'leg', 'starter', 'winner');
+            $score[$winner] = ['setsWon' => 1, 'legsWon' => 1, 'legsTotal' => 1];
+        };
         $next = function () use (&$current, &$rounds, &$legs, $sides, $count) {
             $m = $sides[$current]['members'];
 
@@ -148,6 +163,13 @@ final class MatchEngine
         };
         foreach (self::effectiveVisits($events) as ['id' => $id,'input' => $input]) {
             EngineException::check($winner === null, 'match_finished');
+            if ($input === null) {
+                // The remaining places are not played out.
+                EngineException::check(in_array(1, $places, true));
+                $endWithPlaces();
+
+                continue;
+            }
             EngineException::check($input['participant'] === $next(), 'wrong_thrower');
             $out = $mode->apply($states, $current, $input, $config);
             $legWinner = $out['winner'];
@@ -164,10 +186,19 @@ final class MatchEngine
                 ...$out,
                 'finish' => $legWinner !== null,
             ];
-            if ($legWinner === null) {
+            if ($playPlaces && $legWinner !== null) {
+                $places[$legWinner] = count(array_filter($places)) + 1;
+                if ($places[$legWinner] === $count - 1) {
+                    $places[array_search(null, $places, true)] = $count;
+                    $endWithPlaces();
+
+                    continue;
+                }
+            }
+            if ($legWinner === null || $playPlaces) {
                 do {
                     $current = ($current + 1) % $count;
-                } while ($mode->out($states[$current]));
+                } while ($places[$current] !== null || $mode->out($states[$current]));
 
                 continue;
             }
@@ -192,7 +223,7 @@ final class MatchEngine
             $rounds = array_fill(0, $count, 0);
         }
         foreach ($score as $i => $s) {
-            $score[$i] += array_intersect_key($states[$i], ['points' => 0, 'opened' => 0, 'marks' => 0, 'task' => 0]);
+            $score[$i] += array_intersect_key($states[$i], ['points' => 0, 'opened' => 0, 'marks' => 0, 'task' => 0]) + ($playPlaces ? ['place' => $places[$i]] : []);
         }
 
         return [

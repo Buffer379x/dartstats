@@ -33,7 +33,7 @@ Nicht dokumentiert und deshalb vom Installer oder mit `dartstats-deploy check` z
 
 ## Entscheidungen
 
-**1. Match als Ereignisfolge.** Gespeichert werden die Eingaben (`visit`, `undo`, `amend`), nicht der Spielstand. Der Stand ergibt sich durch Nachspielen. Rückgängig, Korrektur, Wiederaufnahme, Offline-Sync und spätere Statistikänderungen brauchen dadurch keine Sonderlogik.
+**1. Match als Ereignisfolge.** Gespeichert werden die Eingaben (`visit`, `undo`, `amend`, `stop`), nicht der Spielstand. Der Stand ergibt sich durch Nachspielen. Rückgängig, Korrektur, Wiederaufnahme, Offline-Sync und spätere Statistikänderungen brauchen dadurch keine Sonderlogik.
 
 **2. Engine zweimal, einmal je Sprache.** Offline-Spiel verlangt Regeln auf dem Gerät, die verbindliche Prüfung verlangt sie auf dem Server ohne Node.js. Gegen Auseinanderlaufen schützen gemeinsame Testvektoren mit zufälligen Spielverläufen, die in CI gegen beide laufen.
 

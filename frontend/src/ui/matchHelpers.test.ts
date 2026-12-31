@@ -43,13 +43,30 @@ it('counts only players of another side as opponents', () => {
 })
 
 it('never plays best of an even number', () => {
-  const { result, rerender } = renderHook(({ two }) => useGameSetup(undefined, two, { formatType: 'best_of', legs: 3 }), {
-    initialProps: { two: false },
+  const { result, rerender } = renderHook(({ sides }) => useGameSetup(undefined, sides, { formatType: 'best_of', legs: 3 }), {
+    initialProps: { sides: 3 },
   })
   act(() => result.current.change({ legs: 4 }))
   expect(result.current.config.format).toEqual({ type: 'first_to', legs: 4, sets: 1 })
-  rerender({ two: true })
+  rerender({ sides: 2 })
   expect(result.current.config.format).toEqual({ type: 'best_of', legs: 3, sets: 1 })
+})
+
+it('plays for places in one leg, with three sides and more', () => {
+  const { result, rerender } = renderHook(({ sides }) => useGameSetup(undefined, sides), { initialProps: { sides: 3 } })
+  act(() => result.current.change({ places: true }))
+  expect(result.current.config.format).toEqual({ type: 'first_to', legs: 1, sets: 1, places: true })
+  act(() => result.current.change({ mode: 'clock' }))
+  act(() => result.current.change({ mode: '301' }))
+  expect(result.current.config.format).toEqual({ type: 'first_to', legs: 1, sets: 1, places: true })
+  act(() => result.current.change({ mode: 'cricket' }))
+  expect(result.current.config.format.places).toBeUndefined()
+  act(() => result.current.change({ mode: '501' }))
+  rerender({ sides: 2 })
+  expect(result.current.config.format.places).toBeUndefined()
+  rerender({ sides: 3 })
+  act(() => result.current.change({ legs: 2 }))
+  expect(result.current.config.format).toEqual({ type: 'first_to', legs: 2, sets: 1 })
 })
 
 it('shows a day as that day in every time zone', () => {

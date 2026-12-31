@@ -23,7 +23,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Match beginnen | `startMatch({ me, config, context, sides })` → ID, danach zur Match-Ansicht |
 | Auslosen (Killer, zufällige Reste) | macht `startMatch()`, zum Prüfen einer Aufstellung vorher `drawn(config, sideCount)` |
 | Match anzeigen | `useMatch(id)` → `view` und `session`; Ansicht mit `key={id}` einbinden |
-| Aufnahme eintragen | `session.score(visit)`, `undo()`, `amend(eventId, visit)`; werfen `EngineError` mit `code` |
+| Aufnahme eintragen | `session.score(visit)`, `undo()`, `amend(eventId, visit)`, `endPlaces()`; werfen `EngineError` mit `code` |
 | Eingabe übernehmen | `session.claim()`, wenn `view.canClaim` |
 | Konflikt lösen | `view.match.conflict`: `session.claim()` oder `session.discardLocal()` |
 | Checkout-Weg | `suggestCheckouts(rest, darts, out, { preferredDoubles })` |

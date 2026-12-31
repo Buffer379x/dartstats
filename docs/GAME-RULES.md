@@ -12,6 +12,7 @@ Diese Datei ist die fachliche Vorgabe für beide Engines: `frontend/src/engine` 
 - Seiten werfen reihum. In Teams wechseln die Mitglieder bei jeder Aufnahme der Seite; nach jeder vollen Runde von Leg-Eröffnungen beginnt das nächste Mitglied.
 - Die erste Seite eröffnet Leg 1. Danach wandert die Eröffnung je Leg um eine Seite weiter. Jeder Satz wird von der nächsten Seite eröffnet.
 - **First to n**: n Legs gewinnen den Satz, n Sätze das Match. **Best of n**: nur mit höchstens zwei Seiten und ungeradem n, Ziel ist die Mehrheit. Mit mehr Seiten wäre „Best of“ nicht eindeutig.
+- **Plätze ausspielen** (`format.places`): nur X01 und Around the Clock, ein Leg, ab drei Seiten. Wer fertig ist, bekommt den nächsten Platz und wird übersprungen, die anderen werfen weiter. Das Match endet, wenn nur noch eine Seite übrig ist; sie bekommt den letzten Platz. Ab dem ersten Platz lässt es sich auch vorher beenden (`stop`), wer dann noch spielt, hat keinen Platz. Gewonnen hat Match und Leg nur Platz 1, alle anderen haben verloren. Cricket ist ausgenommen, weil dort jede Seite von den Marks und Punkten der anderen abhängt.
 - Nach dem Matchende ist keine Aufnahme mehr möglich, nur Rückgängig oder Korrektur.
 
 ## X01
@@ -99,7 +100,7 @@ Checkout-Programme:
 
 ## Rückgängig und Korrektur
 
-Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, `undo` (letzte Aufnahme zurücknehmen), `amend` (eine frühere Aufnahme ersetzen). Danach wird das Match neu berechnet. Passt eine spätere Aufnahme nicht mehr zum korrigierten Verlauf, etwa weil das Leg früher endet, wird die Korrektur abgelehnt; dann hilft Rückgängig bis zu dieser Stelle.
+Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, `undo` (letzte Aufnahme zurücknehmen), `amend` (eine frühere Aufnahme ersetzen), `stop` (übrige Plätze nicht ausspielen, auch das nimmt `undo` zurück). Danach wird das Match neu berechnet. Passt eine spätere Aufnahme nicht mehr zum korrigierten Verlauf, etwa weil das Leg früher endet, wird die Korrektur abgelehnt; dann hilft Rückgängig bis zu dieser Stelle.
 
 ## Kennzahlen
 
@@ -110,8 +111,9 @@ Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, 
 | Bereiche | 0–39, 40–59, 60–99, 100–139, 140–179, 180 |
 | Konstanz | Standardabweichung der Aufnahmen |
 | Darts pro Leg | nur gewonnene Einzel-Legs, nur X01 und Cricket |
-| Ergebnis eines Programms | bestes Leg des Matches, nur Einzelspieler. Zusatzrunden zählen nicht mit. Around the Clock: wenigste Darts eines gewonnenen Legs. Killer: keins |
+| Ergebnis eines Programms | bestes Leg des Matches, nur Einzelspieler. Zusatzrunden zählen nicht mit. Around the Clock: wenigste Darts eines beendeten Legs, auch auf den Plätzen. Killer: keins |
 | Trefferquote eines Programms | Darts mit Wirkung ÷ geworfene Darts, nur bei Modi mit Ziel |
+| Direkter Vergleich | Matches der Match-Statistik, in denen beide auf verschiedenen Seiten standen. Siege beider und die Legs, die jede Seite darin gewonnen hat. Bei mehr als zwei Seiten kann auch jemand anderes gewonnen haben, das zählt für keinen von beiden |
 | Match-Statistik | nur beendete Matches mit Kontext „Wettkampf“ und mindestens zwei Seiten |
 
 Die Statistik eines einzelnen Matches verwendet dieselben Berechnungen, zeigt aber immer alle Beteiligten, auch während des Spiels.
@@ -120,4 +122,4 @@ Abgebrochene Matches zählen nirgends. Statistiken eines Profils enthalten nur M
 
 ## Noch nicht umgesetzt
 
-Weitere Plätze ausspielen, Dart Bot und Ghost Opponent folgen in Phase 2.
+Dart Bot und Ghost Opponent folgen in Phase 2.

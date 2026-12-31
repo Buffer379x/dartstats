@@ -15,7 +15,7 @@ import { errorText } from '../ui/format'
 import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, formatRules, latestVisits, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
-import { isDecidedByPoints, matchProgress, pointsLabel, targetLabel } from '../ui/modes'
+import { formatPlace, isDecidedByPoints, matchProgress, pointsLabel, targetLabel } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import {
   Block,
@@ -106,6 +106,9 @@ function MatchScreenInner({ id }: { id: string }) {
           const won = nextState.legs[nextState.legs.length - 1]
           const name = sideDisplayName(view.match.meta.sides[won.winner])
           setEvent({ legWon: t('match.legWon', { name, leg: won.leg }) })
+        } else if (last?.finish) {
+          const { side } = last
+          setEvent({ legWon: t('match.placed', { name: sideDisplayName(view.match.meta.sides[side]), place: formatPlace(nextState.sides[side].place) }) })
         } else if (last?.bust) {
           setEvent({ bustSide: last.side })
         } else {
@@ -127,6 +130,18 @@ function MatchScreenInner({ id }: { id: string }) {
       toast.show(errorText(err), 'danger')
     }
   }, [session, toast])
+
+  const handleStop = () => {
+    setMenuOpen(false)
+    if (entering) return toast.show(t('match.finishVisitFirst'))
+    try {
+      session.endPlaces()
+      setPreview(null)
+      setEvent(null)
+    } catch (err) {
+      toast.show(errorText(err), 'danger')
+    }
+  }
 
   const handleAmend = useCallback(
     (eventId: string, visit: VisitInput) => {
@@ -631,6 +646,11 @@ function MatchScreenInner({ id }: { id: string }) {
             >
               {t('match.scorekeepers')}
               <IconChevronRight size={18} />
+            </button>
+          ) : null}
+          {view.canScore && state.sides.some((s) => s.place) ? (
+            <button type="button" className="menu-row" onClick={handleStop}>
+              {t('match.stopPlaces')}
             </button>
           ) : null}
           {view.canScore ? (

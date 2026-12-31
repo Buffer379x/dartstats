@@ -2,6 +2,15 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
 
+## [Unveröffentlicht]
+
+Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor Plätze ausgespielt werden. Geräte mit einer älteren Version können solche Matches nicht anzeigen.
+
+### Neu
+
+- Plätze ausspielen: Bei X01 und Around the Clock mit einem Leg und mindestens drei Seiten werfen nach dem Sieg die anderen um Platz 2, 3 und so weiter. Das lässt sich über das Menü des Matches jederzeit beenden, der Sieg bleibt gewertet
+- Direkter Vergleich: Wer in der Statistik einen Gegner wählt, sieht zuerst die Bilanz gegen ihn mit Siegen und Legs, auch je Spielmodus, die letzten gemeinsamen Matches und die Werte beider nebeneinander
+
 ## [0.4.0] - 2026-12-31
 
 Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor ein neues Spiel gespielt oder etwas zurückgesetzt wird. Geräte mit der alten Version können Matches der neuen Spiele nicht anzeigen.

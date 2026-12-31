@@ -13,10 +13,11 @@ function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
       keys.push(...flattenKeys(v as Record<string, unknown>, path))
     } else {
-      keys.push(path)
+      // Languages count differently: English needs four forms for 1st, 2nd, 3rd, 4th.
+      keys.push(path.replace(/_ordinal_\w+$/, '_ordinal'))
     }
   }
-  return keys.sort()
+  return [...new Set(keys)].sort()
 }
 
 describe('i18n key parity', () => {

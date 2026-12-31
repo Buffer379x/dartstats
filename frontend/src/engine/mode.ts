@@ -20,6 +20,8 @@ export interface VisitOutcome<S> {
 export interface GameMode<C extends GameConfig, S> {
   /** For one side and one leg only. */
   solo?: boolean
+  /** A side finishes on its own, so that the others can play on for places. */
+  places?: boolean
   validate(config: C, sideCount: number): void
   initial(config: C): S
   apply(sides: readonly S[], index: number, visit: VisitInput, config: C): VisitOutcome<S>

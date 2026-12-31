@@ -41,17 +41,29 @@ final class PlayerStats
             $modes[$r->mode]['won'] += $r->won;
         }
         $matches = compact('played', 'won', 'currentStreak', 'bestStreak') + ['lost' => $played - $won, 'winRate' => $played ? $won / $played : null];
-        $opponents = $competitive->join('match_participants as o', 'o.match_id', 'matches.id')
+        // Names of their own, so that raw SQL can tell them from the columns of the player.
+        $rivals = DB::table('match_participants as o')
             ->join('players as a', 'a.id', 'o.player_id')
-            ->whereColumn('o.side', '!=', 'p.side')
+            ->join('match_results as s', 's.participant_id', 'o.id')
             ->where('o.consent', 'accepted')
-            ->groupBy('a.id', 'a.name')
-            ->select('a.id', 'a.name')
-            ->selectRaw('count(*) as played, sum(won) as wins')
+            ->select('o.match_id as rival_match', 'o.side as rival_side', 'a.id as rival_id', 'a.name as rival_name', 's.won as rival_won', 's.legs_won as rival_legs');
+        $opponents = $competitive->joinSub($rivals, 'rivals', 'rival_match', 'matches.id')
+            ->whereColumn('rival_side', '!=', 'p.side')
+            ->groupBy('rival_id', 'rival_name')
+            ->select('rival_id', 'rival_name')
+            ->selectRaw('count(*) as played,sum(won) as wins,sum(rival_won) as losses,sum(legs_won) as own_legs,sum(rival_legs) as other_legs')
             ->orderByDesc('played')
-            ->orderBy('a.id')
+            ->orderBy('rival_id')
             ->get()
-            ->map(fn ($r) => ['playerId' => $r->id, 'name' => $r->name, 'played' => (int) $r->played, 'won' => (int) $r->wins])
+            ->map(fn ($r) => [
+                'playerId' => $r->rival_id,
+                'name' => $r->rival_name,
+                'played' => (int) $r->played,
+                'won' => (int) $r->wins,
+                'lost' => (int) $r->losses,
+                'legsWon' => (int) $r->own_legs,
+                'legsLost' => (int) $r->other_legs,
+            ])
             ->all();
         $modes = array_values($modes);
         $r = $results->clone()

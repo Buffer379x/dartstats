@@ -47,7 +47,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte. `userId` ist bei Gästen `null` |
 | POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id`. Wurde der Gast inzwischen zusammengeführt, kommt das neue Profil zurück |
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
-| GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID). `programs` enthält je Spielmodus und Einstellung Bestwert, Durchschnitt und die letzten 30 Ergebnisse, für alle Modi außer X01 und Cricket |
+| GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID). `programs` enthält je Spielmodus und Einstellung Bestwert, Durchschnitt und die letzten 30 Ergebnisse, für alle Modi außer X01 und Cricket. `opponents` zählt je Gegner Siege, dessen Siege (`lost`) und die Legs beider |
 | POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten. Will der Besitzer von `into` Matches bestätigen, warten die Teilnahmen auf seine Zustimmung |
 | POST | `/players/{id}/reset` | 204. Allein gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
 | GET | `/claims` | offene Zuordnungswünsche, die mich betreffen, `PlayerClaim[]` |
@@ -59,7 +59,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`. `revision` zeigt, welche von zwei Kopien neuer ist |
+| GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`. `revision` zeigt, welche von zwei Kopien neuer ist. `sides[].place` gibt es nur, wenn Plätze ausgespielt werden |
 | POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen |
 | POST | `/matches/known` | `{ ids }` (höchstens 500) → die davon noch vorhandenen und sichtbaren IDs. Damit räumt ein Gerät Kopien gelöschter Matches weg |
 | GET | `/matches/{id}` | `MatchDetail` |
@@ -81,6 +81,7 @@ In einer Transaktion mit Zeilensperre auf das Match, in dieser Reihenfolge:
 4. Höchstens 500 Ereignisse je Anfrage. `baseVersion` plus Zahl der übersprungenen Ereignisse muss `version` entsprechen, sonst `version_conflict`.
 5. Match abgebrochen → `match_closed`. Bei beendeten Matches muss die erste neue Eingabe `undo` oder `amend` sein, höchstens 24 Stunden nach dem Ende (Admin: immer).
 6. Alle Ereignisse mit der Engine nachspielen. Ein Fehler verwirft den ganzen Stapel mit 422.
+   `stop` beendet ein Match, in dem Plätze ausgespielt werden, sobald der erste vergeben ist.
 7. Speichern, `version` und `revision` erhöhen, bei Statuswechsel Statistik-Projektion neu aufbauen oder entfernen.
 
 Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt. Wurde ein Gast inzwischen zusammengeführt, wird das neue Profil eingetragen.

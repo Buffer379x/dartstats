@@ -60,6 +60,11 @@ final class Killer implements GameMode
         return compact('score', 'marks', 'dartsThrown', 'before', 'after', 'winner') + ['bust' => false, 'checkout' => null, 'doubleAttempts' => null];
     }
 
+    public function places(): bool
+    {
+        return false;
+    }
+
     public function out(array $side): bool
     {
         return $side['points'] === 0;

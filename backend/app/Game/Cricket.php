@@ -17,6 +17,11 @@ final class Cricket implements GameMode
         return false;
     }
 
+    public function places(): bool
+    {
+        return false;
+    }
+
     public function out(array $side): bool
     {
         return false;

@@ -14,6 +14,7 @@ export function clockTarget(config: ClockConfig, hits: number): Target {
 }
 
 export const clock: GameMode<ClockConfig, { points: number }> = {
+  places: true,
   validate(config) {
     if (typeof config.hit !== 'string' || !Object.hasOwn(prefix, config.hit)) throw new EngineError('invalid_config')
   },

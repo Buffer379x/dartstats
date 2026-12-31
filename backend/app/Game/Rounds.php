@@ -131,6 +131,11 @@ final class Rounds implements GameMode
         return compact('score', 'marks', 'before', 'after', 'bust', 'winner') + ['dartsThrown' => 3, 'checkout' => null, 'doubleAttempts' => null];
     }
 
+    public function places(): bool
+    {
+        return false;
+    }
+
     public function out(array $side): bool
     {
         return false;

@@ -3,7 +3,7 @@ import type { MatchListItem } from '../api/types'
 import { useMe } from '../app/session'
 import { fmtDay } from '../ui/format'
 import { formatModeShort, sideDisplayName } from '../ui/matchHelpers'
-import { isDecidedByPoints, resultLabel, sideResult } from '../ui/modes'
+import { formatPlace, isDecidedByPoints, resultLabel, sideResult } from '../ui/modes'
 import { Tag } from '../ui/primitives'
 import './MatchRow.css'
 
@@ -56,6 +56,8 @@ export function MatchRow({
             ? ''
             : match.winner === mine
               ? t('match.won')
+              : mine >= 0 && match.sides[mine].place
+                ? t('match.placeOf', { place: formatPlace(match.sides[mine].place) })
               : mine >= 0 && match.sides.length === 2
                 ? t('match.lost')
                 : t('match.wonBy', { name: names[match.winner] })

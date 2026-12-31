@@ -345,7 +345,7 @@ class MatchTest extends TestCase
         $this->getJson($url.'?opponent='.$b->profile()->id)
             ->assertJsonPath('matches.currentStreak', 2)
             ->assertJsonPath('matches.bestStreak', 2)
-            ->assertJsonPath('opponents.0.played', 3)
+            ->assertJsonPath('opponents.0', ['playerId' => $b->profile()->id, 'name' => $b->profile()->name, 'played' => 3, 'won' => 2, 'lost' => 1, 'legsWon' => 2, 'legsLost' => 1])
             ->assertJsonPath('matches.winRate', 2 / 3);
         $this->getJson($url.'?opponent='.$c->profile()->id)->assertJsonPath('matches.played', 0);
         $this->getJson($url.'?from='.now()->subHours(40)->toISOString())->assertJsonPath('matches.played', 1);
@@ -423,5 +423,41 @@ class MatchTest extends TestCase
         (require database_path('migrations/2026_12_31_000000_default_to_single_darts.php'))->up();
         $this->assertEquals(['theme' => 'light'] + User::DEFAULTS, $user->fresh()->settings);
         $this->assertSame('detailed', User::DEFAULTS['inputMode']);
+    }
+
+    public function test_places_are_played_out_or_ended_and_only_the_first_has_won(): void
+    {
+        [$a, $b, $c] = User::factory(3)->create();
+        $game = $this->setupGame($a, $b, $c);
+        $game['config']['start'] = 40;
+        $game['config']['format']['places'] = true;
+        $url = '/api/v1/matches/'.$game['id'];
+        [$p, $q, $r] = array_map(fn ($s) => $s['members'][0]['id'], $game['sides']);
+        $this->actingAs($a)->postJson('/api/v1/matches', $game)->assertOk();
+        $other = fn (string $type) => ['id' => (string) Str::uuid(), 'type' => $type, 'payload' => (object) [], 'createdAt' => now()->toISOString()];
+        $send = fn (int $version, array ...$events) => $this->postJson($url.'/events', ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => $version, 'events' => $events]);
+        $send(0, $other('stop'))->assertUnprocessable();
+        $send(0, $this->event($p, ['darts' => ['D20']]))->assertOk()->assertJsonPath('status', 'live')->assertJsonPath('winner', null);
+        $this->getJson('/api/v1/matches')->assertJsonPath('data.0.sides.0.place', 1)->assertJsonPath('data.0.sides.1.place', null);
+        $send(1, $other('stop'))->assertOk()->assertJsonPath('status', 'finished')->assertJsonPath('winner', 0);
+        $this->assertStringContainsString('"type":"stop","payload":{}', $this->getJson($url)->getContent());
+        $this->assertDatabaseCount('match_results', 3);
+        $send(2, $other('stop'))->assertConflict()->assertJsonPath('code', 'match_closed');
+
+        $send(2, $other('undo'), $this->event($q, ['darts' => ['S20', 'M', 'M']]), $this->event($r, ['darts' => ['M', 'D20']]))
+            ->assertOk()->assertJsonPath('status', 'finished')->assertJsonPath('winner', 0);
+        $sides = $this->getJson('/api/v1/matches')->json('data.0.sides');
+        $this->assertSame([1, 3, 2], array_column($sides, 'place'));
+        $this->assertSame([1, 0, 0], DB::table('match_results')->orderBy('id')->pluck('won')->map(fn ($v) => (int) $v)->all());
+        // The second checkout counts as one, but not as a leg that was won.
+        $third = $this->getJson('/api/v1/players/'.$c->profile()->id.'/stats')->json();
+        $this->assertSame(1, $third['checkout']['count']);
+        $this->assertSame(['won' => 0, 'lost' => 1], array_intersect_key($third['legs'], ['won' => 0, 'lost' => 0]));
+        $this->assertNull($third['legs']['bestDarts']);
+        // Somebody else won, so neither has beaten the other.
+        $record = array_column($third['opponents'], null, 'playerId');
+        $this->assertSame([1, 0, 1], [$record[$a->profile()->id]['played'], $record[$a->profile()->id]['won'], $record[$a->profile()->id]['lost']]);
+        $this->assertSame([1, 0, 0], [$record[$b->profile()->id]['played'], $record[$b->profile()->id]['won'], $record[$b->profile()->id]['lost']]);
+        $this->assertSame(1, $this->getJson('/api/v1/players/'.$a->profile()->id.'/stats')->json('legs.bestDarts'));
     }
 }

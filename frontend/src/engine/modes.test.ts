@@ -163,3 +163,55 @@ describe('Training programs', () => {
     expect(code(() => replay({ mode: 'bobs27', format: once }, [{ members: ['a'] }, { members: ['b'] }], []))).toBe('invalid_sides')
   })
 })
+
+describe('Places', () => {
+  const config: GameConfig = { mode: 'x01', start: 40, in: 'straight', out: 'double', format: { ...once, places: true } }
+  const players = ['a', 'b', 'c']
+  const sides = players.map((id) => ({ members: [id] }))
+  const places = (state: MatchState) => state.sides.map((s) => s.place)
+
+  it('lets the others play on until one is left', () => {
+    const first = play(config, players, ['M M M', 'D20', 'S20 M M'])
+    expect(first.status).toBe('live')
+    expect(first.winner).toBeNull()
+    expect(places(first)).toEqual([null, 1, null])
+    // b is done and is skipped.
+    const next = play(config, players, ['M M M', 'D20', 'S20 M M', 'M M M'])
+    expect(next.thrower).toBe('c')
+    const done = play(config, players, ['M M M', 'D20', 'S20 M M', 'M M M', 'D10'])
+    expect(done.status).toBe('finished')
+    expect(done.winner).toBe(1)
+    expect(places(done)).toEqual([3, 1, 2])
+    expect(done.legs).toEqual([{ set: 1, leg: 1, starter: 0, winner: 1 }])
+    expect(done.sides.map((s) => s.legsTotal)).toEqual([0, 1, 0])
+  })
+
+  it('can be ended after the first, and that can be taken back', () => {
+    const visit = (id: string, participant: string, darts: DartCode[]) => ({ id, type: 'visit' as const, payload: { participant, kind: 'darts' as const, darts } })
+    const events = [visit('1', 'a', ['D20'])]
+    const stop = { id: 'x', type: 'stop' as const, payload: {} }
+    const ended = replay(config, sides, [...events, stop])
+    expect(ended.status).toBe('finished')
+    expect(ended.winner).toBe(0)
+    expect(places(ended)).toEqual([1, null, null])
+    expect(replay(config, sides, [...events, stop, { id: 'y', type: 'undo', payload: {} }]).thrower).toBe('b')
+    expect(code(() => replay(config, sides, [stop]))).toBe('invalid_visit')
+    expect(code(() => replay(config, sides, [...events, stop, visit('2', 'b', ['D20'])]))).toBe('match_finished')
+    expect(code(() => replay(config, sides, [...events, stop, { id: 'z', type: 'amend', payload: { target: 'x', visit: visit('', 'a', ['D20']).payload } }]))).toBe('unknown_target')
+  })
+
+  it('needs one leg, three sides and a mode in which everybody finishes alone', () => {
+    const setup = (c: GameConfig, n: number) => code(() => replay(c, sides.slice(0, n), []))
+    expect(setup(config, 2)).toBe('invalid_config')
+    expect(setup({ ...config, format: { ...config.format, legs: 2 } }, 3)).toBe('invalid_config')
+    expect(setup({ mode: 'cricket', variant: 'standard', format: config.format }, 3)).toBe('invalid_config')
+  })
+
+  it('counts the clock of everybody who got round', () => {
+    const clockConfig: GameConfig = { mode: 'clock', hit: 'any', format: config.format }
+    const round = ['S1 S2 S3', 'S4 S5 S6', 'S7 S8 S9', 'S10 S11 S12', 'S13 S14 S15', 'S16 S17 S18', 'S19 S20 SB']
+    const state = play(clockConfig, players, [...round.flatMap((v, i) => (i === 6 ? [v, 'M M M', v] : [v, v, v]))])
+    expect(places(state)).toEqual([1, 3, 2])
+    expect([0, 1, 2].map((i) => bestResult(clockConfig, sides, state, i))).toEqual([21, null, 21])
+  })
+})

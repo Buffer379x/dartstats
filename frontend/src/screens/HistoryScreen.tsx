@@ -14,7 +14,7 @@ import { errorText, fmtDateTime } from '../ui/format'
 import { IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatConfigSummary, mergeMatchLists, playedAgainst, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
-import { formatResult, isDecidedByPoints, modeOptions } from '../ui/modes'
+import { formatPlace, formatResult, isDecidedByPoints, modeOptions } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import { PageHeader } from '../ui/PageHeader'
 import {
@@ -333,7 +333,9 @@ function MatchHistoryDetail({
             <div key={i} className="result-side">
               <span className="result-name truncate">{sideDisplayName(side)}</span>
               <span className="result-score fig">
-                {isDecidedByPoints(detail.config) && detail.sides.length === 1
+                {detail.config.format.places
+                  ? formatPlace(state.sides[i].place)
+                  : isDecidedByPoints(detail.config) && detail.sides.length === 1
                   ? formatResult(detail.config, bestResult(detail.config, engineSides(detail), state, 0) ?? state.sides[0].points)
                   : isDecidedByPoints(detail.config)
                     ? state.sides[i].points

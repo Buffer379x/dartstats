@@ -131,6 +131,7 @@ function applyDarts(state: X01SideState, visit: DartsVisitInput, config: X01Conf
 const rules = ['straight', 'double', 'master']
 
 export const x01: GameMode<X01Config, X01SideState> = {
+  places: true,
   validate(config) {
     if (!isCount(config.start, 2, 9999) || !rules.includes(config.in) || !rules.includes(config.out)) {
       throw new EngineError('invalid_config')

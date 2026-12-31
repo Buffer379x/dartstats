@@ -4,7 +4,7 @@ import type { MatchMeta } from '../../api/types'
 import { suggestCheckouts, summarizeSides, type DartCode, type MatchState, type VisitRecord } from '../../engine'
 import { dartShort, fmtDec, fmtPct } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
-import { formatResult, isDecidedByPoints, pointsLabel, resultLabel, targetLabel, visitResult } from '../../ui/modes'
+import { formatPlace, formatResult, isDecidedByPoints, pointsLabel, resultLabel, targetLabel, visitResult } from '../../ui/modes'
 import { aimsOf, scoringOf } from './visitLogic'
 
 interface ScoreboardProps {
@@ -50,6 +50,7 @@ export function Scoreboard({ meta, state, previewPoints = null, sides: shown = s
     config.mode === 'cricket' ? 'marks' : config.mode === 'killer' ? 'killer' : ['x01', 'highscore', 'checkout'].includes(config.mode) ? 'average' : 'hits'
   const withoutPoints = meta.config.mode === 'cricket' && meta.config.variant === 'noscore'
   const withSets = meta.config.format.sets > 1
+  const withPlaces = config.format.places === true
   const summaries = useMemo(() => summarizeSides(state), [state])
   const activeRow = useRef<HTMLDivElement>(null)
 
@@ -70,6 +71,7 @@ export function Scoreboard({ meta, state, previewPoints = null, sides: shown = s
       active,
       bust: bustSide === index,
       out: config.mode === 'killer' && points === 0,
+      place: state.sides[index].place,
       // In a team the one who throws has to be read from the oche, the team can stand below.
       name: throwing ?? sideDisplayName(side),
       team: throwing ? sideDisplayName(side) : undefined,
@@ -173,7 +175,7 @@ export function Scoreboard({ meta, state, previewPoints = null, sides: shown = s
         <span role="columnheader">{t('newMatch.participants')}</span>
         <span role="columnheader">{averageLabel}</span>
         <span role="columnheader" className="board-last">{lastLabel}</span>
-        <span role="columnheader">{isDecidedByPoints(config) ? '' : withSets ? `${t('match.setsShort')}/${t('match.legsShort')}` : t('newMatch.legs')}</span>
+        <span role="columnheader">{withPlaces ? t('match.place') : isDecidedByPoints(config) ? '' : withSets ? `${t('match.setsShort')}/${t('match.legsShort')}` : t('newMatch.legs')}</span>
         <span role="columnheader">{withoutPoints ? '' : pointsLabel(config)}</span>
       </div>
       <div className="board-rows" role="rowgroup">
@@ -183,7 +185,7 @@ export function Scoreboard({ meta, state, previewPoints = null, sides: shown = s
             ref={s.active ? activeRow : undefined}
             role="row"
             aria-current={s.active || undefined}
-            className={`board-row ${s.active ? 'panel-active' : ''} ${s.bust ? 'panel-bust' : ''} ${s.out ? 'panel-out' : ''}`}
+            className={`board-row ${s.active ? 'panel-active' : ''} ${s.bust ? 'panel-bust' : ''} ${s.out ? 'panel-out' : ''} ${s.place ? 'panel-placed' : ''}`}
           >
             <span className="board-name" role="cell">
               <span className="truncate">
@@ -202,7 +204,7 @@ export function Scoreboard({ meta, state, previewPoints = null, sides: shown = s
                 <span className="board-num board-last" role="cell">{s.last}</span>
               </>
             )}
-            <span className="board-num" role="cell">{isDecidedByPoints(config) ? '' : withSets ? `${s.sets}/${s.legs}` : s.legs}</span>
+            <span className="board-num board-place" role="cell">{withPlaces ? (s.place ? formatPlace(s.place) : '') : isDecidedByPoints(config) ? '' : withSets ? `${s.sets}/${s.legs}` : s.legs}</span>
             <span className="board-score fig" role="cell" data-testid={`score-${s.index}`}>
               {withoutPoints ? '' : s.points}
             </span>

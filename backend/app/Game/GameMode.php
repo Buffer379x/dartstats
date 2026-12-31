@@ -17,6 +17,11 @@ interface GameMode
     public function solo(array $config): bool;
 
     /**
+     * A side finishes on its own, so that the others can play on for places.
+     */
+    public function places(): bool;
+
+    /**
      * Eliminated sides are skipped until the leg ends.
      *
      * @param  array<mixed>  $side

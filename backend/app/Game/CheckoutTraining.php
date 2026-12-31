@@ -79,6 +79,11 @@ final class CheckoutTraining implements GameMode
         return $result;
     }
 
+    public function places(): bool
+    {
+        return false;
+    }
+
     public function out(array $side): bool
     {
         return false;

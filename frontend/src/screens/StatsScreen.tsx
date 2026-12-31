@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -30,6 +30,7 @@ import {
   TextInput,
 } from '../ui/primitives'
 import { CheckoutSection, DoublesSection, HeatmapSection, StatLines, type StatLine } from './stats/StatsSections'
+import { HeadToHead } from './stats/HeadToHead'
 import { ProgramsSection } from './stats/ProgramsSection'
 import { SingleMatchStats } from './stats/SingleMatchStats'
 import './StatsScreen.css'
@@ -79,6 +80,12 @@ export function StatsScreen() {
   const [context, setContext] = useState<string>('')
   const [opponent, setOpponent] = useState<string>('')
   const [filterOpen, setFilterOpen] = useState(false)
+
+  /** Against somebody the figures of both belong next to each other, unless another comparison was chosen. */
+  const chooseOpponent = (id: string) => {
+    if (compareId === opponent) setCompareId(id)
+    setOpponent(id)
+  }
 
   // Nobody is compared with or plays against themselves.
   const choosePlayer = (id: string) => {
@@ -171,7 +178,7 @@ export function StatsScreen() {
         { value: 'match', label: t('stats.contextMatch') },
         { value: 'training', label: t('stats.contextTraining') },
       ])}
-      {select('stats-opponent', t('stats.opponent'), opponent, setOpponent, [
+      {select('stats-opponent', t('stats.opponent'), opponent, chooseOpponent, [
         { value: '', label: t('stats.allOpponents') },
         ...namesOf(others),
       ])}
@@ -279,7 +286,19 @@ export function StatsScreen() {
             name={primaryName}
             other={other}
             otherName={compareName}
-            onOpponent={(id) => setOpponent(id === opponent ? '' : id)}
+            onOpponent={(id) => chooseOpponent(id === opponent ? '' : id)}
+            opponent={opponent}
+            versus={
+              stats.opponents.some((o) => o.playerId === opponent) ? (
+                <HeadToHead
+                  record={stats.opponents.find((o) => o.playerId === opponent)!}
+                  name={primaryName}
+                  modes={stats.modes}
+                  otherModes={compareId === opponent ? other?.modes : undefined}
+                  matches={playerId === me.playerId ? { ...filter, context: 'match', status: 'finished' } : undefined}
+                />
+              ) : null
+            }
           />
         </>
       )}
@@ -297,12 +316,17 @@ function Report({
   other,
   otherName,
   onOpponent,
+  opponent,
+  versus,
 }: {
   stats: PlayerStats
   name: string
   other?: PlayerStats
   otherName: string
   onOpponent: (id: string) => void
+  opponent: string
+  /** Stands first when an opponent is chosen. */
+  versus: ReactNode
 }) {
   const { t } = useTranslation()
   const line = (label: string, format: (s: PlayerStats) => string, sub?: string): StatLine => ({
@@ -321,6 +345,7 @@ function Report({
 
   return (
     <>
+      {versus}
       {x01 || cricket ? (
         <section className={x01 ? 'lead' : ''}>
           <div className={`lead-figures ${other ? 'lead-pair' : ''}`}>
@@ -396,7 +421,7 @@ function Report({
         <HeatmapSection darts={stats.darts} />
       </div>
 
-      {stats.opponents.length > 0 ? (
+      {stats.opponents.length > 0 && !opponent ? (
         <Section title={t('stats.opponentsTitle')}>
           <div className="table-wrap">
             <table className="data-table">
@@ -404,7 +429,7 @@ function Report({
                 <tr>
                   <th>{t('stats.opponentName')}</th>
                   <th className="num">{t('stats.opponentPlayed')}</th>
-                  <th className="num">{t('stats.opponentWon')}</th>
+                  <th className="num">{t('stats.opponentRecord')}</th>
                   <th className="num">{t('stats.opponentRate')}</th>
                 </tr>
               </thead>
@@ -417,7 +442,7 @@ function Report({
                       </button>
                     </td>
                     <td className="num">{fmtInt(opp.played)}</td>
-                    <td className="num">{fmtInt(opp.won)}</td>
+                    <td className="num">{`${opp.won} : ${opp.lost}`}</td>
                     <td className="num">{fmtPct(opp.played > 0 ? opp.won / opp.played : null, 0)}</td>
                   </tr>
                 ))}

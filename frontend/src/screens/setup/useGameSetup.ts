@@ -1,5 +1,15 @@
 import { useMemo, useState } from 'react'
-import type { CheckoutTrainingConfig, ClockConfig, CricketVariant, GameConfig, ModeName, SegmentRule, Target } from '../../engine'
+import {
+  canPlayPlaces,
+  MIN_SIDES_FOR_PLACES,
+  type CheckoutTrainingConfig,
+  type ClockConfig,
+  type CricketVariant,
+  type GameConfig,
+  type ModeName,
+  type SegmentRule,
+  type Target,
+} from '../../engine'
 
 type X01Choice = '301' | '501' | '701' | '901' | 'custom'
 export type ModeChoice = X01Choice | Exclude<ModeName, 'x01'>
@@ -36,6 +46,8 @@ export interface GameSetup {
   formatType: 'first_to' | 'best_of'
   legs: number
   sets: number
+  /** The others play on after the first has finished. */
+  places: boolean
 }
 
 const DEFAULTS: GameSetup = {
@@ -59,11 +71,12 @@ const DEFAULTS: GameSetup = {
   formatType: 'first_to',
   legs: 3,
   sets: 1,
+  places: false,
 }
 
 /** What a match was played with before, back in the form. Only games: a program is never the last match. */
 function fromConfig(config: GameConfig): Partial<GameSetup> {
-  const format = { formatType: config.format.type, legs: config.format.legs, sets: config.format.sets }
+  const format = { formatType: config.format.type, legs: config.format.legs, sets: config.format.sets, places: config.format.places === true }
   switch (config.mode) {
     case 'x01':
       return {
@@ -140,26 +153,40 @@ function toConfig(game: GameSetup, format: GameConfig['format']): GameConfig {
   }
 }
 
-/** What is played, as entered. `bestOf` tells whether the number of sides allows that format. */
-export function useGameSetup(saved: GameConfig | undefined, bestOf: boolean, defaults: Partial<GameSetup> = {}) {
+/** Changing one setting takes along those that no longer fit. */
+function changed(prev: GameSetup, part: Partial<GameSetup>): GameSetup {
+  // The other games take as long as several legs of X01, and one of them is the usual match.
+  const other = part.mode !== undefined && isLegGame(part.mode) !== isLegGame(prev.mode)
+  const next = { ...prev, ...(other ? { legs: isLegGame(part.mode!) ? DEFAULTS.legs : 1, sets: 1 } : {}), ...part }
+  if (!next.places || (next.legs === 1 && next.sets === 1)) return next
+  // Places are for one leg: the setting that was touched last counts.
+  const more = part.legs !== undefined || part.sets !== undefined
+  return more ? { ...next, places: false } : { ...next, legs: 1, sets: 1 }
+}
+
+export const placesPossible = (mode: ModeChoice, sideCount: number) =>
+  sideCount >= MIN_SIDES_FOR_PLACES && canPlayPlaces(X01_CHOICES.includes(mode as X01Choice) ? 'x01' : mode)
+
+/** What is played, as entered. The number of sides decides which formats there are. */
+export function useGameSetup(saved: GameConfig | undefined, sideCount: number, defaults: Partial<GameSetup> = {}) {
   const [game, setGame] = useState<GameSetup>(() => ({ ...DEFAULTS, ...(saved ? fromConfig(saved) : {}), ...defaults }))
-  const type = bestOf ? game.formatType : 'first_to'
+  const type = sideCount <= 2 ? game.formatType : 'first_to'
 
   // "Best of" an even number could end in a draw.
   const countable = (n: number) => (type === 'best_of' && n % 2 === 0 ? n - 1 : n)
   const legs = countable(game.legs)
   const sets = countable(game.sets)
 
-  const config = useMemo(() => toConfig(game, { type, legs, sets }), [game, type, legs, sets])
+  const places = game.places && legs === 1 && sets === 1 && placesPossible(game.mode, sideCount)
+  const config = useMemo(
+    () => toConfig(game, { type, legs, sets, ...(places ? { places } : {}) }),
+    [game, type, legs, sets, places],
+  )
 
   return {
-    game: { ...game, formatType: type, legs, sets },
+    game: { ...game, formatType: type, legs, sets, places },
     config,
     change: (part: Partial<GameSetup>) =>
-      setGame((prev) => {
-        // The other games take as long as several legs of X01, and one of them is the usual match.
-        const other = part.mode !== undefined && isLegGame(part.mode) !== isLegGame(prev.mode)
-        return { ...prev, ...(other ? { legs: isLegGame(part.mode!) ? DEFAULTS.legs : 1, sets: 1 } : {}), ...part }
-      }),
+      setGame((prev) => changed(prev, part)),
   }
 }

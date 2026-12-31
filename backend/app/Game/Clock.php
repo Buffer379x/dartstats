@@ -50,6 +50,11 @@ final class Clock implements GameMode
         ];
     }
 
+    public function places(): bool
+    {
+        return true;
+    }
+
     public function out(array $side): bool
     {
         return false;

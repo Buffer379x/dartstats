@@ -29,6 +29,8 @@ const rules = ['straight', 'double', 'master'] as const
 
 /** X01 and Cricket first, all other modes after them. */
 const CLASSIC = 150
+/** From here on the places are played out. */
+const PLACES = CLASSIC + 120
 
 function randomVisit(state: MatchState, config: GameConfig, rnd: () => number): VisitInput {
   const pick = <T,>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
@@ -108,10 +110,19 @@ function randomProgram(index: number, rnd: () => number): { config: GameConfig; 
   }
 }
 
+function randomPlaces(index: number, rnd: () => number): { config: GameConfig; sides: number } {
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
+  const format = { type: 'first_to' as const, legs: 1, sets: 1, places: true as const }
+  const sides = 3 + Math.floor(rnd() * 3)
+  return index % 3 === 0
+    ? { sides, config: { mode: 'clock', hit: 'any', format } }
+    : { sides, config: { mode: 'x01', start: pick([41, 61, 101]), in: pick(['straight', 'straight', 'double']), out: pick(rules), format } }
+}
+
 function randomMatch(index: number): Vector[] {
   const rnd = mulberry32(1000 + index)
   const pick = <T,>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
-  const program = index >= CLASSIC ? randomProgram(index, rnd) : null
+  const program = index >= PLACES ? randomPlaces(index, rnd) : index >= CLASSIC ? randomProgram(index, rnd) : null
   const count = program?.sides ?? 1 + Math.floor(rnd() * 4)
   let id = 0
   const sides: Side[] = Array.from({ length: count }, () => ({
@@ -139,7 +150,8 @@ function randomMatch(index: number): Vector[] {
       const old = pick(state.visits)
       const visit = { ...randomVisit(state, config, rnd), participant: old.participant } as VisitInput
       event = { id: `e${step}`, type: 'amend', payload: { target: old.eventId, visit } }
-    } else event = { id: `e${step}`, type: 'visit', payload: randomVisit(state, config, rnd) }
+    } else if (index >= PLACES && roll < 0.1) event = { id: `e${step}`, type: 'stop', payload: {} }
+    else event = { id: `e${step}`, type: 'visit', payload: randomVisit(state, config, rnd) }
     try {
       state = replay(config, sides, [...events, event])
       events.push(event)
@@ -175,6 +187,11 @@ function badSetups(): Vector[] {
     [{ ...checkout, program: 'other' }, 1], [{ ...checkout, targets: [1] }, 1], [{ ...checkout, targets: [502] }, 1],
     [{ ...checkout, targets: [] }, 1], [{ ...checkout, attempts: 0 }, 1], [{ ...checkout, visits: 11 }, 1],
     [{ ...checkout, out: 'triple' }, 1], [{ ...checkout, program: 'ladder', targets: [121, 122] }, 1], [checkout, 2],
+    [{ mode: 'clock', hit: 'any', format: { ...format, places: true } }, 2],
+    [{ mode: 'clock', hit: 'any', format: { ...format, places: false } }, 3],
+    [{ mode: 'clock', hit: 'any', format: { ...format, legs: 2, places: true } }, 3],
+    [{ mode: 'highscore', rounds: 5, format: { ...format, places: true } }, 3],
+    [{ mode: 'cricket', variant: 'standard', format: { ...format, places: true } }, 3],
   ]
   return setups.map(([config, count], i) => {
     const sides = Array.from({ length: count }, (_, n) => ({ members: [`p${n}`] }))
@@ -190,7 +207,7 @@ function badSetups(): Vector[] {
 }
 
 it('writes the conformance vectors', () => {
-  const matches = [...Array.from({ length: CLASSIC + 120 }, (_, i) => randomMatch(i)).flat(), ...badSetups()]
+  const matches = [...Array.from({ length: PLACES + 45 }, (_, i) => randomMatch(i)).flat(), ...badSetups()]
   const finish = rules.flatMap((out) =>
     Array.from({ length: 182 }, (_, remaining) => ({ remaining, out, darts: minDartsToFinish(remaining, out) })),
   )

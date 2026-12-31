@@ -94,6 +94,7 @@ export function toListItem(m: LocalMatch): MatchListItem {
       name: side.name,
       members: side.members.map(({ playerId, name }) => ({ playerId, name })),
       setsWon: state.sides[i].setsWon, legsWon: state.sides[i].legsWon, points: state.sides[i].points,
+      ...(state.sides[i].place === undefined ? {} : { place: state.sides[i].place }),
     })),
     myConsent: null,
   }

@@ -134,7 +134,7 @@ final class MatchWriter
         if ($m->status === 'finished') {
             $expired = $m->finished_at < now()->subDay()->format('Y-m-d H:i:s.u');
             // An undo may reopen the match for visits later in the same batch; the replay below checks them.
-            $correction = $new[0]['type'] !== 'visit';
+            $correction = in_array($new[0]['type'], ['undo', 'amend'], true);
             ApiError::ensure($correction && (! $expired || $u->role === 'admin'), 'match_closed', 409);
         }
         $state = MatchEngine::replay(json_decode($m->config, true), MatchData::sides($m->id), [...$stored, ...$new]);

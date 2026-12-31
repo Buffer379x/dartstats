@@ -21,7 +21,7 @@ final class Projection
 
     /**
      * The figure a mode is compared by from match to match: the best leg, without tie-break rounds.
-     * Clock: fewest darts of a leg that was won. Checkout training: points.
+     * Clock: fewest darts of a leg that was finished, on whichever place. Checkout training: points.
      *
      * @param  array<mixed>  $config
      * @param  array<mixed>  $side
@@ -76,7 +76,8 @@ final class Projection
             $totals[$p]['points'] += $v['score'];
             $totals[$p]['darts'] += $v['dartsThrown'];
             $legDarts[$i] = ($legDarts[$i] ?? 0) + $v['dartsThrown'];
-            $winner = $v['finish'] ? $state['legs'][$leg++]['winner'] : null;
+            // When places are played out, only the first finish decides the leg.
+            $winner = $v['finish'] ? ($state['legs'][$leg++]['winner'] ?? null) : null;
             $opened = $x && ($v['before'] !== $config['start'] || $config['in'] === 'straight');
             $visit = DB::table('match_visits')->insertGetId([
                 'match_id' => $m->id,

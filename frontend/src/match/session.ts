@@ -104,6 +104,11 @@ export class MatchSession {
     return this.push({ type: 'undo', payload: {} })
   }
 
+  /** Ends a match in which somebody has won already, without the remaining places. */
+  endPlaces(): MatchState {
+    return this.push({ type: 'stop', payload: {} })
+  }
+
   amend(target: string, visit: VisitInput): MatchState {
     return this.push({ type: 'amend', payload: { target, visit } })
   }

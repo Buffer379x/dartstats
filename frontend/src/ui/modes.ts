@@ -8,7 +8,7 @@ import {
   type Target,
   type VisitRecord,
 } from '../engine'
-import { dartShort, fmtInt } from './format'
+import { dartShort, fmtInt, NULL_DISPLAY } from './format'
 
 /** What differs from mode to mode in the texts of the interface. */
 
@@ -73,7 +73,8 @@ export function formatRules(config: GameConfig): string {
   if (config.mode === 'checkout') {
     parts.push(t('modes.attempts', { count: config.attempts }), t('modes.visitsEach', { count: config.visits }))
   }
-  if (!isDecidedByPoints(config)) {
+  if (config.format.places) parts.push(t('newMatch.places'))
+  else if (!isDecidedByPoints(config)) {
     const kind = type === 'best_of' ? t('newMatch.bestOf') : t('newMatch.firstTo')
     const legsText = t('match.countLegs', { count: legs })
     parts.push(`${kind} ${sets > 1 ? `${t('match.countSets', { count: sets })}, ${legsText}` : legsText}`)
@@ -112,7 +113,7 @@ export function matchProgress(config: GameConfig, state: MatchState): string {
   const leg =
     config.format.sets > 1
       ? i18n.t('match.setLeg', { set: state.set, leg: state.leg })
-      : isDecidedByPoints(config)
+      : isDecidedByPoints(config) || config.format.places
         ? null
         : i18n.t('match.leg', { leg: state.leg })
   return [leg, legProgress(config, state)].filter(Boolean).join(', ')
@@ -176,6 +177,10 @@ export function sideResult(
   if (config.mode === 'clock' && alone && side.points === CLOCK_TARGETS) return null
   return alone ? formatResult(config, side.points) : String(side.points)
 }
+
+/** The place of a side as an ordinal number. "–" where it was not played out. */
+export const formatPlace = (place: number | null | undefined): string =>
+  place ? i18n.t('match.placeNumber', { count: place, ordinal: true }) : NULL_DISPLAY
 
 type ProgramConfig = Omit<GameConfig, 'format'>
 

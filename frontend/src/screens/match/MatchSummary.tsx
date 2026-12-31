@@ -6,7 +6,7 @@ import { bestResult, type MatchState } from '../../engine'
 import { engineSides } from '../../match/localMatch'
 import { IconUndo } from '../../ui/icons'
 import { formatConfigSummary, sideDisplayName } from '../../ui/matchHelpers'
-import { formatResult, isBetter, isDecidedByPoints, programKey, resultLabel, sideResult } from '../../ui/modes'
+import { formatPlace, formatResult, isBetter, isDecidedByPoints, programKey, resultLabel, sideResult } from '../../ui/modes'
 import { Button } from '../../ui/primitives'
 import { MatchStatsView } from '../stats/MatchStatsView'
 
@@ -36,6 +36,11 @@ export function MatchSummary({
   // The winner's result comes first, like it is said aloud.
   const order = state.sides.map((_, i) => i).sort((a, b) => Number(b === winner) - Number(a === winner))
   const result = meta.sides.length === 2 ? order.map((i) => sideResult(config, state.sides[i], false)).join(' : ') : null
+
+  // Those who had not finished when it was ended stand last, in the order they threw.
+  const ranking = config.format.places
+    ? state.sides.map((s, i) => ({ side: i, place: s.place ?? null })).sort((a, b) => (a.place ?? 99) - (b.place ?? 99))
+    : null
 
   const own = alone && isDecidedByPoints(config) ? bestResult(config, engineSides(meta), state, 0) : null
   // As it was when the training screen was open. Nothing is said where that is not known.
@@ -77,6 +82,17 @@ export function MatchSummary({
           </span>
         ) : null}
       </div>
+
+      {ranking ? (
+        <ol className="ranking" aria-label={t('match.places')}>
+          {ranking.map(({ side, place }) => (
+            <li key={side} className={place === null ? 'muted' : undefined}>
+              <span className="ranking-place fig">{formatPlace(place)}</span>
+              <span className="truncate">{sideDisplayName(meta.sides[side])}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
 
       <div className="summary-actions">
         <Button variant="primary" size="lg" disabled={rematchBusy} onClick={again}>

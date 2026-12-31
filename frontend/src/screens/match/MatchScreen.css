@@ -281,6 +281,15 @@
   opacity: 0.4;
 }
 
+/* Done, but the place has to stay readable. */
+.panel-placed > :not(.board-place, .board-name) {
+  opacity: 0.4;
+}
+
+.panel-placed .board-place {
+  color: var(--text);
+}
+
 /* ---- More players: a line for each --------------------------------------------------------- */
 
 .board-table {
@@ -808,6 +817,31 @@
   align-items: flex-end;
   gap: var(--sp-2);
   text-align: right;
+}
+
+.ranking {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranking li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.ranking li + li {
+  border-top: 1px solid var(--border);
+}
+
+.ranking-place {
+  min-width: 2.2em;
+  font-size: var(--fig-md);
 }
 
 .summary-actions {

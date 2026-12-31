@@ -4,7 +4,7 @@ import type { MatchMeta } from '../../api/types'
 import { summarize, summarizeSides, type MatchState, type ParticipantSummary } from '../../engine'
 import { fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
-import { isDecidedByPoints, pointsLabel, resultLabel, formatResult } from '../../ui/modes'
+import { formatPlace, isDecidedByPoints, pointsLabel, resultLabel, formatResult } from '../../ui/modes'
 import './Comparison.css'
 
 interface Row {
@@ -40,7 +40,9 @@ export function Comparison({
 
   const { config } = meta
   // With one leg the points are the result. A drawn round more or less changes nothing about that.
-  const legs: Row = isDecidedByPoints(config)
+  const legs: Row = config.format.places
+    ? { label: t('match.place'), value: (_, side) => formatPlace(state.sides[side].place), full: true }
+    : isDecidedByPoints(config)
     ? {
         label: config.mode === 'checkout' ? resultLabel(config) : pointsLabel(config),
         value: (_, side) => (columns.length === 1 ? formatResult(config, state.sides[side].points) : fmtInt(state.sides[side].points)),

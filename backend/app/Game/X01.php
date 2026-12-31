@@ -24,6 +24,11 @@ final class X01 implements GameMode
         return false;
     }
 
+    public function places(): bool
+    {
+        return true;
+    }
+
     public function out(array $side): bool
     {
         return false;

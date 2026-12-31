@@ -93,9 +93,8 @@ export function NewMatchScreen() {
   }, [teamsEnabled, validSoloIds, validTeams])
 
   const sideCount = teamsEnabled ? validTeams.length : validSoloIds.length
-  const bestOfAllowed = sideCount <= 2
 
-  const { game, config, change } = useGameSetup(saved?.config, bestOfAllowed)
+  const { game, config, change } = useGameSetup(saved?.config, sideCount)
 
   const validationError = useMemo<string | null>(() => {
     if (teamsEnabled) {
@@ -227,7 +226,7 @@ export function NewMatchScreen() {
 
       <div className="setup">
         <Section title={t('newMatch.game')}>
-          <GameFields game={game} onChange={change} bestOf={bestOfAllowed} />
+          <GameFields game={game} onChange={change} sideCount={sideCount} />
         </Section>
 
         <div className="setup-side">

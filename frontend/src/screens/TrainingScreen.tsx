@@ -25,7 +25,7 @@ export function TrainingScreen() {
   const toast = useToast()
   const offline = state.status === 'ready' && state.offline
 
-  const { game, config, change } = useGameSetup(undefined, false, { variant: 'noscore' })
+  const { game, config, change } = useGameSetup(undefined, 1, { variant: 'noscore' })
   const [starting, setStarting] = useState(false)
 
   const statsQuery = useQuery({

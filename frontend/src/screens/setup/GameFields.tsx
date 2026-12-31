@@ -2,8 +2,8 @@ import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SegmentRule } from '../../engine'
 import { modeName } from '../../ui/modes'
-import { Block, Choices, Field, Section, SegmentedControl, SelectInput, Stepper, TextInput } from '../../ui/primitives'
-import { isLegGame, MATCH_MODES, TRAINING_GAMES, TRAINING_PROGRAMS, type GameSetup, type ModeChoice } from './useGameSetup'
+import { Block, Choices, Field, Section, SegmentedControl, SelectInput, Stepper, TextInput, Toggle } from '../../ui/primitives'
+import { isLegGame, placesPossible, MATCH_MODES, TRAINING_GAMES, TRAINING_PROGRAMS, type GameSetup, type ModeChoice } from './useGameSetup'
 import './Setup.css'
 
 /** What is played and for how long, the same for a match and for training. */
@@ -11,15 +11,17 @@ export function GameFields({
   game,
   onChange,
   solo = false,
-  bestOf = false,
+  sideCount = 1,
 }: {
   game: GameSetup
   onChange: (part: Partial<GameSetup>) => void
   /** Alone there is nobody to win sets against and no cut-throat. */
   solo?: boolean
-  bestOf?: boolean
+  sideCount?: number
 }) {
   const { t } = useTranslation()
+  const bestOf = sideCount <= 2
+  const places = !solo && placesPossible(game.mode, sideCount)
   const odd = game.formatType === 'best_of'
   const rules: { value: SegmentRule; label: string }[] = [
     { value: 'straight', label: t('newMatch.straight') },
@@ -214,9 +216,16 @@ export function GameFields({
               onStep={(d) => onChange({ sets: stepped(game.sets, d) })}
             />
           )}
+          {places ? (
+            <Toggle id="places-toggle" label={t('newMatch.playPlaces')} checked={game.places} onChange={(on) => onChange({ places: on })} />
+          ) : null}
         </Block>
       ) : null}
-      {!solo && !bestOf ? <p className="small muted">{t('newMatch.bestOfHint')}</p> : null}
+      {!solo && !bestOf ? (
+        <p className="small muted">
+          {t('newMatch.bestOfHint')} {places ? t('newMatch.placesHint') : null}
+        </p>
+      ) : null}
     </div>
   )
 }

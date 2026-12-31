@@ -14,6 +14,7 @@ import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
 import { IconPlay } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, mergeMatchLists, sideDisplayName } from '../ui/matchHelpers'
+import { formatPlace } from '../ui/modes'
 import { Block, Button, ErrorState, Figure, LoadingState, Notice, OfflineBanner, Section } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { MatchRow } from './MatchRow'
@@ -341,7 +342,9 @@ function RunningMatch({ match, onResume }: { match: MatchListItem; onResume: () 
               <span className="running-score fig">{side.points}</span>
               <span className="small muted">
                 {sets ? `${t('match.countSets', { count: side.setsWon })}, ` : ''}
-                {t('match.countLegs', { count: side.legsWon })}
+                {match.config.format.places
+                  ? side.place ? t('match.placeOf', { place: formatPlace(side.place) }) : ''
+                  : t('match.countLegs', { count: side.legsWon })}
               </span>
             </div>
           ))}

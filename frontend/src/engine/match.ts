@@ -19,6 +19,8 @@ import { x01 } from './x01'
 
 export const MAX_SIDES = 16
 export const MAX_MEMBERS = 8
+/** With fewer sides nobody is left to play against. */
+export const MIN_SIDES_FOR_PLACES = 3
 
 // The registry is the only place that knows all modes. The concrete side state is
 // private to each mode, hence the cast.
@@ -39,7 +41,8 @@ const modes = {
 
 interface EffectiveVisit {
   id: string
-  input: VisitInput
+  /** null = the remaining places are not played out. */
+  input: VisitInput | null
 }
 
 const isInt = (v: unknown, min: number, max: number) =>
@@ -70,12 +73,21 @@ export function validateSetup(config: GameConfig, sides: readonly Side[]): void 
   if (format.type === 'best_of' && (sides.length > 2 || format.legs % 2 === 0 || format.sets % 2 === 0)) {
     throw new EngineError('invalid_config')
   }
+  if (
+    format.places !== undefined &&
+    (format.places !== true || !mode.places || sides.length < MIN_SIDES_FOR_PLACES || format.legs > 1 || format.sets > 1)
+  ) {
+    throw new EngineError('invalid_config')
+  }
   if (mode.solo && sides.length > 1) throw new EngineError('invalid_sides')
   if (mode.solo && (format.legs > 1 || format.sets > 1)) throw new EngineError('invalid_config')
 }
 
 const target = (format: MatchFormat, count: number) =>
   format.type === 'best_of' ? Math.floor(count / 2) + 1 : count
+
+/** Whether the places can be played out in a mode. */
+export const canPlayPlaces = (mode: string) => Object.hasOwn(modes, mode) && modes[mode].places === true
 
 /** Applies undo and amend events, leaving the list of visits that count. */
 export function effectiveVisits(events: readonly MatchEvent[]): EffectiveVisit[] {
@@ -86,8 +98,10 @@ export function effectiveVisits(events: readonly MatchEvent[]): EffectiveVisit[]
     } else if (event.type === 'undo') {
       if (visits.length === 0) throw new EngineError('nothing_to_undo')
       visits.pop()
+    } else if (event.type === 'stop') {
+      visits.push({ id: event.id, input: null })
     } else {
-      const index = visits.findIndex((v) => v.id === event.payload.target)
+      const index = visits.findIndex((v) => v.id === event.payload.target && v.input !== null)
       if (index < 0) throw new EngineError('unknown_target')
       visits[index] = { id: visits[index].id, input: event.payload.visit }
     }
@@ -112,6 +126,7 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
   let winner: number | null = null
   let modeStates = sides.map(() => mode.initial(config))
   let thrown = sides.map(() => 0)
+  const places: (number | null)[] = sides.map(() => null)
 
   const throwerOf = (side: number) => {
     const members = sides[side].members
@@ -120,8 +135,21 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
     return members[(thrown[side] + offset) % members.length]
   }
 
+  // Places are played out in one leg, so its winner has won the match.
+  const endWithPlaces = (first: number) => {
+    legs.push({ set, leg, starter, winner: first })
+    score[first] = { setsWon: 1, legsWon: 1, legsTotal: 1 }
+    winner = first
+  }
+
   for (const { id, input } of effectiveVisits(events)) {
     if (winner !== null) throw new EngineError('match_finished')
+    if (input === null) {
+      const first = places.indexOf(1)
+      if (first < 0) throw new EngineError('invalid_visit')
+      endWithPlaces(first)
+      continue
+    }
     if (input.participant !== throwerOf(current)) throw new EngineError('wrong_thrower')
     if (input.kind === 'darts') {
       if (!Array.isArray(input.darts) || input.darts.length < 1 || input.darts.length > 3) {
@@ -148,9 +176,17 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
       finish: legWinner !== null,
     })
 
-    if (legWinner === null) {
+    if (config.format.places && legWinner !== null) {
+      places[legWinner] = places.filter((p) => p !== null).length + 1
+      if (places[legWinner] === count - 1) {
+        places[places.indexOf(null)] = count
+        endWithPlaces(places.indexOf(1))
+        continue
+      }
+    }
+    if (legWinner === null || config.format.places) {
       do current = (current + 1) % count
-      while (mode.out?.(modeStates[current]))
+      while (places[current] !== null || mode.out?.(modeStates[current]))
       continue
     }
 
@@ -184,7 +220,11 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
     starter,
     throwerSide: winner === null ? current : null,
     thrower: winner === null ? throwerOf(current) : null,
-    sides: score.map((s, i) => ({ ...s, ...mode.view(modeStates[i]) })),
+    sides: score.map((s, i) => ({
+      ...s,
+      ...mode.view(modeStates[i]),
+      ...(config.format.places ? { place: places[i] } : {}),
+    })),
     legs,
     visits: records,
     winner,

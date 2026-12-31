@@ -51,18 +51,20 @@ const RANGES = [[0, 39], [40, 59], [60, 99], [100, 139], [140, 179], [180, 180]]
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 const max = (values: number[]) => (values.length > 0 ? Math.max(...values) : null)
 
-/** Darts of every leg the side has won. */
-function wonLegDarts(state: MatchState, side: number): number[] {
-  return state.legs
-    .filter((leg) => leg.winner === side)
+/** Darts of every leg the side has won, or finished. */
+function legDartsOf(state: MatchState, side: number, legs: readonly { set: number; leg: number }[]): number[] {
+  return legs
     .map((leg) =>
       sum(state.visits.filter((v) => v.side === side && v.set === leg.set && v.leg === leg.leg).map((v) => v.dartsThrown)),
     )
 }
 
+const wonLegDarts = (state: MatchState, side: number) =>
+  legDartsOf(state, side, state.legs.filter((leg) => leg.winner === side))
+
 /**
  * The figure a mode is compared by from match to match: the best leg, without tie-break rounds.
- * Clock: fewest darts of a leg that was won. Checkout training: points. null for X01, Cricket and
+ * Clock: fewest darts of a leg that was finished, on whichever place. Checkout training: points. null for X01, Cricket and
  * Killer, and for teams.
  */
 export function bestResult(config: GameConfig, sides: readonly Side[], state: MatchState, side: number): number | null {
@@ -73,7 +75,7 @@ export function bestResult(config: GameConfig, sides: readonly Side[], state: Ma
     case 'killer':
       return null
     case 'clock': {
-      const darts = wonLegDarts(state, side)
+      const darts = legDartsOf(state, side, state.visits.filter((v) => v.side === side && v.finish))
       return darts.length > 0 ? Math.min(...darts) : null
     }
     case 'checkout':

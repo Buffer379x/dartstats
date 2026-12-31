@@ -115,7 +115,15 @@ export interface MatchListItem {
   startedAt: string
   finishedAt: string | null
   winner: number | null
-  sides: { name: string | null; members: { playerId: string; name: string }[]; setsWon: number; legsWon: number; points: number }[]
+  sides: {
+    name: string | null
+    members: { playerId: string; name: string }[]
+    setsWon: number
+    legsWon: number
+    points: number
+    /** Only when places are played out. null = still playing, or not played out. */
+    place?: number | null
+  }[]
   myConsent: Consent | null
 }
 
@@ -194,7 +202,17 @@ export interface PlayerStats {
   /** Every mode except X01 and Cricket, one entry for each set of rules. */
   programs: ProgramStats[]
   trend: { date: string; average: number | null; darts: number; matches: number }[]
-  opponents: { playerId: string; name: string; played: number; won: number }[]
+  opponents: {
+    playerId: string
+    name: string
+    played: number
+    won: number
+    /** Won by this opponent. With more sides somebody else may have won. */
+    lost: number
+    legsWon: number
+    /** Legs of this opponent in the same matches. */
+    legsLost: number
+  }[]
   modes: { mode: string; played: number; won: number }[]
   /** Detailed scoring only. key: dart code (T20, DB, M, ...). */
   darts: Record<string, number>

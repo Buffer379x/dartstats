@@ -13,6 +13,8 @@ export interface MatchFormat {
   type: 'best_of' | 'first_to'
   legs: number
   sets: number
+  /** After the first side has finished, the others play on for the next places. One leg only. */
+  places?: true
 }
 
 export interface X01Config {
@@ -148,6 +150,8 @@ export type MatchEvent =
   | { id: string; type: 'visit'; payload: VisitInput }
   | { id: string; type: 'undo'; payload: Record<string, never> }
   | { id: string; type: 'amend'; payload: { target: string; visit: VisitInput } }
+  /** The remaining places are not played out. */
+  | { id: string; type: 'stop'; payload: Record<string, never> }
 
 export interface VisitRecord {
   eventId: string
@@ -169,7 +173,7 @@ export interface VisitRecord {
   after: number
   /** Halve-It and Bob's 27: a visit without a hit, which costs points. */
   bust: boolean
-  /** This visit ended the leg. */
+  /** This visit ended the leg, or the leg of this side when places are played out. */
   finish: boolean
   /** Checked out score, X01 only. */
   checkout: number | null
@@ -190,6 +194,8 @@ export interface SideState {
   marks: Record<string, number> | null
   /** Checkout training only. */
   task?: { number: number; target: number; rest: number; visits: number }
+  /** Only when places are played out. null = still playing, or not played out. */
+  place?: number | null
 }
 
 export interface LegRecord {
@@ -209,6 +215,7 @@ export interface MatchState {
   sides: SideState[]
   legs: LegRecord[]
   visits: VisitRecord[]
+  /** Set once the match is finished. */
   winner: number | null
 }
 

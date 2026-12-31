@@ -145,7 +145,7 @@ final class MatchController extends Controller
                 'events' => 'required|array|list|max:500',
                 'events.*' => 'array:id,type,payload,createdAt',
                 'events.*.id' => Input::UUID,
-                'events.*.type' => 'required|string|in:visit,undo,amend',
+                'events.*.type' => 'required|string|in:visit,undo,amend,stop',
                 'events.*.payload' => 'present|array',
                 'events.*.createdAt' => 'required|string',
             ]);

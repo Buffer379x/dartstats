@@ -71,7 +71,7 @@ final class MatchData
     public static function outputEvents(array $events): array
     {
         foreach ($events as &$e) {
-            if ($e['type'] === 'undo') {
+            if (in_array($e['type'], ['undo', 'stop'], true)) {
                 $e['payload'] = (object) [];
             }
         }
@@ -92,7 +92,7 @@ final class MatchData
         $consent = null;
         foreach ($participants ?? self::participants($m->id) as $p) {
             $i = $p->side;
-            $sides[$i] ??= ['name' => $names[$i], 'members' => []] + ($list ? array_intersect_key($summary[$i], array_flip(['setsWon', 'legsWon', 'points'])) : []);
+            $sides[$i] ??= ['name' => $names[$i], 'members' => []] + ($list ? array_intersect_key($summary[$i], array_flip(['setsWon', 'legsWon', 'points', 'place'])) : []);
             $sides[$i]['members'][] = ['playerId' => $p->player_id, 'name' => $p->name] + ($list ? [] : ['id' => $p->id, 'type' => $p->user_id ? 'user' : 'guest', 'consent' => $p->consent]);
             if ($p->user_id === $u->id) {
                 $consent = $p->consent;

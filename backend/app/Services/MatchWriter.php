@@ -156,8 +156,8 @@ final class MatchWriter
             DB::table('match_events')->insert($chunk);
         }
         $finished = $state['status'] === 'finished';
-        // A correction leaves the end where it was. Taken back and played on, the match ends anew.
-        $endedBefore = in_array('undo', array_column($new, 'type'), true) ? null : $m->finished_at;
+        // Corrections alone leave the end where it was. Taken back or played on, the match ends anew.
+        $endedBefore = array_diff(array_column($new, 'type'), ['amend']) ? null : $m->finished_at;
         $values = [
             'version' => $seq,
             'revision' => $m->revision + 1,

@@ -503,7 +503,12 @@ class MatchTest extends TestCase
         $send(0, $first)->assertOk()->assertJsonPath('finishedAt', $first['createdAt']);
         $second = ['createdAt' => now()->subHour()->toISOString()] + $this->event($p, ['total' => 100, 'dartsUsed' => 3]);
         $send(1, $undo(), $second)->assertOk()->assertJsonPath('finishedAt', $second['createdAt']);
-        $send(3, $undo())->assertOk()->assertJsonPath('status', 'live')->assertJsonPath('finishedAt', null);
+        $amend = fn (int $darts) => ['id' => (string) Str::uuid(), 'type' => 'amend', 'payload' => ['target' => $second['id'], 'visit' => ['participant' => $p, 'kind' => 'total', 'total' => $darts ? 100 : 0, 'dartsUsed' => $darts ?: null]], 'createdAt' => now()->toISOString()];
+        $send(3, $amend(2))->assertOk()->assertJsonPath('finishedAt', $second['createdAt']);
+        $third = $this->event($p, ['total' => 100, 'dartsUsed' => 2]);
+        $third['createdAt'] = now()->subMinutes(5)->toISOString();
+        $send(4, $amend(0), $third)->assertOk()->assertJsonPath('finishedAt', $third['createdAt']);
+        $send(6, $undo())->assertOk()->assertJsonPath('status', 'live')->assertJsonPath('finishedAt', null);
         $this->assertDatabaseCount('match_results', 0);
         $this->assertDatabaseCount('match_visits', 0);
     }

@@ -56,6 +56,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const wasSignedIn = (await vault.resume()) !== null
       await vault.lock()
       if (wasSignedIn) accounts?.postMessage(null)
+      // Whoever signs in next must not see what was loaded for the account before.
+      queries.clear()
       setState({ status: 'anonymous', expired: wasSignedIn, offline: false })
       return
     }
@@ -84,6 +86,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!error.isTransient) {
         // The server was reached and refused, for example a disabled account. No offline access then.
         await vault.lock()
+        queries.clear()
         setState({ status: 'anonymous', expired: false, offline: false })
         return
       }

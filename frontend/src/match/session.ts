@@ -316,7 +316,7 @@ export class MatchSession {
       return
     } else if (now.meta.status === 'finished') {
       // The end can be taken back on the scoring device. Those who watch have to see that.
-      if (now.meta.controllerDeviceId !== deviceId()) this.schedule(POLL_SLOW)
+      if (now.meta.controllerDeviceId !== deviceId() || this.view.otherTab) this.schedule(POLL_SLOW)
     } else if (now.meta.controllerDeviceId === deviceId() && !this.view.otherTab) {
       // The scoring device only has to notice a takeover.
       this.schedule(isUnsynced(now) ? 0 : 15_000)

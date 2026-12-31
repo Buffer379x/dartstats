@@ -2,7 +2,7 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
 
-## [Unveröffentlicht]
+## [0.5.0] - 2026-12-31
 
 Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor Plätze ausgespielt werden. Geräte mit einer älteren Version können solche Matches nicht anzeigen.
 
@@ -14,6 +14,7 @@ Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor Plätze aus
 ### Behoben
 
 - Wer ein Match nur verfolgt, sieht jetzt auch, wenn das Ende zurückgenommen und weitergespielt wird
+- Nach Ablauf einer Sitzung konnte die nächste Person, die sich im selben Browser anmeldet, kurz Matches des vorigen Kontos sehen
 - Ein zurückgenommenes und neu beendetes Match behielt manchmal die alte Endzeit
 
 ## [0.4.0] - 2026-12-31

@@ -36,8 +36,8 @@ export function sideDisplayName(
 
 /**
  * One list of what is stored here and what the server knows. The own record counts while it holds
- * input the server has not got, or once it has ended here. Otherwise it may be an old copy of a
- * match that went on elsewhere.
+ * input the server has not got, otherwise the newer one of the two: the other may be a copy of a
+ * match that went on elsewhere, or a list from before the last visit.
  */
 export function mergeMatchLists(
   local: MatchListItem[],
@@ -45,11 +45,9 @@ export function mergeMatchLists(
   unsynced: ReadonlySet<string>,
 ): MatchListItem[] {
   const map = new Map<string, MatchListItem>()
-  for (const item of server) map.set(item.id, item)
-  for (const item of local) {
-    const known = map.get(item.id)
-    if (!known || unsynced.has(item.id) || (known.status === 'live' && item.status !== 'live')) map.set(item.id, item)
-  }
+  const newer = (item: MatchListItem) => item.revision > (map.get(item.id)?.revision ?? -1)
+  for (const item of server) if (newer(item)) map.set(item.id, item)
+  for (const item of local) if (unsynced.has(item.id) || newer(item)) map.set(item.id, item)
   return [...map.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 }
 

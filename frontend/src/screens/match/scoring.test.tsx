@@ -210,6 +210,8 @@ describe('DetailedInput', () => {
     await user.click(screen.getByRole('button', { name: '5' }))
     await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
     expect(screen.queryByRole('button', { name: /Dart entfernen/ })).toBeNull()
+    await user.keyboard('t20')
+    await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
     expect(onUndo).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
     expect(onUndo).toHaveBeenCalledTimes(1)
@@ -230,13 +232,19 @@ describe('DetailedInput', () => {
 })
 
 describe('shortcutKeys', () => {
-  const codes = (route: DartCode[]) => shortcutKeys(route).map((k) => (k.onRoute ? `${k.code}*` : k.code)).join(' ')
+  const codes = (route: DartCode[], before?: DartCode[]) =>
+    shortcutKeys(route, before).map((code) => (route.includes(code) ? `${code}*` : code)).join(' ')
   it('keeps the trebles in place and brings the rest of the way out in from the right', () => {
     expect(codes([])).toBe('T20 T19 T18')
     expect(codes(['T20', 'T20', 'D20'])).toBe('T20* T19 D20*')
     expect(codes(['T19', 'D12'])).toBe('T20 T19* D12*')
     expect(codes(['T18', 'D16'])).toBe('T20 D16* T18*')
     expect(codes(['S1', 'S17', 'D16'])).toBe('S1* S17* D16*')
+  })
+  it('leaves a field where it was when the way out gets shorter or changes', () => {
+    expect(codes(['D16'], ['T20', 'D16', 'T18'])).toBe('T20 D16* T18')
+    expect(codes(['S10', 'D20'], ['T20', 'D16', 'T18'])).toBe('T20 D20* S10*')
+    expect(codes([], ['S1', 'S17', 'D16'])).toBe('T20 T19 T18')
   })
 })
 

@@ -101,9 +101,11 @@ export function StatsScreen() {
     enabled: scope === 'all' && !offline && Boolean(playerId),
   })
 
+  // Compared with the opponent, both figures come from the matches against each other.
+  const compareFilter = opponent && opponent === compareId ? { ...filter, opponent: playerId } : filter
   const compareQuery = useQuery({
-    queryKey: ['stats', compareId, filter],
-    queryFn: ({ signal }) => api.stats(compareId, filter, signal),
+    queryKey: ['stats', compareId, compareFilter],
+    queryFn: ({ signal }) => api.stats(compareId, compareFilter, signal),
     enabled: scope === 'all' && !offline && Boolean(compareId) && compareId !== playerId,
   })
 

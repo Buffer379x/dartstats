@@ -69,6 +69,19 @@ test('detailed scoring ends the visit after three darts and offers a checkout', 
   await expect(score(page, 0)).toHaveText('61')
 })
 
+test('a correction waits for the visit being entered', async ({ page }) => {
+  await signIn(page)
+  await startMatch(page, '301', 1, null)
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Miss', exact: true }).click()
+  await page.getByRole('button', { name: '20', exact: true }).click()
+  const history = page.getByRole('button', { name: 'Verlauf', exact: true })
+  if (await history.isVisible()) await history.click()
+  await page.getByRole('button', { name: /Ada.*0/ }).last().click()
+  await expect(page.getByText('Erst die Aufnahme abschließen oder zurücknehmen.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Korrektur|Speichern/ })).toHaveCount(0)
+  await expect(score(page, 0)).toHaveText('281')
+})
+
 test('statistics of one match: live, afterwards, in the history and on the statistics screen', async ({ page }) => {
   await signIn(page)
   const url = await startMatch(page, '301', 1, null)

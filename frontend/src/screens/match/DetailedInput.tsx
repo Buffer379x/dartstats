@@ -6,7 +6,7 @@ import { dartShort, formatDartLabel } from '../../ui/format'
 import { IconKeypad, IconPlay } from '../../ui/icons'
 import { useToast } from '../../ui/Toast'
 import { DartSlots } from './DartSlots'
-import { dartFromKeys, previewX01Darts, shortcutKeys } from './visitLogic'
+import { BIG_TREBLES, dartFromKeys, previewX01Darts, shortcutKeys } from './visitLogic'
 
 const SEGMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const
 const NO_ROUTE: DartCode[] = []
@@ -45,6 +45,10 @@ export function DetailedInput({
   const [mod, setMod] = useState<'S' | 'D' | 'T'>('S')
   const [typed, setTyped] = useState('')
   const [view, setView] = useState<'keys' | 'board'>('keys')
+  const [places, setPlaces] = useState(BIG_TREBLES)
+  const shortcuts = shortcutKeys(route, places)
+  // Every dart brings a new route. What stays on it must not move under the finger.
+  if (shortcuts.join() !== places.join()) setPlaces(shortcuts)
 
   const preview = useMemo(
     () => previewX01Darts(before, opened, darts, config),
@@ -56,8 +60,8 @@ export function DetailedInput({
   }, [darts.length, preview.points, preview.opened, onPreviewChange])
 
   useEffect(() => {
-    onBusyChange?.(darts.length > 0)
-  }, [darts.length, onBusyChange])
+    onBusyChange?.(darts.length > 0 || typed !== '')
+  }, [darts.length, typed, onBusyChange])
 
   const addDart = useCallback(
     (code: DartCode) => {
@@ -113,16 +117,16 @@ export function DetailedInput({
 
   return (
     <div className="score-input keys-detailed">
-      <DartSlots darts={darts} typed={typed && `${mod === 'S' ? '' : mod}${typed}`} disabled={disabled} canUndo={canUndo} onRemove={removeAt} onUndo={onUndo} />
+      <DartSlots darts={darts} typed={typed && `${mod === 'S' ? '' : mod}${typed}`} disabled={disabled} canUndo={canUndo} onRemove={removeAt} onClearTyped={() => setTyped('')} onUndo={onUndo} />
 
       {view === 'keys' ? (
         <>
           <div className="keys keys-shortcuts">
-            {shortcutKeys(route).map(({ code, onRoute }, i) => (
+            {shortcuts.map((code, i) => (
               <button
                 key={i}
                 type="button"
-                className={`key key-flat ${onRoute ? 'key-route' : ''}`}
+                className={`key key-flat ${route.includes(code) ? 'key-route' : ''}`}
                 aria-label={t('match.enterDart', { dart: formatDartLabel(code) })}
                 disabled={disabled}
                 onClick={() => addDart(code)}

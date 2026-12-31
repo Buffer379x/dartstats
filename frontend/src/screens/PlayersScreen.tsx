@@ -42,8 +42,8 @@ export function PlayersScreen() {
   const updateGuestMutation = useMutation({
     mutationFn: ({ id, body }: { id: string; body: { name?: string; archived?: boolean } }) =>
       api.updateGuest(id, body),
-    onSuccess: () => {
-      setRenaming(null)
+    onSuccess: (_, { id }) => {
+      setRenaming((open) => (open?.id === id ? null : open))
       void queries.invalidateQueries({ queryKey: ['players'] })
       toast.show(t('common.saved'), 'primary')
     },
@@ -220,6 +220,7 @@ export function PlayersScreen() {
                 <button
                   type="button"
                   className="menu-row"
+                  disabled={busy}
                   onClick={() =>
                     act(() => {
                       setRenaming(actionsFor)

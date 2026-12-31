@@ -99,6 +99,7 @@ final class MatchData
         }
         $data = [
             'id' => $m->id,
+            'revision' => $m->revision,
             'config' => json_decode($m->config, true),
             'context' => $m->context,
             'status' => $m->status,
@@ -112,7 +113,6 @@ final class MatchData
         }
         $data += [
             'version' => $m->version,
-            'revision' => $m->revision,
             'leaseEpoch' => $m->lease_epoch,
             'controllerDeviceId' => $m->controller_device_id,
             'controllerName' => $m->controller_user_id ? DB::table('players')->where('user_id', $m->controller_user_id)->value('name') : null,

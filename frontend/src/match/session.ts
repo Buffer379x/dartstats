@@ -1,6 +1,6 @@
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
-import type { MatchChanges } from '../api/types'
+import type { MatchChanges, MatchMeta } from '../api/types'
 import type { MatchState, VisitInput } from '../engine'
 import { deviceId } from '../offline/device'
 import {
@@ -54,6 +54,8 @@ export class MatchSession {
   private stopped = true
   private hasTabLock = false
   private releaseTab: (() => void) | null = null
+  /** Set here and possibly newer than what an answer still under way knows. */
+  private scorekeepers: { ids: number[]; revision: number } | null = null
 
   constructor(id: string) {
     this.id = id
@@ -179,9 +181,9 @@ export class MatchSession {
   }
 
   /** Takes over what was just saved. The rest of the meta data comes with its events in the next poll. */
-  setScorekeepers(ids: number[]): void {
-    const match = this.require()
-    this.apply({ ...match, meta: { ...match.meta, scorekeepers: ids } })
+  setScorekeepers({ scorekeepers, revision }: MatchMeta): void {
+    this.scorekeepers = { ids: scorekeepers, revision }
+    this.apply(this.require())
     void this.persist()
   }
 
@@ -202,7 +204,9 @@ export class MatchSession {
     return this.match
   }
 
-  private apply(match: LocalMatch, state: MatchState = stateOf(match)): void {
+  private apply(next: LocalMatch, state: MatchState = stateOf(next)): void {
+    const own = this.scorekeepers
+    const match = own && next.meta.revision < own.revision ? { ...next, meta: { ...next.meta, scorekeepers: own.ids } } : next
     this.match = match
     this.lastChange = Date.now()
     this.emit({ phase: 'ready', match, state })
@@ -336,7 +340,10 @@ export class MatchSession {
     if (match && (isUnsynced(match) || match.conflict)) return
     try {
       if (!match) {
-        this.apply(fromDetail(await api.match(this.id)))
+        const detail = await api.match(this.id)
+        // Another request may have been faster, and there may be input on top of it already.
+        if (this.stopped || this.match) return
+        this.apply(fromDetail(detail))
         await this.persist()
       } else {
         const changes = await api.matchChanges(this.id, match.meta.revision, match.acked.length)
@@ -356,7 +363,7 @@ export class MatchSession {
         this.emit({ phase: 'missing', match: null, state: null })
       } else if (error.isTransient) {
         this.offline = true
-        this.emit(match ? {} : { phase: 'error' })
+        this.emit(this.match ? {} : { phase: 'error' })
       }
     }
   }
@@ -364,7 +371,9 @@ export class MatchSession {
   private async merge(match: LocalMatch, changes: MatchChanges): Promise<void> {
     const acked = [...match.acked, ...changes.events.filter((e) => e.seq > match.acked.length)]
     if (acked.length !== changes.meta.version) {
-      this.apply(fromDetail(await api.match(this.id)))
+      const detail = await api.match(this.id)
+      if (this.stopped || this.match !== match) return
+      this.apply(fromDetail(detail))
     } else {
       this.apply({ ...match, meta: changes.meta, acked })
     }

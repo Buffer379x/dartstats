@@ -133,19 +133,20 @@ export function dartFromKeys(ring: 'S' | 'D' | 'T', n: number): DartCode | null 
   return n <= 20 ? `${ring}${n}` : null
 }
 
-const BIG_TREBLES: DartCode[] = ['T20', 'T19', 'T18']
+export const BIG_TREBLES: readonly DartCode[] = ['T20', 'T19', 'T18']
 
 /**
  * The three keys above the ring: the big trebles, or the fields of the way out. A field that stays
- * keeps its place, and the others come in from the right, so the closing double is where the hand already is.
+ * keeps its place from before. New ones come in from the right, so the closing double is where the
+ * hand already is.
  */
-export function shortcutKeys(route: readonly DartCode[]): { code: DartCode; onRoute: boolean }[] {
-  const keys = [...BIG_TREBLES]
+export function shortcutKeys(route: readonly DartCode[], before: readonly DartCode[] = BIG_TREBLES): DartCode[] {
+  const keys: (DartCode | null)[] = before.map((code) => (route.includes(code) || BIG_TREBLES.includes(code) ? code : null))
   const added = [...new Set(route)].filter((code) => !keys.includes(code)).reverse()
-  let place = keys.length - 1
   for (const code of added) {
-    while (route.includes(keys[place])) place--
-    keys[place--] = code
+    const free = keys.lastIndexOf(null)
+    keys[free >= 0 ? free : keys.findLastIndex((key) => key !== null && !route.includes(key))] = code
   }
-  return keys.map((code) => ({ code, onRoute: route.includes(code) }))
+  const spare = BIG_TREBLES.filter((code) => !keys.includes(code))
+  return keys.map((code) => code ?? (spare.shift() as DartCode))
 }

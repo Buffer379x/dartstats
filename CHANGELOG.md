@@ -25,6 +25,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 - Ein auf einem anderen Gerät beendetes Match fehlte auf der Startseite in beiden Listen
 - Übernahm ein anderes Gerät mitten in einer Aufnahme, zeigte das vorige einen falschen Rest
+- Eine beim Abmelden noch laufende Anfrage konnte das Konto wieder anmelden
+- Mehrere gleichzeitige Ladeversuche nach einer Störung konnten eine gerade eingegebene Aufnahme verwerfen
 - Zwei schnelle Änderungen im Profil konnten sich gegenseitig aufheben
 - „Best of“ ließ sich über den Wechsel der Spielerzahl auf eine gerade Zahl stellen
 - Die Bereiche der Aufnahmen heißen jetzt so, wie gezählt wird: 60–99, 100–139, 140–179

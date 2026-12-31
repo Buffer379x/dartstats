@@ -102,29 +102,17 @@ export function HomeScreen() {
   const localMatches = useMemo(() => localQuery.data ?? [], [localQuery.data])
   const unsyncedIds = useMemo(() => unsyncedIdsOf(localMatches), [localMatches])
 
-  const localLiveItems = useMemo(
-    () => localMatches.map(toListItem).filter((m) => m.status === 'live'),
-    [localMatches],
+  // Merged before anything is filtered, so that one match never shows up as running and finished.
+  const allMatches = useMemo(
+    () => mergeMatchLists(
+      localMatches.map(toListItem),
+      [...(liveServerQuery.data?.data ?? []), ...(recentServerQuery.data?.data ?? [])],
+      unsyncedIds,
+    ),
+    [localMatches, liveServerQuery.data, recentServerQuery.data, unsyncedIds],
   )
-  const localRecentItems = useMemo(() => localMatches.map(toListItem), [localMatches])
-
-  const runningMatches = useMemo(
-    () => {
-      // A match that was only watched on this device may have ended since.
-      const ended = new Set((recentServerQuery.data?.data ?? []).map((m) => m.id).filter((id) => !unsyncedIds.has(id)))
-      return mergeMatchLists(localLiveItems.filter((m) => !ended.has(m.id)), liveServerQuery.data?.data ?? [], unsyncedIds).filter(
-        (m) => m.status === 'live',
-      )
-    },
-    [localLiveItems, liveServerQuery.data, recentServerQuery.data, unsyncedIds],
-  )
-
-  const recentMatches = useMemo(
-    () => mergeMatchLists(localRecentItems, recentServerQuery.data?.data ?? [], unsyncedIds)
-        .filter((m) => m.status === 'finished')
-        .slice(0, 6),
-    [localRecentItems, recentServerQuery.data, unsyncedIds],
-  )
+  const runningMatches = useMemo(() => allMatches.filter((m) => m.status === 'live'), [allMatches])
+  const recentMatches = useMemo(() => allMatches.filter((m) => m.status === 'finished').slice(0, 6), [allMatches])
 
   const pendingConsents = useMemo(
     () =>
@@ -321,7 +309,7 @@ export function HomeScreen() {
           >
             {initialLoading ? (
               <LoadingState />
-            ) : recentServerQuery.isError && localRecentItems.length === 0 ? (
+            ) : recentServerQuery.isError && recentMatches.length === 0 ? (
               <ErrorState message={errorText(recentServerQuery.error)} onRetry={() => void recentServerQuery.refetch()} />
             ) : recentMatches.length === 0 ? (
               <p className="muted">{t('home.noFinished')}</p>

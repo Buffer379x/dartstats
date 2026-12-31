@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/endpoints'
-import type { Player } from '../api/types'
+import type { MatchMeta, Player } from '../api/types'
 import { usePlayers } from '../app/players'
 import { usePwaUpdate } from '../app/pwaContext'
 import { useMe, useSession } from '../app/session'
@@ -269,6 +269,12 @@ function MatchScreenInner({ id }: { id: string }) {
     setInputMode(mode)
     setPreview(null)
   }
+  // A correction can change what the darts in hand mean, up to a leg that is over before them.
+  const startAmend = (visit: VisitRecord) => {
+    if (entering) return toast.show(t('match.finishVisitFirst'))
+    setHistoryOpen(false)
+    setAmending(visit)
+  }
   // Each dart changes what the next one should be, so the marks do not wait for the end of the visit.
   const cricketDarts = current?.darts
   const cricketSides = useMemo(
@@ -388,7 +394,7 @@ function MatchScreenInner({ id }: { id: string }) {
     ) : null
 
   const visits = (
-    <VisitSheet meta={meta} visits={latestVisits(state)} onSelectVisit={view.canScore ? setAmending : undefined} />
+    <VisitSheet meta={meta} visits={latestVisits(state)} onSelectVisit={view.canScore ? startAmend : undefined} />
   )
   // The latest leg first, the earlier ones to correct something after all.
   const legs = historyOpen ? visitsByLeg(state.visits).reverse() : []
@@ -556,14 +562,7 @@ function MatchScreenInner({ id }: { id: string }) {
             <VisitSheet
               meta={meta}
               visits={leg.visits}
-              onSelectVisit={
-                view.canScore
-                  ? (v) => {
-                      setHistoryOpen(false)
-                      setAmending(v)
-                    }
-                  : undefined
-              }
+              onSelectVisit={view.canScore ? startAmend : undefined}
             />
           </div>
         ))}
@@ -664,7 +663,7 @@ function MatchScreenInner({ id }: { id: string }) {
         open={scorekeepersOpen}
         matchId={meta.id}
         initialIds={meta.scorekeepers}
-        onSaved={(ids) => session.setScorekeepers(ids)}
+        onSaved={(meta) => session.setScorekeepers(meta)}
         onClose={() => setScorekeepersOpen(false)}
       />
 
@@ -718,7 +717,7 @@ function ScorekeepersModal({
   open: boolean
   matchId: string
   initialIds: number[]
-  onSaved: (ids: number[]) => void
+  onSaved: (meta: MatchMeta) => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -744,7 +743,7 @@ function ScorekeepersForm({
 }: {
   matchId: string
   initialIds: number[]
-  onSaved: (ids: number[]) => void
+  onSaved: (meta: MatchMeta) => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -759,7 +758,7 @@ function ScorekeepersForm({
   const save = async () => {
     setSaving(true)
     try {
-      onSaved((await api.setScorekeepers(matchId, selected)).scorekeepers)
+      onSaved(await api.setScorekeepers(matchId, selected))
       toast.show(t('match.scorekeepersSaved'), 'primary')
       onClose()
     } catch (err) {

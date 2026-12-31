@@ -85,13 +85,19 @@ export function CricketMarks({
   )
 }
 
-/** Marks and points as if the visit ended after these darts. */
-export function cricketSidesAfter(meta: MatchMeta, events: MatchEvent[], participant: string, darts: DartCode[]): MatchState['sides'] {
+/** Marks and points as if the visit ended after these darts. Undefined where the rules do not allow them. */
+export function cricketSidesAfter(
+  meta: MatchMeta, events: MatchEvent[], participant: string, darts: DartCode[],
+): MatchState['sides'] | undefined {
   const visit = [...darts, 'M', 'M', 'M'].slice(0, 3) as DartCode[]
-  return replay(meta.config, engineSides(meta), [
-    ...events,
-    { id: 'preview', type: 'visit', payload: { participant, kind: 'darts', darts: visit } },
-  ]).sides
+  try {
+    return replay(meta.config, engineSides(meta), [
+      ...events,
+      { id: 'preview', type: 'visit', payload: { participant, kind: 'darts', darts: visit } },
+    ]).sides
+  } catch {
+    return undefined
+  }
 }
 
 interface CricketInputProps {

@@ -7,6 +7,7 @@ import { mergeMatchLists, playedAgainst } from './matchHelpers'
 
 const match = (over: Partial<MatchListItem>, ...sides: string[][]): MatchListItem => ({
   id: 'm',
+  revision: 1,
   config: { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } },
   context: 'match',
   status: 'live',
@@ -19,12 +20,19 @@ const match = (over: Partial<MatchListItem>, ...sides: string[][]): MatchListIte
 })
 
 describe('mergeMatchLists', () => {
-  const statusOf = (local: 'live' | 'finished', server: 'live' | 'finished', unsynced: string[] = []) =>
-    mergeMatchLists([match({ status: local })], [match({ status: server })], new Set(unsynced))[0].status
+  type Copy = [status: 'live' | 'finished', revision: number]
+  const statusOf = (local: Copy, server: Copy[], unsynced: string[] = []) => {
+    const item = ([status, revision]: Copy) => match({ status, revision })
+    const merged = mergeMatchLists([item(local)], server.map(item), new Set(unsynced))
+    expect(merged).toHaveLength(1)
+    return merged[0].status
+  }
 
-  it('believes the server about a match that went on elsewhere', () => expect(statusOf('live', 'finished')).toBe('finished'))
-  it('believes this device while it holds unsent input', () => expect(statusOf('live', 'finished', ['m'])).toBe('live'))
-  it('does not reopen a match that has just ended here', () => expect(statusOf('finished', 'live')).toBe('finished'))
+  it('believes the server about a match that went on elsewhere', () => expect(statusOf(['live', 3], [['finished', 5]])).toBe('finished'))
+  it('believes this device while it holds unsent input', () => expect(statusOf(['finished', 3], [['live', 3]], ['m'])).toBe('finished'))
+  it('does not believe a list from before the match ended here', () => expect(statusOf(['finished', 5], [['live', 3]])).toBe('finished'))
+  it('sees a match that was reopened elsewhere', () => expect(statusOf(['finished', 5], [['live', 6]])).toBe('live'))
+  it('takes the newer one of two server lists', () => expect(statusOf(['live', 2], [['live', 4], ['finished', 5]])).toBe('finished'))
 })
 
 it('counts only players of another side as opponents', () => {

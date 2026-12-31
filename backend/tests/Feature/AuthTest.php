@@ -52,6 +52,33 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/login', ['username' => 'unknown'] + $d)->assertStatus(429);
     }
 
+    public function test_a_slow_request_does_not_undo_signing_out(): void
+    {
+        config(['session.driver' => 'database']);
+        $cookie = config('session.cookie');
+        $id = null;
+        $send = function (string $method, string $path, array $data = []) use (&$id, $cookie) {
+            // Every request starts from nothing, like on the server.
+            app('session')->forgetDrivers();
+            app('auth')->forgetGuards();
+            app()->forgetInstance('session.store');
+
+            return ($id ? $this->withCredentials()->withCookie($cookie, $id) : $this)->json($method, '/api/v1/'.$path, $data)->assertSuccessful();
+        };
+        User::factory()->create(['username' => 'tester']);
+        $id = $send('POST', 'login', ['username' => 'tester', 'password' => 'password123', 'remember' => false])
+            ->getCookie($cookie)->getValue();
+        $send('GET', 'session')->assertJsonPath('user.username', 'tester');
+        // What a request that is still running has read and will write back at its end.
+        $signedIn = DB::table('sessions')->where('id', $id)->value('payload');
+        $this->assertNotNull($signedIn);
+
+        $send('POST', 'logout');
+        $send('GET', 'session')->assertJsonPath('user', null);
+        DB::table('sessions')->where('id', $id)->update(['payload' => $signedIn]);
+        $send('GET', 'session')->assertJsonPath('user', null);
+    }
+
     public function test_invites_admin_reset_and_disable(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

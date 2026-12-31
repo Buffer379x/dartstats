@@ -269,6 +269,7 @@
 /* ---- More players: a line for each --------------------------------------------------------- */
 
 .board-table {
+  container: board-table / inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -354,6 +355,22 @@
   margin-left: -60px;
 }
 
+/* A small phone held sideways: the name needs the room more than the last visit. */
+@container board-table (max-width: 320px) {
+  .match-phone .board-row {
+    grid-template-columns: minmax(0, 1fr) 46px 40px minmax(76px, auto);
+  }
+
+  .match-phone .board-last {
+    display: none;
+  }
+
+  .match-phone .board-route {
+    grid-column: auto;
+    margin-left: -60px;
+  }
+}
+
 .board-score {
   padding-left: var(--sp-2);
   font-variant-numeric: proportional-nums;
@@ -373,6 +390,11 @@
 
 .stage-cricket.stage-many .stage-board > .board {
   flex-basis: 190px;
+}
+
+/* The marks do not shrink either. */
+.stage-cricket .stage-board > .board-table {
+  flex-shrink: 0;
 }
 
 /* Where all of it does not fit, the whole board scrolls. */
@@ -742,6 +764,10 @@
   .stage-cricket .stage-board > .board {
     flex-basis: 104px;
   }
+
+  .stage-cricket.stage-many .stage-board > .board {
+    flex-basis: 130px;
+  }
 }
 
 /* A phone from years ago, or a browser with all its bars. */
@@ -773,7 +799,9 @@
     grid-template-areas: "board input";
   }
 
-  .match-phone .stage-watch {
+  .match-phone .stage-watch,
+  .match-phone .stage-watch.stage-cricket {
+    grid-template-rows: minmax(0, 1fr);
     grid-template-areas: "board more";
   }
 
@@ -853,6 +881,19 @@
 
   .board-rows {
     grid-auto-rows: minmax(30px, 1fr);
+  }
+}
+
+/* The smallest phones held sideways. */
+@media (orientation: landscape) and (max-width: 640px) {
+  .match-phone .keys-ring .key-word {
+    padding: 0;
+    font-family: var(--font-figures);
+    font-size: var(--text-md);
+  }
+
+  .match-phone .stage-cricket .board-duel .panel-foot > :last-child {
+    display: none;
   }
 }
 

@@ -26,7 +26,6 @@ export function ProfileScreen() {
   const offline = state.status === 'ready' && state.offline
 
   const [name, setName] = useState(me.name)
-  const [savingName, setSavingName] = useState(false)
 
   const [pwOpen, setPwOpen] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
@@ -46,20 +45,20 @@ export function ProfileScreen() {
     if (partial.theme) applyTheme(partial.theme)
     if (partial.locale) void i18n.changeLanguage(partial.locale)
     setDraft((prev) => ({ ...prev, ...partial }))
-    save.mutate(partial)
+    save.mutate({ settings: partial })
   }
 
   const save = useMutation({
     mutationKey: ['settings'],
     scope: { id: 'settings' },
-    mutationFn: (partial: Partial<UserSettings>) => api.updateMe({ settings: partial }),
+    mutationFn: (body: { name?: string; settings?: Partial<UserSettings> }) => api.updateMe(body),
     onSuccess: (updated) => {
       setMe(updated)
       toast.show(t('common.saved'), 'primary')
     },
-    onError: (err, partial) => {
-      if (partial.theme) applyTheme(me.settings.theme)
-      if (partial.locale) void i18n.changeLanguage(me.settings.locale)
+    onError: (err, { settings: partial }) => {
+      if (partial?.theme) applyTheme(me.settings.theme)
+      if (partial?.locale) void i18n.changeLanguage(me.settings.locale)
       toast.show(errorText(err), 'danger')
     },
     onSettled: () => {
@@ -67,20 +66,12 @@ export function ProfileScreen() {
     },
   })
 
-  const saveName = async (e: FormEvent) => {
+  // Waits for the choices before it. Every answer holds the whole account, so a late one would bring back what was replaced.
+  const savingName = save.isPending && save.variables.name !== undefined
+  const saveName = (e: FormEvent) => {
     e.preventDefault()
     const clean = name.trim()
-    if (!clean || clean === me.name) return
-    setSavingName(true)
-    try {
-      const updated = await api.updateMe({ name: clean })
-      setMe(updated)
-      toast.show(t('common.saved'), 'primary')
-    } catch (err) {
-      toast.show(errorText(err), 'danger')
-    } finally {
-      setSavingName(false)
-    }
+    if (clean && clean !== me.name) save.mutate({ name: clean })
   }
 
   const doubles = settings.preferredDoubles

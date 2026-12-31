@@ -107,6 +107,8 @@ export interface MatchChanges {
 
 export interface MatchListItem {
   id: string
+  /** See MatchMeta. The higher one of two copies is the newer one. */
+  revision: number
   config: GameConfig
   context: MatchContext
   status: MatchStatus

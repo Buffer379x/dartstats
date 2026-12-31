@@ -38,6 +38,7 @@ export function Comparison({
   }, [meta.sides, state, full])
 
   const legs: Row = { label: t('newMatch.legs'), value: (_, side) => fmtInt(state.sides[side].legsTotal), full: true }
+  const visits: Row = { label: t('match.statsColVisits'), value: (s) => fmtInt(s.visits), full: true }
   const rows: Row[] =
     meta.config.mode === 'x01'
       ? [
@@ -57,12 +58,14 @@ export function Comparison({
             onBoard: true,
           },
           { label: t('match.statsColDarts'), value: (s) => fmtInt(s.darts), onBoard: true },
+          visits,
         ]
       : [
           legs,
           { label: t('stats.cricketMpr'), short: t('match.mprShort'), value: (s) => fmtDec(s.marksPerRound, 2) },
           { label: t('match.statsColMarks'), value: (s) => fmtInt(s.marks) },
           { label: t('match.statsColDarts'), value: (s) => fmtInt(s.darts) },
+          visits,
         ]
   // Next to a board with many players, which shows their averages already, only what fits.
   const shown = rows.filter((row) => full || (!row.full && !(columns.length > 2 && row.onBoard)))

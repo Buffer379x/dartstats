@@ -21,6 +21,7 @@
   box-shadow: var(--shadow-sheet);
   overflow: hidden;
   animation: sheetUp var(--dur-med) var(--ease-out);
+  outline: none;
 }
 
 .modal-header {

@@ -4,7 +4,7 @@ import { deviceId } from '../offline/device'
 import * as vault from '../offline/vault'
 import { FakeServer } from '../test/fakeServer'
 import { countUnsynced, uploadPending } from './background'
-import { newLocalMatch, saveLocal } from './localMatch'
+import { newLocalMatch, removeLocal, saveLocal } from './localMatch'
 import { MatchSession } from './session'
 
 const server = vi.hoisted(() => ({ current: null as unknown as FakeServer }))
@@ -76,6 +76,59 @@ describe('match sync', () => {
     await session.flush()
     expect(stored(id)?.version).toBe(2)
     expect(session.getView().match?.outbox).toHaveLength(0)
+  })
+
+  /** Answers of the requests started from now on wait until the returned function is called. */
+  const holdAnswers = () => {
+    let release = () => {}
+    server.current.delay = new Promise((resolve) => (release = resolve))
+    return release
+  }
+  const requested = (count: number) => vi.waitFor(() => expect(server.current.requests).toBe(count))
+
+  it('keeps input when an older request for the match answers late', async () => {
+    const id = await startMatch()
+    const first = await openSession(id)
+    await synced(first)
+    first.stop()
+    await first.settled()
+    await removeLocal(id)
+
+    server.current.online = false
+    const session = new MatchSession(id)
+    open.push(session)
+    await session.start()
+    expect(session.getView().phase).toBe('error')
+    server.current.online = true
+    const before = server.current.requests
+    const slow = holdAnswers()
+    session.retry()
+    await requested(before + 1)
+    server.current.delay = null
+    session.retry()
+    await vi.waitFor(() => expect(session.getView().canScore).toBe(true))
+    server.current.online = false
+    total(session, 60)
+    slow()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(session.getView().match?.outbox).toHaveLength(1)
+    expect(session.getView().state?.sides[0].points).toBe(441)
+  })
+
+  it('does not go back to older scorekeepers when an upload answers late', async () => {
+    const id = await startMatch()
+    const session = await openSession(id)
+    await synced(session)
+    const before = server.current.requests
+    const slow = holdAnswers()
+    total(session, 60)
+    await requested(before + 1)
+    server.current.delay = null
+    const saved = Object.assign(stored(id)!, { scorekeepers: [7], revision: stored(id)!.revision + 1 })
+    session.setScorekeepers(structuredClone(saved))
+    slow()
+    await synced(session)
+    expect(session.getView().match).toMatchObject({ outbox: [], meta: { scorekeepers: [7] } })
   })
 
   it('survives closing the app offline and uploads later', async () => {

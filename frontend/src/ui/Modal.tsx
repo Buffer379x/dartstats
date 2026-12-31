@@ -43,7 +43,7 @@ export function Modal({
     const panel = panelRef.current
     const focusables = panel ? [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)] : []
     const first = focusables.find((el) => !el.dataset.closeBtn) ?? focusables[0]
-    first?.focus()
+    ;(first ?? panel)?.focus()
 
     const own = Symbol()
     stack.push(own)
@@ -56,10 +56,13 @@ export function Modal({
       }
       if (event.key === 'Tab' && panel) {
         const list = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
-        if (list.length === 0) return
-        const head = list[0]
-        const tail = list[list.length - 1]
-        if (event.shiftKey && document.activeElement === head) {
+        // While everything in it is disabled the dialog itself holds the focus.
+        const head = list[0] ?? panel
+        const tail = list.at(-1) ?? panel
+        if (list.length === 0 || !panel.contains(document.activeElement)) {
+          event.preventDefault()
+          head.focus()
+        } else if (event.shiftKey && document.activeElement === head) {
           event.preventDefault()
           tail.focus()
         } else if (!event.shiftKey && document.activeElement === tail) {
@@ -106,6 +109,7 @@ export function Modal({
         ref={panelRef}
         className={`modal-panel ${wide ? 'modal-wide' : ''}`}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby={titleId}
       >

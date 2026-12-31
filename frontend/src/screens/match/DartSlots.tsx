@@ -10,6 +10,7 @@ export function DartSlots({
   disabled = false,
   canUndo,
   onRemove,
+  onClearTyped,
   onUndo,
 }: {
   darts: DartCode[]
@@ -18,10 +19,16 @@ export function DartSlots({
   disabled?: boolean
   canUndo?: boolean
   onRemove: (index: number) => void
-  /** Takes back the previous visit. While darts are in hand the same key takes back the last of them. */
+  onClearTyped?: () => void
+  /** Takes back the previous visit. The same key first drops what is being typed, then the darts in hand, the last one first. */
   onUndo?: () => void
 }) {
   const { t } = useTranslation()
+  const takeBack = () => {
+    if (typed) onClearTyped?.()
+    else if (darts.length > 0) onRemove(darts.length - 1)
+    else onUndo?.()
+  }
   return (
     <div className={`slots ${onUndo ? '' : 'slots-plain'}`}>
       {[0, 1, 2].map((idx) => {
@@ -40,7 +47,7 @@ export function DartSlots({
         )
       })}
       {onUndo ? (
-        <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !(canUndo || darts.length > 0)} onClick={() => (darts.length > 0 ? onRemove(darts.length - 1) : onUndo())}>
+        <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !(canUndo || typed || darts.length > 0)} onClick={takeBack}>
           <IconUndo size={22} />
         </button>
       ) : null}

@@ -108,7 +108,7 @@ class MatchTest extends TestCase
         $this->postJson($url.'/events', ['events' => [$one, $two, $three]] + $d)->assertOk()->assertJsonPath('status', 'finished');
         $this->getJson($url.'/changes?version=3&revision=3')->assertNoContent();
         $this->getJson($url.'/changes?version=1&revision=2')->assertJsonCount(2, 'events');
-        $this->getJson('/api/v1/matches')->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/matches')->assertJsonCount(1, 'data')->assertJsonPath('data.0.revision', 3);
         $this->getJson($stats)
             ->assertOk()
             ->assertJsonPath('matches.won', 1)

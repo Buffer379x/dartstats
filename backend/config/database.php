@@ -41,7 +41,8 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Development and tests only. A deferred transaction fails with "database is locked" when two requests write.
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [

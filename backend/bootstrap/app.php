@@ -4,6 +4,7 @@ use App\Game\EngineException;
 use App\Http\Access;
 use App\Http\ApiError;
 use App\Http\Controllers\SessionController;
+use App\Http\FreshSession;
 use App\Http\Headers;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->redirectGuestsTo('/');
         $middleware->prepend(Headers::class);
+        $middleware->appendToGroup('web', FreshSession::class);
         $middleware->alias(['access' => Access::class]);
         $middleware->remove([ConvertEmptyStringsToNull::class, TrimStrings::class, HandleCors::class]);
     })

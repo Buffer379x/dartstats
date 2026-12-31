@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api, type MatchFilter } from '../api/endpoints'
-import type { MatchDetail } from '../api/types'
+import type { MatchDetail, MatchListItem } from '../api/types'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { replay } from '../engine'
@@ -86,18 +86,19 @@ export function HistoryScreen() {
 
   const matches = useMemo(() => {
     const serverItems = listQuery.data?.pages.flatMap((p) => p.data) ?? []
-    const localItems = (localQuery.data ?? [])
-      .map(toListItem)
-      .filter((m) => {
-        if (status && m.status !== status) return false
-        if (mode && m.config.mode !== mode) return false
-        if (context && m.context !== context) return false
-        if (opponent && !playedAgainst(m, me.playerId, opponent)) return false
-        if (from && Date.parse(m.startedAt) < Date.parse(dayStart(from))) return false
-        if (to && Date.parse(m.startedAt) > Date.parse(dayEnd(to))) return false
-        return true
-      })
+    const localItems = (localQuery.data ?? []).map(toListItem)
+    // The server has filtered its own. A copy from here that replaces one of them has to fit as well.
+    const fits = (m: MatchListItem) => {
+      if (status && m.status !== status) return false
+      if (mode && m.config.mode !== mode) return false
+      if (context && m.context !== context) return false
+      if (opponent && !playedAgainst(m, me.playerId, opponent)) return false
+      if (from && Date.parse(m.startedAt) < Date.parse(dayStart(from))) return false
+      if (to && Date.parse(m.startedAt) > Date.parse(dayEnd(to))) return false
+      return true
+    }
     return mergeMatchLists(localItems, serverItems, unsyncedIds(localQuery.data ?? []))
+      .filter((m) => !localItems.includes(m) || fits(m))
   }, [listQuery.data, localQuery.data, status, mode, context, opponent, from, to, me.playerId])
 
   // Next to a list the latest match is open right away.

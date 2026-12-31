@@ -87,7 +87,7 @@ export function newLocalMatch(input: {
 export function toListItem(m: LocalMatch): MatchListItem {
   const state = stateOf(m)
   return {
-    id: m.id, config: m.meta.config, context: m.meta.context,
+    id: m.id, revision: m.meta.revision, config: m.meta.config, context: m.meta.context,
     status: m.meta.status === 'aborted' ? 'aborted' : state.status,
     startedAt: m.meta.startedAt, finishedAt: m.meta.finishedAt, winner: state.winner,
     sides: m.meta.sides.map((side, i) => ({

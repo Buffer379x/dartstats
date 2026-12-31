@@ -32,6 +32,7 @@ final class LinkController extends Controller
             abort_unless(Settings::get()['invitationsEnabled'], 404);
         }
         if ($link->guest_player_id) {
+            abort_if(Bots::is($link->guest_player_id), 404);
             $link->guestName = DB::table('players')
                 ->whereNull('merged_into_id')
                 ->whereNull('user_id')

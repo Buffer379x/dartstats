@@ -45,6 +45,13 @@ describe('sidesAfter', () => {
     expect(sidesAfter(meta, [], state, ['M'])).toBeUndefined()
   })
 
+  it('shows the last hit of a visit that ends early', () => {
+    const meta = metaOf({ mode: 'clock', hit: 'any', format: once }, 'a')
+    const round = (from: number) => visit(String(from), 'a', [0, 1, 2].map((i) => `S${from + i}`))
+    const events = [...[1, 4, 7, 10, 13, 16].map(round), visit('last', 'a', ['S19', 'S20', 'M'])]
+    expect(sidesAfter(meta, events, stateOf(meta, events), ['DB'])?.[0].points).toBe(21)
+  })
+
   it('keeps the points of both when the visit is the last one of the leg', () => {
     const meta = metaOf({ mode: 'highscore', rounds: 1, format: { ...once, legs: 2 } }, 'a', 'b')
     const events = [visit('1', 'a', ['T20', 'M', 'M'])]

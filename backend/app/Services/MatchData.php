@@ -115,7 +115,8 @@ final class MatchData
         $data += [
             'version' => $m->version,
             'leaseEpoch' => $m->lease_epoch,
-            'controllerDeviceId' => $m->controller_device_id,
+            // Two people may use the same device. The other one has to take over first.
+            'controllerDeviceId' => $m->controller_user_id === $u->id ? $m->controller_device_id : null,
             'controllerName' => $m->controller_user_id ? DB::table('players')->where('user_id', $m->controller_user_id)->value('name') : null,
             'createdBy' => $m->created_by,
             'scorekeepers' => DB::table('match_scorekeepers')->where('match_id', $m->id)->orderBy('id')->pluck('user_id')->all(),

@@ -218,7 +218,9 @@ export function sidesAfter(
 ): MatchState['sides'] | undefined {
   if (state.thrower === null) return undefined
   try {
-    const next = withVisit(meta, events, state.thrower, [...darts, 'M', 'M', 'M'].slice(0, 3))
+    // A visit that ends early takes no more darts.
+    const padded = isComplete(meta, events, state.thrower, darts) ? darts : [...darts, 'M', 'M', 'M'].slice(0, 3)
+    const next = withVisit(meta, events, state.thrower, padded)
     const visit = next.visits[next.visits.length - 1]
     // Points are taken away for a visit without a hit, not for the darts that are still to come.
     if (visit.bust) return undefined

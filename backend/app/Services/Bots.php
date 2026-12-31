@@ -41,9 +41,13 @@ final class Bots
         }
         // Beating a bot says nothing about how somebody does against people. And somebody has to play.
         ApiError::ensure($context === 'training' && count($bots) < count($players));
-        $missing = array_diff($bots, DB::table('players')->whereIn('id', $bots)->pluck('id')->all());
-        foreach ($missing as $id) {
-            DB::table('players')->insertOrIgnore(['id' => $id, 'name' => 'Dart Bot '.(int) substr($id, -2)]);
+        $known = DB::table('players')->whereIn('id', $bots)->get();
+        // Older versions took a bot for a guest and let somebody have it. They must not see these matches.
+        ApiError::ensure($known->every(fn ($p) => ! $p->user_id && ! $p->merged_into_id), 'id_conflict', 409);
+        // Always in the same order. If another match was faster, the caller starts over and sees its rows.
+        sort($bots);
+        foreach (array_diff($bots, $known->pluck('id')->all()) as $id) {
+            DB::table('players')->insert(['id' => $id, 'name' => 'Dart Bot '.(int) substr($id, -2)]);
         }
     }
 }

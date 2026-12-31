@@ -49,7 +49,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
 | GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID). `programs` enthält je Spielmodus und Einstellung Bestwert, Durchschnitt und die letzten 30 Ergebnisse, für alle Modi außer X01 und Cricket. `opponents` zählt je Gegner Siege, dessen Siege (`lost`) und die Legs beider; hält ein Gegner seine Statistik privat, sind `lost` und `legsLost` für Dritte `null` |
 | POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten. Will der Besitzer von `into` Matches bestätigen, warten die Teilnahmen auf seine Zustimmung |
-| POST | `/players/{id}/reset` | 204. Allein gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
+| POST | `/players/{id}/reset` | 204. Allein oder nur gegen den Dart Bot gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
 | GET | `/claims` | offene Zuordnungswünsche, die mich betreffen, `PlayerClaim[]` |
 | POST | `/players/{guestId}/claims` | „Dieser Gast bin ich“ → `PlayerClaim` |
 | POST | `/claims/{id}/approve` | durch Ersteller des Gasts oder Admin. 409 `claim_conflict`, wenn beide Profile im selben Match vorkommen |

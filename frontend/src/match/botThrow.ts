@@ -1,8 +1,10 @@
 import {
   CRICKET_TARGETS,
   isDeadScore,
+  minDartsToFinish,
   nextTarget,
   parseDart,
+  satisfies,
   suggestCheckouts,
   type CricketConfig,
   type DartCode,
@@ -11,6 +13,7 @@ import {
   type MatchState,
   type SegmentRule,
   type SideState,
+  type X01Config,
 } from '../engine'
 import type { MatchMeta } from '../api/types'
 import { BOARD_ORDER, fieldAt, middleOf, type BoardPoint } from '../ui/board'
@@ -61,17 +64,30 @@ function setup(rest: number, out: SegmentRule): DartCode {
   SETUPS.forEach((code, i) => {
     const after = rest - parseDart(code).value
     if (after <= 0 || isDeadScore(after, out)) return
-    const route = suggestCheckouts(after, 3, out, { limit: 1 })[0]
-    const last = route?.at(-1)?.slice(1)
-    const cost = route ? route.length * 100 + (DOUBLES.indexOf(Number(last)) + 12) % 12 + i / 100 : 1000 + after
+    const darts = minDartsToFinish(after, out)
+    if (darts !== null && darts * 100 > best.cost) return
+    const last = darts === null ? undefined : suggestCheckouts(after, darts, out, { limit: 1 })[0].at(-1)?.slice(1)
+    const cost = darts === null ? 1000 + after : darts * 100 + (DOUBLES.indexOf(Number(last)) + 12) % 12 + i / 100
     if (cost < best.cost) best = { code, cost }
   })
   setups.set(key, best.code)
   return best.code
 }
 
+/** The highest field that opens and leaves something to finish, or finishes at once. */
+function opening(rest: number, rules: X01Config): DartCode {
+  const rings = rules.in === 'double' ? ['D'] : ['T', 'D']
+  const fields = rings.flatMap((ring) => Array.from({ length: 20 }, (_, i) => `${ring}${20 - i}`))
+  return (
+    fields.find((code) => {
+      const dart = parseDart(code)
+      return rest === dart.value ? satisfies(dart, rules.out) : !isDeadScore(rest - dart.value, rules.out)
+    }) ?? 'D1'
+  )
+}
+
 function aimAtRest({ rules }: Scoring, rest: number, opened: boolean, dartsLeft: number): DartCode {
-  if (!opened) return rules.in === 'double' ? 'D20' : 'T20'
+  if (!opened) return opening(rest, rules)
   if (rest > 180) return 'T20'
   return suggestCheckouts(rest, dartsLeft, rules.out, { limit: 1 })[0]?.[0] ?? setup(rest, rules.out)
 }
@@ -80,14 +96,13 @@ function aimAtRest({ rules }: Scoring, rest: number, opened: boolean, dartsLeft:
 function aimInCricket({ variant }: CricketConfig, sides: readonly SideState[], own: number): DartCode {
   const marks = (side: SideState, n: number) => side.marks?.[n] ?? 0
   const others = sides.filter((_, i) => i !== own)
-  const points = sides[own].points
-  const behind =
-    variant === 'standard' ? others.some((s) => s.points > points)
-    : variant === 'cutthroat' ? others.some((s) => s.points < points)
-    : false
+  const { points } = sides[own]
+  const ahead = others.filter((s) => (variant === 'standard' ? s.points > points : variant === 'cutthroat' && s.points < points))
+  // Cut-throat hands points out, so they have to go to somebody who is ahead. Otherwise they are the bot's own.
+  const pays = variant === 'cutthroat' ? ahead : others
   const open = CRICKET_TARGETS.find((n) => marks(sides[own], n) < 3)
-  const scoring = CRICKET_TARGETS.find((n) => marks(sides[own], n) >= 3 && others.some((s) => marks(s, n) < 3))
-  const target = (behind ? scoring : undefined) ?? open ?? scoring ?? 20
+  const scoring = CRICKET_TARGETS.find((n) => marks(sides[own], n) >= 3 && pays.some((s) => marks(s, n) < 3))
+  const target = (ahead.length > 0 ? scoring : undefined) ?? open ?? scoring ?? 20
   return target === 25 ? 'DB' : `T${target}`
 }
 
@@ -101,9 +116,11 @@ function aimInKiller(numbers: readonly number[], sides: readonly SideState[], ow
 function aimAtTarget(config: GameConfig, state: MatchState, darts: readonly DartCode[]): DartCode {
   const target = nextTarget(config, state, darts) ?? 'T20'
   if (target === 'D' || target === 'T') return `${target}20`
+  // Any bull will do, so the middle is the safest.
+  if (target === 'SB') return 'DB'
   // Where every hit is worth the same, the big field is the best one.
   const everyHitIsOne = config.mode === 'clock' || config.mode === 'targets'
-  return target.startsWith('S') && target !== 'SB' && !everyHitIsOne ? `T${target.slice(1)}` : target
+  return target.startsWith('S') && !everyHitIsOne ? `T${target.slice(1)}` : target
 }
 
 /** What the next dart is thrown at. */

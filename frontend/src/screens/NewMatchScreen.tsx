@@ -100,7 +100,8 @@ export function NewMatchScreen() {
   }, [teamsEnabled, validSoloIds, validTeams])
 
   const chosenBot = [...selectedSet].find((id) => botLevel(id) !== null)
-  const [level, setLevel] = useState(() => botLevel(chosenBot ?? '') ?? FIRST_BOT)
+  const [lastLevel, setLastLevel] = useState(() => botLevel(chosenBot ?? '') ?? FIRST_BOT)
+  const level = botLevel(chosenBot ?? '') ?? lastLevel
 
   const sideCount = teamsEnabled ? validTeams.length : validSoloIds.length
 
@@ -158,7 +159,7 @@ export function NewMatchScreen() {
   /** Another strength is another player, in the same place. */
   const changeLevel = (direction: -1 | 1) => {
     const next = level + direction
-    setLevel(next)
+    setLastLevel(next)
     const swap = (ids: string[]) => ids.map((id) => (knownBot(id) ? botPlayer(next).id : id))
     if (teamsEnabled) setTeamDrafts((prev) => prev.map((td) => ({ ...td, playerIds: swap(td.playerIds) })))
     else setSoloIds(swap)

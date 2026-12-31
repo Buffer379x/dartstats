@@ -75,6 +75,8 @@ function MatchScreenInner({ id }: { id: string }) {
   const [abortOpen, setAbortOpen] = useState(false)
   const [scorekeepersOpen, setScorekeepersOpen] = useState(false)
   const [amending, setAmending] = useState<VisitRecord | null>(null)
+  /** Counts corrections. A bot in the middle of its visit starts over, since what it throws at may have changed. */
+  const [amended, setAmended] = useState(0)
   /** What just happened on the board. It goes away by itself. */
   const [event, setEvent] = useState<{ legWon?: string; bustSide?: number } | null>(null)
   const [busyAction, setBusyAction] = useState(false)
@@ -106,6 +108,8 @@ function MatchScreenInner({ id }: { id: string }) {
         const beforeLegs = view.state?.legs.length ?? 0
         const nextState = session.score(visit)
         setPreview(null)
+        // The keys may be gone before they can say so themselves.
+        setEntering(false)
         if (nextState.status !== 'live' || !view.match) return
         const last = nextState.visits.at(-1)
         if (nextState.legs.length > beforeLegs) {
@@ -155,6 +159,8 @@ function MatchScreenInner({ id }: { id: string }) {
   const handleAmend = useCallback(
     (eventId: string, visit: VisitInput) => {
       session.amend(eventId, visit)
+      setPreview(null)
+      setAmended((n) => n + 1)
       setEvent(null)
       toast.show(t('common.saved'), 'primary')
     },
@@ -595,7 +601,7 @@ function MatchScreenInner({ id }: { id: string }) {
                 {input}
               </div>
               <BotInput
-                key={turn}
+                key={`${turn}-${amended}`}
                 name={participantNames.get(state.thrower) ?? ''}
                 visit={botDarts}
                 paused={dialogOpen}

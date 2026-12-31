@@ -84,6 +84,7 @@ export interface MatchMeta {
   /** Grows with every change, including claims and aborts. Used for polling. */
   revision: number
   leaseEpoch: number
+  /** null unless it is one of the signed-in user's own devices. */
   controllerDeviceId: string | null
   controllerName: string | null
   /** null once the account has been deleted. */

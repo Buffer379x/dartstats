@@ -107,7 +107,7 @@ Computergegner in zehn Stärken, in allen Spielen und auch im Team. Für die Eng
 - **Worauf er zielt:** X01: T20, sobald möglich den vorgeschlagenen Checkout, sonst das Feld, das den besten Rest lässt. Cricket: das höchste offene Feld, bei Rückstand Punkte. Killer: das eigene Doppel, dann die Seite mit den meisten Leben. Sonst das vorgegebene Ziel.
 - **Stärke:** die Averages, die in der Auswahl stehen, gelten für 501 Double Out. Ein Test spielt sie nach.
 - **Kein zweiter Versuch:** Der Zufall hängt nur an der Match-ID und der Nummer der Aufnahme. Neu laden oder Zurücknehmen ergibt dieselbe Aufnahme.
-- **Zurücknehmen** nimmt alles bis zur letzten Aufnahme eines Menschen zurück. Aufnahmen des Bots lassen sich nicht korrigieren.
+- **Zurücknehmen** nimmt alles bis zur letzten Aufnahme eines Menschen zurück. Für Aufnahmen des Bots bietet die App keine Korrektur an. Der Server unterscheidet sie nicht von anderen.
 - **Wertung:** Kontext ist immer „Training“. Averages und Rekorde zählen, Siegquote, Serien und direkter Vergleich nicht.
 
 ## Rückgängig und Korrektur

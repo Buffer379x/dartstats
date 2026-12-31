@@ -82,6 +82,34 @@ class BotTest extends TestCase
         $this->assertDatabaseHas('players', ['id' => $bot, 'name' => 'Dart Bot 1', 'user_id' => null, 'merged_into_id' => null]);
     }
 
+    public function test_a_guest_of_an_older_version_with_the_id_of_a_bot_sees_no_matches(): void
+    {
+        [$owner, $user] = User::factory()->count(2)->create();
+        [$taken, $merged] = Bots::ids();
+        DB::table('players')->where('user_id', $owner->id)->update(['user_id' => null]);
+        DB::table('players')->insert(['id' => $taken, 'name' => 'Tom', 'user_id' => $owner->id]);
+        $me = $user->profile()->id;
+        DB::table('players')->insert(['id' => $merged, 'name' => 'Tim', 'merged_into_id' => $me]);
+        $this->actingAs($user);
+        foreach ([$taken, $merged] as $bot) {
+            $other = (string) Str::uuid();
+            $this->postJson('/api/v1/players', ['id' => $other, 'name' => 'Kim'])->assertOk();
+            $this->postJson('/api/v1/matches', $this->match([$other, $bot]))->assertConflict()->assertJsonPath('code', 'id_conflict');
+        }
+        $this->assertDatabaseCount('matches', 0);
+    }
+
+    public function test_somebody_else_on_the_same_device_has_to_take_over_first(): void
+    {
+        [$user, $admin] = [User::factory()->create(), User::factory()->create(['role' => 'admin'])];
+        $match = $this->match([$user->profile()->id, Bots::ids()[2]]);
+        $this->actingAs($user)->postJson('/api/v1/matches', $match)->assertOk()->assertJsonPath('controllerDeviceId', 'one');
+        $url = "/api/v1/matches/{$match['id']}";
+        $this->flushSession()->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('controllerDeviceId', null);
+        $this->postJson("$url/claim", ['deviceId' => 'one'])->assertOk()->assertJsonPath('controllerDeviceId', 'one');
+        $this->flushSession()->actingAs($user)->getJson($url)->assertOk()->assertJsonPath('controllerDeviceId', null);
+    }
+
     public function test_matches_against_a_bot_go_when_the_player_is_emptied(): void
     {
         $user = User::factory()->create(['password' => Hash::make('longpassword')]);

@@ -29,7 +29,7 @@ function play(meta: MatchMeta, levels: number[]): { state: MatchState; events: M
 
 describe('the board', () => {
   it('finds the field again that was aimed at', () => {
-    for (const code of ['T20', 'S1', 'D6', 'T3', 'S11', 'D5', 'T19', 'DB']) expect(fieldAt(middleOf(code))).toBe(code)
+    for (const code of ['T20', 'S1', 'D6', 'T3', 'S11', 'D5', 'T19', 'DB', 'SB']) expect(fieldAt(middleOf(code))).toBe(code)
     expect(fieldAt([0, 10])).toBe('SB')
     expect(fieldAt([0, 60])).toBe('S20')
     expect(fieldAt([171, 0])).toBe('M')
@@ -86,6 +86,28 @@ describe('the bot', () => {
       validateSetup(meta.config, names.map((n) => ({ members: [n] })))
       expect(play(meta, names.map(() => level)).state.status).toBe('finished')
     }
+  })
+
+  it('can open and finish from a low start', () => {
+    for (const [start, inRule] of [[2, 'double'], [4, 'double'], [5, 'master'], [41, 'double'], [50, 'master']] as const) {
+      const { state } = play(metaOf(`low ${start}`, { ...x501, start, in: inRule } as GameConfig, 'bot'), [10])
+      expect(state.visits.length, `${start} ${inRule}`).toBeLessThan(30)
+    }
+  })
+
+  it('in cut-throat hands points only to who is ahead', () => {
+    const meta = metaOf('cut', { mode: 'cricket', variant: 'cutthroat', format: once }, 'a', 'b', 'bot')
+    const visit = (participant: string, ...darts: string[]): MatchEvent => ({ id: crypto.randomUUID(), type: 'visit', payload: { participant, kind: 'darts', darts } })
+    // a has closed the 20 and given points to both others. b has more of them than the bot, which has closed the 20 as well.
+    const events = [
+      visit('a', 'T20', 'T20', 'M'), visit('b', 'M', 'M', 'M'), visit('bot', 'T20', 'T20', 'M'),
+      visit('a', 'M', 'M', 'M'), visit('b', 'M', 'M', 'M'),
+    ]
+    const state = replay(meta.config, meta.sides.map((s) => ({ members: s.members.map((m) => m.id) })), events)
+    expect(state.sides.map((s) => s.points)).toEqual([0, 120, 60])
+    const darts = botVisit(meta, events, state, 10)
+    // It goes on with the 19 on the lower half of the board.
+    for (const dart of darts) expect(dart.at[1]).toBeLessThan(0)
   })
 
   it('wins more often the stronger it is', () => {

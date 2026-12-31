@@ -518,7 +518,7 @@
     "reset": "Reset statistics",
     "resetTitle": "Reset the statistics of {{name}}?",
     "resetOwnTitle": "Reset your own statistics?",
-    "resetDesc": "All statistics will be emptied. Matches and training sessions played alone are deleted for good. Matches with others stay for the other players but no longer count here. Running matches are not touched.",
+    "resetDesc": "All statistics will be emptied. Training sessions and matches played alone or only against the Dart Bot are deleted for good. Matches with others stay for the other players but no longer count here. Running matches are not touched.",
     "resetConfirm": "Reset",
     "resetDone": "Statistics reset"
   },

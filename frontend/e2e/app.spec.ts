@@ -35,6 +35,22 @@ test('the preview server uses the production content security policy', async ({ 
   expect(shell!.headers()['content-security-policy']).toBe(api.headers()['content-security-policy'])
 })
 
+test('the icons are there for the browser and the home screen', async ({ page, request }) => {
+  await page.goto('/')
+  const linked = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((all) => all.map((l) => l.getAttribute('href')!))
+  const manifest = await (await request.get((await page.locator('link[rel="manifest"]').getAttribute('href'))!)).json()
+  const icons = [...linked, ...manifest.icons.map((icon: { src: string }) => icon.src)]
+  expect(icons).toContain('/apple-touch-icon.png')
+  expect(icons).toHaveLength(6)
+  for (const url of icons) {
+    // Apache's default configuration answers /icons/ from its own folder.
+    expect(url).not.toMatch(/^\/icons\//)
+    const answer = await request.get(url)
+    expect(answer.headers()['content-type'], url).toMatch(/^image\//)
+    expect((await answer.body()).length, url).toBeGreaterThan(500)
+  }
+})
+
 test('theme and language are applied and kept', async ({ page }) => {
   await signIn(page, 'ben')
   await page.goto('/profile')

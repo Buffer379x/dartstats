@@ -247,7 +247,6 @@ export function IconOffline({ size = 18, ...p }: IconProps) {
   )
 }
 
-/** Same drawing as public/icons/icon.svg. */
 export function IconFilter({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>
@@ -256,6 +255,7 @@ export function IconFilter({ size = 20, ...p }: IconProps) {
   )
 }
 
+/** Same drawing as public/brand/icon.svg. */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true">

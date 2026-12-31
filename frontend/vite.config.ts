@@ -24,15 +24,18 @@ export default defineConfig({
         orientation: 'any',
         background_color: '#151716',
         theme_color: '#151716',
+        // Never below /icons/: Apache's default configuration maps that path to its own folder.
         icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/brand/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/brand/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/brand/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
+      // One missing file stops the whole service worker, so it takes only what the app needs offline.
+      includeManifestIcons: false,
       workbox: {
         // Only the app shell. API responses are personal and never cached here.
-        globPatterns: ['assets/**/*.{js,css,woff2}', 'icons/*.{png,svg}', 'theme.js'],
+        globPatterns: ['assets/**/*.{js,css,woff2}', 'theme.js'],
         // Laravel serves the shell at "/", there is no public index.html.
         additionalManifestEntries: [{ url: '/', revision: version === 'dev' ? String(Date.now()) : version }],
         navigateFallback: '/',

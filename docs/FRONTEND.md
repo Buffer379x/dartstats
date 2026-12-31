@@ -41,6 +41,6 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Einmal sichtbarer Link | `<LinkDialog>` |
 | Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |
 
-Das Logo ist `public/icons/icon.svg`. Bei einer Änderung `favicon.svg`, die PNG-Dateien und `BrandMark` in `src/ui/icons.tsx` mitziehen. `maskable-512.png` und `apple-touch-icon.png` haben keine runden Ecken, weil das System sie zuschneidet.
+Das Logo ist `public/brand/icon.svg`. Bei einer Änderung `favicon.svg` (größer im Rahmen, breitere Fugen), `favicon.ico` (16, 32 und 48 Pixel daraus), die PNG-Dateien und `BrandMark` in `src/ui/icons.tsx` mitziehen. Nichts unter `/icons/` ablegen: Apache leitet diesen Pfad in der Standardkonfiguration auf einen eigenen Ordner um. `maskable-512.png` und `apple-touch-icon.png` haben keine runden Ecken, weil das System sie zuschneidet.
 
 `null` in Statistiken bedeutet „nicht erfasst“ oder „keine Daten“ und wird als „–“ gezeigt, nie als 0.

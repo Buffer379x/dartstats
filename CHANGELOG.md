@@ -2,6 +2,16 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
 
+## [0.3.1] - 2026-12-31
+
+### Neu
+
+- Eigenes Favicon für kleine Größen, auch als `favicon.ico`
+
+### Behoben
+
+- Auf Servern mit der Apache-Standardkonfiguration fehlten alle Icons, auch das auf dem iOS-Home-Bildschirm. Dort ließen sich außerdem der Offline-Start und der Hinweis auf neue Versionen nicht einrichten
+
 ## [0.3.0] - 2026-12-31
 
 ### Neu

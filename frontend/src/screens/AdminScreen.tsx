@@ -111,7 +111,7 @@ function UsersTab() {
   const { withPasswordConfirm } = usePasswordConfirm()
 
   const [openUser, setOpenUser] = useState<number | null>(null)
-  const [resetModal, setResetModal] = useState<CreatedLink | null>(null)
+  const [resetModal, setResetModal] = useState<{ link: CreatedLink; name: string } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null)
 
   const usersQuery = useQuery({
@@ -130,8 +130,8 @@ function UsersTab() {
   })
 
   const resetMutation = useMutation({
-    mutationFn: (id: number) => withPasswordConfirm(() => api.admin.resetLink(id)),
-    onSuccess: (link) => setResetModal(link),
+    mutationFn: (user: AdminUser) => withPasswordConfirm(() => api.admin.resetLink(user.id)),
+    onSuccess: (link, user) => setResetModal({ link, name: user.name }),
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
 
@@ -153,6 +153,8 @@ function UsersTab() {
   const users = usersQuery.data ?? []
 
   const user = users.find((u) => u.id === openUser) ?? null
+  // One at a time, so that a link never ends up with the wrong person.
+  const busy = updateMutation.isPending || resetMutation.isPending || deleteMutation.isPending
   const act = (action: () => void) => {
     setOpenUser(null)
     action()
@@ -180,13 +182,14 @@ function UsersTab() {
         {user ? (
           <Block className="block-rows">
             {user.active ? (
-              <button type="button" className="menu-row" onClick={() => act(() => resetMutation.mutate(user.id))}>
+              <button type="button" className="menu-row" disabled={busy} onClick={() => act(() => resetMutation.mutate(user))}>
                 {t('admin.resetLink')}
               </button>
             ) : null}
             <button
               type="button"
               className="menu-row"
+              disabled={busy}
               onClick={() =>
                 act(() => updateMutation.mutate({ id: user.id, body: { role: user.role === 'admin' ? 'user' : 'admin' } }))
               }
@@ -198,11 +201,12 @@ function UsersTab() {
                 <button
                   type="button"
                   className="menu-row"
+                  disabled={busy}
                   onClick={() => act(() => updateMutation.mutate({ id: user.id, body: { active: !user.active } }))}
                 >
                   {user.active ? t('admin.deactivate') : t('admin.activate')}
                 </button>
-                <button type="button" className="menu-row menu-row-danger" onClick={() => act(() => setDeleteTarget(user))}>
+                <button type="button" className="menu-row menu-row-danger" disabled={busy} onClick={() => act(() => setDeleteTarget(user))}>
                   {t('common.delete')}
                 </button>
               </>
@@ -212,8 +216,8 @@ function UsersTab() {
       </Modal>
 
       <LinkDialog
-        link={resetModal}
-        title={t('admin.resetLinkTitle')}
+        link={resetModal?.link ?? null}
+        title={t('admin.resetLinkTitle', { name: resetModal?.name })}
         description={t('admin.resetLinkDesc')}
         onClose={() => setResetModal(null)}
       />
@@ -691,7 +695,7 @@ function UpdatesTab() {
             </a>
           ) : null}
           {data.workflowUrl && !data.canInstall ? (
-            <a href={data.workflowUrl} target="_blank" rel="noopener noreferrer" className="nav-row">
+            <a href={data.workflowRun?.url ?? data.workflowUrl} target="_blank" rel="noopener noreferrer" className="nav-row">
               <span className="grow">
                 {t('admin.openWorkflow')}
                 {data.workflowRun ? (

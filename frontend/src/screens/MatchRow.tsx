@@ -34,7 +34,8 @@ export function MatchRow({
     result = `${wonBy(first)}:${wonBy(1 - first)}`
     if (mine >= 0) title = t('match.against', { name: names[1 - mine] })
   } else if (match.sides.length === 1) {
-    title = inTraining ? formatModeShort(match.config) : mine >= 0 ? t('nav.training') : `${names[0]}, ${t('nav.training')}`
+    const alone = match.context === 'training' ? t('nav.training') : t('match.alone')
+    title = inTraining ? formatModeShort(match.config) : mine >= 0 ? alone : `${names[0]}, ${alone}`
   }
 
   const outcome =
@@ -43,7 +44,7 @@ export function MatchRow({
       : match.status === 'aborted'
         ? t('history.statusAborted')
         : match.sides.length === 1
-          ? t('match.countLegs', { count: match.sides[0].legsWon })
+          ? t(match.config.format.sets > 1 ? 'match.countSets' : 'match.countLegs', { count: wonBy(0) })
           : match.winner === null
             ? ''
             : match.winner === mine

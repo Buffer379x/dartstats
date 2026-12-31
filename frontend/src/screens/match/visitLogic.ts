@@ -124,3 +124,28 @@ export function previewX01Darts(
     complete: bust || finish || darts.length >= 3,
   }
 }
+
+/** The dart typed as a ring and a number, or null where the board has no such field. */
+export function dartFromKeys(ring: 'S' | 'D' | 'T', n: number): DartCode | null {
+  if (n === 0) return 'M'
+  if (n === 25) return ring === 'T' ? null : `${ring}B`
+  if (n === 50) return ring === 'S' ? 'DB' : null
+  return n <= 20 ? `${ring}${n}` : null
+}
+
+const BIG_TREBLES: DartCode[] = ['T20', 'T19', 'T18']
+
+/**
+ * The three keys above the ring: the big trebles, or the fields of the way out. A field that stays
+ * keeps its place, and the others come in from the right, so the closing double is where the hand already is.
+ */
+export function shortcutKeys(route: readonly DartCode[]): { code: DartCode; onRoute: boolean }[] {
+  const keys = [...BIG_TREBLES]
+  const added = [...new Set(route)].filter((code) => !keys.includes(code)).reverse()
+  let place = keys.length - 1
+  for (const code of added) {
+    while (route.includes(keys[place])) place--
+    keys[place--] = code
+  }
+  return keys.map((code) => ({ code, onRoute: route.includes(code) }))
+}

@@ -7,7 +7,7 @@ import {
   type VisitInput,
   type VisitRecord,
 } from '../../engine'
-import { dartShort, errorText } from '../../ui/format'
+import { dartShort, errorText, formatDartLabel } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
 import { Modal } from '../../ui/Modal'
 import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../ui/primitives'
@@ -26,7 +26,7 @@ export function VisitSheet({
 }: {
   meta: Pick<MatchMeta, 'config' | 'sides'>
   visits: VisitRecord[]
-  /** To read it afterwards: from the first round on and with names. */
+  /** To read it afterwards: from the first round on. */
   fromStart?: boolean
   /** Only where a visit may be corrected. */
   onSelectVisit?: (visit: VisitRecord) => void
@@ -53,7 +53,13 @@ export function VisitSheet({
         key={v.eventId}
         type="button"
         className="visit"
-        aria-label={`${name}, ${t('match.round', { round: v.round })}: ${result}`}
+        aria-label={[
+          `${name}, ${t('match.round', { round: v.round })}: ${result}`,
+          v.darts?.map(formatDartLabel).join(' '),
+          isX01 ? `${t('match.rest')} ${v.after}` : null,
+        ]
+          .filter(Boolean)
+          .join(', ')}
         onClick={() => onSelectVisit(v)}
       >
         {content}
@@ -69,7 +75,7 @@ export function VisitSheet({
   const columns = meta.sides.length <= 2
   return (
     <div className={`visits ${columns ? `visits-${meta.sides.length}` : 'visits-list'}`}>
-      {fromStart && meta.sides.length === 2 ? (
+      {meta.sides.length === 2 ? (
         <div className="visits-row visits-names">
           <span className="truncate">{sideDisplayName(meta.sides[0])}</span>
           <span />
@@ -88,7 +94,7 @@ export function VisitSheet({
             {columns
               ? meta.sides.map((_, side) => {
                   const v = inRound.find((x) => x.side === side)
-                  return [side === 1 || meta.sides.length === 1 ? number : null, v ? visit(v, false) : <span key={`empty-${side}`} />]
+                  return [side === 1 || meta.sides.length === 1 ? number : null, v ? visit(v, meta.sides[side].members.length > 1) : <span key={`empty-${side}`} />]
                 })
               : [number, <div key="visits">{(fromStart ? inRound : inRound.toReversed()).map((v) => visit(v, true))}</div>]}
           </div>

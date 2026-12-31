@@ -103,6 +103,7 @@
 .stage-input {
   grid-area: input;
   min-height: 0;
+  background: var(--keypad);
 }
 
 .stage-more {
@@ -124,6 +125,10 @@
 .match-phone .stage-watch {
   grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
   grid-template-areas: "board" "more";
+}
+
+.match-phone .stage-watch.stage-cricket {
+  grid-template-rows: minmax(0, 5fr) minmax(0, 2fr);
 }
 
 .match-phone .stage-watch .stage-visits {
@@ -175,8 +180,20 @@
   font-weight: 600;
 }
 
-.panel-throwing {
+/* Teams: a second line on both halves, so that the figures stay level. */
+.panel-team {
+  height: 18px;
   font-size: var(--text-sm);
+  line-height: 18px;
+}
+
+.board-teams {
+  --team: 18px;
+}
+
+.board-teams .panel-active .panel-name {
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .panel-legs {
@@ -201,7 +218,7 @@
   min-height: 0;
   display: grid;
   place-content: center;
-  font-size: min(calc(100cqw / (var(--digits) * 0.4)), calc((100cqh - 74px) / 0.74));
+  font-size: max(2.5rem, min(calc(100cqw / (var(--digits) * 0.4)), calc((100cqh - 74px - var(--team, 0px)) / 0.74)));
   /* The whole figure changes at once, so its digits need no common width. */
   font-variant-numeric: proportional-nums;
   line-height: 0.74;
@@ -225,8 +242,8 @@
   color: var(--text);
 }
 
-.panel-active :is(.panel-legs > :not(.fig), .panel-foot, .panel-throwing, .board-num),
-.panel-bust :is(.panel-legs > :not(.fig), .panel-foot, .panel-throwing, .board-num),
+.panel-active :is(.panel-legs > :not(.fig), .panel-foot, .panel-team, .board-num),
+.panel-bust :is(.panel-legs > :not(.fig), .panel-foot, .panel-team, .board-num),
 .panel-active .panel-foot b,
 .panel-bust .panel-foot b {
   color: var(--turn-ink-soft);
@@ -304,7 +321,7 @@
   line-height: var(--leading-tight);
 }
 
-.board-name .panel-throwing {
+.board-name .panel-team {
   font-weight: 400;
 }
 
@@ -323,6 +340,20 @@
   gap: 0.35em;
 }
 
+/* Six and more on a phone: the names and the rest come first. */
+.match-phone .stage-crowd .board-row {
+  grid-template-columns: minmax(0, 1fr) 46px 40px minmax(76px, auto);
+}
+
+.match-phone .stage-crowd .board-last {
+  display: none;
+}
+
+.match-phone .stage-crowd .board-route {
+  grid-column: auto;
+  margin-left: -60px;
+}
+
 .board-score {
   padding-left: var(--sp-2);
   font-variant-numeric: proportional-nums;
@@ -336,18 +367,24 @@
   flex: 0 1 132px;
 }
 
-.stage-cricket .panel-score {
-  font-size: max(2.5rem, min(calc(100cqw / (var(--digits) * 0.4)), calc((100cqh - 74px) / 0.74)));
+.stage-cricket .stage-board > .board-duel {
+  min-height: 100px;
 }
 
 .stage-cricket.stage-many .stage-board > .board {
   flex-basis: 190px;
 }
 
+/* Where all of it does not fit, the whole board scrolls. */
+.stage-cricket .stage-board {
+  overflow-y: auto;
+}
+
 .cricket-table {
-  flex: 1;
+  flex: 1 0 auto;
   width: 100%;
-  min-height: 0;
+  height: 0;
+  min-height: 196px;
   border-collapse: collapse;
   table-layout: fixed;
   display: grid;
@@ -428,6 +465,7 @@
 
 .score-input {
   --key: clamp(42px, 6.3dvh, 64px);
+  --key-max: 112px;
   --gap: 6px;
   display: flex;
   flex-direction: column;
@@ -585,13 +623,16 @@
   border-color: var(--green);
 }
 
+/* A dart that is in lies on a surface: touching it takes it out again. */
 .slot-filled {
   border-color: var(--text);
+  border-radius: var(--r-control) var(--r-control) 0 0;
+  background: var(--surface);
 }
 
 .entry {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 48px 48px;
+  grid-template-columns: auto minmax(0, 1fr) 48px;
   align-items: center;
   gap: 6px;
   height: 48px;
@@ -609,6 +650,10 @@
 
 .entry-remark {
   font-size: var(--text-md);
+}
+
+.entry-remark .fig {
+  font-size: var(--fig-lg);
 }
 
 .input-board {
@@ -647,24 +692,22 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: var(--sp-5);
-  border-radius: var(--r-block);
-  background: var(--turn);
-  color: var(--turn-ink);
+  padding: var(--sp-4) 0;
 }
 
 .summary-result p {
   margin-top: var(--sp-1);
-  color: var(--turn-ink-soft);
+  color: var(--text-secondary);
 }
 
 .summary-title {
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
 }
 
 .summary-score {
   flex-shrink: 0;
-  font-size: 4.5rem;
+  font-size: 6.5rem;
   line-height: 0.8;
 }
 
@@ -701,11 +744,32 @@
   }
 }
 
+/* A phone from years ago, or a browser with all its bars. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .match-phone .keys-shortcuts {
+    display: none;
+  }
+
+  /* Name and points, then the marks. The averages are in the summary. */
+  .match-phone .stage-cricket .stage-board > .board-duel {
+    min-height: 0;
+    flex: 0 0 80px;
+  }
+
+  .match-phone .stage-cricket .board-duel .panel-foot {
+    display: none;
+  }
+
+  .match-phone .cricket-table {
+    min-height: 161px;
+  }
+}
+
 /* ---- Phone held sideways: board left, keys right -------------------------------------------------------------------- */
 
-@media (max-width: 999px) and (max-height: 479px) {
+@media (orientation: landscape) and (max-height: 519px) {
   .match-phone .stage {
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.2fr);
     grid-template-areas: "board input";
   }
 
@@ -718,14 +782,40 @@
   }
 
   .match-phone .score-input {
-    --key: calc((100dvh - 40px - 88px - 48px - var(--safe-bottom)) / 5);
     --gap: 4px;
-    height: 100%;
-    padding: 0 var(--sp-2) calc(var(--sp-2) + var(--safe-bottom));
+    padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + var(--safe-bottom));
   }
 
-  .match-phone .keys-shortcuts {
-    display: none;
+  /* All keys in seven columns: trebles and rings, three rows of numbers with the 25, bull and miss. */
+  .match-phone .keys-detailed {
+    display: grid;
+    grid-template: 44px repeat(5, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr));
+  }
+
+  .match-phone .keys-detailed > .slots,
+  .match-phone .keys-detailed > .input-board {
+    grid-column: 1 / -1;
+  }
+
+  .match-phone .keys-detailed > .input-board {
+    grid-row: 2 / -1;
+  }
+
+  .match-phone .keys-detailed > .keys {
+    display: contents;
+  }
+
+  .match-phone .keys-detailed .key-dbull {
+    grid-column: span 4;
+  }
+
+  .match-phone .keys-detailed .key-miss {
+    grid-column: span 3;
+  }
+
+  .match-phone .keys-detailed .keys :is(.key, .key-icon) {
+    width: auto;
+    height: auto;
   }
 
   .match-phone .key {
@@ -736,16 +826,8 @@
     font-size: var(--text-md);
   }
 
-  .match-phone .score-input :is(.key-flat, .slot, .key-icon) {
-    height: 40px;
-  }
-
-  .match-phone .keys-presets .key {
-    height: 38px;
-  }
-
-  .match-phone .keys-numbers .key {
-    height: calc(var(--key) * 1.2);
+  .match-phone .keys-ring .key-word {
+    font-size: var(--text-sm);
   }
 
   .match-phone .input-board {
@@ -754,7 +836,7 @@
   }
 
   .match-phone .input-board .dartboard-svg {
-    width: calc(100dvh - 100px - var(--safe-bottom));
+    width: calc(100dvh - 104px - var(--safe-bottom));
   }
 
   .match-phone .keys-board {
@@ -771,6 +853,38 @@
 
   .board-rows {
     grid-auto-rows: minmax(30px, 1fr);
+  }
+}
+
+/* ---- Keys beside the board: they share the height of the column --------------------------------------------- */
+
+@media (orientation: landscape) {
+  .score-input {
+    height: 100%;
+    justify-content: end;
+  }
+
+  /* A row of keys weighs one, the gaps inside a block come on top. */
+  .score-input > :is(.keys-segments, .keys-numbers) {
+    flex: 4 1 calc(3 * var(--gap));
+    max-height: calc(4 * var(--key-max) + 3 * var(--gap));
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .score-input > .keys-cricket {
+    flex: 3 1 calc(2 * var(--gap));
+    max-height: calc(3 * var(--key-max) + 2 * var(--gap));
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .score-input > :is(.keys-three, .keys-cricket-rest) {
+    flex: 1 1 0;
+    max-height: var(--key-max);
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .score-input > :is(.keys-segments, .keys-numbers, .keys-cricket, .keys-three, .keys-cricket-rest) .key {
+    height: auto;
   }
 }
 
@@ -794,8 +908,18 @@
   font-size: 2.5rem;
 }
 
-.match:not(.match-phone) :is(.panel-legs, .panel-throwing) {
+.match:not(.match-phone) .panel-legs {
   font-size: var(--text-base);
+}
+
+.match:not(.match-phone) .board-teams {
+  --team: 24px;
+}
+
+.match:not(.match-phone) .panel-team {
+  height: 24px;
+  font-size: var(--text-base);
+  line-height: 24px;
 }
 
 .match:not(.match-phone) .panel-head {
@@ -817,12 +941,20 @@
 }
 
 .match:not(.match-phone) .panel-score {
-  font-size: min(calc(100cqw / (var(--digits) * 0.42)), calc((100cqh - 104px) / 0.74));
+  font-size: max(3rem, min(calc(100cqw / (var(--digits) * 0.42)), calc((100cqh - 104px - var(--team, 0px)) / 0.74)));
 }
 
 .match:not(.match-phone) .board-row {
   grid-template-columns: minmax(0, 1fr) 76px 76px 64px minmax(120px, auto);
   padding: 0 var(--sp-5);
+}
+
+/* A narrow window with the keys beside the board. */
+@media (orientation: landscape) and (max-width: 960px) {
+  .match:not(.match-phone) .board-row {
+    grid-template-columns: minmax(0, 1fr) 52px 52px 44px minmax(84px, auto);
+    padding: 0 var(--sp-3);
+  }
 }
 
 .match:not(.match-phone) .board-name {
@@ -903,6 +1035,10 @@
     grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr);
   }
 
+  .match:not(.match-phone) .stage-crowd {
+    grid-template-rows: minmax(0, 2.8fr) minmax(0, 1fr);
+  }
+
   .match:not(.match-phone) .stage-cricket {
     grid-template-rows: minmax(0, 2.4fr) minmax(0, 1fr);
   }
@@ -912,39 +1048,56 @@
     grid-template-areas: "board" "more";
   }
 
-  .match:not(.match-phone) .score-input {
-    --key: clamp(48px, 8.2dvh, 76px);
-    height: 100%;
+  .match:not(.match-phone) .stage-cricket .score-input {
+    --key-max: 144px;
   }
 
-  /* What is being thrown takes the rest of the column and can be read from the oche. */
+  .match:not(.match-phone) .score-input .key:not(.key-word) {
+    font-size: 2.25rem;
+  }
+
+  /* What is being thrown can be read from the oche. */
   .match:not(.match-phone) .score-input > :is(.slots, .entry) {
-    flex: 1;
-    min-height: 48px;
+    flex: 0 0 clamp(64px, 14dvh, 128px);
     height: auto;
-    align-items: end;
+    align-items: stretch;
+  }
+
+  .match:not(.match-phone) .score-input > :is(.slots, .entry) .key-icon {
+    height: 100%;
+    max-height: 72px;
+    align-self: center;
   }
 
   .match:not(.match-phone) .score-input > .slots .slot {
     height: 100%;
-    max-height: 160px;
-    padding-top: var(--sp-6);
     font-size: 4rem;
   }
 
+  .match:not(.match-phone) .score-input > .entry {
+    align-items: center;
+  }
+
   .match:not(.match-phone) .score-input .entry-value {
-    font-size: 7rem;
+    font-size: 6rem;
     line-height: 0.8;
   }
 
   .match:not(.match-phone) .score-input .entry-remark {
-    padding-bottom: 10px;
     font-size: var(--text-lg);
+  }
+
+  .match:not(.match-phone) .score-input .entry-remark .fig {
+    font-size: 3.5rem;
   }
 }
 
 .match:not(.match-phone) .stage-cricket .stage-board > .board {
   flex-basis: 190px;
+}
+
+.match:not(.match-phone) .stage-cricket .stage-board > .board-duel {
+  min-height: 154px;
 }
 
 .match:not(.match-phone) .stage-cricket.stage-many .stage-board > .board {

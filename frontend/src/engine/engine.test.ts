@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canFinish, EngineError, minDartsToFinish, parseDart, possibleTotals, replay, satisfies, suggestCheckouts, summarize,
+  canFinish, EngineError, minDartsToFinish, parseDart, possibleTotals, replay, satisfies, suggestCheckouts, summarize, summarizeSides,
   type CricketConfig, type GameConfig, type MatchEvent, type Side, type VisitInput, type X01Config,
 } from './index'
 
@@ -233,5 +233,21 @@ describe('checkouts', () => {
 
   it('honours preferred doubles', () => {
     expect(suggestCheckouts(76, 3, 'double', { preferredDoubles: [8] })[0].at(-1)).toBe('D8')
+  })
+})
+
+describe('summarizeSides', () => {
+  it('counts a team as one and keeps what was not recorded unknown', () => {
+    const teams: Side[] = [{ members: ['a', 'b'] }, { members: ['c', 'd'] }]
+    const { state } = play(x01(), teams, [180, 100, 60, 45, 140])
+    const [first, second] = summarizeSides(state)
+    expect(first).toMatchObject({ visits: 3, darts: 9, points: 380, highest: 180, count60: 1, count100: 0, count140: 1, count180: 1 })
+    expect(first.average).toBeCloseTo(126.67, 2)
+    expect(second).toMatchObject({ visits: 2, points: 145, count100: 1, checkouts: 0, highestCheckout: null })
+  })
+
+  it('has no average before the first visit', () => {
+    const [empty] = summarizeSides(play(x01(), solo('a', 'b'), []).state)
+    expect(empty).toMatchObject({ visits: 0, average: null, first9: null, highest: null, doubleAttempts: null })
   })
 })

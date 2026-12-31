@@ -151,10 +151,6 @@ textarea {
   }
 }
 
-.page-narrow {
-  max-width: 760px;
-}
-
 .page-header {
   display: flex;
   align-items: center;
@@ -216,13 +212,6 @@ textarea {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-}
-
-.row-between {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
 }
 
 .wrap { flex-wrap: wrap; }

@@ -28,7 +28,16 @@ function Mark({ count }: { count: number }) {
 }
 
 /** Two sides stand left and right of the numbers, more of them next to each other. */
-export function CricketMarks({ meta, state }: { meta: MatchMeta; state: MatchState }) {
+export function CricketMarks({
+  meta,
+  state,
+  sides = state.sides,
+}: {
+  meta: MatchMeta
+  state: MatchState
+  /** With the darts of the visit under way. */
+  sides?: MatchState['sides']
+}) {
   const { t } = useTranslation()
   const names = meta.sides.map(sideDisplayName)
   const duel = names.length === 2
@@ -39,7 +48,7 @@ export function CricketMarks({ meta, state }: { meta: MatchMeta; state: MatchSta
   )
   const cell = (n: number, side: number) => (
     <td key={side} className={state.throwerSide === side ? 'cricket-turn' : undefined}>
-      <Mark count={state.sides[side].marks?.[n] ?? 0} />
+      <Mark count={sides[side].marks?.[n] ?? 0} />
     </td>
   )
 
@@ -62,18 +71,27 @@ export function CricketMarks({ meta, state }: { meta: MatchMeta; state: MatchSta
       </thead>
       <tbody>
         {CRICKET_TARGETS.map((n) => {
-          const closed = state.sides.length > 1 && state.sides.every((side) => (side.marks?.[n] ?? 0) >= 3)
+          const closed = sides.length > 1 && sides.every((side) => (side.marks?.[n] ?? 0) >= 3)
           return (
             <tr key={n} className={closed ? 'cricket-done' : undefined}>
               {duel ? cell(n, 0) : null}
               {target(n)}
-              {state.sides.map((_, i) => (duel && i === 0 ? null : cell(n, i)))}
+              {sides.map((_, i) => (duel && i === 0 ? null : cell(n, i)))}
             </tr>
           )
         })}
       </tbody>
     </table>
   )
+}
+
+/** Marks and points as if the visit ended after these darts. */
+export function cricketSidesAfter(meta: MatchMeta, events: MatchEvent[], participant: string, darts: DartCode[]): MatchState['sides'] {
+  const visit = [...darts, 'M', 'M', 'M'].slice(0, 3) as DartCode[]
+  return replay(meta.config, engineSides(meta), [
+    ...events,
+    { id: 'preview', type: 'visit', payload: { participant, kind: 'darts', darts: visit } },
+  ]).sides
 }
 
 interface CricketInputProps {
@@ -84,6 +102,7 @@ interface CricketInputProps {
   disabled?: boolean
   onCommit: (visit: DartsVisitInput) => void
   onUndo: () => void
+  onPreviewChange?: (darts: DartCode[]) => void
   onBusyChange?: (busy: boolean) => void
 }
 
@@ -95,6 +114,7 @@ export function CricketInput({
   disabled = false,
   onCommit,
   onUndo,
+  onPreviewChange,
   onBusyChange,
 }: CricketInputProps) {
   const { t } = useTranslation()
@@ -104,6 +124,10 @@ export function CricketInput({
   useEffect(() => {
     onBusyChange?.(darts.length > 0)
   }, [darts.length, onBusyChange])
+
+  useEffect(() => {
+    onPreviewChange?.(darts)
+  }, [darts, onPreviewChange])
 
   const shouldAutoCommit = useCallback(
     (next: DartCode[]): boolean => {

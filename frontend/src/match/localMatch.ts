@@ -30,6 +30,8 @@ export interface LocalMatch {
 
 export const isUnsynced = (m: LocalMatch) => m.create !== null || m.outbox.length > 0
 
+export const unsyncedIds = (matches: readonly LocalMatch[]) => new Set(matches.filter(isUnsynced).map((m) => m.id))
+
 export const eventsOf = (m: LocalMatch): MatchEvent[] => [...m.acked, ...m.outbox]
 
 export const engineSides = (meta: Pick<MatchMeta, 'sides'>) =>

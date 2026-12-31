@@ -14,6 +14,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Neues Design für alle Ansichten. Beim Spielen füllt der Rest den Bildschirm, die Fläche des Spielers am Wurf wird grün
 - iPad und Desktop zeigen im Match Spielstand, Aufnahmen, Werte und Eingabe zugleich, ohne Seitenleiste
 - Weniger Berührungen: T20, T19, T18 oder der Checkout-Weg als eigene Tasten, im Cricket jedes Feld mit einer Berührung
+- Die Zurück-Taste nimmt zuerst den letzten Dart zurück, danach die vorige Aufnahme
+- Im Cricket erscheinen Marks und Punkte mit jedem Dart
 - Startseite mit laufendem Match und Verlauf des Averages, Ergebnisse aus eigener Sicht
 - Statistik: der Average zuerst, danach Scoring, Finish und Legs. Diagramme zeigen genaue Werte beim Berühren
 - Verlauf in der unteren Leiste des Handys, Verwaltung und Gäste als Listen mit Aktionen
@@ -21,6 +23,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ### Behoben
 
+- Ein auf einem anderen Gerät beendetes Match fehlte auf der Startseite in beiden Listen
+- Übernahm ein anderes Gerät mitten in einer Aufnahme, zeigte das vorige einen falschen Rest
+- Zwei schnelle Änderungen im Profil konnten sich gegenseitig aufheben
+- „Best of“ ließ sich über den Wechsel der Spielerzahl auf eine gerade Zahl stellen
+- Die Bereiche der Aufnahmen heißen jetzt so, wie gezählt wird: 60–99, 100–139, 140–179
 - Ein nur auf diesem Gerät gespeichertes Match, das in einem anderen Tab gelöscht wurde, zeigte ohne Verbindung eine Fehlermeldung statt des Hinweises, dass es das Match nicht mehr gibt
 
 ## [0.2.0] - 2026-12-31

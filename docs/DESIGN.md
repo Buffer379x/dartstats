@@ -7,7 +7,7 @@ Gilt ab 0.3.0. Die Werte stehen in `frontend/src/ui/tokens.css`, die Bausteine i
 DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch oder steht an der Wand. Daraus folgt alles Weitere.
 
 1. **Die Zahl ist das Bild.** Der Rest füllt die Hälfte des Bildschirms, die einem Spieler gehört. Die Ziffern kommen aus einer eigenen, schmalen Schrift, in der 1 und 7 auch von weitem verschieden aussehen.
-2. **Wer dran ist, steht auf Grün.** Die ganze Fläche des Spielers wird grün, nicht nur ein Rand oder ein Punkt. Bei einem Bust wird sie kurz rot.
+2. **Wer dran ist, steht auf Grün.** Die ganze Fläche des Spielers wird grün, nicht nur ein Rand oder ein Punkt. Im Team steht dort groß, wer von beiden wirft. Bei einem Bust wird sie kurz rot.
 3. **Fläche heißt anfassen.** Was man antippen kann, liegt auf einer Fläche. Was man nur liest, steht ohne Kasten auf dem Grund und wird durch Abstand und feine Linien gegliedert.
 
 ## Regeln
@@ -23,6 +23,7 @@ DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch
 | Schatten | nur unter Dialogen. Keine Verläufe, kein Leuchten, kein Milchglas |
 | Kästen | `Block` nur für zusammengehörige Bedienelemente. Kein Block in einem Block |
 | Zustände | in Worten und nur, wenn sie etwas ändern. „Beendet“ steht nicht an jedem beendeten Match |
+| Auswahl | die gewählte Variante hell auf dunkel (`--text` auf `--bg` umgekehrt), damit Grün die eine Aktion bleibt |
 | Bewegung | nur als Antwort auf eine Handlung, höchstens 240 ms, aus bei reduzierter Bewegung |
 | Berührung | mindestens 44 px. Kleiner gezeichnete Knöpfe haben eine größere Trefferfläche |
 
@@ -53,13 +54,17 @@ Handy hoch      iPad hoch            iPad quer, Desktop        Handy quer
                 └───────────────┘
 ```
 
-Ab drei Seiten wird aus den Hälften eine Zeile je Spieler. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
+Neben der Tafel teilen sich die Tasten die Höhe der Spalte. Im Hellen liegen sie auf einem dunkleren Grund (`--keypad`), wie bei der Tastatur des Systems. Auf dem Handy im Querformat stehen alle Tasten der Einzeldarts in sieben Spalten.
+
+Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt auf dem Handy die Spalte „zuletzt“. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
 
 ## Eingabe
 
-- Einzeldarts: Über den Feldern liegen drei Tasten für den nächsten sinnvollen Dart, bei einem möglichen Checkout der vorgeschlagene Weg, sonst T20, T19, T18. Eine 180 sind drei Berührungen.
+- Einzeldarts: Über den Feldern liegen immer drei gleich breite Tasten, T20, T19 und T18. Führt der vorgeschlagene Checkout über andere Felder, ersetzen sie die Tasten von rechts. Felder, die bleiben, behalten ihren Platz. Eine 180 sind drei Berührungen.
+- Der Rest zählt mit jedem Dart herunter, im Cricket erscheinen die Marks mit jedem Dart. Bei der Summe bleibt der bestätigte Rest stehen, der neue steht in der Eingabezeile, solange noch Ziffern fehlen können.
+- Eine Taste nimmt zurück: erst den letzten Dart oder die letzte Ziffer, dann die vorige Aufnahme.
+- Während einer Aufnahme lässt sich die Eingabeart nicht wechseln, damit keine Darts verloren gehen.
 - Cricket: Jedes Feld hat eigene Tasten für Triple, Double und Single.
-- Summe: Häufige Ergebnisse als eigene Reihe, der neue Rest steht vor dem Bestätigen daneben.
 - Tastatur: Die Kürzel stehen am Desktop unter der Tafel.
 
 ## Was am ersten Entwurf nicht stimmte

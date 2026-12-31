@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { api } from '../../api/endpoints'
 import type { MatchDetail } from '../../api/types'
 import { replay } from '../../engine'
-import { engineSides, isUnsynced, loadAllLocal, toListItem } from '../../match/localMatch'
+import { engineSides, loadAllLocal, toListItem, unsyncedIds } from '../../match/localMatch'
 import { useMatchDetail } from '../../match/useMatchDetail'
 import { errorText, fmtDateTime } from '../../ui/format'
 import { formatModeShort, mergeMatchLists, sideDisplayName } from '../../ui/matchHelpers'
@@ -24,10 +24,8 @@ export function SingleMatchStats({ offline }: { offline: boolean }) {
   })
   const matches = useMemo(
     () => {
-      const server = recentQuery.data?.data ?? []
-      // A match that was only watched on this device can be further along on the server.
-      const local = (localQuery.data ?? []).filter((m) => isUnsynced(m) || !server.some((s) => s.id === m.id))
-      return mergeMatchLists(local.map(toListItem), server).filter((m) => m.status === 'finished')
+      const local = localQuery.data ?? []
+      return mergeMatchLists(local.map(toListItem), recentQuery.data?.data ?? [], unsyncedIds(local)).filter((m) => m.status === 'finished')
     },
     [localQuery.data, recentQuery.data],
   )

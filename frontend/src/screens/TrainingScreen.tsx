@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router'
 import { api } from '../api/endpoints'
 import type { Player } from '../api/types'
 import { useMe, useSession } from '../app/session'
-import { loadAllLocal, toListItem } from '../match/localMatch'
+import { loadAllLocal, toListItem, unsyncedIds } from '../match/localMatch'
 import { startMatch } from '../match/startMatch'
 import { errorText, fmtDec, fmtInt } from '../ui/format'
 import { mergeMatchLists } from '../ui/matchHelpers'
@@ -48,7 +48,7 @@ export function TrainingScreen() {
     const local = (localQuery.data ?? [])
       .map(toListItem)
       .filter((m) => m.context === 'training')
-    return mergeMatchLists(local, historyQuery.data?.data ?? [])
+    return mergeMatchLists(local, historyQuery.data?.data ?? [], unsyncedIds(localQuery.data ?? []))
   }, [localQuery.data, historyQuery.data])
 
   const validStart = config.mode === 'cricket' || (config.start >= 2 && config.start <= 9999)

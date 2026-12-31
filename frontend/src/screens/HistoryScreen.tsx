@@ -7,13 +7,13 @@ import type { MatchDetail } from '../api/types'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { replay } from '../engine'
-import { engineSides, loadAllLocal, removeLocal, toListItem } from '../match/localMatch'
+import { engineSides, loadAllLocal, removeLocal, toListItem, unsyncedIds } from '../match/localMatch'
 import { useMatchDetail } from '../match/useMatchDetail'
 import { dayEnd, dayStart } from '../ui/dates'
 import { errorText, fmtDateTime } from '../ui/format'
 import { IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
-import { formatConfigSummary, mergeMatchLists, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
+import { formatConfigSummary, mergeMatchLists, playedAgainst, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
 import { Modal } from '../ui/Modal'
 import { PageHeader } from '../ui/PageHeader'
 import {
@@ -38,6 +38,7 @@ import './HistoryScreen.css'
 
 export function HistoryScreen() {
   const { t } = useTranslation()
+  const me = useMe()
   const { state } = useSession()
   const layout = useLayout()
   const navigate = useNavigate()
@@ -91,13 +92,13 @@ export function HistoryScreen() {
         if (status && m.status !== status) return false
         if (mode && m.config.mode !== mode) return false
         if (context && m.context !== context) return false
-        if (opponent && !m.sides.some((s) => s.members.some((p) => p.playerId === opponent))) return false
+        if (opponent && !playedAgainst(m, me.playerId, opponent)) return false
         if (from && Date.parse(m.startedAt) < Date.parse(dayStart(from))) return false
         if (to && Date.parse(m.startedAt) > Date.parse(dayEnd(to))) return false
         return true
       })
-    return mergeMatchLists(localItems, serverItems)
-  }, [listQuery.data, localQuery.data, status, mode, context, opponent, from, to])
+    return mergeMatchLists(localItems, serverItems, unsyncedIds(localQuery.data ?? []))
+  }, [listQuery.data, localQuery.data, status, mode, context, opponent, from, to, me.playerId])
 
   // Next to a list the latest match is open right away.
   const shownId = selectedId ?? (layout === 'phone' ? null : (matches[0]?.id ?? null))
@@ -106,8 +107,8 @@ export function HistoryScreen() {
   const participationMutation = useMutation({
     mutationFn: ({ id, consent }: { id: string; consent: 'accepted' | 'declined' }) =>
       api.setParticipation(id, consent),
-    onSuccess: () => {
-      void queries.invalidateQueries({ queryKey: ['match-detail', shownId] })
+    onSuccess: (_, { id }) => {
+      void queries.invalidateQueries({ queryKey: ['match-detail', id] })
       void queries.invalidateQueries({ queryKey: ['matches'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
       toast.show(t('common.saved'), 'primary')
@@ -132,6 +133,12 @@ export function HistoryScreen() {
 
   const selectMatch = (id: string) => setSearchParams({ match: id })
 
+  // What was open need not be in the new selection.
+  const narrow = (set: (value: string) => void) => (value: string) => {
+    set(value)
+    if (selectedId) setSearchParams({}, { replace: true })
+  }
+
   const showDetailOnly = layout === 'phone' && Boolean(selectedId)
 
   const filterCount = Object.keys(filter).length
@@ -155,31 +162,31 @@ export function HistoryScreen() {
   const any = { value: '', label: t('common.all') }
   const filters = (
     <>
-      {select('hist-status', t('history.filterStatus'), status, setStatus, [
+      {select('hist-status', t('history.filterStatus'), status, narrow(setStatus), [
         any,
         { value: 'live', label: t('history.statusLive') },
         { value: 'finished', label: t('history.statusFinished') },
         { value: 'aborted', label: t('history.statusAborted') },
       ])}
-      {select('hist-mode', t('stats.mode'), mode, setMode, [
+      {select('hist-mode', t('stats.mode'), mode, narrow(setMode), [
         any,
         { value: 'x01', label: 'X01' },
         { value: 'cricket', label: 'Cricket' },
       ])}
-      {select('hist-context', t('stats.context'), context, setContext, [
+      {select('hist-context', t('stats.context'), context, narrow(setContext), [
         any,
         { value: 'match', label: t('stats.contextMatch') },
         { value: 'training', label: t('stats.contextTraining') },
       ])}
-      {select('hist-opponent', t('stats.opponent'), opponent, setOpponent, [
+      {select('hist-opponent', t('stats.opponent'), opponent, narrow(setOpponent), [
         { value: '', label: t('stats.allOpponents') },
         ...(playersQuery.data ?? []).filter((p) => !p.isMe).map((p) => ({ value: p.id, label: p.name })),
       ])}
       <Field label={t('stats.from')} htmlFor="hist-from">
-        <TextInput id="hist-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <TextInput id="hist-from" type="date" value={from} onChange={(e) => narrow(setFrom)(e.target.value)} />
       </Field>
       <Field label={t('stats.to')} htmlFor="hist-to">
-        <TextInput id="hist-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <TextInput id="hist-to" type="date" value={to} onChange={(e) => narrow(setTo)(e.target.value)} />
       </Field>
     </>
   )

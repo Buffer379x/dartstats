@@ -8,6 +8,9 @@ import './Modal.css'
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+/** Open dialogs, the topmost last. Only that one listens to the keyboard. */
+const stack: symbol[] = []
+
 export function Modal({
   open,
   title,
@@ -42,7 +45,10 @@ export function Modal({
     const first = focusables.find((el) => !el.dataset.closeBtn) ?? focusables[0]
     first?.focus()
 
+    const own = Symbol()
+    stack.push(own)
     const onKeyDown = (event: KeyboardEvent) => {
+      if (stack.at(-1) !== own) return
       if (event.key === 'Escape' && dismissible) {
         event.preventDefault()
         onCloseRef.current()
@@ -65,7 +71,10 @@ export function Modal({
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      previousFocus.current?.focus()
+      const top = stack.at(-1) === own
+      stack.splice(stack.indexOf(own), 1)
+      // A dialog closed below another one leaves the focus where it is.
+      if (top) previousFocus.current?.focus()
     }
   }, [open, dismissible])
 

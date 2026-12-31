@@ -37,7 +37,7 @@ export function PlayersScreen() {
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<Player | null>(null)
   const [renameText, setRenameText] = useState('')
-  const [createdInvite, setCreatedInvite] = useState<CreatedLink | null>(null)
+  const [createdInvite, setCreatedInvite] = useState<{ link: CreatedLink; name: string } | null>(null)
 
   const updateGuestMutation = useMutation({
     mutationFn: ({ id, body }: { id: string; body: { name?: string; archived?: boolean } }) =>
@@ -70,8 +70,8 @@ export function PlayersScreen() {
   })
 
   const inviteMutation = useMutation({
-    mutationFn: (guestPlayerId: string) => api.createInvitation({ guestPlayerId }),
-    onSuccess: (link) => setCreatedInvite(link),
+    mutationFn: (guest: Player) => api.createInvitation({ guestPlayerId: guest.id }),
+    onSuccess: (link, guest) => setCreatedInvite({ link, name: guest.name }),
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
 
@@ -100,6 +100,8 @@ export function PlayersScreen() {
   }
 
   const actionsFor = guests.find((g) => g.id === openGuest) ?? null
+  // One at a time, so that a link never ends up with the wrong person.
+  const busy = inviteMutation.isPending || claimGuestMutation.isPending || updateGuestMutation.isPending
   const act = (action: () => void) => {
     setOpenGuest(null)
     action()
@@ -204,14 +206,14 @@ export function PlayersScreen() {
               <IconChevronRight size={18} />
             </Link>
             {!offline && !actionsFor.archived ? (
-              <button type="button" className="menu-row" onClick={() => act(() => claimGuestMutation.mutate(actionsFor.id))}>
+              <button type="button" className="menu-row" disabled={busy} onClick={() => act(() => claimGuestMutation.mutate(actionsFor.id))}>
                 {t('players.claimMe')}
               </button>
             ) : null}
             {actionsFor.canManage && !offline ? (
               <>
                 {!actionsFor.archived ? (
-                  <button type="button" className="menu-row" onClick={() => act(() => inviteMutation.mutate(actionsFor.id))}>
+                  <button type="button" className="menu-row" disabled={busy} onClick={() => act(() => inviteMutation.mutate(actionsFor))}>
                     {t('players.inviteGuest')}
                   </button>
                 ) : null}
@@ -230,6 +232,7 @@ export function PlayersScreen() {
                 <button
                   type="button"
                   className="menu-row"
+                  disabled={busy}
                   onClick={() =>
                     act(() => updateGuestMutation.mutate({ id: actionsFor.id, body: { archived: !actionsFor.archived } }))
                   }
@@ -275,8 +278,8 @@ export function PlayersScreen() {
       </Modal>
 
       <LinkDialog
-        link={createdInvite}
-        title={t('players.inviteCreatedTitle')}
+        link={createdInvite?.link ?? null}
+        title={t('players.inviteFor', { name: createdInvite?.name })}
         description={t('players.inviteCreatedDesc')}
         onClose={() => setCreatedInvite(null)}
       />

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../api/endpoints'
@@ -21,6 +22,7 @@ export function ProfileScreen() {
   const { state, setMe, unsyncedMatches, signOut } = useSession()
   const layout = useLayout()
   const toast = useToast()
+  const queries = useQueryClient()
   const offline = state.status === 'ready' && state.offline
 
   const [name, setName] = useState(me.name)
@@ -36,19 +38,34 @@ export function ProfileScreen() {
   const [signOutWarnCount, setSignOutWarnCount] = useState<number | null>(null)
   const [signingOut, setSigningOut] = useState(false)
 
-  const patchSettings = async (partial: Partial<UserSettings>) => {
+  // Choices show at once and are saved one after the other, so that a quick second one cannot undo the first.
+  const [draft, setDraft] = useState<Partial<UserSettings>>({})
+  const settings = { ...me.settings, ...draft }
+
+  const patchSettings = (partial: Partial<UserSettings>) => {
     if (partial.theme) applyTheme(partial.theme)
     if (partial.locale) void i18n.changeLanguage(partial.locale)
-    try {
-      const updated = await api.updateMe({ settings: partial })
+    setDraft((prev) => ({ ...prev, ...partial }))
+    save.mutate(partial)
+  }
+
+  const save = useMutation({
+    mutationKey: ['settings'],
+    scope: { id: 'settings' },
+    mutationFn: (partial: Partial<UserSettings>) => api.updateMe({ settings: partial }),
+    onSuccess: (updated) => {
       setMe(updated)
       toast.show(t('common.saved'), 'primary')
-    } catch (err) {
+    },
+    onError: (err, partial) => {
       if (partial.theme) applyTheme(me.settings.theme)
       if (partial.locale) void i18n.changeLanguage(me.settings.locale)
       toast.show(errorText(err), 'danger')
-    }
-  }
+    },
+    onSettled: () => {
+      if (queries.isMutating({ mutationKey: ['settings'] }) <= 1) setDraft({})
+    },
+  })
 
   const saveName = async (e: FormEvent) => {
     e.preventDefault()
@@ -66,11 +83,11 @@ export function ProfileScreen() {
     }
   }
 
-  const doubles = me.settings.preferredDoubles
+  const doubles = settings.preferredDoubles
   const availableDoubles = ALL_DOUBLES.filter((d) => !doubles.includes(d))
 
   const updateDoubles = (next: number[]) => {
-    void patchSettings({ preferredDoubles: next })
+    patchSettings({ preferredDoubles: next })
   }
 
   const moveUp = (index: number) => {
@@ -203,31 +220,31 @@ export function ProfileScreen() {
             <Block className="block-rows">
               {option<ThemeChoice>(
                 t('profile.theme'),
-                me.settings.theme,
+                settings.theme,
                 [
                   { value: 'system', label: t('profile.themeSystem') },
                   { value: 'light', label: t('profile.themeLight') },
                   { value: 'dark', label: t('profile.themeDark') },
                 ],
-                (theme) => void patchSettings({ theme }),
+                (theme) => patchSettings({ theme }),
               )}
               {option<Locale>(
                 t('profile.language'),
-                me.settings.locale,
+                settings.locale,
                 [
                   { value: 'de', label: t('profile.langDe') },
                   { value: 'en', label: t('profile.langEn') },
                 ],
-                (locale) => void patchSettings({ locale }),
+                (locale) => patchSettings({ locale }),
               )}
               {option<'quick' | 'detailed'>(
                 t('profile.inputMode'),
-                me.settings.inputMode,
+                settings.inputMode,
                 [
                   { value: 'detailed', label: t('match.detailedMode') },
                   { value: 'quick', label: t('match.quickMode') },
                 ],
-                (inputMode) => void patchSettings({ inputMode }),
+                (inputMode) => patchSettings({ inputMode }),
               )}
             </Block>
           </Section>
@@ -236,21 +253,21 @@ export function ProfileScreen() {
             <Block className="block-rows">
               {option<ConsentMode>(
                 t('profile.consentMode'),
-                me.settings.consentMode,
+                settings.consentMode,
                 [
                   { value: 'auto', label: t('profile.consentAuto') },
                   { value: 'confirm', label: t('profile.consentConfirm') },
                 ],
-                (consentMode) => void patchSettings({ consentMode }),
+                (consentMode) => patchSettings({ consentMode }),
               )}
               {option<'members' | 'private'>(
                 t('profile.statsVisibility'),
-                me.settings.statsVisibility,
+                settings.statsVisibility,
                 [
                   { value: 'members', label: t('profile.visibilityMembers') },
                   { value: 'private', label: t('profile.visibilityPrivate') },
                 ],
-                (statsVisibility) => void patchSettings({ statsVisibility }),
+                (statsVisibility) => patchSettings({ statsVisibility }),
               )}
             </Block>
             <p className="small muted">{t('profile.consentHint')}</p>

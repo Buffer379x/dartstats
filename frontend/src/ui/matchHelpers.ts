@@ -34,12 +34,31 @@ export function sideDisplayName(
   return side.members.map((m) => m.name).join(' & ')
 }
 
-export function mergeMatchLists(local: MatchListItem[], server: MatchListItem[]): MatchListItem[] {
+/**
+ * One list of what is stored here and what the server knows. The own record counts while it holds
+ * input the server has not got, or once it has ended here. Otherwise it may be an old copy of a
+ * match that went on elsewhere.
+ */
+export function mergeMatchLists(
+  local: MatchListItem[],
+  server: MatchListItem[],
+  unsynced: ReadonlySet<string>,
+): MatchListItem[] {
   const map = new Map<string, MatchListItem>()
   for (const item of server) map.set(item.id, item)
-  // Local state takes precedence for unsynced/live matches.
-  for (const item of local) map.set(item.id, item)
+  for (const item of local) {
+    const known = map.get(item.id)
+    if (!known || unsynced.has(item.id) || (known.status === 'live' && item.status !== 'live')) map.set(item.id, item)
+  }
   return [...map.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+}
+
+/** On different sides, like the server filters. */
+export function playedAgainst(match: MatchListItem, me: string, opponent: string): boolean {
+  const sideOf = (id: string) => match.sides.findIndex((s) => s.members.some((p) => p.playerId === id))
+  const own = sideOf(me)
+  const other = sideOf(opponent)
+  return own >= 0 && other >= 0 && own !== other
 }
 
 /** The visits of each leg in the order they were played. */

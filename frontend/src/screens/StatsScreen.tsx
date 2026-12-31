@@ -77,6 +77,13 @@ export function StatsScreen() {
   const [opponent, setOpponent] = useState<string>('')
   const [filterOpen, setFilterOpen] = useState(false)
 
+  // Nobody is compared with or plays against themselves.
+  const choosePlayer = (id: string) => {
+    setPlayerId(id)
+    if (id === compareId) setCompareId('')
+    if (id === opponent) setOpponent('')
+  }
+
   const filter = useMemo<StatsFilter>(() => {
     const { from, to } = dateRangeFor(preset, customFrom, customTo)
     const f: StatsFilter = {}
@@ -144,7 +151,7 @@ export function StatsScreen() {
   const namesOf = (list: typeof players) => list.map((p) => ({ value: p.id, label: p.name }))
   const filters = (
     <>
-      {select('stats-player', t('stats.player'), playerId, setPlayerId, namesOf(players))}
+      {select('stats-player', t('stats.player'), playerId, choosePlayer, namesOf(players))}
       {select('stats-compare', t('stats.compareWith'), compareId, setCompareId, [
         { value: '', label: t('stats.noCompare') },
         ...namesOf(others),
@@ -320,6 +327,11 @@ function Report({
                 {other ? `${i ? otherName : name}, ` : ''}
                 {x01 ? t('stats.average') : t('stats.cricketMpr')}
               </span>
+              {x01 ? null : (
+                <span className="small muted">
+                  {t('stats.cricketVisits', { visits: s.cricket.visits, darts: s.cricket.darts })}
+                </span>
+              )}
             </div>
           ))}
         </div>
@@ -341,7 +353,7 @@ function Report({
             />
           </Section>
         ) : null}
-        {x01 ? <CheckoutSection checkout={stats.checkout} other={other?.checkout} /> : null}
+        {x01 ? <CheckoutSection checkout={stats.checkout} other={other?.checkout} names={[name, otherName]} /> : null}
         <Section title={t('stats.results')}>
           <StatLines
             lines={[

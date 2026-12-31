@@ -174,7 +174,6 @@
     "avgShort": "Ø",
     "mprShort": "MPR",
     "lastVisit": "zuletzt",
-    "restPreview": "Rest {{value}}",
     "checkoutLabel": "Finish",
     "quickMode": "Summe",
     "detailedMode": "Einzeldarts",
@@ -268,7 +267,10 @@
     "against": "gegen {{name}}",
     "won": "Sieg",
     "lost": "Niederlage",
-    "wonBy": "Sieg für {{name}}"
+    "wonBy": "Sieg für {{name}}",
+    "turn": "ist dran",
+    "alone": "Allein",
+    "finishVisitFirst": "Erst die Aufnahme abschließen oder zurücknehmen."
   },
   "training": {
     "title": "Training",
@@ -323,7 +325,7 @@
     "checkoutCount": "Checkouts",
     "checkoutHighest": "Höchster Checkout",
     "checkoutAverage": "Durchschnittlicher Checkout",
-    "checkoutOver100": "Checkouts ab 100",
+    "checkoutOver100": "Checkouts über 100",
     "doublesTitle": "Treffer je Doppel",
     "doublesEmpty": "Trefferquoten je Doppel entstehen, wenn Einzeldarts eingegeben werden.",
     "heatmapTitle": "Getroffene Felder",
@@ -396,7 +398,8 @@
     "inviteGuest": "Einladungslink erstellen",
     "inviteCreatedTitle": "Einladungslink erstellt",
     "inviteCreatedDesc": "Dieser Link wird nur einmal angezeigt. Teile ihn mit der eingeladenen Person.",
-    "emptyGuests": "Gäste können mitspielen, ohne ein Konto zu haben."
+    "emptyGuests": "Gäste können mitspielen, ohne ein Konto zu haben.",
+    "inviteFor": "Einladung für {{name}}"
   },
   "profile": {
     "title": "Profil",
@@ -450,7 +453,7 @@
     "deactivate": "Deaktivieren",
     "activate": "Aktivieren",
     "resetLink": "Link für neues Passwort",
-    "resetLinkTitle": "Link für neues Passwort",
+    "resetLinkTitle": "Neues Passwort für {{name}}",
     "resetLinkDesc": "Dieser Link ist 24 Stunden gültig und wird nur einmal angezeigt.",
     "deleteUserTitle": "Benutzer löschen?",
     "deleteUserDesc": "Der Zugang von {{name}} wird gelöscht. Das zugehörige Spielerprofil bleibt als Gast erhalten.",

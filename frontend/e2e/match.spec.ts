@@ -226,6 +226,13 @@ test('scores and keys are both visible on a phone in landscape', async ({ page }
     await inputMode(page, mode)
     await expect(score(page, 0)).toBeInViewport({ ratio: 1 })
     await expect(score(page, 1)).toBeInViewport({ ratio: 1 })
+    const keys = page.locator('.score-input button:visible')
+    for (const key of await keys.all()) {
+      await expect(key).toBeInViewport({ ratio: 1 })
+      expect((await key.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+    }
     await expectNoSidewaysScroll(page)
   }
+  await page.getByRole('button', { name: 'Miss' }).click()
+  await expect(page.getByRole('button', { name: /^Dart entfernen/ })).toHaveCount(1)
 })

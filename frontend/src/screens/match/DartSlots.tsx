@@ -18,7 +18,7 @@ export function DartSlots({
   disabled?: boolean
   canUndo?: boolean
   onRemove: (index: number) => void
-  /** Takes back the previous visit. */
+  /** Takes back the previous visit. While darts are in hand the same key takes back the last of them. */
   onUndo?: () => void
 }) {
   const { t } = useTranslation()
@@ -40,7 +40,7 @@ export function DartSlots({
         )
       })}
       {onUndo ? (
-        <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !canUndo} onClick={onUndo}>
+        <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !(canUndo || darts.length > 0)} onClick={() => (darts.length > 0 ? onRemove(darts.length - 1) : onUndo())}>
           <IconUndo size={22} />
         </button>
       ) : null}

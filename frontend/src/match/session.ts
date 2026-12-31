@@ -172,6 +172,19 @@ export class MatchSession {
     return this.syncing
   }
 
+  /** Asks again now, also for a match that could not be loaded yet. */
+  retry(): void {
+    this.retryDelay = RETRY_MIN
+    this.schedule(0)
+  }
+
+  /** Takes over what was just saved. The rest of the meta data comes with its events in the next poll. */
+  setScorekeepers(ids: number[]): void {
+    const match = this.require()
+    this.apply({ ...match, meta: { ...match.meta, scorekeepers: ids } })
+    void this.persist()
+  }
+
   private push(event: Pick<OutboxEvent, 'type' | 'payload'>): MatchState {
     const match = this.require()
     if (!this.view.canScore) throw new Error('This device may not score')

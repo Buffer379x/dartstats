@@ -7,14 +7,14 @@ import type { Player } from '../api/types'
 import { usePlayers } from '../app/players'
 import { usePwaUpdate } from '../app/pwaContext'
 import { useMe, useSession } from '../app/session'
-import type { VisitInput, VisitRecord } from '../engine'
+import type { DartCode, VisitInput, VisitRecord } from '../engine'
 import { eventsOf } from '../match/localMatch'
 import { rematchSides, startMatch } from '../match/startMatch'
 import { useMatch } from '../match/useMatch'
 import { errorText } from '../ui/format'
-import { IconChevronLeft, IconChevronRight, IconHistory, IconKeypad, IconMore, IconPlay } from '../ui/icons'
+import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore } from '../ui/icons'
 import { useLayout } from '../ui/layout'
-import { formatModeShort, formatRules, latestVisits, sideDisplayName } from '../ui/matchHelpers'
+import { formatModeShort, formatRules, latestVisits, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
 import { Modal } from '../ui/Modal'
 import {
   Block,
@@ -28,7 +28,7 @@ import {
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
-import { CricketInput, CricketMarks } from './match/CricketView'
+import { CricketInput, CricketMarks, cricketSidesAfter } from './match/CricketView'
 import { DetailedInput } from './match/DetailedInput'
 import { MatchSummary } from './match/MatchSummary'
 import { QuickKeypad } from './match/QuickKeypad'
@@ -57,8 +57,9 @@ function MatchScreenInner({ id }: { id: string }) {
   const playersQuery = usePlayers()
 
   const [inputMode, setInputMode] = useState<'quick' | 'detailed'>(me.settings.inputMode)
-  const [previewPoints, setPreviewPoints] = useState<number | null>(null)
-  const [dartsLeft, setDartsLeft] = useState<number>(3)
+  /** The visit being entered. It belongs to one turn only: another device may take over in the middle of it. */
+  const [preview, setPreview] = useState<{ turn: string; points: number | null; dartsLeft: number; opened?: boolean; darts?: DartCode[] } | null>(null)
+  const [entering, setEntering] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
@@ -95,8 +96,7 @@ function MatchScreenInner({ id }: { id: string }) {
       try {
         const beforeLegs = view.state?.legs.length ?? 0
         const nextState = session.score(visit)
-        setPreviewPoints(null)
-        setDartsLeft(3)
+        setPreview(null)
         if (nextState.status !== 'live' || !view.match) return
         const last = nextState.visits.at(-1)
         if (nextState.legs.length > beforeLegs) {
@@ -118,8 +118,8 @@ function MatchScreenInner({ id }: { id: string }) {
   const handleUndo = useCallback(() => {
     try {
       session.undo()
-      setPreviewPoints(null)
-      setDartsLeft(3)
+      setPreview(null)
+      setEvent(null)
     } catch (err) {
       toast.show(errorText(err), 'danger')
     }
@@ -128,6 +128,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const handleAmend = useCallback(
     (eventId: string, visit: VisitInput) => {
       session.amend(eventId, visit)
+      setEvent(null)
       toast.show(t('common.saved'), 'primary')
     },
     [session, toast, t],
@@ -138,7 +139,8 @@ function MatchScreenInner({ id }: { id: string }) {
     const canScoreNow = view.canScore && view.state?.status === 'live'
     const isX01 = view.match?.meta.config.mode === 'x01'
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!canScoreNow) return
+      // During a visit the backspace key takes back, dart by dart.
+      if (!canScoreNow || entering) return
       const target = e.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
       if (document.querySelector('[role="dialog"]')) return
@@ -155,14 +157,13 @@ function MatchScreenInner({ id }: { id: string }) {
         } else if (e.key.toLowerCase() === 'e' && isX01) {
           e.preventDefault()
           setInputMode((m) => (m === 'quick' ? 'detailed' : 'quick'))
-          setPreviewPoints(null)
-          setDartsLeft(3)
+          setPreview(null)
         }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [view.canScore, view.state?.status, view.state?.visits.length, view.match?.meta.config.mode, handleUndo])
+  }, [view.canScore, view.state?.status, view.state?.visits.length, view.match?.meta.config.mode, handleUndo, entering])
 
   const handleClaim = async () => {
     setBusyAction(true)
@@ -247,24 +248,46 @@ function MatchScreenInner({ id }: { id: string }) {
     return map
   }, [view.match])
 
-  const handleDetailedPreview = useCallback((pts: number | null, left: number) => {
-    setPreviewPoints(pts)
-    setDartsLeft(left)
-  }, [])
+  const turn = view.state ? `${view.state.set}-${view.state.leg}-${view.state.visits.length}` : ''
+  const handlePreview = useCallback(
+    (points: number | null, dartsLeft = 3, opened?: boolean) => setPreview({ turn, points, dartsLeft, opened }),
+    [turn],
+  )
+  const handleCricketPreview = useCallback(
+    (darts: DartCode[]) => setPreview({ turn, points: null, dartsLeft: 3 - darts.length, darts }),
+    [turn],
+  )
+  const handleBusy = useCallback(
+    (busy: boolean) => {
+      setEntering(busy)
+      setVisitInProgress(busy)
+    },
+    [setVisitInProgress],
+  )
+  const current = view.canScore && preview?.turn === turn ? preview : null
+  const previewPoints = current?.points ?? null
 
   const switchInput = (mode: 'quick' | 'detailed') => {
+    if (entering) return toast.show(t('match.finishVisitFirst'))
     setInputMode(mode)
-    setPreviewPoints(null)
-    setDartsLeft(3)
+    setPreview(null)
   }
+  // Each dart changes what the next one should be, so the marks do not wait for the end of the visit.
+  const cricketDarts = current?.darts
+  const cricketSides = useMemo(
+    () =>
+      view.match && view.state?.thrower && cricketDarts?.length
+        ? cricketSidesAfter(view.match.meta, eventsOf(view.match), view.state.thrower, cricketDarts)
+        : undefined,
+    [view.match, view.state, cricketDarts],
+  )
   const otherInput = inputMode === 'quick' ? 'detailed' : 'quick'
   const otherInputLabel = t(otherInput === 'quick' ? 'match.switchToQuick' : 'match.switchToDetailed')
 
   const route = useCheckoutRoute(
     view.match?.meta,
     view.state,
-    previewPoints,
-    inputMode === 'detailed' ? dartsLeft : 3,
+    current,
     me.settings.preferredDoubles,
   )
 
@@ -295,7 +318,10 @@ function MatchScreenInner({ id }: { id: string }) {
   if (view.phase === 'error' || !view.match || !view.state) {
     return (
       <div className="page">
-        <ErrorState message={t('errors.offline')} onRetry={() => void session.flush()} />
+        <ErrorState message={t('errors.offline')} onRetry={() => session.retry()} />
+        <Button variant="ghost" onClick={() => navigate('/')}>
+          {t('match.backHome')}
+        </Button>
       </div>
     )
   }
@@ -324,7 +350,7 @@ function MatchScreenInner({ id }: { id: string }) {
       meta.config.mode === 'x01' ? (
         inputMode === 'quick' ? (
           <QuickKeypad
-            key={`${state.set}-${state.leg}-${state.visits.length}`}
+            key={turn}
             participant={state.thrower}
             before={activeSideState.points}
             opened={activeSideState.opened}
@@ -332,12 +358,11 @@ function MatchScreenInner({ id }: { id: string }) {
             canUndo={canUndo}
             onCommit={handleScore}
             onUndo={handleUndo}
-            onPreviewChange={setPreviewPoints}
-            onBusyChange={setVisitInProgress}
+            onBusyChange={handleBusy}
           />
         ) : (
           <DetailedInput
-            key={`${state.set}-${state.leg}-${state.visits.length}`}
+            key={turn}
             participant={state.thrower}
             before={activeSideState.points}
             opened={activeSideState.opened}
@@ -346,20 +371,21 @@ function MatchScreenInner({ id }: { id: string }) {
             route={route}
             onCommit={handleScore}
             onUndo={handleUndo}
-            onPreviewChange={handleDetailedPreview}
-            onBusyChange={setVisitInProgress}
+            onPreviewChange={handlePreview}
+            onBusyChange={handleBusy}
           />
         )
       ) : (
         <CricketInput
-          key={`${state.set}-${state.leg}-${state.visits.length}`}
+          key={turn}
           meta={meta}
           events={eventsOf(match)}
           participant={state.thrower}
           canUndo={canUndo}
           onCommit={handleScore}
           onUndo={handleUndo}
-          onBusyChange={setVisitInProgress}
+          onPreviewChange={handleCricketPreview}
+          onBusyChange={handleBusy}
         />
       )
     ) : null
@@ -367,6 +393,8 @@ function MatchScreenInner({ id }: { id: string }) {
   const visits = (
     <VisitSheet meta={meta} visits={latestVisits(state)} onSelectVisit={view.canScore ? setAmending : undefined} />
   )
+  // The latest leg first, the earlier ones to correct something after all.
+  const legs = historyOpen ? visitsByLeg(state.visits).reverse() : []
   const canSwitchInput = isLive && isX01 && view.canScore
 
   return (
@@ -416,7 +444,7 @@ function MatchScreenInner({ id }: { id: string }) {
 
           {canSwitchInput && layout === 'phone' ? (
             <Button variant="ghost" iconOnly aria-label={otherInputLabel} title={otherInputLabel} onClick={() => switchInput(otherInput)}>
-              {otherInput === 'quick' ? <IconKeypad size={22} /> : <IconPlay size={22} />}
+              {otherInput === 'quick' ? <IconKeypad size={22} /> : <IconDart size={22} />}
             </Button>
           ) : null}
 
@@ -484,10 +512,15 @@ function MatchScreenInner({ id }: { id: string }) {
           rematchBusy={busyAction}
         />
       ) : (
-        <div className={`stage stage-${meta.config.mode} ${meta.sides.length > 2 ? 'stage-many' : ''} ${input ? '' : 'stage-watch'}`}>
+        <>
+        <p className="sr-only" aria-live="polite">
+          {t('match.throws', { name: participantNames.get(state.thrower ?? '') ?? '' })}
+          {isX01 && activeSideState ? `, ${t('match.rest')} ${activeSideState.points}` : null}
+        </p>
+        <div className={`stage stage-${meta.config.mode} ${meta.sides.length > 2 ? 'stage-many' : ''} ${meta.sides.length > 5 ? 'stage-crowd' : ''} ${input ? '' : 'stage-watch'}`}>
           <div className="stage-board">
-            <Scoreboard meta={meta} state={state} previewPoints={previewPoints} route={route} bustSide={event?.bustSide} />
-            {isX01 ? null : <CricketMarks meta={meta} state={state} />}
+            <Scoreboard meta={meta} state={state} sides={cricketSides} previewPoints={previewPoints} route={route} bustSide={event?.bustSide} />
+            {isX01 ? null : <CricketMarks meta={meta} state={state} sides={cricketSides} />}
           </div>
 
           {layout !== 'phone' || !input ? (
@@ -505,6 +538,7 @@ function MatchScreenInner({ id }: { id: string }) {
 
           {input ? <div className="stage-input">{input}</div> : null}
         </div>
+        </>
       )}
 
       {input && layout === 'desktop' ? (
@@ -515,18 +549,28 @@ function MatchScreenInner({ id }: { id: string }) {
 
       <Modal open={historyOpen} title={t('match.history')} onClose={() => setHistoryOpen(false)}>
         {view.canScore && state.visits.length > 0 ? <p className="muted small">{t('match.tapToAmend')}</p> : null}
-        <VisitSheet
-          meta={meta}
-          visits={latestVisits(state)}
-          onSelectVisit={
-            view.canScore
-              ? (v) => {
-                  setHistoryOpen(false)
-                  setAmending(v)
-                }
-              : undefined
-          }
-        />
+        {legs.map((leg) => (
+          <div key={`${leg.set}-${leg.leg}`}>
+            {legs.length > 1 ? (
+              <h3 className="visits-leg">
+                {meta.config.format.sets > 1 ? t('match.setLeg', { set: leg.set, leg: leg.leg }) : t('match.leg', { leg: leg.leg })}
+              </h3>
+            ) : null}
+            <VisitSheet
+              meta={meta}
+              visits={leg.visits}
+              onSelectVisit={
+                view.canScore
+                  ? (v) => {
+                      setHistoryOpen(false)
+                      setAmending(v)
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        ))}
+        {legs.length === 0 ? <p className="muted">{t('match.noVisits')}</p> : null}
       </Modal>
 
       {/* Amend Visit Sheet */}
@@ -553,6 +597,19 @@ function MatchScreenInner({ id }: { id: string }) {
             {t('match.summary')}
             <IconChevronRight size={18} />
           </button>
+          {layout !== 'phone' ? (
+            <button
+              type="button"
+              className="menu-row"
+              onClick={() => {
+                setMenuOpen(false)
+                setHistoryOpen(true)
+              }}
+            >
+              {t('match.history')}
+              <IconChevronRight size={18} />
+            </button>
+          ) : null}
           {meta.permissions.manage && !offline && match.create === null ? (
             <button
               type="button"
@@ -610,6 +667,7 @@ function MatchScreenInner({ id }: { id: string }) {
         open={scorekeepersOpen}
         matchId={meta.id}
         initialIds={meta.scorekeepers}
+        onSaved={(ids) => session.setScorekeepers(ids)}
         onClose={() => setScorekeepersOpen(false)}
       />
 
@@ -657,11 +715,13 @@ function ScorekeepersModal({
   open,
   matchId,
   initialIds,
+  onSaved,
   onClose,
 }: {
   open: boolean
   matchId: string
   initialIds: number[]
+  onSaved: (ids: number[]) => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -669,9 +729,9 @@ function ScorekeepersModal({
     <Modal open={open} title={t('match.scorekeepers')} onClose={onClose}>
       {open ? (
         <ScorekeepersForm
-          key={`${matchId}-${initialIds.join(',')}`}
           matchId={matchId}
           initialIds={initialIds}
+          onSaved={onSaved}
           onClose={onClose}
         />
       ) : null}
@@ -682,10 +742,12 @@ function ScorekeepersModal({
 function ScorekeepersForm({
   matchId,
   initialIds,
+  onSaved,
   onClose,
 }: {
   matchId: string
   initialIds: number[]
+  onSaved: (ids: number[]) => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -700,7 +762,7 @@ function ScorekeepersForm({
   const save = async () => {
     setSaving(true)
     try {
-      await api.setScorekeepers(matchId, selected)
+      onSaved((await api.setScorekeepers(matchId, selected)).scorekeepers)
       toast.show(t('match.scorekeepersSaved'), 'primary')
       onClose()
     } catch (err) {

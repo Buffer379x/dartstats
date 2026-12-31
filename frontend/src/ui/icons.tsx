@@ -33,6 +33,17 @@ export function IconPlay({ size = 20, ...p }: IconProps) {
   )
 }
 
+/** A dart: a visit entered dart by dart. */
+export function IconDart({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <path d="M3 21l11-11" />
+      <path d="M8.5 15.5l3-3" strokeWidth={4} />
+      <path d="M14 10l.6-4.2L18.2 2.4l.6 2.8 2.8.6-3.4 3.6z" />
+    </svg>
+  )
+}
+
 export function IconTraining({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>

@@ -5,10 +5,10 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../i18n'
 import i18n from '../../i18n'
-import type { X01Config } from '../../engine'
+import type { DartCode, X01Config } from '../../engine'
 import { DetailedInput } from './DetailedInput'
 import { QuickKeypad } from './QuickKeypad'
-import { evaluateQuickTotal, getQuickVisitPrompt } from './visitLogic'
+import { evaluateQuickTotal, getQuickVisitPrompt, shortcutKeys } from './visitLogic'
 import { NewMatchScreen } from '../NewMatchScreen'
 import { ToastProvider } from '../../ui/Toast'
 
@@ -152,6 +152,7 @@ describe('DetailedInput', () => {
         onCommit={onCommit}
         onUndo={vi.fn()}
       />,
+      { wrapper: ToastProvider },
     )
 
     // Throw S10, then remove it, then finish with D20 on first dart (auto-commits without padding)
@@ -184,6 +185,7 @@ describe('DetailedInput', () => {
         onCommit={onCommit}
         onUndo={vi.fn()}
       />,
+      { wrapper: ToastProvider },
     )
 
     await user.click(screen.getByRole('button', { name: 'Triple' }))
@@ -196,6 +198,45 @@ describe('DetailedInput', () => {
       kind: 'darts',
       darts: ['T20', 'S20', 'M'],
     })
+  })
+
+  it('takes back dart by dart before it touches the previous visit', async () => {
+    const user = userEvent.setup()
+    const onUndo = vi.fn()
+    render(
+      <DetailedInput participant="p1" before={501} opened config={x01Double} canUndo onCommit={vi.fn()} onUndo={onUndo} />,
+      { wrapper: ToastProvider },
+    )
+    await user.click(screen.getByRole('button', { name: '5' }))
+    await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    expect(screen.queryByRole('button', { name: /Dart entfernen/ })).toBeNull()
+    expect(onUndo).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    expect(onUndo).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses typed fields that are not on the board', async () => {
+    const user = userEvent.setup()
+    const onCommit = vi.fn()
+    render(
+      <DetailedInput participant="p1" before={501} opened config={x01Double} canUndo={false} onCommit={onCommit} onUndo={vi.fn()} />,
+      { wrapper: ToastProvider },
+    )
+    await user.keyboard('120{Enter}t25{Enter}')
+    expect(screen.queryByRole('button', { name: /Dart entfernen/ })).toBeNull()
+    await user.keyboard('t20{Enter}20{Enter}50{Enter}')
+    expect(onCommit).toHaveBeenCalledWith({ participant: 'p1', kind: 'darts', darts: ['T20', 'S20', 'DB'] })
+  })
+})
+
+describe('shortcutKeys', () => {
+  const codes = (route: DartCode[]) => shortcutKeys(route).map((k) => (k.onRoute ? `${k.code}*` : k.code)).join(' ')
+  it('keeps the trebles in place and brings the rest of the way out in from the right', () => {
+    expect(codes([])).toBe('T20 T19 T18')
+    expect(codes(['T20', 'T20', 'D20'])).toBe('T20* T19 D20*')
+    expect(codes(['T19', 'D12'])).toBe('T20 T19* D12*')
+    expect(codes(['T18', 'D16'])).toBe('T20 D16* T18*')
+    expect(codes(['S1', 'S17', 'D16'])).toBe('S1* S17* D16*')
   })
 })
 
@@ -232,6 +273,24 @@ vi.mock('../../app/players', () => ({
 }))
 
 describe('NewMatchScreen validation', () => {
+  it('survives a reset of the teams while the last one was being filled', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <NewMatchScreen />
+        </ToastProvider>
+      </MemoryRouter>,
+    )
+    const teams = screen.getByRole('switch', { name: 'In Teams spielen' })
+    await user.click(teams)
+    await user.click(screen.getByRole('button', { name: 'Anzahl der Teams +' }))
+    await user.click(screen.getByRole('button', { name: 'Ada' }))
+    await user.click(teams)
+    await user.click(teams)
+    expect(screen.getByText('Hinzufügen zu Team 1')).toBeInTheDocument()
+  })
+
   it('disables Best of when more than 2 sides are selected and validates custom start', async () => {
     const user = userEvent.setup()
     localStorage.clear()

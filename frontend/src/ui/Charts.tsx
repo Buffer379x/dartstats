@@ -1,6 +1,6 @@
 import { useState, type PointerEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fmtDate, fmtDec, fmtInt, fmtShortDate } from './format'
+import { fmtDate, fmtDec, fmtInt, fmtShortDate, NULL_DISPLAY } from './format'
 import { useWidth } from './useWidth'
 import './Charts.css'
 
@@ -19,7 +19,7 @@ function Legend({ names }: { names: string[] }) {
   return (
     <div className="chart-legend" aria-hidden="true">
       {names.map((name, i) => (
-        <span key={name} className="chart-key" style={{ '--key': COLORS[i] } as React.CSSProperties}>
+        <span key={i} className="chart-key" style={{ '--key': COLORS[i] } as React.CSSProperties}>
           {name}
         </span>
       ))}
@@ -67,16 +67,20 @@ export function TrendLineChart({
   const step = Math.max(...values) - Math.min(...values) > 40 ? 20 : 10
   const yMin = compact ? Math.min(...values) - 1 : Math.max(0, Math.floor((Math.min(...values) - 2) / step) * step)
   const yMax = compact ? Math.max(...values) + 1 : Math.max(yMin + step, Math.ceil((Math.max(...values) + 2) / step) * step)
-  const xAt = (i: number) => pad.left + (dates.length === 1 ? innerW / 2 : (i / (dates.length - 1)) * innerW)
+  // As far apart as the days are, so that a break looks like one.
+  const days = dates.map((date) => Date.parse(date) / 86_400_000)
+  const span = days[days.length - 1] - days[0]
+  const xOf = (day: number) => pad.left + (span === 0 ? innerW / 2 : ((day - days[0]) / span) * innerW)
+  const xAt = (i: number) => xOf(days[i])
   const yOf = (value: number) => pad.top + innerH - ((value - yMin) / (yMax - yMin)) * innerH
 
   const yTicks = compact ? [] : Array.from({ length: Math.round((yMax - yMin) / step) + 1 }, (_, i) => yMin + i * step)
-  const last = dates.length - 1
-  const xTicks = compact ? [] : dates.length <= Math.max(2, Math.floor(innerW / 70)) ? dates.map((_, i) => i) : [0, Math.round(last / 2), last]
+  const parts = Math.min(span, innerW > 420 ? 4 : 2)
+  const xTicks = compact ? [] : Array.from({ length: parts + 1 }, (_, i) => Math.round(days[0] + (parts && (i / parts) * span)))
 
   const follow = (e: PointerEvent<SVGSVGElement>) => {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left
-    setHover(Math.min(last, Math.max(0, dates.length === 1 ? 0 : Math.round(((x - pad.left) / innerW) * last))))
+    setHover(days.reduce((best, _, i) => (Math.abs(xAt(i) - x) < Math.abs(xAt(best) - x) ? i : best), 0))
   }
 
   return (
@@ -101,22 +105,22 @@ export function TrendLineChart({
               </text>
             </g>
           ))}
-          {xTicks.map((i) => (
+          {xTicks.map((day, i) => (
             <text
-              key={i}
-              x={xAt(i)}
+              key={day}
+              x={xOf(day)}
               y={height - 6}
-              textAnchor={dates.length > 1 && i === last ? 'end' : dates.length > 1 && i === 0 ? 'start' : 'middle'}
+              textAnchor={parts > 0 && i === parts ? 'end' : parts > 0 && i === 0 ? 'start' : 'middle'}
               className="chart-text"
             >
-              {fmtShortDate(dates[i])}
+              {fmtShortDate(new Date(day * 86_400_000).toISOString().slice(0, 10))}
             </text>
           ))}
           {hover !== null ? (
             <line x1={xAt(hover)} x2={xAt(hover)} y1={pad.top} y2={pad.top + innerH} className="chart-cross" />
           ) : null}
           {lines.map((s, n) => (
-            <g key={s.name}>
+            <g key={n}>
               <path
                 d={s.valid.map((p, i) => `${i ? 'L' : 'M'}${xAt(dates.indexOf(p.date)).toFixed(1)} ${yOf(p.average).toFixed(1)}`).join('')}
                 fill="none"
@@ -137,11 +141,11 @@ export function TrendLineChart({
         {hover !== null ? (
           <Tip x={xAt(hover)} width={width}>
             <div>{fmtDate(dates[hover])}</div>
-            {lines.map((s) => {
+            {lines.map((s, n) => {
               const point = s.valid.find((p) => p.date === dates[hover])
               if (!point) return null
               return (
-                <div key={s.name}>
+                <div key={n}>
                   {lines.length > 1 ? `${s.name}: ` : ''}
                   <b>{fmtDec(point.average, 2)}</b>
                 </div>
@@ -155,8 +159,8 @@ export function TrendLineChart({
         <thead>
           <tr>
             <th>{t('stats.date')}</th>
-            {series.map((s) => (
-              <th key={s.name}>{s.name}</th>
+            {series.map((s, n) => (
+              <th key={n}>{s.name}</th>
             ))}
           </tr>
         </thead>
@@ -164,8 +168,8 @@ export function TrendLineChart({
           {dates.map((date) => (
             <tr key={date}>
               <td>{fmtShortDate(date)}</td>
-              {lines.map((s) => (
-                <td key={s.name}>{fmtDec(s.valid.find((p) => p.date === date)?.average ?? null, 2)}</td>
+              {lines.map((s, n) => (
+                <td key={n}>{fmtDec(s.valid.find((p) => p.date === date)?.average ?? null, 2)}</td>
               ))}
             </tr>
           ))}
@@ -223,7 +227,7 @@ export function RangeBarChart({ title, series }: { title: string; series: { name
                 const h = Math.max(count > 0 ? 2 : 0, (shareOf(n, i) / top) * innerH)
                 const x = groupX(i) + n * (barW + gap)
                 return (
-                  <g key={s.name}>
+                  <g key={n}>
                     {count > 0 ? <path d={barPath(x, pad.top + innerH - h, barW, h)} fill={COLORS[n]} /> : null}
                     {series.length === 1 && count > 0 ? (
                       <text x={x + barW / 2} y={pad.top + innerH - h - 6} textAnchor="middle" className="chart-text">
@@ -243,9 +247,15 @@ export function RangeBarChart({ title, series }: { title: string; series: { name
           <Tip x={groupW * (hover + 0.5)} width={width}>
             <div>{rangeLabel(buckets[hover])}</div>
             {series.map((s, n) => (
-              <div key={s.name}>
+              <div key={n}>
                 {series.length > 1 ? `${s.name}: ` : ''}
-                <b>{fmtInt(s.ranges[hover]?.count ?? 0)}</b> ({fmtInt(shareOf(n, hover) * 100)} %)
+                {totals[n] > 0 ? (
+                  <>
+                    <b>{fmtInt(s.ranges[hover]?.count ?? 0)}</b> ({fmtInt(shareOf(n, hover) * 100)} %)
+                  </>
+                ) : (
+                  NULL_DISPLAY
+                )}
               </div>
             ))}
           </Tip>
@@ -256,8 +266,8 @@ export function RangeBarChart({ title, series }: { title: string; series: { name
         <thead>
           <tr>
             <th>{t('stats.points')}</th>
-            {series.map((s) => (
-              <th key={s.name}>{s.name}</th>
+            {series.map((s, n) => (
+              <th key={n}>{s.name}</th>
             ))}
           </tr>
         </thead>
@@ -265,8 +275,8 @@ export function RangeBarChart({ title, series }: { title: string; series: { name
           {buckets.map((b, i) => (
             <tr key={b.from}>
               <td>{rangeLabel(b)}</td>
-              {series.map((s) => (
-                <td key={s.name}>{fmtInt(s.ranges[i]?.count ?? 0)}</td>
+              {series.map((s, n) => (
+                <td key={n}>{totals[n] > 0 ? fmtInt(s.ranges[i]?.count ?? 0) : NULL_DISPLAY}</td>
               ))}
             </tr>
           ))}

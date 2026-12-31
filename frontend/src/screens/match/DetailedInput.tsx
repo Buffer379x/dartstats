@@ -4,11 +4,11 @@ import type { DartCode, DartsVisitInput, X01Config } from '../../engine'
 import { Dartboard } from '../../ui/Dartboard'
 import { dartShort, formatDartLabel } from '../../ui/format'
 import { IconKeypad, IconPlay } from '../../ui/icons'
+import { useToast } from '../../ui/Toast'
 import { DartSlots } from './DartSlots'
-import { previewX01Darts } from './visitLogic'
+import { dartFromKeys, previewX01Darts, shortcutKeys } from './visitLogic'
 
 const SEGMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const
-const BIG_TREBLES: DartCode[] = ['T20', 'T19', 'T18']
 const NO_ROUTE: DartCode[] = []
 
 interface DetailedInputProps {
@@ -22,7 +22,7 @@ interface DetailedInputProps {
   route?: DartCode[]
   onCommit: (visit: DartsVisitInput) => void
   onUndo: () => void
-  onPreviewChange?: (points: number | null, dartsLeft: number) => void
+  onPreviewChange?: (points: number | null, dartsLeft: number, opened: boolean) => void
   onBusyChange?: (busy: boolean) => void
 }
 
@@ -40,6 +40,7 @@ export function DetailedInput({
   onBusyChange,
 }: DetailedInputProps) {
   const { t } = useTranslation()
+  const toast = useToast()
   const [darts, setDarts] = useState<DartCode[]>([])
   const [mod, setMod] = useState<'S' | 'D' | 'T'>('S')
   const [typed, setTyped] = useState('')
@@ -51,8 +52,8 @@ export function DetailedInput({
   )
 
   useEffect(() => {
-    onPreviewChange?.(darts.length > 0 ? preview.points : null, Math.max(1, 3 - darts.length))
-  }, [darts.length, preview.points, onPreviewChange])
+    onPreviewChange?.(darts.length > 0 ? preview.points : null, Math.max(1, 3 - darts.length), preview.opened)
+  }, [darts.length, preview.points, preview.opened, onPreviewChange])
 
   useEffect(() => {
     onBusyChange?.(darts.length > 0)
@@ -61,6 +62,7 @@ export function DetailedInput({
   const addDart = useCallback(
     (code: DartCode) => {
       if (disabled || darts.length >= 3) return
+      setTyped('')
       const next = [...darts, code]
       const sim = previewX01Darts(before, opened, next, config)
       if (sim.complete) {
@@ -93,12 +95,12 @@ export function DetailedInput({
       } else if (key === 'S' || key === 'D' || key === 'T') {
         setMod(key === mod ? 'S' : key)
       } else if (/^\d$/.test(key)) {
-        setTyped((prev) => (prev + key).slice(-2))
+        setTyped((prev) => (prev + key).slice(0, 3))
       } else if (key === 'ENTER' && typed !== '') {
-        const n = Number(typed)
-        const code: DartCode | null =
-          n === 0 ? 'M' : n === 50 ? 'DB' : n === 25 ? (mod === 'D' ? 'DB' : 'SB') : n <= 20 ? `${mod}${n}` : null
+        const code = dartFromKeys(mod, Number(typed))
         if (code) addDart(code)
+        else toast.show(t('errors.invalid_dart'), 'danger')
+        setMod('S')
         setTyped('')
       } else {
         return
@@ -107,23 +109,20 @@ export function DetailedInput({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [disabled, typed, mod, addDart])
-
-  // Where the darts go most of the time, without choosing the ring first: the way out, else the big trebles.
-  const shortcuts = route.length > 0 ? [...new Set(route)] : BIG_TREBLES
+  }, [disabled, typed, mod, addDart, toast, t])
 
   return (
-    <div className="score-input">
+    <div className="score-input keys-detailed">
       <DartSlots darts={darts} typed={typed && `${mod === 'S' ? '' : mod}${typed}`} disabled={disabled} canUndo={canUndo} onRemove={removeAt} onUndo={onUndo} />
 
       {view === 'keys' ? (
         <>
           <div className="keys keys-shortcuts">
-            {shortcuts.map((code) => (
+            {shortcutKeys(route).map(({ code, onRoute }, i) => (
               <button
-                key={code}
+                key={i}
                 type="button"
-                className={`key key-flat ${route.length > 0 ? 'key-route' : ''}`}
+                className={`key key-flat ${onRoute ? 'key-route' : ''}`}
                 aria-label={t('match.enterDart', { dart: formatDartLabel(code) })}
                 disabled={disabled}
                 onClick={() => addDart(code)}
@@ -162,10 +161,10 @@ export function DetailedInput({
             <button type="button" className="key" disabled={disabled} onClick={() => addDart('SB')}>
               {t('match.outerBull')}
             </button>
-            <button type="button" className="key key-word" disabled={disabled} onClick={() => addDart('DB')}>
+            <button type="button" className="key key-word key-dbull" disabled={disabled} onClick={() => addDart('DB')}>
               {t('match.bull')}
             </button>
-            <button type="button" className="key key-word" disabled={disabled} onClick={() => addDart('M')}>
+            <button type="button" className="key key-word key-miss" disabled={disabled} onClick={() => addDart('M')}>
               {t('match.miss')}
             </button>
           </div>

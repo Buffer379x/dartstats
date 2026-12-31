@@ -420,6 +420,8 @@ button.list-row:hover + .list-row::before {
   font-size: var(--text-md);
   font-weight: 500;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .segmented:not(.segmented-full) .segmented-btn {
@@ -461,8 +463,8 @@ button.list-row:hover + .list-row::before {
 }
 
 .choice[aria-pressed="true"] {
-  background: var(--turn);
-  color: var(--turn-ink);
+  background: var(--text);
+  color: var(--bg);
 }
 
 .stepper-row {
@@ -646,14 +648,4 @@ button.list-row:hover + .list-row::before {
 
 .data-table tbody tr:last-child td {
   border-bottom: 0;
-}
-
-@media (hover: hover) {
-  .data-table tbody tr.clickable:hover {
-    background: var(--surface);
-  }
-}
-
-.data-table tbody tr.clickable {
-  cursor: pointer;
 }

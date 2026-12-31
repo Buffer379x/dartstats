@@ -34,7 +34,16 @@ export function StatLines({ lines }: { lines: StatLine[] }) {
 
 type Checkout = MatchStats['checkout']
 
-export function CheckoutSection({ checkout, other }: { checkout: Checkout; other?: Checkout }) {
+export function CheckoutSection({
+  checkout,
+  other,
+  names,
+}: {
+  checkout: Checkout
+  other?: Checkout
+  /** Of both, needed only with `other`. */
+  names?: [string, string]
+}) {
   const { t } = useTranslation()
   const line = (label: string, format: (c: Checkout) => string, sub?: string): StatLine => ({
     label,
@@ -60,19 +69,22 @@ export function CheckoutSection({ checkout, other }: { checkout: Checkout; other
           line(t('stats.checkoutOver100'), (c) => fmtInt(c.over100)),
         ]}
       />
-      {checkout.relevantVisits > checkout.recordedVisits ? (
-        <p className="small muted">
-          {t('stats.checkoutCoverage', { recorded: checkout.recordedVisits, relevant: checkout.relevantVisits })}
-        </p>
-      ) : null}
+      {(other ? [checkout, other] : [checkout]).map((c, i) =>
+        c.relevantVisits > c.recordedVisits ? (
+          <p key={i} className="small muted">
+            {other && names ? `${names[i]}: ` : ''}
+            {t('stats.checkoutCoverage', { recorded: c.recordedVisits, relevant: c.relevantVisits })}
+          </p>
+        ) : null,
+      )}
     </Section>
   )
 }
 
-/** The doubles aimed at most, up to as many as fit next to the board. */
+/** The doubles aimed at most. */
 export function DoublesSection({ checkout }: { checkout: Checkout }) {
   const { t } = useTranslation()
-  const doubles = checkout.doubles.toSorted((a, b) => b.attempts - a.attempts).slice(0, 8)
+  const doubles = checkout.doubles.toSorted((a, b) => b.attempts - a.attempts).slice(0, 10)
   return (
     <Section title={t('stats.doublesTitle')}>
       {doubles.length > 0 ? (

@@ -16,7 +16,6 @@ interface QuickKeypadProps {
   disabled?: boolean
   onCommit: (visit: TotalVisitInput) => void
   onUndo: () => void
-  onPreviewChange?: (points: number | null) => void
   onBusyChange?: (busy: boolean) => void
 }
 
@@ -35,7 +34,6 @@ export function QuickKeypad({
   disabled = false,
   onCommit,
   onUndo,
-  onPreviewChange,
   onBusyChange,
 }: QuickKeypadProps) {
   const { t } = useTranslation()
@@ -44,10 +42,6 @@ export function QuickKeypad({
 
   const typed = digits === '' ? null : Number.parseInt(digits, 10)
   const preview = typed !== null ? evaluateQuickTotal(before, opened, typed, config) : null
-
-  useEffect(() => {
-    onPreviewChange?.(preview?.valid ? preview.after : null)
-  }, [preview?.valid, preview?.after, onPreviewChange])
 
   useEffect(() => {
     onBusyChange?.(digits !== '' || pending !== null)
@@ -134,7 +128,7 @@ export function QuickKeypad({
         ? { tone: 'danger', text: t('match.bust') }
         : preview.isFinish
           ? { tone: 'green', text: t('match.checkoutLabel') }
-          : { tone: 'neutral', text: t('match.restPreview', { value: preview.after }) }
+          : { tone: 'neutral', text: t('match.rest'), rest: preview.after }
 
   return (
     <div className="score-input">
@@ -144,13 +138,18 @@ export function QuickKeypad({
         </span>
         <span className={`entry-remark tag-${remark?.tone ?? 'neutral'}`} role="status">
           {remark?.text}
+          {remark?.rest !== undefined ? <span className="fig"> {remark.rest}</span> : null}
         </span>
-        <button type="button" className="key key-icon key-flat" aria-label={t('match.clear')} disabled={disabled || digits === ''} onClick={pressBackspace}>
-          <IconBackspace size={22} />
-        </button>
-        <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !canUndo} onClick={onUndo}>
-          <IconUndo size={22} />
-        </button>
+        {/* One key takes back: digits as long as there are some, then the previous visit. */}
+        {digits !== '' ? (
+          <button type="button" className="key key-icon" aria-label={t('match.clear')} disabled={disabled} onClick={pressBackspace}>
+            <IconBackspace size={22} />
+          </button>
+        ) : (
+          <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !canUndo} onClick={onUndo}>
+            <IconUndo size={22} />
+          </button>
+        )}
       </div>
 
       <div className="keys keys-presets">

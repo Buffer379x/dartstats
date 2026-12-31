@@ -10,6 +10,8 @@ interface ScoreboardProps {
   state: MatchState
   /** Remaining score of the thrower while a visit is being entered. */
   previewPoints?: number | null
+  /** Marks and points in cricket while a visit is being entered. */
+  sides?: MatchState['sides']
   /** How to finish from here, for whoever is throwing. */
   route?: DartCode[]
   /** Side that has just gone bust. */
@@ -20,23 +22,22 @@ interface ScoreboardProps {
 export function useCheckoutRoute(
   meta: MatchMeta | undefined,
   state: MatchState | null,
-  previewPoints: number | null,
-  dartsLeft: number,
+  preview: { points: number | null; dartsLeft: number; opened?: boolean } | null,
   preferredDoubles: number[],
 ): DartCode[] {
   return useMemo(() => {
     if (!meta || !state || meta.config.mode !== 'x01' || state.status !== 'live' || state.throwerSide === null) return []
     const side = state.sides[state.throwerSide]
-    if (!side.opened) return []
-    return suggestCheckouts(previewPoints ?? side.points, dartsLeft, meta.config.out, { preferredDoubles, limit: 1 })[0] ?? []
-  }, [meta, state, previewPoints, dartsLeft, preferredDoubles])
+    if (!(preview?.opened ?? side.opened)) return []
+    return suggestCheckouts(preview?.points ?? side.points, preview?.dartsLeft ?? 3, meta.config.out, { preferredDoubles, limit: 1 })[0] ?? []
+  }, [meta, state, preview, preferredDoubles])
 }
 
 function lastVisitOf(state: MatchState, side: number): VisitRecord | undefined {
   return state.visits.findLast((v) => v.side === side && v.set === state.set && v.leg === state.leg)
 }
 
-export function Scoreboard({ meta, state, previewPoints = null, route = [], bustSide = null }: ScoreboardProps) {
+export function Scoreboard({ meta, state, previewPoints = null, sides: shown = state.sides, route = [], bustSide = null }: ScoreboardProps) {
   const { t } = useTranslation()
   const isX01 = meta.config.mode === 'x01'
   const withoutPoints = meta.config.mode === 'cricket' && meta.config.variant === 'noscore'
@@ -57,9 +58,10 @@ export function Scoreboard({ meta, state, previewPoints = null, route = [], bust
       index,
       active,
       bust: bustSide === index,
-      name: sideDisplayName(side),
-      throwing,
-      points: active && isX01 && previewPoints !== null ? previewPoints : state.sides[index].points,
+      // In a team the one who throws has to be read from the oche, the team can stand below.
+      name: throwing ?? sideDisplayName(side),
+      team: throwing ? sideDisplayName(side) : undefined,
+      points: active && isX01 && previewPoints !== null ? previewPoints : shown[index].points,
       legs: state.sides[index].legsWon,
       sets: state.sides[index].setsWon,
       average: fmtDec(isX01 ? summaries[index].average : summaries[index].marksPerRound, isX01 ? 1 : 2),
@@ -68,6 +70,7 @@ export function Scoreboard({ meta, state, previewPoints = null, route = [], bust
     }
   })
 
+  const teams = meta.sides.some((side) => side.members.length > 1)
   const averageLabel = isX01 ? t('match.avgShort') : t('match.mprShort')
   const routeView = (darts: DartCode[]) => (
     <span className="checkout-route fig" aria-label={`${t('match.checkoutLabel')}: ${darts.map(dartShort).join(', ')}`}>
@@ -80,11 +83,14 @@ export function Scoreboard({ meta, state, previewPoints = null, route = [], bust
   if (sides.length <= 2) {
     const digits = isX01 && meta.config.mode === 'x01' ? String(meta.config.start).length : 3
     return (
-      <div className="board board-duel" style={{ '--digits': digits } as CSSProperties}>
+      <div className={`board board-duel ${teams ? 'board-teams' : ''}`} style={{ '--digits': digits } as CSSProperties}>
         {sides.map((s) => (
           <div key={s.index} className={`panel ${s.active ? 'panel-active' : ''} ${s.bust ? 'panel-bust' : ''}`}>
             <div className="panel-head">
-              <span className="panel-name truncate">{s.name}</span>
+              <span className="panel-name truncate">
+                {s.name}
+                {s.active ? <span className="sr-only"> ({t('match.turn')})</span> : null}
+              </span>
               <span className="panel-legs">
                 {withSets ? (
                   <>
@@ -96,7 +102,7 @@ export function Scoreboard({ meta, state, previewPoints = null, route = [], bust
                 <span className="fig">{s.legs}</span>
               </span>
             </div>
-            {s.throwing ? <span className="panel-throwing truncate">{t('match.throws', { name: s.throwing })}</span> : null}
+            {teams ? <span className="panel-team truncate">{s.team}</span> : null}
             {withoutPoints ? <div className="panel-score" /> : (
               <div className="panel-score fig" data-testid={`score-${s.index}`}>
                 {s.points}
@@ -127,7 +133,7 @@ export function Scoreboard({ meta, state, previewPoints = null, route = [], bust
       <div className="board-row board-row-head" role="row">
         <span role="columnheader">{t('newMatch.participants')}</span>
         <span role="columnheader">{averageLabel}</span>
-        <span role="columnheader">{t('match.lastVisit')}</span>
+        <span role="columnheader" className="board-last">{t('match.lastVisit')}</span>
         <span role="columnheader">{withSets ? `${t('match.setsShort')}/${t('match.legsShort')}` : t('newMatch.legs')}</span>
         <span role="columnheader">{withoutPoints ? '' : isX01 ? t('match.rest') : t('match.cricketPoints')}</span>
       </div>
@@ -141,17 +147,20 @@ export function Scoreboard({ meta, state, previewPoints = null, route = [], bust
             className={`board-row ${s.active ? 'panel-active' : ''} ${s.bust ? 'panel-bust' : ''}`}
           >
             <span className="board-name" role="cell">
-              <span className="truncate">{s.name}</span>
-              {s.throwing ? <span className="panel-throwing truncate">{t('match.throws', { name: s.throwing })}</span> : null}
+              <span className="truncate">
+                {s.name}
+                {s.active ? <span className="sr-only"> ({t('match.turn')})</span> : null}
+              </span>
+              {s.team ? <span className="panel-team truncate">{s.team}</span> : null}
             </span>
             {s.route.length > 0 ? (
-              <span className="board-route" role="cell">
+              <span className="board-route" role="cell" aria-colspan={2}>
                 {routeView(s.route)}
               </span>
             ) : (
               <>
                 <span className="board-num" role="cell">{s.average}</span>
-                <span className="board-num" role="cell">{s.last}</span>
+                <span className="board-num board-last" role="cell">{s.last}</span>
               </>
             )}
             <span className="board-num" role="cell">{withSets ? `${s.sets}/${s.legs}` : s.legs}</span>

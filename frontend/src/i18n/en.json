@@ -174,7 +174,6 @@
     "avgShort": "Avg",
     "mprShort": "MPR",
     "lastVisit": "last",
-    "restPreview": "Left {{value}}",
     "checkoutLabel": "Out",
     "quickMode": "Quick",
     "detailedMode": "Detailed",
@@ -268,7 +267,10 @@
     "against": "vs. {{name}}",
     "won": "Won",
     "lost": "Lost",
-    "wonBy": "{{name}} won"
+    "wonBy": "{{name}} won",
+    "turn": "to throw",
+    "alone": "Solo",
+    "finishVisitFirst": "Finish or take back this visit first."
   },
   "training": {
     "title": "Training",
@@ -323,7 +325,7 @@
     "checkoutCount": "Checkouts",
     "checkoutHighest": "Highest checkout",
     "checkoutAverage": "Average checkout",
-    "checkoutOver100": "Checkouts of 100 or more",
+    "checkoutOver100": "Checkouts above 100",
     "doublesTitle": "Hits per double",
     "doublesEmpty": "Rates per double need single darts as input.",
     "heatmapTitle": "Fields hit",
@@ -396,7 +398,8 @@
     "inviteGuest": "Create invitation link",
     "inviteCreatedTitle": "Invitation link created",
     "inviteCreatedDesc": "This link is only shown once. Share it with the invited person.",
-    "emptyGuests": "Guests can play along without an account."
+    "emptyGuests": "Guests can play along without an account.",
+    "inviteFor": "Invitation for {{name}}"
   },
   "profile": {
     "title": "Profile",
@@ -450,7 +453,7 @@
     "deactivate": "Disable",
     "activate": "Enable",
     "resetLink": "Link for a new password",
-    "resetLinkTitle": "Link for a new password",
+    "resetLinkTitle": "New password for {{name}}",
     "resetLinkDesc": "This link is valid for 24 hours and is only shown once.",
     "deleteUserTitle": "Delete user?",
     "deleteUserDesc": "{{name}}'s account will be deleted. Their player profile remains as a guest.",

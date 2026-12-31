@@ -7,7 +7,7 @@ import type { MatchListItem, Player } from '../api/types'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { uploadPending } from '../match/background'
-import { isUnsynced, loadAllLocal, toListItem } from '../match/localMatch'
+import { loadAllLocal, toListItem, unsyncedIds as unsyncedIdsOf } from '../match/localMatch'
 import { startMatch } from '../match/startMatch'
 import { TrendLineChart } from '../ui/Charts'
 import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
@@ -100,7 +100,7 @@ export function HomeScreen() {
   })
 
   const localMatches = useMemo(() => localQuery.data ?? [], [localQuery.data])
-  const unsyncedIds = useMemo(() => new Set(localMatches.filter(isUnsynced).map((m) => m.id)), [localMatches])
+  const unsyncedIds = useMemo(() => unsyncedIdsOf(localMatches), [localMatches])
 
   const localLiveItems = useMemo(
     () => localMatches.map(toListItem).filter((m) => m.status === 'live'),
@@ -112,7 +112,7 @@ export function HomeScreen() {
     () => {
       // A match that was only watched on this device may have ended since.
       const ended = new Set((recentServerQuery.data?.data ?? []).map((m) => m.id).filter((id) => !unsyncedIds.has(id)))
-      return mergeMatchLists(localLiveItems.filter((m) => !ended.has(m.id)), liveServerQuery.data?.data ?? []).filter(
+      return mergeMatchLists(localLiveItems.filter((m) => !ended.has(m.id)), liveServerQuery.data?.data ?? [], unsyncedIds).filter(
         (m) => m.status === 'live',
       )
     },
@@ -120,10 +120,10 @@ export function HomeScreen() {
   )
 
   const recentMatches = useMemo(
-    () => mergeMatchLists(localRecentItems, recentServerQuery.data?.data ?? [])
+    () => mergeMatchLists(localRecentItems, recentServerQuery.data?.data ?? [], unsyncedIds)
         .filter((m) => m.status === 'finished')
         .slice(0, 6),
-    [localRecentItems, recentServerQuery.data],
+    [localRecentItems, recentServerQuery.data, unsyncedIds],
   )
 
   const pendingConsents = useMemo(
@@ -219,7 +219,7 @@ export function HomeScreen() {
             <Button size="lg" onClick={() => navigate('/training')}>
               {t('nav.training')}
             </Button>
-            {resolvedLastSetup && !current ? (
+            {resolvedLastSetup ? (
               <button type="button" className="home-last" disabled={quickBusy} onClick={handleQuickStart}>
                 <span className="grow">
                   <span className="strong">{t('home.quickStartLast')}</span>
@@ -282,7 +282,7 @@ export function HomeScreen() {
             <LoadingState />
           ) : statsQuery.isError ? (
             <ErrorState message={errorText(statsQuery.error)} onRetry={() => void statsQuery.refetch()} />
-          ) : stats && stats.x01.visits > 0 ? (
+          ) : stats && (stats.x01.visits > 0 || stats.cricket.visits > 0) ? (
             <Section
               title={t('home.last30Days')}
               aside={
@@ -291,13 +291,19 @@ export function HomeScreen() {
                 </Link>
               }
             >
-              <div className="home-average">
+              {stats.x01.visits > 0 ? <div className="home-average">
                 <Figure size="lg" label={t('stats.average')} value={fmtDec(stats.x01.average, 2)} />
                 <TrendLineChart compact title={t('stats.trendTitle')} series={[{ name: me.name, points: stats.trend }]} />
-              </div>
+              </div> : null}
               <div className="home-figures">
-                <Figure label={t('stats.first9')} value={fmtDec(stats.x01.first9, 1)} />
-                <Figure label={t('stats.checkoutRate')} value={fmtPct(stats.checkout.rate, 0)} />
+                {stats.x01.visits > 0 ? (
+                  <>
+                    <Figure label={t('stats.first9')} value={fmtDec(stats.x01.first9, 1)} />
+                    <Figure label={t('stats.checkoutRate')} value={fmtPct(stats.checkout.rate, 0)} />
+                  </>
+                ) : (
+                  <Figure label={t('stats.cricketMpr')} value={fmtDec(stats.cricket.marksPerRound, 2)} />
+                )}
                 <Figure label={t('home.wins')} value={`${fmtInt(stats.matches.won)}/${fmtInt(stats.matches.played)}`} />
               </div>
             </Section>

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import type { Player } from '../api/types'
@@ -93,6 +93,8 @@ export function NewMatchScreen() {
     [teamDrafts, playerMap, playersQuery.data],
   )
 
+  const activeTeam = Math.min(activeTeamIdx, validTeams.length - 1)
+
   const selectedSet = useMemo(() => {
     if (!teamsEnabled) return new Set(validSoloIds)
     return new Set(validTeams.flatMap((td) => td.playerIds))
@@ -128,15 +130,21 @@ export function NewMatchScreen() {
   const addPlayer = (id: string) => {
     if (selectedSet.has(id)) return
     if (teamsEnabled) {
-      const next = validTeams.map((td, idx) => (idx === activeTeamIdx ? { ...td, playerIds: [...td.playerIds, id] } : td))
+      const next = validTeams.map((td, idx) => (idx === activeTeam ? { ...td, playerIds: [...td.playerIds, id] } : td))
       setTeamDrafts(next)
       // On to the team that still lacks somebody, so that filling them is one tap for each player.
       const sizes = next.map((td) => td.playerIds.length)
-      if (Math.min(...sizes) < sizes[activeTeamIdx]) setActiveTeamIdx(sizes.indexOf(Math.min(...sizes)))
+      if (Math.min(...sizes) < sizes[activeTeam]) setActiveTeamIdx(sizes.indexOf(Math.min(...sizes)))
     } else {
       setSoloIds((prev) => [...prev, id])
     }
   }
+
+  // A new guest arrives later, when the line-up may already look different.
+  const addLatest = useRef(addPlayer)
+  useEffect(() => {
+    addLatest.current = addPlayer
+  })
 
   const removePlayer = (id: string) => {
     if (teamsEnabled) {
@@ -147,11 +155,9 @@ export function NewMatchScreen() {
   }
 
   const moveUp = (idx: number) => {
-    setSoloIds((prev) => {
-      const next = [...prev]
-      ;[next[idx - 1], next[idx]] = [next[idx], next[idx - 1]]
-      return next
-    })
+    const next = [...validSoloIds]
+    ;[next[idx - 1], next[idx]] = [next[idx], next[idx - 1]]
+    setSoloIds(next)
   }
 
   const setStarterSide = (idx: number) => {
@@ -160,7 +166,7 @@ export function NewMatchScreen() {
       setTeamDrafts((prev) => [prev[idx], ...prev.filter((_, i) => i !== idx)])
       setActiveTeamIdx(0)
     } else {
-      setSoloIds((prev) => [prev[idx], ...prev.filter((_, i) => i !== idx)])
+      setSoloIds([validSoloIds[idx], ...validSoloIds.filter((_, i) => i !== idx)])
     }
   }
 
@@ -180,7 +186,7 @@ export function NewMatchScreen() {
     try {
       const created = await createGuest(clean)
       setGuestName('')
-      addPlayer(created.id)
+      addLatest.current(created.id)
     } catch (err) {
       toast.show(errorText(err), 'danger')
     } finally {
@@ -262,6 +268,7 @@ export function NewMatchScreen() {
                           { name: '', playerIds: validSoloIds.slice(0, 1) },
                           { name: '', playerIds: validSoloIds.slice(1, 2) },
                         ])
+                        setActiveTeamIdx(0)
                       }
                     }}
                   />
@@ -318,7 +325,7 @@ export function NewMatchScreen() {
 
                 {teamsEnabled
                   ? validTeams.map((team, idx) => (
-                      <Block key={idx} className={`team ${activeTeamIdx === idx ? 'team-active' : ''}`}>
+                      <Block key={idx} className={`team ${activeTeam === idx ? 'team-active' : ''}`}>
                         <div className="row">
                           <TextInput
                             aria-label={t('newMatch.teamNamePlaceholder')}
@@ -346,7 +353,7 @@ export function NewMatchScreen() {
                               <IconClose size={16} />
                             </button>
                           ))}
-                          {activeTeamIdx !== idx ? (
+                          {activeTeam !== idx ? (
                             <button type="button" className="chip chip-plain" onClick={() => setActiveTeamIdx(idx)}>
                               <IconPlus size={16} />
                               {t('newMatch.addPlayer')}
@@ -357,13 +364,13 @@ export function NewMatchScreen() {
                     ))
                   : null}
 
-                <Field label={teamsEnabled ? t('newMatch.addToTeam', { team: teamName(activeTeamIdx) }) : t('newMatch.addPlayer')}>
-                  <div className="chips player-pool">
+                <Field label={teamsEnabled ? t('newMatch.addToTeam', { team: teamName(activeTeam) }) : t('newMatch.addPlayer')}>
+                  <div className="player-pool">
                     {free.map((p) => (
                       <button key={p.id} type="button" className="chip" onClick={() => addPlayer(p.id)}>
-                        <IconPlus size={16} />
-                        <span>{p.name}</span>
+                        <span className="grow truncate">{p.name}</span>
                         {p.type === 'guest' ? <span className="small muted">{t('common.guest')}</span> : null}
+                        <IconPlus size={16} />
                       </button>
                     ))}
                   </div>
@@ -401,7 +408,7 @@ export function NewMatchScreen() {
               variant="primary"
               size="lg"
               full
-              disabled={Boolean(validationError) || starting || playersQuery.isLoading}
+              disabled={Boolean(validationError) || starting || addingGuest || playersQuery.isLoading}
               onClick={handleStart}
             >
               {starting ? t('newMatch.starting') : t('newMatch.start')}

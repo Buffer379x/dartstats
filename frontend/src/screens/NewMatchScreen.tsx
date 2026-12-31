@@ -384,13 +384,6 @@ export function NewMatchScreen() {
 
                 <Field label={teamsEnabled ? t('newMatch.addToTeam', { team: teamName(activeTeam) }) : t('newMatch.addPlayer')}>
                   <div className="player-pool">
-                    {free.map((p) => (
-                      <button key={p.id} type="button" className="chip" onClick={() => addPlayer(p.id)}>
-                        <span className="grow truncate">{p.name}</span>
-                        {p.type === 'guest' ? <span className="small muted">{t('common.guest')}</span> : null}
-                        <IconPlus size={16} />
-                      </button>
-                    ))}
                     {chosenBot ? null : (
                       <button type="button" className="chip" onClick={() => addPlayer(botPlayer(level).id)}>
                         <span className="grow truncate">Dart Bot</span>
@@ -398,6 +391,13 @@ export function NewMatchScreen() {
                         <IconPlus size={16} />
                       </button>
                     )}
+                    {free.map((p) => (
+                      <button key={p.id} type="button" className="chip" onClick={() => addPlayer(p.id)}>
+                        <span className="grow truncate">{p.name}</span>
+                        {p.type === 'guest' ? <span className="small muted">{t('common.guest')}</span> : null}
+                        <IconPlus size={16} />
+                      </button>
+                    ))}
                   </div>
                 </Field>
 

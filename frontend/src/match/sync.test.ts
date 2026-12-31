@@ -211,6 +211,10 @@ describe('match sync', () => {
     await first.abort()
     await vi.waitFor(() => expect(waiting.getView().phase).toBe('missing'))
     await waiting.settled()
+    // Another sync must not turn this into a connection error.
+    window.dispatchEvent(new Event('online'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(waiting.getView().phase).toBe('missing')
     expect(await countUnsynced()).toBe(0)
   })
 

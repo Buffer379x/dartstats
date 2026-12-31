@@ -245,8 +245,13 @@ export class MatchSession {
       } else if (!local && this.match && isUnsynced(this.match)) {
         const neverSent = this.match.create !== null
         this.match = null
-        if (neverSent) this.emit({ phase: 'missing', match: null, state: null })
-        else this.schedule(0)
+        if (neverSent) {
+          // The server never knew this match, so there is nothing left to ask for.
+          this.stop()
+          this.emit({ phase: 'missing', match: null, state: null })
+        } else {
+          this.schedule(0)
+        }
       } else {
         this.emit()
         void this.persist()

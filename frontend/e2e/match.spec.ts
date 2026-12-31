@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch } from './helpers'
+import { confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch, untilStored } from './helpers'
 
 test('quick scoring: score, undo, correct, finish, statistics', async ({ page }) => {
   await signIn(page)
@@ -207,7 +207,7 @@ test('the app opens without a connection and starts a match', async ({ page, con
   await context.setOffline(true)
   await page.reload()
   await startMatch(page)
-  await enter(page, 180)
+  await untilStored(page, () => enter(page, 180))
   await page.reload()
   await expect(score(page, 0)).toHaveText('121')
 

@@ -47,3 +47,24 @@ export async function expectNoSidewaysScroll(page: Page): Promise<void> {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow).toBeLessThanOrEqual(0)
 }
+
+/** Input shows at once and is encrypted and stored right after. Wait for that before closing or reloading the page. */
+export async function untilStored(page: Page, action: () => Promise<void>): Promise<void> {
+  // Every write uses a new iv, so a changed iv means a finished write.
+  const writes = () => page.evaluate(() => new Promise<string>((resolve, reject) => {
+    const request = indexedDB.open('dartstats')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const all = db.transaction('records').objectStore('records').getAll()
+      all.onerror = () => reject(all.error)
+      all.onsuccess = () => {
+        db.close()
+        resolve(all.result.filter((r) => r.kind === 'match').map((r) => `${r.id}:${r.sealed.iv.join()}`).join('|'))
+      }
+    }
+  }))
+  const before = await writes()
+  await action()
+  await expect.poll(writes).not.toBe(before)
+}

@@ -2,6 +2,12 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- Ein nur auf diesem Gerät gespeichertes Match, das in einem anderen Tab gelöscht wurde, zeigte ohne Verbindung eine Fehlermeldung statt des Hinweises, dass es das Match nicht mehr gibt
+
 ## [0.2.0] - 2026-12-31
 
 ### Neu

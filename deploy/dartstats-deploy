@@ -281,6 +281,8 @@ find_package() {
     echo $best[1] ?? "";' "$BASE" "$(dirname "$SELF")" "$(dirname "$BASE")"
 }
 
+# Gets its argument through the dispatcher below, which older shellcheck versions do not see.
+# shellcheck disable=SC2120
 cmd_update() {
   local file="${1:-}" version sha
   [ -n "$file" ] || file="$(find_package)"

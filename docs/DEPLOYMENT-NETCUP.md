@@ -2,7 +2,7 @@
 
 Eine ZIP-Datei hochladen, eine Seite ausfüllen, fertig. Dafür braucht es weder SSH noch GitHub. Zeitbedarf etwa 20 Minuten, das meiste davon Klicken im Kundenbereich.
 
-> **Stand:** Alle Wege sind mit echten Paketen in einer nachgestellten Umgebung getestet, aber noch nicht auf einem netcup-Webspace.
+> **Stand:** Die Installation mit der ZIP-Datei läuft auf einem netcup-Webspace. Alle anderen Wege sind mit echten Paketen in einer nachgestellten Umgebung getestet.
 
 ## 1. Webspace vorbereiten
 
@@ -26,11 +26,11 @@ Im netcup-Kundenbereich (CCP) und im Webhosting Control Panel (WCP):
 2. Im Dateimanager `dartstats/shared/setup-code.txt` öffnen und den Code auf der Seite eintragen. Er stellt sicher, dass niemand anderes die Seite benutzen kann.
 3. Datenbank, Präfix und Administrator eintragen und *Installieren* wählen.
 
-Danach löscht sich der Installer. Sobald `dartstats/shared/.env` existiert, verweigert er außerdem jeden Aufruf. Bricht die Installation ab, wird nichts freigeschaltet, und sie lässt sich wiederholen.
+Danach löscht sich der Installer. Sobald `dartstats/shared/.env` existiert, ist er gesperrt. Bricht die Installation ab, wird nichts freigeschaltet, und sie lässt sich wiederholen.
 
 **Wichtig:** Den Wert `APP_KEY` aus `dartstats/shared/.env` in einem Passwortmanager sichern. Geht er verloren, sind Offline-Daten auf den Geräten nicht mehr lesbar und alle müssen sich neu anmelden. Matches auf dem Server sind davon nicht betroffen.
 
-Die ZIP-Datei ist nur für die erste Installation. Updates laufen über GitHub oder von Hand, siehe [UPDATE-GUIDE.md](UPDATE-GUIDE.md).
+Updates gibt es danach auf Knopfdruck in der App, siehe [UPDATE-GUIDE.md](UPDATE-GUIDE.md).
 
 ## 4. Cronjob
 
@@ -66,7 +66,9 @@ Das Skript stellt dieselben Fragen, installiert, legt den Administrator an und n
 
 ## Updates über GitHub einrichten
 
-Freiwillig. Danach genügt für jedes Update ein Klick. Dafür muss der SSH-Zugang aktiv sein.
+Freiwillig und nur nötig, wenn Updates nicht über den Knopf in der App laufen sollen, etwa bei einer Installation per SSH. Dafür muss der SSH-Zugang aktiv sein.
+
+Die Git-Funktion im Control Panel eignet sich nicht: Sie kopiert den Quellcode, DartStats braucht das gebaute Paket.
 
 Auf dem eigenen Rechner ein Schlüsselpaar nur für diesen Zweck erzeugen, ohne Passphrase:
 

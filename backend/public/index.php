@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\ReleaseSwitch;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 
@@ -8,6 +9,10 @@ if (is_file(__DIR__.'/install.php') && ! is_file(__DIR__.'/../.env')) {
     header('Location: /install.php', true, 302);
     exit;
 }
+
+// Finishes an update. Has to come before anything that the update may have broken.
+require_once __DIR__.'/../app/Services/ReleaseSwitch.php';
+ReleaseSwitch::resume(dirname(__DIR__));
 
 define('LARAVEL_START', microtime(true));
 

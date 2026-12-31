@@ -12,6 +12,7 @@ DartStats ist eine private Dart-Scoring-PWA: Laravel in `backend/`, React in `fr
 - Migrationen sind nur erweiternd. Wenn älterer Code mit dem neuen Schema nicht mehr läuft, muss `backend/database/rollback-floor` angehoben werden.
 - Alle Tabellen tragen `DB_PREFIX`. Rohes SQL nennt deshalb weder Tabellen noch Aliase, automatische Indexnamen bleiben ohne Präfix unter 49 Zeichen. In der Datenbank können fremde Tabellen liegen: nie die ganze Datenbank leeren.
 - `deploy/install.php` gehört nur in die Installations-ZIP und muss gesperrt sein, sobald `shared/.env` existiert.
+- `App\Services\ReleaseSwitch` läuft vor dem Framework und während des Ordnerwechsels. Dort keine anderen Klassen benutzen. Der Update-Knopf installiert nur signierte Pakete, daran nichts lockern.
 - Kein herstellerspezifisches SQL. Tests laufen gegen SQLite, MariaDB und MySQL.
 - Keine absoluten Pfade speichern, kein `config:cache`: SSH und Webserver können verschiedene Pfade sehen.
 - UI-Texte nur über `frontend/src/i18n`, Deutsch und Englisch immer gemeinsam. Der Server liefert Codes, keine Texte.

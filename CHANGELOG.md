@@ -4,6 +4,11 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Updates auf Knopfdruck unter *Verwaltung → Softwareaktualisierung*, ohne SSH und ohne GitHub-Zugang. Nur signierte Pakete, vorher ein Backup, automatisches Zurückwechseln bei Fehlern
+- Die Installations-ZIP lässt sich über eine vorhandene Installation entpacken. So kommen 0.1.0 und 0.2.0 einmalig auf diese Version
+
 ### Behoben
 
 - Ein nur auf diesem Gerät gespeichertes Match, das in einem anderen Tab gelöscht wurde, zeigte ohne Verbindung eine Fehlermeldung statt des Hinweises, dass es das Match nicht mehr gibt

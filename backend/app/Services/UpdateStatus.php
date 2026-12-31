@@ -81,7 +81,8 @@ final class UpdateStatus
             $normalize = fn ($v) => explode('+', ltrim($v, 'v'))[0];
             $state = version_compare($normalize($remote['latest']['version']), $normalize($installed['version']), '>') ? 'outdated' : 'current';
         }
-        $result = compact('installed', 'state', 'workflowUrl') + $remote + ['deployments' => $this->deployments()];
+        $canInstall = ReleaseSwitch::of(base_path()) !== null;
+        $result = compact('installed', 'state', 'canInstall', 'workflowUrl') + $remote + ['deployments' => $this->deployments()];
 
         return $this->redact($result, $token);
     }

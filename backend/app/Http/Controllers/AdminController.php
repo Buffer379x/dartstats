@@ -8,6 +8,7 @@ use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
 use App\Services\Settings;
+use App\Services\Updater;
 use App\Services\UpdateStatus;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -136,5 +137,14 @@ final class AdminController extends Controller
     public function check(UpdateStatus $updates): array
     {
         return $updates->get(true);
+    }
+
+    /** Answers as soon as the package is checked. The switch follows after the response. */
+    public function install(Updater $updater): Response
+    {
+        Access::confirmed();
+        $updater->install(Input::read(['version' => ['required', 'string', 'regex:'.Updater::VERSION]])['version']);
+
+        return response()->json(['version' => request('version')], 202);
     }
 }

@@ -365,7 +365,7 @@ cmd_setup() {
     # Vielleicht aus dem Installations-ZIP entpackt: Dann ersetzt dieses Skript den Browser-Installer.
     link_shared "$CURRENT" ../shared
     php "$CURRENT/artisan" dartstats:tables || die "$TABLES_HINT"
-    rm -f -- "$CURRENT/public/install.php" "$SHARED/setup-code.txt"
+    rm -f -- "$CURRENT/public/install.php" "$SHARED/setup-code.txt" "$SHARED/storage/framework/maintenance.php"
   fi
   if [ -t 0 ]; then create_admin; fi
   next_steps

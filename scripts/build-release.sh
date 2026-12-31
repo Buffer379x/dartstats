@@ -42,6 +42,10 @@ mkdir -p "$tree/current" "$tree/shared" "$tree/bin"
 tar -xzf "$archive" -C "$tree/current"
 cp "$work/deploy/install.php" "$tree/current/public/install.php"
 cp "$work/deploy/dartstats-deploy" "$tree/bin/dartstats-deploy"
+# Unpacked over an existing installation, this stops the old version before its files change.
+mkdir -p "$tree/shared/storage/framework"
+# If PHP never looks for changed files, the reset is what brings the new index.php into play.
+printf '<?php\nfunction_exists("opcache_reset") && @opcache_reset();\nhttp_response_code(503);\nheader("Retry-After: 30");\nexit;\n' > "$tree/shared/storage/framework/maintenance.php"
 installer="$root/dist/dartstats-install-$version.zip"
 rm -f -- "$installer"
 TZ=UTC php -r '
@@ -51,13 +55,17 @@ TZ=UTC php -r '
     $names[] = substr($entry->getPathname(), strlen($dir) + 1).($entry->isDir() ? "/" : "");
   }
   sort($names, SORT_STRING);
+  // The first file stops an existing installation, the last one tells that all others are there.
+  $first = ["dartstats/", "dartstats/shared/", "dartstats/shared/storage/", "dartstats/shared/storage/framework/", "dartstats/shared/storage/framework/maintenance.php"];
+  $last = ["dartstats/current/public/install.php"];
+  $names = [...$first, ...array_diff($names, $first, $last), ...$last];
   $zip = new ZipArchive;
   $zip->open($file, ZipArchive::CREATE | ZipArchive::EXCL) === true || exit(1);
   foreach ($names as $name) {
     $folder = str_ends_with($name, "/");
     ($folder ? $zip->addEmptyDir(rtrim($name, "/")) : $zip->addFile("$dir/$name", $name)) || exit(1);
     $zip->setMtimeName($name, (int) $stamp);
-    $zip->setExternalAttributesName($name, ZipArchive::OPSYS_UNIX, ($folder ? 040755 : 0100644) << 16);
+    $zip->setExternalAttributesName($name, ZipArchive::OPSYS_UNIX, (str_starts_with($name, "dartstats/shared/") ? ($folder ? 040700 : 0100600) : ($folder ? 040755 : 0100644)) << 16);
   }
   $zip->close() || exit(1);' "$work/install" "$installer" "$stamp"
 (cd "$root/dist" && sha256sum "dartstats-install-$version.zip" > "dartstats-install-$version.zip.sha256")

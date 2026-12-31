@@ -31,7 +31,13 @@
     "wrong_thrower": "It is someone else's turn.",
     "match_finished": "The match is already over.",
     "nothing_to_undo": "There is nothing to undo.",
-    "unknown_target": "This visit no longer exists."
+    "unknown_target": "This visit no longer exists.",
+    "update_unsupported": "This installation cannot be updated from within the app.",
+    "update_not_newer": "This version is not newer than the installed one.",
+    "update_running": "An update is already running.",
+    "update_download_failed": "The update could not be downloaded. Nothing was changed.",
+    "update_invalid": "The package is not genuine or is damaged. Nothing was changed.",
+    "update_failed": "The update could not be prepared. Is there enough free disk space? Nothing was changed."
   },
   "common": {
     "appName": "DartStats",
@@ -521,6 +527,13 @@
     "actionDeploy": "Deploy",
     "actionRollback": "Rollback",
     "statusSuccess": "Succeeded",
-    "statusFailed": "Failed"
+    "statusFailed": "Failed",
+    "installUpdate": "Update to {{version}}",
+    "installing": "Updating …",
+    "installHint": "A backup is created first. If the new version does not start, the current one keeps running.",
+    "installingHint": "This takes one or two minutes. Running matches are uploaded afterwards.",
+    "installDone": "DartStats is up to date.",
+    "installFailed": "The update did not work. The deployment history shows what is active.",
+    "installUnclear": "The server is not answering yet. Please check again in a few minutes."
   }
 }

@@ -31,7 +31,13 @@
     "wrong_thrower": "Gerade wirft jemand anderes.",
     "match_finished": "Das Match ist schon beendet.",
     "nothing_to_undo": "Es gibt nichts rückgängig zu machen.",
-    "unknown_target": "Diese Aufnahme gibt es nicht mehr."
+    "unknown_target": "Diese Aufnahme gibt es nicht mehr.",
+    "update_unsupported": "Diese Installation lässt sich nicht aus der App aktualisieren.",
+    "update_not_newer": "Diese Version ist nicht neuer als die installierte.",
+    "update_running": "Es läuft bereits ein Update.",
+    "update_download_failed": "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert.",
+    "update_invalid": "Das Paket ist nicht echt oder beschädigt. Es wurde nichts verändert.",
+    "update_failed": "Das Update ließ sich nicht vorbereiten. Ist genug Speicherplatz frei? Es wurde nichts verändert."
   },
   "common": {
     "appName": "DartStats",
@@ -521,6 +527,13 @@
     "actionDeploy": "Deploy",
     "actionRollback": "Rollback",
     "statusSuccess": "Erfolgreich",
-    "statusFailed": "Fehlgeschlagen"
+    "statusFailed": "Fehlgeschlagen",
+    "installUpdate": "Auf {{version}} aktualisieren",
+    "installing": "Wird aktualisiert …",
+    "installHint": "Vorher entsteht ein Backup. Startet die neue Version nicht, läuft die bisherige weiter.",
+    "installingHint": "Das dauert ein bis zwei Minuten. Laufende Matches werden danach übertragen.",
+    "installDone": "DartStats ist aktualisiert.",
+    "installFailed": "Das Update hat nicht geklappt. Den Stand zeigt der Deployment-Verlauf.",
+    "installUnclear": "Der Server meldet sich noch nicht zurück. Bitte in ein paar Minuten erneut nachsehen."
   }
 }

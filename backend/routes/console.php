@@ -67,9 +67,9 @@ Artisan::command('dartstats:install {--username=} {--name=} {--password=} {--loc
 
     return 0;
 });
-Artisan::command('dartstats:backup {--reason=manual}', function (Backups $backups) {
+Artisan::command('dartstats:backup {--reason=manual} {--app-version=}', function (Backups $backups) {
     try {
-        $this->line($backups->create($this->option('reason'))['name']);
+        $this->line($backups->create($this->option('reason'), $this->option('app-version'))['name']);
 
         return 0;
     } catch (Throwable $e) {

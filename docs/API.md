@@ -14,9 +14,9 @@ Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
 | 404 | `not_found` |
-| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `claim_conflict` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
 | 419 | `csrf_mismatch` |
-| 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …) |
+| 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …), `update_download_failed`, `update_invalid`, `update_failed` |
 | 429 | `too_many_requests` |
 | 503 | `maintenance` |
 
@@ -93,10 +93,11 @@ Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt
 | GET/PUT | `/admin/settings` | `AdminSettings` |
 | GET | `/admin/updates` | `UpdateStatus` aus dem Zwischenspeicher |
 | POST | `/admin/updates/check` | fragt GitHub neu ab → `UpdateStatus` |
+| POST | `/admin/updates/install` | `{ version }` → 202, sobald das Paket geprüft ist. Danach kurz 503; ob es geklappt hat, zeigen `/health` und `deployments` |
 | GET/POST | `/admin/backups` | Liste `BackupInfo[]` / Sicherung jetzt erstellen |
 | GET | `/admin/backups/{name}/download` | ZIP ohne `.env` |
 | DELETE | `/admin/backups/{name}` | 204 |
 
-Rollenwechsel, Löschen, Reset-Links und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
+Rollenwechsel, Löschen, Reset-Links, Updates und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
 
 Einladungen: `GET/POST /invitations`, `DELETE /invitations/{id}`. POST `{ role?, guestPlayerId?, expiresInDays? }` → `CreatedLink`. Mitglieder dürfen einladen, wenn `membersMayInvite` gesetzt ist, aber nur mit Rolle `user` und nur für eigene Gäste.

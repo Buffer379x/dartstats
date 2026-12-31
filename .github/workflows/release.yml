@@ -12,12 +12,11 @@ jobs:
   test:
     uses: ./.github/workflows/ci.yml
 
-  release:
+  # Runs the code of many dependencies, so it must not see the signing key.
+  build:
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions:
-      contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -40,23 +39,59 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: scripts/build-release.sh "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Holds the signing key and is limited to tags v*.
+    environment: release
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ needs.build.outputs.version }}
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
       - name: Take the release notes from the changelog
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md > notes.md
           grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no section for $VERSION" >&2; exit 1; }
+      - name: Sign
+        env:
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "RELEASE_SIGNING_KEY missing, see docs/UPDATE-GUIDE.md" >&2; exit 1; }
+          cd dist
+          sha256sum --check ./*.sha256
+          sum="dartstats-install-$VERSION.zip.sha256"
+          openssl dgst -sha256 -sign <(printf '%s\n' "$KEY") -out "$sum.sig" "$sum"
+          # The installed versions check with this key.
+          openssl dgst -sha256 -verify ../backend/resources/update-key.pem -signature "$sum.sig" "$sum"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           flags=()
           [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
           gh release create "$TAG" --verify-tag --title "DartStats $VERSION" --notes-file notes.md "${flags[@]}" \
             "dist/dartstats-$VERSION.tar.gz" "dist/dartstats-$VERSION.tar.gz.sha256" \
-            "dist/dartstats-install-$VERSION.zip" "dist/dartstats-install-$VERSION.zip.sha256" dist/dartstats-deploy
+            "dist/dartstats-install-$VERSION.zip" "dist/dartstats-install-$VERSION.zip.sha256" \
+            "dist/dartstats-install-$VERSION.zip.sha256.sig" dist/dartstats-deploy
 
   # Off by default. Set the repository variable AUTO_DEPLOY to "true" to deploy every stable release.
   deploy:

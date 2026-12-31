@@ -138,9 +138,10 @@ final class Backups
     }
 
     /**
+     * @param  string|null  $version  the version the data belongs to, if it is not the running one
      * @return array<mixed>
      */
-    public function create(string $reason): array
+    public function create(string $reason, ?string $version = null): array
     {
         self::check(in_array($reason, self::REASONS, true));
         $dir = storage_path('app/private/backups');
@@ -153,7 +154,7 @@ final class Backups
             self::check($zip->open("$tmp/data.zip", ZipArchive::CREATE | ZipArchive::EXCL) === true);
             $m = [
                 'formatVersion' => 1,
-                'appVersion' => UpdateStatus::installed()['version'],
+                'appVersion' => $version ?? UpdateStatus::installed()['version'],
                 'createdAt' => now()->toISOString(),
                 'reason' => $reason,
             ];

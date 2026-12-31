@@ -5,7 +5,9 @@ import { Navigate } from 'react-router'
 import { api } from '../api/endpoints'
 import type { AdminSettings, AdminUser, BackupInfo, CreatedLink, Role } from '../api/types'
 import { usePlayers } from '../app/players'
+import { lookForUpdate } from '../app/pwa'
 import { useMe, useSession } from '../app/session'
+import { installUpdate } from '../app/update'
 import { errorText, fmtBytes, fmtDateTime, NULL_DISPLAY } from '../ui/format'
 import { IconCopy, IconDownload, IconSync, IconTrash } from '../ui/icons'
 import { Modal } from '../ui/Modal'
@@ -658,6 +660,7 @@ function UpdatesTab() {
   const { t } = useTranslation()
   const toast = useToast()
   const queries = useQueryClient()
+  const { withPasswordConfirm } = usePasswordConfirm()
 
   const query = useQuery({
     queryKey: ['admin', 'updates'],
@@ -672,10 +675,29 @@ function UpdatesTab() {
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
 
+  const installMutation = useMutation({
+    mutationFn: (version: string) =>
+      installUpdate(version, (v) => withPasswordConfirm(() => api.admin.installUpdate(v))),
+    onSuccess: (result) => {
+      void queries.invalidateQueries({ queryKey: ['admin'] })
+      if (result === 'done') {
+        lookForUpdate()
+        toast.show(t('admin.installDone'), 'primary')
+      } else {
+        toast.show(t(result === 'failed' ? 'admin.installFailed' : 'admin.installUnclear'), 'danger')
+      }
+    },
+    onError: (err) => toast.show(errorText(err), 'danger'),
+  })
+
   if (query.isLoading) return <LoadingState />
-  if (query.isError) return <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} />
+  // While the server switches it answers with errors. That is not worth a message.
+  if (query.isError && !installMutation.isPending) {
+    return <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} />
+  }
   const data = query.data
   if (!data) return null
+  const installable = data.canInstall && data.state === 'outdated' && data.latest !== null
 
   const stateTone =
     data.state === 'current' ? 'primary' : data.state === 'outdated' ? 'warning' : 'neutral'
@@ -698,7 +720,7 @@ function UpdatesTab() {
             <Button
               variant="secondary"
               size="sm"
-              disabled={checkMutation.isPending}
+              disabled={checkMutation.isPending || installMutation.isPending}
               onClick={() => checkMutation.mutate()}
             >
               <IconSync size={16} />
@@ -742,6 +764,19 @@ function UpdatesTab() {
             </div>
           </div>
 
+          {installable ? (
+            <div className="stack-sm">
+              <Button variant="primary" disabled={installMutation.isPending} onClick={() => installMutation.mutate(data.latest?.version ?? '')}>
+                {installMutation.isPending
+                  ? t('admin.installing')
+                  : t('admin.installUpdate', { version: data.latest?.version })}
+              </Button>
+              <span className="muted" role="status" style={{ fontSize: 'var(--text-sm)' }}>
+                {installMutation.isPending ? t('admin.installingHint') : t('admin.installHint')}
+              </span>
+            </div>
+          ) : null}
+
           <div className="row" style={{ flexWrap: 'wrap' }}>
             {data.latest?.url ? (
               <a
@@ -753,7 +788,7 @@ function UpdatesTab() {
                 {t('admin.openRelease')}
               </a>
             ) : null}
-            {data.workflowUrl ? (
+            {data.workflowUrl && !data.canInstall ? (
               <a
                 href={data.workflowUrl}
                 target="_blank"
@@ -765,7 +800,7 @@ function UpdatesTab() {
             ) : null}
           </div>
 
-          {data.workflowRun ? (
+          {data.workflowRun && !data.canInstall ? (
             <div className="notice">
               <div className="row-between" style={{ flex: 1, flexWrap: 'wrap' }}>
                 <span>

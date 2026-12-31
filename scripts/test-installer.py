@@ -94,8 +94,8 @@ def browser(work):
     base = unpack(work / 'browser')
     public = base / 'current/public'
     server = subprocess.Popen(
-        [PHP, '-S', f'127.0.0.1:{PORT}', str(base / 'current/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php')],
-        cwd=public, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        [PHP, '-d', 'opcache.enable_cli=0', '-S', f'127.0.0.1:{PORT}', '-t', str(public), str(router(work))],
+        env={**os.environ, 'DARTSTATS_DOWNLOADS': f'http://127.0.0.1:{PORT + 1}'}, stdout=subprocess.DEVNULL, stderr=open(work / 'server.log', 'w'))
     try:
         time.sleep(1.5)
         status, body, _ = request('/', https=False)
@@ -152,14 +152,24 @@ def browser(work):
         login(form['username'], form['password'])
         ok('browser installation')
 
-        shutil.copy(ROOT / 'deploy/install.php', public)
-        status, body, _ = request('/install.php', {**form, 'reuse': '1'})
-        check(status == 403 and '<form' not in body and not (public / 'install.php').exists(), 'installer usable twice')
-        ok('installer is locked afterwards')
+        update_in_app(work, base, form)
     finally:
         server.terminate()
         server.wait()
     return base
+
+
+def router(work):
+    """Sends requests to index.php of the version that is active at that moment."""
+    file = work / 'router.php'
+    file.write_text('''<?php
+      $file = $_SERVER["DOCUMENT_ROOT"].parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH);
+      if (is_file($file)) return false;
+      chdir($_SERVER["DOCUMENT_ROOT"]);
+      $_SERVER["SCRIPT_NAME"] = "/index.php";
+      $_SERVER["SCRIPT_FILENAME"] = $_SERVER["DOCUMENT_ROOT"]."/index.php";
+      require $_SERVER["DOCUMENT_ROOT"]."/index.php";''')
+    return file
 
 
 def login(username, password):
@@ -173,6 +183,209 @@ def login(username, password):
     status, body, _ = request('/api/v1/login', {'username': username, 'password': password, 'remember': False}, opener=opener)
     check(status < 300, f'login failed: {status} {body[:300]}')
 
+    def call(path, data=None):
+        # Laravel renews the token with the session.
+        value = next(urllib.parse.unquote(c.value) for c in jar if c.name == 'XSRF-TOKEN')
+        opener.addheaders = [('X-XSRF-TOKEN', value), ('Accept', 'application/json')]
+        status, body, _ = request('/api/v1' + path, data, opener=opener)
+        return status, json.loads(body) if body.startswith(('{', '[')) else body
+    return call
+
+
+def update_in_app(work, base, form):
+    """The button in the app: signed packages only, and back to the old version if the new one fails."""
+    current = base / 'current'
+    key = work / 'key.pem'
+    subprocess.run(['openssl', 'ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', key], check=True)
+    public_key = subprocess.run(['openssl', 'ec', '-in', key, '-pubout'], check=True, capture_output=True).stdout
+    (current / 'resources/update-key.pem').write_bytes(public_key)
+    web = work / 'releases'
+
+    def package(version, change=None, inner=None, signed_with=key):
+        tree = work / f"tree_{version.replace('.', '_')}"
+        unpack(tree)
+        release = tree / 'dartstats/current'
+        (release / 'resources/update-key.pem').write_bytes(public_key)
+        info = release / 'release.json'
+        info.write_text(info.read_text().replace(f'"{VERSION}"', f'"{inner or version}"'))
+        if change:
+            change(release)
+        folder = web / f'v{version}'
+        folder.mkdir(parents=True)
+        name = f'dartstats-install-{version}.zip'
+        with zipfile.ZipFile(folder / name, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
+            for file in sorted(tree.rglob('*')):
+                archive.write(file, file.relative_to(tree))
+        digest = subprocess.run(['sha256sum', name], cwd=folder, check=True, capture_output=True).stdout
+        (folder / f'{name}.sha256').write_bytes(digest)
+        subprocess.run(['openssl', 'dgst', '-sha256', '-sign', signed_with, '-out', folder / f'{name}.sha256.sig', folder / f'{name}.sha256'], check=True)
+        shutil.rmtree(tree)
+        return folder / name
+
+    def broken(file): return lambda release: (release / file).write_text('<?php this does not parse')
+
+    def active(): return json.loads((current / 'release.json').read_text())['version']
+
+    def finished():
+        for _ in range(60):
+            status, body, _ = request('/api/v1/health')
+            if status == 200:
+                return json.loads(body)['version']
+            time.sleep(0.5)
+        sys.exit(f"TEST FAILED: the app does not come back\n{(work / 'server.log').read_text()[-3000:]}")
+
+    def history(): return json.loads((base / 'shared/storage/app/private/deployments.jsonl').read_text().splitlines()[-1])
+
+    def clean():
+        private = base / 'shared/storage/app/private'
+        check(not (private / 'update.json').exists() and not os.path.lexists(base / '.deploy-lock') and not (base / '.switching').exists()
+              and not (base / 'shared/storage/framework/down').exists() and not list((base / 'releases').glob('.new-*')), 'update left something behind')
+        check((base / 'shared/.env').is_file() and (current / '.env').resolve() == (base / 'shared/.env').resolve() and (current / 'storage').resolve() == (base / 'shared/storage').resolve(), 'shared data')
+
+    web.mkdir()
+    files = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORT + 1), '--bind', '127.0.0.1', '--directory', str(web)],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        call = login(form['username'], form['password'])
+        check(call('/admin/updates/install', {'version': '99.1.0'})[1]['code'] == 'password_confirmation_required', 'update without the password')
+        check(call('/me/confirm-password', {'password': form['password']})[0] == 204, 'confirm')
+        foreign = work / 'foreign.pem'
+        subprocess.run(['openssl', 'ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', foreign], check=True)
+        package('99.1.1', signed_with=foreign)
+        tampered = package('99.1.2')
+        tampered.write_bytes(tampered.read_bytes() + b'x')
+        package('99.1.3', inner='99.0.9')
+        package('99.1.4', broken('public/index.php'))
+        package('99.1.6', lambda release: shutil.rmtree(release / 'public/assets'))
+        package('99.1.7', lambda release: (release / 'public/index.php').write_text(''))
+        package('99.1.8', lambda release: (release / 'app/Services/ReleaseSwitch.php').write_text('no code'))
+        for version, code in [('99.1.1', 'update_invalid'), ('99.1.2', 'update_invalid'), ('99.1.3', 'update_invalid'), ('99.1.4', 'update_invalid'), ('99.1.6', 'update_invalid'),
+                              ('99.1.7', 'update_invalid'), ('99.1.8', 'update_invalid'),
+                              ('99.1.9', 'update_download_failed'), ('0.0.1', 'update_not_newer'), ('99.9.9-pl.1', 'validation_failed'), ('../../x', 'validation_failed')]:
+            sql('delete from darts_cache')  # more attempts than the limit per minute
+            status, body = call('/admin/updates/install', {'version': version})
+            check(status in (409, 422) and body['code'] == code, f'{version}: {status} {body}')
+            check(active() == VERSION and finished() == VERSION, 'refused package changed something')
+            clean()
+        ok('update in the app refuses foreign, changed and older packages')
+
+        def migration(code): return lambda release: (release / f'database/migrations/2099_01_01_000000_{release.parent.parent.name}.php').write_text(
+            '<?php\nreturn new class extends Illuminate\\Database\\Migrations\\Migration { public function up(): void { ' + code + ' } };')
+        backups = len(list((base / 'shared/storage/app/private/backups').glob('*pre-update*')))
+        package('99.2.0', migration("Illuminate\\Support\\Facades\\Schema::table('settings', fn ($t) => $t->string('extra')->nullable());"))
+        status, body = call('/admin/updates/install', {'version': '99.2.0'})
+        check(status == 202, f'update: {status} {body}')
+        check(finished() == '99.2.0' and active() == '99.2.0', 'update not active')
+        check(sql("show columns from darts_settings like 'extra'") and history()['status'] == 'success', 'migration did not run')
+        check(len(list((base / 'shared/storage/app/private/backups').glob('*pre-update*'))) == backups + 1, 'no backup')
+        check((base / 'releases' / VERSION / 'release.json').is_file(), 'old version gone')
+        check(call('/admin/updates')[1]['canInstall'] is True, 'session lost')
+        clean()
+        foreign_untouched()
+        ok('update in the app')
+
+        for version, change in [('99.3.0', migration('throw new RuntimeException("broken on purpose");')), ('99.3.1', broken('config/app.php')),
+                                ('99.3.2', broken('app/Http/Controllers/SessionController.php')), ('99.3.3', lambda release: (release / 'vendor/composer/autoload_real.php').unlink()),
+                                ('99.3.4', migration('exit;'))]:
+            package(version, change)
+            sql('delete from darts_cache')  # more attempts than the limit per minute
+            call('/me/confirm-password', {'password': form['password']})
+            status, body = call('/admin/updates/install', {'version': version})
+            check(status == 202, f'{version}: {status} {body}')
+            check(finished() == '99.2.0' and active() == '99.2.0', f'{version} was not replaced, active is {active()}: {history()}\n' + (work / 'server.log').read_text()[-1500:])
+            check(history()['status'] == 'failed' and history()['version'] == version and not (base / 'releases' / version).exists(), f'{version}: {history()}')
+            clean()
+        foreign_untouched()
+        ok('a version that does not work is replaced by the old one')
+
+        # Killed at different points.
+        private = base / 'shared/storage/app/private'
+        (private / 'update.json').write_text('{"from":"99.2.0","to":"99.4.0"}')
+        (base / 'shared/storage/framework/down').write_text('{}')
+        (base / '.deploy-lock').symlink_to('web')
+        check(finished() == '99.2.0', 'interrupted before the switch')
+        clean()
+        shutil.copytree(current, base / 'releases/99.1.5', symlinks=True)
+        old = base / 'releases/99.1.5/release.json'
+        old.write_text(old.read_text().replace('99.2.0', '99.1.5'))
+        (private / 'update.json').write_text('{"from":"99.1.5","to":"99.2.0","attempts":2}')
+        check(finished() == '99.1.5' and (base / 'shared/.env').is_file(), 'killed again and again')
+        clean()
+        # Below the floor there is no way back once the migration has started, even in a later request.
+        floor = current / 'database/rollback-floor'
+        kept = floor.read_text()
+        floor.write_text('99.1.5\n')
+        shutil.copytree(current, base / 'releases/99.1.4', symlinks=True)
+        (private / 'update.json').write_text('{"from":"99.1.4","to":"99.1.5","attempts":2,"migrating":true}')
+        check(request('/api/v1/health')[0] == 503 and active() == '99.1.5', 'back below the floor')
+        check(json.loads((private / 'update.json').read_text())['blocked'] is True, 'not blocked')
+        # Nor to a version that is not named.
+        (private / 'update.json').write_text('{"from":"","to":"99.1.5","attempts":2}')
+        check(request('/api/v1/health')[0] == 503 and active() == '99.1.5' and (base / 'releases/99.1.4').is_dir(), 'back to nothing')
+        (private / 'update.json').unlink()
+        shutil.rmtree(base / 'releases/99.1.4')
+        floor.write_text(kept)
+        # A lock left over from a killed request does not stand in the way.
+        (base / '.deploy-lock').symlink_to('web')
+        ok('interrupted updates are repaired')
+
+        # The SSH script is at work: nothing may happen next to it.
+        package('99.4.1')
+        (base / '.deploy-lock').unlink()
+        (base / '.deploy-lock').mkdir()
+        call('/me/confirm-password', {'password': form['password']})
+        (base / 'releases/99.4.1').mkdir()
+        status, body = call('/admin/updates/install', {'version': '99.4.1'})
+        check((status, body['code']) == (409, 'update_running') and finished() == active() == '99.1.5', 'update next to dartstats-deploy')
+        check((base / '.deploy-lock').is_dir() and (base / 'releases/99.4.1').is_dir(), 'folders of dartstats-deploy removed')
+        (base / 'releases/99.4.1').rmdir()
+        (base / '.deploy-lock').rmdir()
+        clean()
+        ok('no update while dartstats-deploy is running')
+
+        # Without a working button: the ZIP unpacked over the installation. The first one does not work.
+        package('99.4.9', migration('throw new RuntimeException("broken on purpose");'))
+        package('99.5.0', lambda release: (release / 'database/migrations/2099_01_01_000000_tree_99_4_9.php').write_text(
+            '<?php\nreturn new class extends Illuminate\\Database\\Migrations\\Migration { public function up(): void {} };'))
+        # The history, which 99.1.5 above is not part of, tells the version before.
+        stored = set((private / 'backups').glob('*pre-update*'))
+        with zipfile.ZipFile(ROOT / f'dist/dartstats-install-{VERSION}.zip') as archive:
+            names = [name for name in archive.namelist() if not name.endswith('/')]
+            check(names[0].endswith('framework/maintenance.php') and names[-1].endswith('public/install.php'), 'order in the ZIP')
+        with zipfile.ZipFile(web / 'v99.4.9/dartstats-install-99.4.9.zip') as archive:
+            archive.extractall(base.parent)
+        for _ in range(60):
+            if (private / 'update.json').exists() and json.loads((private / 'update.json').read_text()).get('migrating'):
+                break
+            check(request('/api/v1/health')[0] == 503, 'a version that does not work was opened')
+            time.sleep(0.5)
+        state = json.loads((private / 'update.json').read_text())
+        check(state['unpacked'] and state['from'] == '99.2.0' and not (current / 'public/install.php').exists(), f'state {state}')
+        with zipfile.ZipFile(web / 'v99.5.0/dartstats-install-99.5.0.zip') as archive:
+            archive.extract(names[0], base.parent)
+            state['attempts'] = 1
+            (private / 'update.json').write_text(json.dumps(state))
+            os.utime(private / 'update.json', (time.time() - 90, time.time() - 90))
+            check(request('/api/v1/health')[0] == 503 and json.loads((private / 'update.json').read_text()) == state, 'attempt while the ZIP is being unpacked')
+            check(request('/api/v1/health')[0] == 503 and request('/')[0] == 503, 'app runs while its files change')
+            archive.extractall(base.parent)
+        status, body, _ = request('/install.php', {**form, 'reuse': '1'})
+        check(status == 403 and '<form' not in body, 'installer usable twice')
+        check(finished() == '99.5.0' and not (current / 'public/install.php').exists(), 'unpacked update')
+        check(history()['version'] == '99.5.0' and history()['previous'] == '99.2.0', 'history')
+        new = set((private / 'backups').glob('*pre-update*')) - stored
+        check(len(new) == 1, f'backups {new}')
+        with zipfile.ZipFile(new.pop()) as archive:
+            check(json.loads(archive.read('manifest.json'))['appVersion'] == '99.2.0', 'backup belongs to the wrong version')
+        clean()
+        foreign_untouched()
+        login(form['username'], form['password'])
+        sql('alter table darts_settings drop column extra')
+        sql("delete from darts_migrations where migration like '2099%'")
+        ok('update by unpacking the ZIP, installer stays locked')
+    finally:
+        files.terminate()
+        files.wait()
 
 def update_and_restore(base):
     """The update by hand and a restore must leave foreign tables alone too."""

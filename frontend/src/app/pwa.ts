@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react'
  */
 let waiting = false
 const listeners = new Set<() => void>()
+let registered: ServiceWorkerRegistration | undefined
 let activate: (reload?: boolean) => Promise<void> = async () => undefined
 
 export function registerServiceWorker(): void {
@@ -17,6 +18,7 @@ export function registerServiceWorker(): void {
     },
     onRegisteredSW(_url, registration) {
       if (!registration) return
+      registered = registration
       const check = () => {
         if (navigator.onLine && document.visibilityState === 'visible') void registration.update().catch(() => undefined)
       }
@@ -35,6 +37,9 @@ export function useUpdateAvailable(): boolean {
     () => waiting,
   )
 }
+
+/** The server has a new version: load it now instead of at the next regular check. */
+export const lookForUpdate = () => void registered?.update().catch(() => undefined)
 
 /** Call after session.settled() so the last entry is on disk. */
 export const applyUpdate = () => activate(true)

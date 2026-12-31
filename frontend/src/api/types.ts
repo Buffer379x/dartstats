@@ -243,6 +243,8 @@ export interface UpdateStatus {
   installed: { version: string; commit: string | null; builtAt: string | null }
   latest: { version: string; publishedAt: string; notes: string; url: string } | null
   state: 'current' | 'outdated' | 'unknown'
+  /** This installation can replace itself, see POST /admin/updates/install. */
+  canInstall: boolean
   /** Why latest is unknown. */
   reason: 'not_configured' | 'unreachable' | null
   checkedAt: string | null

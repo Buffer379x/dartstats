@@ -5,7 +5,8 @@
  *
  * Safety: it asks for a code from a file outside the document root, so only somebody with access to
  * the webspace can use it. shared/.env appears as the very last step. As soon as it exists, every
- * call is refused and this file deletes itself.
+ * call is refused. If the ZIP was unpacked over an existing installation, the start page finishes the
+ * update and removes this file (App\Services\ReleaseSwitch).
  *
  * Has to parse on old PHP versions, so that it can say which one is needed.
  */
@@ -76,8 +77,8 @@ function publish(string $from, string $to): bool
 
 // ---- Locked after the installation ------------------------------------------------------------
 if (is_file($shared.'/.env')) {
-    @unlink(__FILE__);
-    stop('Bereits installiert', ['DartStats ist schon eingerichtet. Der Installer ist gesperrt.'], 403);
+    page('Bereits installiert', '<section><p>DartStats ist schon eingerichtet. Der Installer ist gesperrt.</p></section><a class="button" href="/">DartStats öffnen</a>', 403);
+    exit;
 }
 
 $secure = (($_SERVER['HTTPS'] ?? '') !== '' && strtolower($_SERVER['HTTPS']) !== 'off')
@@ -308,6 +309,12 @@ try {
     file_put_contents($shared.'/storage/app/private/deployments.jsonl', json_encode([
         'version' => $info['version'] ?? '', 'previous' => null, 'action' => 'deploy', 'status' => 'success', 'message' => null, 'at' => gmdate('Y-m-d\TH:i:s\Z'),
     ])."\n", FILE_APPEND | LOCK_EX);
+    // Part of the ZIP for the case that it is unpacked over an existing installation.
+    @unlink($shared.'/storage/framework/maintenance.php');
+    clearstatcache();
+    if (is_file($shared.'/storage/framework/maintenance.php')) {
+        throw new RuntimeException('Die Datei shared/storage/framework/maintenance.php lässt sich nicht löschen.');
+    }
     // Last step: from here on the installer is locked.
     if (! publish($draft, $shared.'/.env')) {
         throw new RuntimeException('Die Konfiguration lässt sich nicht aktivieren.');

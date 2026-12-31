@@ -37,6 +37,8 @@ export const api = {
   updateGuest: (id: string, body: { name?: string; archived?: boolean }) => patch<Player>(`/players/${id}`, body),
   stats: (id: string, filter: StatsFilter, signal?: AbortSignal) =>
     get<PlayerStats>(`/players/${id}/stats${query({ ...filter })}`, signal),
+  health: () => get<{ status: string; version: string }>('/health'),
+
   claims: () => get<PlayerClaim[]>('/claims'),
   claimGuest: (guestId: string) => post<PlayerClaim>(`/players/${guestId}/claims`),
   approveClaim: (id: number) => post<void>(`/claims/${id}/approve`),
@@ -71,6 +73,8 @@ export const api = {
     saveSettings: (body: AdminSettings) => put<AdminSettings>('/admin/settings', body),
     updates: () => get<UpdateStatus>('/admin/updates'),
     checkUpdates: () => post<UpdateStatus>('/admin/updates/check'),
+    /** The answer only means that the package is fine. See app/update.ts for the rest. */
+    installUpdate: (version: string) => post<{ version: string }>('/admin/updates/install', { version }),
     backups: () => get<BackupInfo[]>('/admin/backups'),
     createBackup: () => post<BackupInfo>('/admin/backups'),
     backupUrl: (name: string) => `${API_BASE}/admin/backups/${encodeURIComponent(name)}/download`,

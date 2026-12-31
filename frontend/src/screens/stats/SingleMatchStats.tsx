@@ -5,9 +5,9 @@ import { Link } from 'react-router'
 import { api } from '../../api/endpoints'
 import type { MatchDetail } from '../../api/types'
 import { replay } from '../../engine'
-import { engineSides, loadAllLocal, toListItem } from '../../match/localMatch'
+import { engineSides, isUnsynced, loadAllLocal, toListItem } from '../../match/localMatch'
 import { useMatchDetail } from '../../match/useMatchDetail'
-import { errorText, fmtDate } from '../../ui/format'
+import { errorText, fmtDateTime } from '../../ui/format'
 import { formatModeShort, mergeMatchLists, sideDisplayName } from '../../ui/matchHelpers'
 import { Card, EmptyState, ErrorState, Field, LoadingState, SelectInput } from '../../ui/primitives'
 import { MatchStatsView } from './MatchStatsView'
@@ -23,10 +23,12 @@ export function SingleMatchStats({ offline }: { offline: boolean }) {
     enabled: !offline,
   })
   const matches = useMemo(
-    () =>
-      mergeMatchLists((localQuery.data ?? []).map(toListItem), recentQuery.data?.data ?? []).filter(
-        (m) => m.status === 'finished',
-      ),
+    () => {
+      const server = recentQuery.data?.data ?? []
+      // A match that was only watched on this device can be further along on the server.
+      const local = (localQuery.data ?? []).filter((m) => isUnsynced(m) || !server.some((s) => s.id === m.id))
+      return mergeMatchLists(local.map(toListItem), server).filter((m) => m.status === 'finished')
+    },
     [localQuery.data, recentQuery.data],
   )
   const id = matches.some((m) => m.id === chosen) ? chosen : (matches[0]?.id ?? null)
@@ -51,7 +53,7 @@ export function SingleMatchStats({ offline }: { offline: boolean }) {
           <SelectInput id="stats-match" value={id} onChange={(e) => setChosen(e.target.value)}>
             {matches.map((m) => (
               <option key={m.id} value={m.id}>
-                {`${m.sides.map(sideDisplayName).join(' vs. ')} · ${formatModeShort(m.config)} · ${fmtDate(m.startedAt)}`}
+                {`${m.sides.map(sideDisplayName).join(' vs. ')} · ${formatModeShort(m.config)} · ${fmtDateTime(m.startedAt)}`}
               </option>
             ))}
           </SelectInput>

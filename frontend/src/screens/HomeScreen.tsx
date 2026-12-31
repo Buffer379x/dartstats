@@ -116,8 +116,14 @@ export function HomeScreen() {
   const localRecentItems = useMemo(() => localMatches.map(toListItem), [localMatches])
 
   const runningMatches = useMemo(
-    () => mergeMatchLists(localLiveItems, liveServerQuery.data?.data ?? []).filter((m) => m.status === 'live'),
-    [localLiveItems, liveServerQuery.data],
+    () => {
+      // A match that was only watched on this device may have ended since.
+      const ended = new Set((recentServerQuery.data?.data ?? []).map((m) => m.id).filter((id) => !unsyncedIds.has(id)))
+      return mergeMatchLists(localLiveItems.filter((m) => !ended.has(m.id)), liveServerQuery.data?.data ?? []).filter(
+        (m) => m.status === 'live',
+      )
+    },
+    [localLiveItems, liveServerQuery.data, recentServerQuery.data, unsyncedIds],
   )
 
   const recentMatches = useMemo(

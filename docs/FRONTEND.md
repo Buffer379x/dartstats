@@ -35,4 +35,6 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek.
 | neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()`, nur wenn das `true` ergibt |
 | Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |
 
+Das Logo ist `public/icons/icon.svg`. Bei einer Änderung `favicon.svg`, die PNG-Dateien und `BrandMark` in `src/ui/icons.tsx` mitziehen. `maskable-512.png` und `apple-touch-icon.png` haben keine runden Ecken, weil das System sie zuschneidet.
+
 `null` in Statistiken bedeutet „nicht erfasst“ oder „keine Daten“ und wird als „–“ gezeigt, nie als 0.

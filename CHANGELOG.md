@@ -10,9 +10,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ### Geändert
 
+- Neues Icon
 - Einzeldarts sind die Standard-Eingabe, auch für bestehende Konten. Wer lieber Summen eingibt, stellt das in den Einstellungen um
 - Auf dem Handy wechselt ein Symbol in der Kopfzeile die Eingabeart
 - „Neues Match“ steht auf der Startseite nur noch im Schnellstart
+
+### Behoben
+
+- Nach dem Drehen oder Ändern der Fenstergröße blieb ein Teil der Ansicht im vorherigen Layout
+- Ein auf einem anderen Gerät beendetes Match stand auf der Startseite weiter als laufend
 
 ## [0.1.0] - 2026-12-31
 

@@ -1,8 +1,20 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
 import type { MatchDetail } from '../api/types'
-import { eventsOf, loadAllLocal } from './localMatch'
+import { eventsOf, isUnsynced, loadAllLocal, type LocalMatch } from './localMatch'
+
+/**
+ * The answer of the server may come from the cache and be older than the entries on this device.
+ * Without an answer the copy on this device counts, unless the server says the match is gone.
+ */
+export function newestDetail(server: MatchDetail | undefined, local: LocalMatch | undefined, error: unknown): MatchDetail | null {
+  if (server && !(local && (isUnsynced(local) || local.meta.version > server.version))) return server
+  const gone = error instanceof ApiError && [403, 404].includes(error.status)
+  if (!local || (gone && local.create === null)) return null
+  return { ...local.meta, events: eventsOf(local) as MatchDetail['events'] }
+}
 
 /** A match with all its entries. Matches on this device stay readable without a connection. */
 export function useMatchDetail(id: string | null, offline: boolean) {
@@ -12,11 +24,9 @@ export function useMatchDetail(id: string | null, offline: boolean) {
     queryFn: () => api.match(id!),
     enabled: Boolean(id) && !offline,
   })
-  const detail = useMemo<MatchDetail | null>(() => {
-    if (query.data) return query.data
-    // Also when the server does not know the match yet.
-    const local = offline || query.isError ? localQuery.data?.find((m) => m.id === id) : undefined
-    return local ? { ...local.meta, events: eventsOf(local) as MatchDetail['events'] } : null
-  }, [query.data, query.isError, localQuery.data, offline, id])
+  const detail = useMemo(
+    () => newestDetail(query.data, localQuery.data?.find((m) => m.id === id), query.error),
+    [query.data, query.error, localQuery.data, id],
+  )
   return { query, detail }
 }

@@ -62,6 +62,14 @@
   /* Same in both themes: the thumb sits on a coloured track. */
   --toggle-thumb: #FFFFFF;
 
+  /* The logo looks the same in both themes. */
+  --brand-bg: #10141C;
+  --brand-1: #4DE4B3;
+  --brand-2: #2B9476;
+  --brand-3: #1C5B4A;
+  --brand-top: #C8F558;
+  --brand-bull: #F2F5F9;
+
   /* Z-index layers */
   --z-sticky: 10;
   --z-nav: 20;

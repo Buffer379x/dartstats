@@ -7,7 +7,7 @@ import type { MatchDetail } from '../api/types'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { replay, summarize, type VisitRecord } from '../engine'
-import { engineSides, loadAllLocal, toListItem } from '../match/localMatch'
+import { engineSides, loadAllLocal, removeLocal, toListItem } from '../match/localMatch'
 import { useMatchDetail } from '../match/useMatchDetail'
 import { dayEnd, dayStart } from '../ui/dates'
 import { errorText, fmtDate, fmtDateTime, fmtDec, fmtInt, formatDartLabel } from '../ui/format'
@@ -109,8 +109,12 @@ export function HistoryScreen() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => api.deleteMatch(id),
+    mutationFn: async (id: string) => {
+      await api.deleteMatch(id)
+      await removeLocal(id)
+    },
     onSuccess: () => {
+      void queries.invalidateQueries({ queryKey: ['local-matches'] })
       setDeleteTarget(null)
       setSearchParams({})
       void queries.invalidateQueries({ queryKey: ['matches'] })

@@ -116,6 +116,15 @@ test('statistics of one match: live, afterwards, in the history and on the stati
   await page.getByRole('button', { name: 'Einzelnes Match' }).click()
   await page.getByRole('combobox', { name: 'Match' }).selectOption(id)
   await finished()
+
+  // A deleted match also disappears from this device.
+  await page.goto(`/history?match=${id}`)
+  await page.getByRole('button', { name: 'Match löschen' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Löschen', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.goto('/stats')
+  await page.getByRole('button', { name: 'Einzelnes Match' }).click()
+  await expect(page.locator(`option[value="${id}"]`)).toHaveCount(0)
 })
 
 test('cricket marks', async ({ page }) => {
@@ -213,6 +222,7 @@ test('scores and keys are both visible on a phone in landscape', async ({ page }
   await signIn(page)
   await startMatch(page)
   await page.setViewportSize({ width: 734, height: 343 })
+  await expect(page.getByRole('button', { name: /umschalten$/ })).toBeVisible()
   for (const mode of ['Summe', 'Einzeldarts'] as const) {
     await inputMode(page, mode)
     await expect(score(page, 0)).toBeInViewport({ ratio: 1 })

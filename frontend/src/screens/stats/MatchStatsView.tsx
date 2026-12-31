@@ -6,7 +6,7 @@ import { matchStats, type MatchState } from '../../engine'
 import { engineSides } from '../../match/localMatch'
 import { RangeBarChart } from '../../ui/Charts'
 import { fmtDec, fmtInt } from '../../ui/format'
-import { Card, SegmentedControl, StatTile } from '../../ui/primitives'
+import { Card, SegmentedControl, SelectInput, StatTile } from '../../ui/primitives'
 import { CheckoutCard, HeatmapCard } from './StatsCards'
 
 /** Figures of one participant in one match, also while it is running and without a connection. */
@@ -34,10 +34,17 @@ export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config'
 
   return (
     <div className="match-stats stack" data-testid="match-stats">
-      {participants.length > 1 ? (
+      {participants.length > 2 ? (
+        <SelectInput aria-label={t('stats.player')} value={current.id} onChange={(e) => setChosen(e.target.value)}>
+          {participants.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </SelectInput>
+      ) : participants.length === 2 ? (
         <SegmentedControl
-          full={participants.length === 2}
-          wrap={participants.length > 2}
+          full
           ariaLabel={t('stats.player')}
           value={current.id}
           onChange={setChosen}

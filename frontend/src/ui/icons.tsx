@@ -272,16 +272,20 @@ export function IconWarning({ size = 18, ...p }: IconProps) {
   )
 }
 
+/** Same drawing as public/icons/icon.svg. */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <rect width="64" height="64" rx="16" fill="var(--bg)" stroke="var(--border)" strokeWidth="2" />
-      <circle cx="32" cy="32" r="21" stroke="var(--border-strong)" strokeWidth="4" />
-      <path d="M 25.5 12 A 21 21 0 0 1 38.5 12" stroke="var(--primary)" strokeWidth="4.5" />
-      <circle cx="32" cy="32" r="7" fill="var(--surface)" stroke="var(--primary)" strokeWidth="3" />
-      <circle cx="32" cy="32" r="2.6" fill="var(--primary)" />
-      <line x1="33.5" y1="30.5" x2="47" y2="17" stroke="var(--text)" strokeWidth="3" strokeLinecap="round" />
-      <path d="M 44 20 L 46 11.5 L 52.5 18 L 44 20 Z" fill="var(--accent)" />
+    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true">
+      <rect width="512" height="512" rx="112" fill="var(--brand-bg)" />
+      <path d="M342.26 92.71A190 190 0 0 1 256.00 452.00L256.00 374.00A112 112 0 0 0 306.85 162.21Z" fill="var(--brand-1)" />
+      <path d="M256.00 452.00A190 190 0 0 1 66.00 262.00L144.00 262.00A112 112 0 0 0 256.00 374.00Z" fill="var(--brand-2)" />
+      <path d="M66.00 262.00A190 190 0 0 1 169.74 92.71L205.15 162.21A112 112 0 0 0 144.00 262.00Z" fill="var(--brand-3)" />
+      <path d="M301.40 172.90L346.80 83.80" stroke="var(--brand-bg)" strokeWidth="14" />
+      <path d="M256.00 362.00L256.00 462.00" stroke="var(--brand-bg)" strokeWidth="14" />
+      <path d="M156.00 262.00L56.00 262.00" stroke="var(--brand-bg)" strokeWidth="14" />
+      <path d="M210.60 172.90L165.20 83.80" stroke="var(--brand-bg)" strokeWidth="14" />
+      <path d="M177.88 52.48A218 218 0 0 1 334.12 52.48L296.14 151.44A112 112 0 0 0 215.86 151.44Z" fill="var(--brand-top)" />
+      <circle cx="256" cy="262" r="58" fill="var(--brand-bull)" />
     </svg>
   )
 }

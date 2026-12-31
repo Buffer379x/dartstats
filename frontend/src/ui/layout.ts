@@ -13,17 +13,26 @@ function computeLayout(): LayoutKind {
 }
 
 let cached: LayoutKind = computeLayout()
+const listeners = new Set<() => void>()
+
+// One handler for all: whoever compares first updates the shared value, so everybody has to be told.
+function update() {
+  const next = computeLayout()
+  if (next === cached) return
+  cached = next
+  for (const listener of [...listeners]) listener()
+}
 
 function subscribe(listener: () => void): () => void {
-  const update = () => {
-    const next = computeLayout()
-    if (next !== cached) {
-      cached = next
-      listener()
-    }
+  if (listeners.size === 0) {
+    cached = computeLayout()
+    window.addEventListener('resize', update)
   }
-  window.addEventListener('resize', update)
-  return () => window.removeEventListener('resize', update)
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size === 0) window.removeEventListener('resize', update)
+  }
 }
 
 export function useLayout(): LayoutKind {

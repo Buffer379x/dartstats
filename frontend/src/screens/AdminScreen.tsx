@@ -32,6 +32,7 @@ import {
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { ResetAllSection, ResetPlayerDialog } from './PlayerData'
 import './AdminScreen.css'
 
 const TABS = ['users', 'invitations', 'settings', 'backups', 'updates'] as const
@@ -113,6 +114,8 @@ function UsersTab() {
   const [openUser, setOpenUser] = useState<number | null>(null)
   const [resetModal, setResetModal] = useState<{ link: CreatedLink; name: string } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null)
+  const [emptying, setEmptying] = useState<{ id: string; name: string } | null>(null)
+  const playersQuery = usePlayers()
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users'],
@@ -153,6 +156,7 @@ function UsersTab() {
   const users = usersQuery.data ?? []
 
   const user = users.find((u) => u.id === openUser) ?? null
+  const profile = playersQuery.data?.find((p) => p.userId === openUser && openUser !== null)
   // One at a time, so that a link never ends up with the wrong person.
   const busy = updateMutation.isPending || resetMutation.isPending || deleteMutation.isPending
   const act = (action: () => void) => {
@@ -196,6 +200,11 @@ function UsersTab() {
             >
               {user.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
             </button>
+            {profile ? (
+              <button type="button" className="menu-row menu-row-danger" disabled={busy} onClick={() => act(() => setEmptying(profile))}>
+                {t('players.reset')}
+              </button>
+            ) : null}
             {user.id !== me.id ? (
               <>
                 <button
@@ -214,6 +223,8 @@ function UsersTab() {
           </Block>
         ) : null}
       </Modal>
+
+      <ResetPlayerDialog player={emptying} onClose={() => setEmptying(null)} />
 
       <LinkDialog
         link={resetModal?.link ?? null}
@@ -393,13 +404,16 @@ function SettingsTab() {
   if (!query.data) return null
 
   return (
-    <AdminSettingsForm
-      initial={query.data}
-      onSaved={(next) => {
-        queries.setQueryData(['admin', 'settings'], next)
-        toast.show(t('common.saved'), 'primary')
-      }}
-    />
+    <div className="stack admin-system">
+      <AdminSettingsForm
+        initial={query.data}
+        onSaved={(next) => {
+          queries.setQueryData(['admin', 'settings'], next)
+          toast.show(t('common.saved'), 'primary')
+        }}
+      />
+      <ResetAllSection />
+    </div>
   )
 }
 
@@ -507,6 +521,7 @@ function BackupsTab() {
     if (reason === 'manual') return t('admin.backupReasonManual')
     if (reason === 'scheduled') return t('admin.backupReasonScheduled')
     if (reason === 'pre-update') return t('admin.backupReasonPreUpdate')
+    if (reason === 'pre-reset') return t('admin.backupReasonPreReset')
     return t('admin.backupReasonPreRestore')
   }
 

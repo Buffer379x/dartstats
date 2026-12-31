@@ -45,6 +45,7 @@ export class FakeServer {
         this.guests.set(guest.id, guest.name)
         return { ...guest, userId: null, type: 'guest' as const, isMe: false, canManage: true, archived: false }
       }),
+    knownMatches: (ids) => this.respond(() => ids.filter((id) => this.matches.has(id))),
     match: (id) => this.respond(() => this.find(id)),
     matchChanges: (id, revision, version) =>
       this.respond(() => {

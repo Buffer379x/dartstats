@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { api } from '../api/endpoints'
 import type { CreatedLink, Player } from '../api/types'
 import { useCreateGuest, usePlayers } from '../app/players'
-import { useSession } from '../app/session'
+import { useMe, useSession } from '../app/session'
 import { errorText, fmtDay } from '../ui/format'
 import { IconChevronRight, IconMore } from '../ui/icons'
 import { LinkDialog } from '../ui/LinkDialog'
@@ -14,9 +14,11 @@ import { Modal } from '../ui/Modal'
 import { PageHeader } from '../ui/PageHeader'
 import { Block, Button, ErrorState, Field, LoadingState, OfflineBanner, Section, Tag, TextInput, Toggle } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { MergeDialog, ResetPlayerDialog } from './PlayerData'
 
 export function PlayersScreen() {
   const { t } = useTranslation()
+  const me = useMe()
   const { state } = useSession()
   const layout = useLayout()
   const toast = useToast()
@@ -37,6 +39,8 @@ export function PlayersScreen() {
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<Player | null>(null)
   const [renameText, setRenameText] = useState('')
+  const [merging, setMerging] = useState<Player | null>(null)
+  const [emptying, setEmptying] = useState<Player | null>(null)
   const [createdInvite, setCreatedInvite] = useState<{ link: CreatedLink; name: string } | null>(null)
 
   const updateGuestMutation = useMutation({
@@ -81,6 +85,9 @@ export function PlayersScreen() {
     () => players.filter((p) => p.type === 'guest' && (showArchived || !p.archived)),
     [players, showArchived],
   )
+  // Members tidy up their own guests. Into an account only administrators merge, everybody else asks for it.
+  const mergeTargets = (guest: Player | null) =>
+    players.filter((p) => p.id !== guest?.id && !p.archived && (p.canManage || me.role === 'admin'))
   const claims = claimsQuery.data ?? []
 
   const handleCreateGuest = async (e: FormEvent) => {
@@ -240,6 +247,14 @@ export function PlayersScreen() {
                 >
                   {actionsFor.archived ? t('players.unarchive') : t('players.archive')}
                 </button>
+                {mergeTargets(actionsFor).length > 0 ? (
+                  <button type="button" className="menu-row" disabled={busy} onClick={() => act(() => setMerging(actionsFor))}>
+                    {t('players.merge')}
+                  </button>
+                ) : null}
+                <button type="button" className="menu-row menu-row-danger" disabled={busy} onClick={() => act(() => setEmptying(actionsFor))}>
+                  {t('players.reset')}
+                </button>
               </>
             ) : null}
           </Block>
@@ -277,6 +292,9 @@ export function PlayersScreen() {
           />
         </Field>
       </Modal>
+
+      <MergeDialog guest={merging} targets={mergeTargets(merging)} onClose={() => setMerging(null)} />
+      <ResetPlayerDialog player={emptying} onClose={() => setEmptying(null)} />
 
       <LinkDialog
         link={createdInvite?.link ?? null}

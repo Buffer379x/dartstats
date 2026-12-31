@@ -48,6 +48,8 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id` |
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
 | GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID) |
+| POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten |
+| POST | `/players/{id}/reset` | 204. Allein gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
 | GET | `/claims` | offene Zuordnungswünsche, die mich betreffen, `PlayerClaim[]` |
 | POST | `/players/{guestId}/claims` | „Dieser Gast bin ich“ → `PlayerClaim` |
 | POST | `/claims/{id}/approve` | durch Ersteller des Gasts oder Admin. 409 `claim_conflict`, wenn beide Profile im selben Match vorkommen |
@@ -59,6 +61,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 |---|---|---|
 | GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`. `revision` zeigt, welche von zwei Kopien neuer ist |
 | POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict` |
+| POST | `/matches/known` | `{ ids }` (höchstens 500) → die davon noch vorhandenen und sichtbaren IDs. Damit räumt ein Gerät Kopien gelöschter Matches weg |
 | GET | `/matches/{id}` | `MatchDetail` |
 | GET | `/matches/{id}/changes?revision=R&version=V` | 204, wenn sich nichts geändert hat, sonst `MatchChanges` |
 | POST | `/matches/{id}/events` | `AppendEventsRequest` → `MatchMeta` |
@@ -94,10 +97,11 @@ Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt
 | GET | `/admin/updates` | `UpdateStatus` aus dem Zwischenspeicher |
 | POST | `/admin/updates/check` | fragt GitHub neu ab → `UpdateStatus` |
 | POST | `/admin/updates/install` | `{ version }` → 202, sobald das Paket geprüft ist. Danach kurz 503; ob es geklappt hat, zeigen `/health` und `deployments` |
+| POST | `/admin/reset` | `{ guests }` → 204. Backup `pre-reset`, danach werden alle Matches gelöscht, mit `guests: true` auch alle Profile ohne Konto |
 | GET/POST | `/admin/backups` | Liste `BackupInfo[]` / Sicherung jetzt erstellen |
 | GET | `/admin/backups/{name}/download` | ZIP ohne `.env` |
 | DELETE | `/admin/backups/{name}` | 204 |
 
-Rollenwechsel, Löschen, Reset-Links, Updates und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
+Rollenwechsel, Löschen, Zusammenführen, Zurücksetzen, Reset-Links, Updates und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
 
 Einladungen: `GET/POST /invitations`, `DELETE /invitations/{id}`. POST `{ role?, guestPlayerId?, expiresInDays? }` → `CreatedLink`. Mitglieder dürfen einladen, wenn `membersMayInvite` gesetzt ist, aber nur mit Rolle `user` und nur für eigene Gäste.

@@ -145,6 +145,76 @@ test('registering another account in one tab moves the other tab along', async (
   await expect(page.locator('#profile-name')).toHaveValue(name)
 })
 
+test('a guest is merged into another player, whose values are then reset', async ({ page }) => {
+  await signIn(page)
+  const id = `${Date.now()}`.slice(-7)
+  const [from, into] = [`Alt ${id}`, `Neu ${id}`]
+  await page.goto('/players')
+  for (const name of [from, into]) {
+    await page.getByPlaceholder('Name eines Gasts').fill(name)
+    await page.getByRole('button', { name: 'Gast anlegen' }).click()
+    await expect(page.getByRole('button', { name })).toBeVisible()
+  }
+
+  await page.goto('/play')
+  await page.getByRole('button', { name: '301', exact: true }).click()
+  await page.locator('.player-pool').getByRole('button', { name: from }).click()
+  await page.getByRole('button', { name: 'Match starten' }).click()
+  await expect(page).toHaveURL(/\/match\//)
+  const match = page.url()
+  await page.waitForLoadState('networkidle')
+
+  await page.goto('/players')
+  await page.getByRole('button', { name: from }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Zusammenführen' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Zusammenführen' })).toBeDisabled()
+  await dialog.getByLabel('Mit diesem Spieler').selectOption({ label: `${into} (Gast)` })
+  await expect(dialog.getByText(`gehören danach zu ${into}`)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await dialog.getByRole('button', { name: 'Zusammenführen' }).click()
+  await page.getByRole('textbox', { name: 'Passwort' }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Bestätigen' }).click()
+  await expect(page.getByText('Spieler zusammengeführt')).toBeVisible()
+  await expect(page.getByRole('button', { name: from })).toHaveCount(0)
+  await page.goto(match)
+  await expect(page.getByText(into).first()).toBeVisible()
+
+  // The password was confirmed a moment ago and is not asked for again.
+  await page.goto('/players')
+  await page.getByRole('button', { name: into }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Werte zurücksetzen' }).click()
+  await expect(page.getByText(`Werte von ${into} zurücksetzen?`)).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Zurücksetzen' }).click()
+  await expect(page.getByText('Werte zurückgesetzt')).toBeVisible()
+})
+
+test.describe('reset everything', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('an administrator is asked before everything is deleted', async ({ page }) => {
+    await signIn(page)
+    // The other tests need the demo data. The deleting itself is tested in the backend.
+    const asked: unknown[] = []
+    await page.route('**/api/v1/admin/reset', async (route) => {
+      asked.push(route.request().postDataJSON())
+      await route.fulfill({ status: 204 })
+    })
+    await page.goto('/admin?area=settings')
+    const open = page.getByRole('button', { name: 'Alles zurücksetzen' })
+    await open.click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(asked).toEqual([])
+    await open.click()
+    await page.getByRole('dialog').getByText('Auch alle Gäste löschen').click()
+    await expectNoSidewaysScroll(page)
+    await page.getByRole('dialog').getByRole('button', { name: 'Alles löschen' }).click()
+    await expect(page.getByText('DartStats ist wieder leer.')).toBeVisible()
+    expect(asked).toEqual([{ guests: true }])
+  })
+})
+
 test.describe('update', () => {
   // A request that passes through the service worker never reaches the answers set up here.
   test.use({ serviceWorkers: 'block' })

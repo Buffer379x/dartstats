@@ -37,7 +37,7 @@ final class Backups
 
     private const KEEP_ALWAYS = 3;
 
-    public const REASONS = ['manual', 'scheduled', 'pre-update', 'pre-restore'];
+    public const REASONS = ['manual', 'scheduled', 'pre-update', 'pre-restore', 'pre-reset'];
 
     /**
      * @return list<string>

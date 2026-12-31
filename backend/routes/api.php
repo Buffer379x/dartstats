@@ -21,12 +21,15 @@ Route::middleware('access')->group(function () {
     Route::post('players', [Controllers\PlayerController::class, 'store']);
     Route::patch('players/{id}', [Controllers\PlayerController::class, 'update'])->whereUuid('id');
     Route::get('players/{id}/stats', [Controllers\PlayerController::class, 'stats'])->whereUuid('id');
+    Route::post('players/{id}/merge', [Controllers\PlayerController::class, 'merge'])->whereUuid('id');
+    Route::post('players/{id}/reset', [Controllers\PlayerController::class, 'reset'])->whereUuid('id');
     Route::get('claims', [Controllers\PlayerController::class, 'claims']);
     Route::post('players/{id}/claims', [Controllers\PlayerController::class, 'claim'])->whereUuid('id');
     Route::post('claims/{id}/approve', [Controllers\PlayerController::class, 'approve'])->whereNumber('id');
     Route::post('claims/{id}/reject', [Controllers\PlayerController::class, 'reject'])->whereNumber('id');
     Route::get('matches', [Controllers\MatchController::class, 'index']);
     Route::post('matches', [Controllers\MatchController::class, 'store']);
+    Route::post('matches/known', [Controllers\MatchController::class, 'known']);
     Route::get('matches/{id}', [Controllers\MatchController::class, 'show'])->whereUuid('id');
     Route::get('matches/{id}/changes', [Controllers\MatchController::class, 'changes'])->whereUuid('id');
     Route::post('matches/{id}/events', [Controllers\MatchController::class, 'append'])->whereUuid('id');
@@ -46,6 +49,7 @@ Route::prefix('admin')->middleware('access:admin')->group(function () {
     Route::get('updates', [Controllers\AdminController::class, 'updates']);
     Route::post('updates/check', [Controllers\AdminController::class, 'check']);
     Route::post('updates/install', [Controllers\AdminController::class, 'install'])->middleware('throttle:10,1,update');
+    Route::post('reset', [Controllers\AdminController::class, 'reset'])->middleware('throttle:5,1,data-reset');
     Route::get('backups', [Controllers\BackupController::class, 'index']);
     Route::post('backups', [Controllers\BackupController::class, 'store']);
     Route::get('backups/{name}/download', [Controllers\BackupController::class, 'download']);

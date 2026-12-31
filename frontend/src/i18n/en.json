@@ -400,7 +400,21 @@
     "inviteCreatedTitle": "Invitation link created",
     "inviteCreatedDesc": "This link is only shown once. Share it with the invited person.",
     "emptyGuests": "Guests can play along without an account.",
-    "inviteFor": "Invitation for {{name}}"
+    "inviteFor": "Invitation for {{name}}",
+    "merge": "Merge",
+    "mergeTitle": "Merge {{name}}",
+    "mergeInto": "With this player",
+    "mergeChoose": "Choose a player",
+    "mergeHint": "All matches of {{guest}} will belong to the player you choose.",
+    "mergeDesc": "All matches of {{guest}} will belong to {{target}}, and {{guest}} disappears from the list of players. This cannot be undone.",
+    "mergeConfirm": "Merge",
+    "mergeDone": "Players merged",
+    "reset": "Reset statistics",
+    "resetTitle": "Reset the statistics of {{name}}?",
+    "resetOwnTitle": "Reset your own statistics?",
+    "resetDesc": "All statistics will be emptied. Matches and training sessions played alone are deleted. Matches with others stay for the other players but no longer count here. Running matches are not touched. This cannot be undone.",
+    "resetConfirm": "Reset",
+    "resetDone": "Statistics reset"
   },
   "profile": {
     "title": "Profile",
@@ -513,6 +527,17 @@
     "updateOutdated": "Version {{version}} is available.",
     "updateUnknown": "Nobody has looked for updates yet.",
     "build": "Build {{commit}}, {{date}}",
-    "previously": "before {{version}}"
+    "previously": "before {{version}}",
+    "data": "Data",
+    "resetAll": "Reset everything",
+    "resetAllHint": "Empties DartStats, for example after trying it out. Accounts stay.",
+    "resetAllTitle": "Really reset everything?",
+    "resetAllGone": "All matches, training sessions and statistics of all players will be deleted, including running matches.",
+    "resetAllGuests": "Delete all guests too",
+    "resetAllStays": "Accounts, settings and backups stay. A backup is made first.",
+    "resetAllConfirm": "Delete everything",
+    "resetAllBusy": "Deleting …",
+    "resetAllDone": "DartStats is empty again.",
+    "backupReasonPreReset": "Before a reset"
   }
 }

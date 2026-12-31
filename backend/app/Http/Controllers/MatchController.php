@@ -54,6 +54,18 @@ final class MatchController extends Controller
     }
 
     /**
+     * Which of these matches still exist. A device asks for the copies it keeps.
+     *
+     * @return array<mixed>
+     */
+    public function known(): array
+    {
+        $ids = Input::read(['ids' => 'present|array|list|max:500', 'ids.*' => Input::UUID])['ids'];
+
+        return MatchPolicy::visible(Auth::user())->whereIn('id', $ids)->pluck('id')->all();
+    }
+
+    /**
      * @return array<mixed>
      */
     public function show(string $id): array

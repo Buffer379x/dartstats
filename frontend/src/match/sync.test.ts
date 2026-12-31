@@ -3,8 +3,8 @@ import type { Me, Player } from '../api/types'
 import { deviceId } from '../offline/device'
 import * as vault from '../offline/vault'
 import { FakeServer } from '../test/fakeServer'
-import { countUnsynced, uploadPending } from './background'
-import { newLocalMatch, removeLocal, saveLocal } from './localMatch'
+import { countUnsynced, forgetDeleted, uploadPending } from './background'
+import { loadAllLocal, newLocalMatch, removeLocal, saveLocal } from './localMatch'
 import { MatchSession } from './session'
 
 const server = vi.hoisted(() => ({ current: null as unknown as FakeServer }))
@@ -62,6 +62,28 @@ describe('match sync', () => {
     expect([...server.current.guests.keys()]).toEqual(['guest'])
     expect(stored(id)?.events.map((e) => e.type)).toEqual(['visit', 'visit', 'undo'])
     expect(session.getView().state?.sides.map((s) => s.points)).toEqual([441, 501])
+  })
+
+  it('forgets copies of matches deleted elsewhere, but no input of its own', async () => {
+    const [gone, kept, unsent] = [await startMatch(), await startMatch(), await startMatch()]
+    for (const id of [gone, kept, unsent]) {
+      const session = await openSession(id)
+      await synced(session)
+      if (id === unsent) {
+        server.current.online = false
+        total(session, 60)
+        await session.settled()
+      }
+      session.stop()
+    }
+    server.current.online = true
+    const never = await startMatch()
+    server.current.matches.delete(gone)
+    server.current.matches.delete(unsent)
+    await vi.waitFor(async () => expect(await forgetDeleted()).toBe(1))
+    expect((await loadAllLocal()).map((m) => m.id).sort()).toEqual([kept, unsent, never].sort())
+    server.current.online = false
+    await expect(forgetDeleted()).rejects.toThrow()
   })
 
   it('does not book twice when a response is lost', async () => {

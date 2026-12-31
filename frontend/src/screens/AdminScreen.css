@@ -18,6 +18,10 @@
   text-align: right;
 }
 
+.admin-system {
+  gap: var(--sp-10);
+}
+
 .admin-form > .btn,
 .admin-action {
   align-self: flex-start;

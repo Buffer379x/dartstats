@@ -35,6 +35,9 @@ export const api = {
   players: () => get<Player[]>('/players'),
   createGuest: (body: { id: string; name: string }) => post<Player>('/players', body),
   updateGuest: (id: string, body: { name?: string; archived?: boolean }) => patch<Player>(`/players/${id}`, body),
+  /** A guest disappears into another profile. */
+  mergeGuest: (id: string, into: string) => post<void>(`/players/${id}/merge`, { into }),
+  resetPlayer: (id: string) => post<void>(`/players/${id}/reset`),
   stats: (id: string, filter: StatsFilter, signal?: AbortSignal) =>
     get<PlayerStats>(`/players/${id}/stats${query({ ...filter })}`, signal),
   health: () => get<{ status: string; version: string }>('/health'),
@@ -46,6 +49,8 @@ export const api = {
 
   matches: (filter: MatchFilter, signal?: AbortSignal) =>
     get<Page<MatchListItem>>(`/matches${query({ ...filter })}`, signal),
+  /** Those of the ids that still exist. */
+  knownMatches: (ids: string[]) => post<string[]>('/matches/known', { ids }),
   match: (id: string) => get<MatchDetail>(`/matches/${id}`),
   /** undefined = nothing changed. */
   matchChanges: (id: string, revision: number, version: number, signal?: AbortSignal) =>
@@ -75,6 +80,7 @@ export const api = {
     checkUpdates: () => post<UpdateStatus>('/admin/updates/check'),
     /** The answer only means that the package is fine. See app/update.ts for the rest. */
     installUpdate: (version: string) => post<{ version: string }>('/admin/updates/install', { version }),
+    resetAll: (guests: boolean) => post<void>('/admin/reset', { guests }),
     backups: () => get<BackupInfo[]>('/admin/backups'),
     createBackup: () => post<BackupInfo>('/admin/backups'),
     backupUrl: (name: string) => `${API_BASE}/admin/backups/${encodeURIComponent(name)}/download`,

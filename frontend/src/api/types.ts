@@ -229,7 +229,7 @@ export interface BackupInfo {
   size: number
   createdAt: string
   version: string
-  reason: 'manual' | 'scheduled' | 'pre-update' | 'pre-restore'
+  reason: 'manual' | 'scheduled' | 'pre-update' | 'pre-restore' | 'pre-reset'
 }
 
 export interface DeploymentRecord {

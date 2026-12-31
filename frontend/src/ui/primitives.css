@@ -164,9 +164,13 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  border: 0;
   background: transparent;
   text-align: left;
+}
+
+/* Weaker than the line between the rows of a block. */
+:where(.menu-row) {
+  border: 0;
 }
 
 .menu-row svg {

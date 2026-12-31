@@ -2,6 +2,15 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
 
+## Unveröffentlicht
+
+### Neu
+
+- Gäste mit einem anderen Spieler zusammenführen, alle Matches ziehen mit um
+- Werte eines Spielers zurücksetzen, die eigenen unter *Profil*. Mitspieler behalten gemeinsame Matches
+- *Verwaltung → System → Alles zurücksetzen* löscht alle Matches und auf Wunsch alle Gäste. Vorher entsteht ein Backup
+- Geräte entfernen ihre Kopien von Matches, die anderswo gelöscht wurden
+
 ## [0.3.1] - 2026-12-31
 
 ### Neu

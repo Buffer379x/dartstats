@@ -12,6 +12,7 @@ import { Modal } from '../ui/Modal'
 import { Block, Button, Field, OfflineBanner, Section, SegmentedControl, SelectInput, TextInput } from '../ui/primitives'
 import { applyTheme } from '../ui/theme'
 import { useToast } from '../ui/Toast'
+import { ResetPlayerDialog } from './PlayerData'
 import './ProfileScreen.css'
 
 const ALL_DOUBLES = [20, 16, 8, 18, 12, 10, 4, 14, 6, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1, 25]
@@ -117,6 +118,8 @@ export function ProfileScreen() {
       setChangingPw(false)
     }
   }
+
+  const [emptying, setEmptying] = useState(false)
 
   const requestSignOut = async () => {
     const count = await unsyncedMatches()
@@ -333,6 +336,9 @@ export function ProfileScreen() {
                   <IconDownload size={20} />
                 </a>
               ))}
+              <button type="button" className="menu-row menu-row-danger" disabled={offline} onClick={() => setEmptying(true)}>
+                {t('players.reset')}
+              </button>
             </Block>
           </Section>
 
@@ -388,6 +394,8 @@ export function ProfileScreen() {
           </Button>
         </form>
       </Modal>
+
+      <ResetPlayerDialog own player={emptying ? { id: me.playerId, name: me.name } : null} onClose={() => setEmptying(false)} />
 
       <Modal
         open={signOutWarnCount !== null}

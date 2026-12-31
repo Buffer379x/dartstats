@@ -7,6 +7,8 @@ use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
+use App\Services\Backups;
+use App\Services\PlayerData;
 use App\Services\Settings;
 use App\Services\Updater;
 use App\Services\UpdateStatus;
@@ -137,6 +139,17 @@ final class AdminController extends Controller
     public function check(UpdateStatus $updates): array
     {
         return $updates->get(true);
+    }
+
+    /** The backup comes first. Without it nothing is deleted. */
+    public function reset(Backups $backups): Response
+    {
+        Access::confirmed();
+        $guests = Input::read(['guests' => 'required|boolean:strict'])['guests'];
+        $backups->create('pre-reset');
+        PlayerData::resetAll($guests);
+
+        return response()->noContent();
     }
 
     /** Answers as soon as the package is checked. The switch follows after the response. */

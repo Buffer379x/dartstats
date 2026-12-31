@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Access;
 use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
+use App\Services\PlayerData;
 use App\Services\PlayerStats;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -93,6 +95,31 @@ final class PlayerController extends Controller
         return $stats->get($id);
     }
 
+    /** Members may tidy up their own guests. Into an account only its owner (by a claim) or an administrator may merge. */
+    public function merge(string $id): Response
+    {
+        $into = Input::read(['into' => Input::UUID])['into'];
+        ApiError::ensure($into !== $id);
+        foreach ([$id, $into] as $player) {
+            $p = DB::table('players')->where('id', $player)->whereNull('merged_into_id')->firstOrFail();
+            abort_unless($this->player($p)['canManage'] || ($player === $into && Auth::user()->role === 'admin'), 403);
+        }
+        Access::confirmed();
+        PlayerData::merge($id, $into);
+
+        return response()->noContent();
+    }
+
+    public function reset(string $id): Response
+    {
+        $p = DB::table('players')->where('id', $id)->whereNull('merged_into_id')->firstOrFail();
+        abort_unless($p->user_id === Auth::id() || $this->player($p)['canManage'] || Auth::user()->role === 'admin', 403);
+        Access::confirmed();
+        PlayerData::reset($id);
+
+        return response()->noContent();
+    }
+
     private function pending(): Builder
     {
         $q = DB::table('player_claims as c')
@@ -164,20 +191,7 @@ final class PlayerController extends Controller
             abort_unless($this->resource($c)['canDecide'] || (! $approve && $c->user_id === Auth::id()), 403);
             $audit = ['decided_at' => Input::now(), 'decided_by' => Auth::id()];
             if ($approve) {
-                $guest = DB::table('match_participants')->where('player_id', $c->guest_id);
-                $conflict = (clone $guest)
-                    ->whereIn('match_id', DB::table('match_participants')
-                        ->select('match_id')
-                        ->where('player_id', $c->target))
-                    ->exists();
-                ApiError::ensure(! $conflict, 'claim_conflict', 409);
-                Accounts::changed($c->guest_id);
-                $guest->update(['player_id' => $c->target]);
-                DB::table('players')->where('id', $c->guest_id)->update(['merged_into_id' => $c->target]);
-                DB::table('player_claims')
-                    ->where('guest_id', $c->guest_id)
-                    ->where('status', 'pending')
-                    ->update($audit + ['status' => 'rejected']);
+                PlayerData::merge($c->guest_id, $c->target);
             }
             DB::table('player_claims')->where('id', $id)->update($audit + ['status' => $approve ? 'approved' : 'rejected']);
         }, 3);

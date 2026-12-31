@@ -400,7 +400,21 @@
     "inviteCreatedTitle": "Einladungslink erstellt",
     "inviteCreatedDesc": "Dieser Link wird nur einmal angezeigt. Teile ihn mit der eingeladenen Person.",
     "emptyGuests": "Gäste können mitspielen, ohne ein Konto zu haben.",
-    "inviteFor": "Einladung für {{name}}"
+    "inviteFor": "Einladung für {{name}}",
+    "merge": "Zusammenführen",
+    "mergeTitle": "{{name}} zusammenführen",
+    "mergeInto": "Mit diesem Spieler",
+    "mergeChoose": "Spieler wählen",
+    "mergeHint": "Alle Matches von {{guest}} gehören danach dem gewählten Spieler.",
+    "mergeDesc": "Alle Matches von {{guest}} gehören danach zu {{target}}, und {{guest}} verschwindet aus der Spielerliste. Das lässt sich nicht rückgängig machen.",
+    "mergeConfirm": "Zusammenführen",
+    "mergeDone": "Spieler zusammengeführt",
+    "reset": "Werte zurücksetzen",
+    "resetTitle": "Werte von {{name}} zurücksetzen?",
+    "resetOwnTitle": "Eigene Werte zurücksetzen?",
+    "resetDesc": "Alle Statistiken werden geleert. Allein gespielte Matches und Trainings werden gelöscht. Gemeinsame Matches bleiben für die Mitspieler erhalten, zählen hier aber nicht mehr. Laufende Matches bleiben unberührt. Das lässt sich nicht rückgängig machen.",
+    "resetConfirm": "Zurücksetzen",
+    "resetDone": "Werte zurückgesetzt"
   },
   "profile": {
     "title": "Profil",
@@ -513,6 +527,17 @@
     "updateOutdated": "Version {{version}} ist verfügbar.",
     "updateUnknown": "Es wurde noch nicht nach Updates gesucht.",
     "build": "Build {{commit}}, {{date}}",
-    "previously": "vorher {{version}}"
+    "previously": "vorher {{version}}",
+    "data": "Daten",
+    "resetAll": "Alles zurücksetzen",
+    "resetAllHint": "Leert DartStats, zum Beispiel nach dem Ausprobieren. Konten bleiben bestehen.",
+    "resetAllTitle": "Wirklich alles zurücksetzen?",
+    "resetAllGone": "Alle Matches, Trainings und Statistiken aller Spieler werden gelöscht, auch laufende Matches.",
+    "resetAllGuests": "Auch alle Gäste löschen",
+    "resetAllStays": "Konten, Einstellungen und Backups bleiben. Vorher entsteht automatisch ein Backup.",
+    "resetAllConfirm": "Alles löschen",
+    "resetAllBusy": "Wird gelöscht …",
+    "resetAllDone": "DartStats ist wieder leer.",
+    "backupReasonPreReset": "Vor dem Zurücksetzen"
   }
 }

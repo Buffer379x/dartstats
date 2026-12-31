@@ -1,5 +1,6 @@
+import { api } from '../api/endpoints'
 import { tryLockMatch } from './lock'
-import { isUnsynced, loadAllLocal, loadLocal, saveLocal } from './localMatch'
+import { isUnsynced, loadAllLocal, loadLocal, removeLocal, saveLocal } from './localMatch'
 import { uploadStep } from './upload'
 
 /**
@@ -24,6 +25,29 @@ export async function uploadPending(): Promise<number> {
     if (!done) waiting++
   }
   return waiting
+}
+
+/**
+ * Drops the copies of matches that were deleted elsewhere and returns how many. Input the server
+ * has not got is never touched, nor is a match that is open right now.
+ */
+export async function forgetDeleted(): Promise<number> {
+  const ids = (await loadAllLocal()).filter((m) => !isUnsynced(m)).map((m) => m.id)
+  let dropped = 0
+  for (let i = 0; i < ids.length; i += 500) {
+    const part = ids.slice(i, i + 500)
+    const known = new Set(await api.knownMatches(part))
+    for (const id of part.filter((one) => !known.has(one))) {
+      const done = await tryLockMatch(id, async () => {
+        const match = await loadLocal(id)
+        if (!match || isUnsynced(match)) return false
+        await removeLocal(id)
+        return true
+      })
+      if (done) dropped++
+    }
+  }
+  return dropped
 }
 
 export async function countUnsynced(): Promise<number> {

@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router'
+import { forgetDeleted } from '../match/background'
 import { useMe, useSession } from './session'
 import { usePwaUpdate } from './pwaContext'
 import {
@@ -30,6 +32,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const inMatch = pathname.startsWith('/match/')
   const hasTabbar = layout === 'phone' && !inMatch && pathname !== '/play'
   const offline = state.status === 'ready' && state.offline
+
+  // Matches can be deleted from another device. Looked up on the way to another screen and on coming back.
+  const queries = useQueryClient()
+  useQuery({
+    queryKey: ['deleted-matches', pathname],
+    queryFn: async () => {
+      const dropped = await forgetDeleted()
+      if (dropped > 0) void queries.invalidateQueries({ queryKey: ['local-matches'] })
+      return dropped
+    },
+    enabled: !offline && !inMatch,
+  })
 
   useEffect(() => {
     document.documentElement.classList.toggle('match-lock', inMatch)

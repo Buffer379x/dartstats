@@ -46,7 +46,7 @@ const isInt = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
 
 export function validateSetup(config: GameConfig, sides: readonly Side[]): void {
-  const mode = Object.hasOwn(modes, config.mode) ? modes[config.mode] : undefined
+  const mode = typeof config.mode === 'string' && Object.hasOwn(modes, config.mode) ? modes[config.mode] : undefined
   if (!mode) throw new EngineError('invalid_config')
   mode.validate(config, sides.length)
   const format: MatchFormat | undefined = config.format

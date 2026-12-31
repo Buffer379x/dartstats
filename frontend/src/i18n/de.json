@@ -345,7 +345,7 @@
     "played": "Gespielt",
     "minutes_one": "{{count}} Minute",
     "minutes_other": "{{count}} Minuten",
-    "trend": "Bestes Ergebnis je Tag",
+    "trend": "Bestes Ergebnis je Tag, letzte 30 Durchgänge",
     "best": "Bestwert: {{best}}",
     "bestOn": "Bestwert: {{best}} ({{date}})",
     "newBest": "Neuer Bestwert, bisher {{best}}",

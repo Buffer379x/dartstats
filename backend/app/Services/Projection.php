@@ -65,6 +65,8 @@ final class Projection
         $config = json_decode($m->config, true);
         $sides = MatchData::sides($m->id);
         $x = $m->mode === 'x01';
+        // Elsewhere the rounds are fixed or the darts are the result. In Killer the winner may not even have thrown.
+        $perLeg = $x || $m->mode === 'cricket';
         $totals = $legDarts = [];
         $leg = 0;
         foreach ($state['visits'] as $v) {
@@ -96,7 +98,7 @@ final class Projection
                 'checkout' => $v['checkout'],
                 'double_attempts' => $v['doubleAttempts'],
                 'relevant' => $x && Finish::attemptsPossible($v['before'], $v['after'], $v['bust'], $config['out'], $opened, $config['in'], $v['dartsThrown']),
-                'won_leg_darts' => $winner === $i && count($sides[$i]['members']) === 1 ? $legDarts[$i] : null,
+                'won_leg_darts' => $perLeg && $winner === $i && count($sides[$i]['members']) === 1 ? $legDarts[$i] : null,
             ]);
             $lastVisit[$i] = $visit;
             if ($v['darts']) {
@@ -120,7 +122,7 @@ final class Projection
             }
             if ($winner !== null) {
                 // In cut-throat Cricket the winner can be a different side from the thrower.
-                if ($winner !== $i && count($sides[$winner]['members']) === 1) {
+                if ($perLeg && $winner !== $i && count($sides[$winner]['members']) === 1) {
                     DB::table('match_visits')->where('id', $lastVisit[$winner])->update(['won_leg_darts' => $legDarts[$winner]]);
                 }
                 $legDarts = [];

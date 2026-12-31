@@ -97,6 +97,9 @@ function targetsOf(ring: GameSetup['ring'], aim: Aim): Target[] {
   return [`${ring}${aim}`]
 }
 
+/** Digits only: 41.9 or 2e2 is not what somebody wants to start from. 0 is refused by the rules. */
+const whole = (value: string) => (/^\s*\d+\s*$/.test(value) ? Number(value) : 0)
+
 export const isLegGame = (mode: ModeChoice) => mode === 'cricket' || X01_CHOICES.includes(mode as X01Choice)
 
 function toConfig(game: GameSetup, format: GameConfig['format']): GameConfig {
@@ -125,18 +128,15 @@ function toConfig(game: GameSetup, format: GameConfig['format']): GameConfig {
       if (game.program === 'catch40') {
         return { ...shared, targets: Array.from({ length: 40 }, (_, i) => 61 + i), attempts: 40, visits: 2, out: 'double' }
       }
-      const target = Number.parseInt(game.program === 'ladder' ? game.ladderStart : game.checkoutTarget, 10)
       return {
         ...shared,
-        targets: game.program === 'random' ? [] : [Number.isFinite(target) ? target : 0],
+        targets: game.program === 'random' ? [] : [whole(game.program === 'ladder' ? game.ladderStart : game.checkoutTarget)],
         attempts: game.attempts,
         visits: game.attemptVisits,
       }
     }
-    default: {
-      const start = Number.parseInt(game.mode === 'custom' ? game.customStart : game.mode, 10)
-      return { mode: 'x01', start: Number.isFinite(start) ? start : 0, in: game.inRule, out: game.outRule, format }
-    }
+    default:
+      return { mode: 'x01', start: whole(game.mode === 'custom' ? game.customStart : game.mode), in: game.inRule, out: game.outRule, format }
   }
 }
 

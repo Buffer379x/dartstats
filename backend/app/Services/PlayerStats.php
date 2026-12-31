@@ -58,8 +58,6 @@ final class PlayerStats
             ->selectRaw('sum(legs_won) as lw,sum(legs_lost) as ll,sum(sets_won) as sw,sum(sets_lost) as sl')
             ->firstOrFail();
         $l = $visits->clone()
-            // Elsewhere the rounds are fixed, or the darts are the result of the program.
-            ->whereIn('matches.mode', ['x01', 'cricket'])
             ->selectRaw('min(won_leg_darts) as best,max(won_leg_darts) as worst,sum(won_leg_darts) as total,count(won_leg_darts) as n')
             ->firstOrFail();
         $legs = [
@@ -128,10 +126,10 @@ final class PlayerStats
      *
      * @return list<array<string, mixed>>
      */
-    private function programs(Builder $results): array
+    private function programs(Builder $query): array
     {
-        $programs = [];
-        foreach ($results->whereNotIn('matches.mode', ['x01', 'cricket'])
+        $programs = $results = [];
+        foreach ($query->whereNotIn('matches.mode', ['x01', 'cricket'])
             ->orderBy('matches.finished_at')
             ->orderBy('matches.id')
             ->select('config', 'started_at', 'finished_at', 'result', 'hits', 'darts')
@@ -143,29 +141,35 @@ final class PlayerStats
                 unset($config['targets']);
             }
             $key = Input::canonical($config);
-            $p = $programs[$key] ?? ['config' => $config, 'sessions' => 0, 'best' => null, 'bestAt' => null, 'average' => null, 'hits' => null, 'darts' => 0, 'minutes' => 0, 'history' => []];
-            $p['sessions']++;
-            $p['darts'] += $r->darts;
-            $p['minutes'] += max(0, strtotime($r->finished_at) - strtotime($r->started_at)) / 60;
+            $programs[$key] ??= ['config' => $config, 'sessions' => 0, 'best' => null, 'bestAt' => null, 'average' => null, 'hits' => null, 'darts' => 0, 'minutes' => 0, 'history' => []];
+            $results[$key] ??= ['sum' => 0, 'count' => 0];
+            $programs[$key]['sessions']++;
+            $programs[$key]['darts'] += $r->darts;
+            $programs[$key]['minutes'] += max(0, strtotime($r->finished_at) - strtotime($r->started_at)) / 60;
             if ($r->hits !== null) {
-                $p['hits'] += $r->hits;
+                $programs[$key]['hits'] += $r->hits;
             }
-            if ($r->result !== null) {
-                $better = $config['mode'] === 'clock' ? $r->result < $p['best'] : $r->result > $p['best'];
-                if ($p['best'] === null || $better) {
-                    $p['best'] = $r->result;
-                    $p['bestAt'] = Input::iso($r->finished_at);
-                }
-                $p['history'][] = ['date' => Input::iso($r->finished_at), 'result' => $r->result];
+            if ($r->result === null) {
+                continue;
             }
-            $programs[$key] = $p;
+            $best = $programs[$key]['best'];
+            if ($best === null || ($config['mode'] === 'clock' ? $r->result < $best : $r->result > $best)) {
+                $programs[$key]['best'] = $r->result;
+                $programs[$key]['bestAt'] = Input::iso($r->finished_at);
+            }
+            $results[$key]['sum'] += $r->result;
+            $results[$key]['count']++;
+            $programs[$key]['history'][] = ['date' => Input::iso($r->finished_at), 'result' => $r->result];
+            if (count($programs[$key]['history']) > 30) {
+                array_shift($programs[$key]['history']);
+            }
+        }
+        foreach ($programs as $key => $p) {
+            $programs[$key]['minutes'] = (int) round($p['minutes']);
+            $programs[$key]['average'] = $results[$key]['count'] ? $results[$key]['sum'] / $results[$key]['count'] : null;
         }
 
-        return array_map(fn ($p) => [
-            'average' => $p['history'] ? array_sum(array_column($p['history'], 'result')) / count($p['history']) : null,
-            'minutes' => (int) round($p['minutes']),
-            'history' => array_slice($p['history'], -30),
-        ] + $p, array_values($programs));
+        return array_values($programs);
     }
 
     /**

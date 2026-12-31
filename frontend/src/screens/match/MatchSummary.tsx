@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import type { MatchMeta, PlayerStats } from '../../api/types'
+import type { MatchMeta, PlayerStats, ProgramStats } from '../../api/types'
 import { bestResult, type MatchState } from '../../engine'
 import { engineSides } from '../../match/localMatch'
 import { IconUndo } from '../../ui/icons'
@@ -39,13 +39,23 @@ export function MatchSummary({
 
   const own = alone && isDecidedByPoints(config) ? bestResult(config, engineSides(meta), state, 0) : null
   // As it was when the training screen was open. Nothing is said where that is not known.
-  const [best] = useState(
-    () =>
-      queries
-        .getQueryData<PlayerStats>(['stats', meta.sides[0].members[0].playerId, 'training'])
-        ?.programs?.find((p) => programKey(p.config) === programKey(config))?.best ?? null,
+  const known = ['stats', meta.sides[0].members[0].playerId, 'training']
+  const isThis = (p: ProgramStats) => programKey(p.config) === programKey(config)
+  const [best] = useState(() =>
+    meta.context === 'training' ? (queries.getQueryData<PlayerStats>(known)?.programs.find(isThis)?.best ?? null) : null,
   )
   const record = own !== null && best !== null && isBetter(config, own, best)
+
+  // Straight on to the next round nobody asks the server again, so the record has to be remembered here.
+  const again = () => {
+    if (record) {
+      queries.setQueryData<PlayerStats>(
+        known,
+        (stats) => stats && { ...stats, programs: stats.programs.map((p) => (isThis(p) ? { ...p, best: own, bestAt: new Date().toISOString() } : p)) },
+      )
+    }
+    onRematch()
+  }
 
   return (
     <div className="summary">
@@ -69,7 +79,7 @@ export function MatchSummary({
       </div>
 
       <div className="summary-actions">
-        <Button variant="primary" size="lg" disabled={rematchBusy} onClick={onRematch}>
+        <Button variant="primary" size="lg" disabled={rematchBusy} onClick={again}>
           {alone ? t('match.again') : t('match.rematch')}
         </Button>
         <Button size="lg" onClick={onBackHome}>

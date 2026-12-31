@@ -10,6 +10,8 @@ async function visit(page: Page, ...darts: string[]): Promise<void> {
 async function against(page: Page, mode: string): Promise<void> {
   await page.goto('/play')
   await press(page, mode)
+  // The players have to be there before it can be told whether Cleo still has to be added.
+  await expect(page.locator('.player-pool').getByRole('button').first()).toBeVisible()
   const cleo = page.locator('.player-pool').getByRole('button', { name: /^Cleo/ })
   if (await cleo.isVisible()) await cleo.click()
 }

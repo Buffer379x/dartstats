@@ -93,8 +93,8 @@ Nur für eine Seite, ein Leg. Das Programm endet nach festem Ablauf, das Ergebni
 
 Checkout-Programme:
 
-- `catch40`: Reste 61 bis 100, je zwei Aufnahmen. 3 Punkte mit höchstens zwei Darts, 2 Punkte mit drei, sonst 1 Punkt.
-- `ladder`: Nach einem Checkout steigt der Rest um 1, sonst sinkt er um 1, nie unter den Startwert. Ergebnis ist der höchste beendete Rest.
+- `catch40`: Die App legt es mit den Resten 61 bis 100 und je zwei Aufnahmen an. 3 Punkte mit höchstens zwei Darts, 2 Punkte mit drei, sonst 1 Punkt.
+- `ladder`: Nach einem Checkout steigt der Rest um 1, sonst sinkt er um 1, nie unter den Startwert und nie über 501. Ergebnis ist der höchste beendete Rest.
 - `fixed`, `random`: vorgegebene oder beim Erstellen ausgeloste Reste. Jeder Checkout ein Punkt.
 
 ## Rückgängig und Korrektur
@@ -105,7 +105,7 @@ Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, 
 
 | Kennzahl | Berechnung |
 |---|---|
-| 3-Dart-Average | Punkte ÷ Darts × 3, nur X01, Bust-Aufnahmen mit 0 Punkten |
+| 3-Dart-Average | Punkte ÷ Darts × 3, Bust-Aufnahmen mit 0 Punkten. In der Statistik eines Spielers nur X01, im einzelnen Match auch bei High Score und Checkout-Training |
 | First 9 | wie oben, nur die ersten drei Aufnahmen jedes Legs |
 | Bereiche | 0–39, 40–59, 60–99, 100–139, 140–179, 180 |
 | Konstanz | Standardabweichung der Aufnahmen |

@@ -225,6 +225,48 @@ class MatchTest extends TestCase
         $this->assertDatabaseCount('match_darts', 0);
     }
 
+    public function test_a_game_can_be_won_without_a_dart_and_rebuilt(): void
+    {
+        [$a, $b] = User::factory(2)->create();
+        $game = ['config' => ['mode' => 'killer', 'lives' => 1, 'numbers' => [5, 6], 'format' => ['type' => 'first_to', 'legs' => 1, 'sets' => 1]]] + $this->setupGame($a, $b);
+        $url = '/api/v1/matches/'.$game['id'];
+        $this->flushSession()->actingAs($a)->postJson('/api/v1/matches', $game)->assertOk();
+        // The own double makes a killer, the second one costs the only life.
+        $visit = $this->event($game['sides'][0]['members'][0]['id'], ['darts' => ['D5', 'D5']]);
+        $this->postJson($url.'/events', ['events' => [$visit], 'baseVersion' => 0, 'leaseEpoch' => 1, 'deviceId' => 'one'])
+            ->assertOk()
+            ->assertJsonPath('status', 'finished');
+        $this->artisan('dartstats:rebuild-stats')->assertSuccessful();
+        $this->flushSession()->actingAs($b)->getJson('/api/v1/players/'.$b->profile()->id.'/stats')
+            ->assertOk()
+            ->assertJsonPath('matches.won', 1)
+            ->assertJsonPath('legs.bestDarts', null)
+            ->assertJsonPath('programs.0.best', null)
+            ->assertJsonPath('programs.0.darts', 0);
+    }
+
+    public function test_program_figures_cover_all_sessions_and_keep_the_latest_thirty(): void
+    {
+        $a = User::factory()->create();
+        $this->flushSession()->actingAs($a);
+        for ($i = 1; $i <= 32; $i++) {
+            $game = [
+                'config' => ['mode' => 'highscore', 'rounds' => 1, 'format' => ['type' => 'first_to', 'legs' => 1, 'sets' => 1]],
+                'context' => 'training',
+            ] + $this->setupGame($a);
+            $this->postJson('/api/v1/matches', $game)->assertOk();
+            $visit = $this->event($game['sides'][0]['members'][0]['id'], ['total' => $i === 1 ? 100 : 20]);
+            $this->postJson('/api/v1/matches/'.$game['id'].'/events', ['events' => [$visit], 'baseVersion' => 0, 'leaseEpoch' => 1, 'deviceId' => 'one'])->assertOk();
+            $this->travel(1)->minutes();
+        }
+        $this->getJson('/api/v1/players/'.$a->profile()->id.'/stats')
+            ->assertJsonCount(1, 'programs')
+            ->assertJsonPath('programs.0.sessions', 32)
+            ->assertJsonPath('programs.0.best', 100)
+            ->assertJsonPath('programs.0.average', 22.5)
+            ->assertJsonCount(30, 'programs.0.history');
+    }
+
     public function test_offline_timestamps_amendment_and_expiry(): void
     {
         $user = User::factory()->create();

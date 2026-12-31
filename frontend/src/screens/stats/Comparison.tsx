@@ -85,9 +85,9 @@ export function Comparison({
       break
     case 'checkout':
       rows = [
-        // Every checkout is a point in most programs, and the highest one is the result of the ladder.
-        ...(config.program === 'catch40' ? [legs] : []),
-        ...checkouts.map((row) => ({ ...row, full: false })),
+        // The ladder goes by the score an attempt began with, not by what was left for the last visit.
+        ...(config.program === 'catch40' || config.program === 'ladder' ? [legs] : []),
+        ...checkouts.filter((_, i) => i !== 1 || config.program !== 'ladder').map((row) => ({ ...row, full: false })),
         average,
         darts,
         visits,

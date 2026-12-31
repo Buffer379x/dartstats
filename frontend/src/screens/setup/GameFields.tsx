@@ -89,7 +89,7 @@ export function GameFields({
     ) : null,
     game.mode === 'targets' ? (
       <>
-        {row(t('modes.counts'), game.ring, (ring) => onChange({ ring }), [
+        {row(t('modes.counts'), game.ring, (ring) => onChange(ring === 'T' && game.aim === 25 ? { ring, aim: 20 } : { ring }), [
           { value: 'S', label: t('modes.everyHit') },
           { value: 'D', label: t('match.double') },
           { value: 'T', label: t('match.triple') },
@@ -169,7 +169,7 @@ export function GameFields({
                 {n}
               </option>
             ))}
-            <option value={25}>{t('match.bull')}</option>
+            <option value={25} disabled={game.ring === 'T'}>{t('match.bull')}</option>
             <option value="all">{t('modes.inTurn')}</option>
           </SelectInput>
         </Field>

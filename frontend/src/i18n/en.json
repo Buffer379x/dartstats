@@ -345,7 +345,7 @@
     "played": "Played",
     "minutes_one": "{{count}} minute",
     "minutes_other": "{{count}} minutes",
-    "trend": "Best result of each day",
+    "trend": "Best result of each day, last 30 sessions",
     "best": "Best: {{best}}",
     "bestOn": "Best: {{best}} ({{date}})",
     "newBest": "New best, {{best}} before",

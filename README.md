@@ -4,7 +4,7 @@ Private, selbst betriebene PWA zum Erfassen von Dartspielen mit gemeinsamer Stat
 
 ## Funktionsumfang
 
-X01 (301 bis 901 und frei), Cricket in drei Varianten, 1 bis 8 Teilnehmer, Teams, Sätze und Legs, Quick und Detailed Scoring, Checkout-Vorschläge, Rückgängig und Korrektur, Offline-Spiel mit späterer Synchronisation, Live-Ansicht auf weiteren Geräten, Gastspieler, Match-Historie, Statistiken, Verwaltung mit Backups und Updates auf Knopfdruck. Was als Nächstes kommt, steht in der [Roadmap](docs/ROADMAP.md).
+X01 (301 bis 901 und frei), Cricket in drei Varianten, Shanghai, Around the Clock, High Score, Halve-It, Baseball, Killer, vier Trainingsprogramme mit Rekorden, 1 bis 8 Teilnehmer, Teams, Sätze und Legs, Quick und Detailed Scoring, Checkout-Vorschläge, Rückgängig und Korrektur, Offline-Spiel mit späterer Synchronisation, Live-Ansicht auf weiteren Geräten, Gastspieler, Match-Historie, Statistiken, Verwaltung mit Backups und Updates auf Knopfdruck. Was als Nächstes kommt, steht in der [Roadmap](docs/ROADMAP.md).
 
 ## Dokumentation
 

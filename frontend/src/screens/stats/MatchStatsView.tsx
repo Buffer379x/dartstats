@@ -6,6 +6,7 @@ import { matchStats, type MatchState } from '../../engine'
 import { engineSides } from '../../match/localMatch'
 import { RangeBarChart } from '../../ui/Charts'
 import { fmtDec, fmtInt } from '../../ui/format'
+import { isClassic } from '../../ui/modes'
 import { Section, SegmentedControl, SelectInput } from '../../ui/primitives'
 import { Comparison } from './Comparison'
 import { CheckoutSection, DoublesSection, HeatmapSection, StatLines } from './StatsSections'
@@ -72,11 +73,11 @@ export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config'
               />
             </Section>
           </>
-        ) : (
+        ) : isClassic(meta.config) ? (
           <Section title={t('stats.more')}>
             <StatLines lines={[bestLeg]} />
           </Section>
-        )}
+        ) : null}
       </div>
     </div>
   )

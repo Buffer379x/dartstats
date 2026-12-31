@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { api, type StatsFilter } from '../api/endpoints'
 import type { PlayerStats } from '../api/types'
+import type { ModeName } from '../engine'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { dayEnd, dayOf, dayStart } from '../ui/dates'
@@ -13,6 +14,7 @@ import i18n from '../i18n'
 import { errorText, fmtDec, fmtInt, fmtPct } from '../ui/format'
 import { IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
+import { modeName, modeOptions } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import {
   Button,
@@ -28,6 +30,7 @@ import {
   TextInput,
 } from '../ui/primitives'
 import { CheckoutSection, DoublesSection, HeatmapSection, StatLines, type StatLine } from './stats/StatsSections'
+import { ProgramsSection } from './stats/ProgramsSection'
 import { SingleMatchStats } from './stats/SingleMatchStats'
 import './StatsScreen.css'
 
@@ -120,6 +123,7 @@ export function StatsScreen() {
     (stats.matches.played > 0 ||
       stats.x01.visits > 0 ||
       stats.cricket.visits > 0 ||
+      stats.programs.length > 0 ||
       stats.training.sessions > 0)
 
   const periods: { value: DatePreset; label: string }[] = [
@@ -160,8 +164,7 @@ export function StatsScreen() {
       ])}
       {select('stats-mode', t('stats.mode'), mode, setMode, [
         { value: '', label: t('common.all') },
-        { value: 'x01', label: 'X01' },
-        { value: 'cricket', label: 'Cricket' },
+        ...modeOptions(),
       ])}
       {select('stats-context', t('stats.context'), context, setContext, [
         { value: '', label: t('common.all') },
@@ -178,7 +181,7 @@ export function StatsScreen() {
   const chosen = [
     playerId !== me.playerId ? primaryName : '',
     other || compareName ? t('stats.comparedTo', { name: compareName }) : '',
-    mode === 'x01' ? 'X01' : mode ? 'Cricket' : '',
+    mode ? modeName(mode as ModeName) : '',
     context ? t(context === 'match' ? 'stats.contextMatch' : 'stats.contextTraining') : '',
     opponent ? t('stats.against', { name: players.find((p) => p.id === opponent)?.name ?? '' }) : '',
   ].filter(Boolean)
@@ -318,27 +321,29 @@ function Report({
 
   return (
     <>
-      <section className={x01 ? 'lead' : ''}>
-        <div className={`lead-figures ${other ? 'lead-pair' : ''}`}>
-          {(other ? [stats, other] : [stats]).map((s, i) => (
-            <div key={i}>
-              <span className={`lead-value fig ${i ? 'stat-other' : ''}`}>
-                {x01 ? fmtDec(s.x01.average, 2) : fmtDec(s.cricket.marksPerRound, 2)}
-              </span>
-              <span className="muted">
-                {other ? `${i ? otherName : name}, ` : ''}
-                {x01 ? t('stats.average') : t('stats.cricketMpr')}
-              </span>
-              {x01 ? null : (
-                <span className="small muted">
-                  {t('stats.cricketVisits', { visits: s.cricket.visits, darts: s.cricket.darts })}
+      {x01 || cricket ? (
+        <section className={x01 ? 'lead' : ''}>
+          <div className={`lead-figures ${other ? 'lead-pair' : ''}`}>
+            {(other ? [stats, other] : [stats]).map((s, i) => (
+              <div key={i}>
+                <span className={`lead-value fig ${i ? 'stat-other' : ''}`}>
+                  {x01 ? fmtDec(s.x01.average, 2) : fmtDec(s.cricket.marksPerRound, 2)}
                 </span>
-              )}
-            </div>
-          ))}
-        </div>
-        {x01 ? <TrendLineChart title={t('stats.trendTitle')} series={both((s) => ({ points: s.trend }))} /> : null}
-      </section>
+                <span className="muted">
+                  {other ? `${i ? otherName : name}, ` : ''}
+                  {x01 ? t('stats.average') : t('stats.cricketMpr')}
+                </span>
+                {x01 ? null : (
+                  <span className="small muted">
+                    {t('stats.cricketVisits', { visits: s.cricket.visits, darts: s.cricket.darts })}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+          {x01 ? <TrendLineChart title={t('stats.trendTitle')} series={both((s) => ({ points: s.trend }))} /> : null}
+        </section>
+      ) : null}
 
       <div className="stats-parts">
         {x01 ? (
@@ -356,29 +361,32 @@ function Report({
           </Section>
         ) : null}
         {x01 ? <CheckoutSection checkout={stats.checkout} other={other?.checkout} names={[name, otherName]} /> : null}
-        <Section title={t('stats.results')}>
-          <StatLines
-            lines={[
-              line(
-                t('stats.winRate'),
-                (s) => fmtPct(s.matches.winRate),
-                t('stats.matchesRecord', { won: stats.matches.won, lost: stats.matches.lost }),
-              ),
-              line(t('stats.bestLeg'), (s) => fmtInt(s.legs.bestDarts), t('stats.inDarts')),
-              line(t('stats.avgLeg'), (s) => fmtDec(s.legs.averageDarts, 1)),
-              line(t('stats.worstLeg'), (s) => fmtInt(s.legs.worstDarts)),
-              ...(cricket && x01
-                ? [
-                    line(
-                      t('stats.cricketMpr'),
-                      (s) => fmtDec(s.cricket.marksPerRound, 2),
-                      t('stats.cricketVisits', { visits: stats.cricket.visits, darts: stats.cricket.darts }),
-                    ),
-                  ]
-                : []),
-            ]}
-          />
-        </Section>
+        {x01 || cricket || stats.matches.played > 0 ? (
+          <Section title={t('stats.results')}>
+            <StatLines
+              lines={[
+                line(
+                  t('stats.winRate'),
+                  (s) => fmtPct(s.matches.winRate),
+                  t('stats.matchesRecord', { won: stats.matches.won, lost: stats.matches.lost }),
+                ),
+                line(t('stats.bestLeg'), (s) => fmtInt(s.legs.bestDarts), t('stats.inDarts')),
+                line(t('stats.avgLeg'), (s) => fmtDec(s.legs.averageDarts, 1)),
+                line(t('stats.worstLeg'), (s) => fmtInt(s.legs.worstDarts)),
+                ...(cricket && x01
+                  ? [
+                      line(
+                        t('stats.cricketMpr'),
+                        (s) => fmtDec(s.cricket.marksPerRound, 2),
+                        t('stats.cricketVisits', { visits: stats.cricket.visits, darts: stats.cricket.darts }),
+                      ),
+                    ]
+                  : []),
+              ]}
+            />
+          </Section>
+        ) : null}
+        {stats.programs.length > 0 ? <ProgramsSection programs={stats.programs} other={other?.programs} /> : null}
         {x01 ? <DoublesSection checkout={stats.checkout} /> : null}
         {x01 ? (
           <Section title={t('stats.rangesTitle')}>

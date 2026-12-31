@@ -3,12 +3,16 @@ import { useTranslation } from 'react-i18next'
 import type { MatchMeta } from '../../api/types'
 import {
   CRICKET_TARGETS,
+  hasTargets,
   type DartCode,
+  type GameConfig,
+  type ModeName,
   type VisitInput,
   type VisitRecord,
 } from '../../engine'
 import { dartShort, errorText, formatDartLabel } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
+import { pointsLabel, visitBalance, visitResult } from '../../ui/modes'
 import { Modal } from '../../ui/Modal'
 import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../ui/primitives'
 import { DartSlots } from './DartSlots'
@@ -33,19 +37,19 @@ export function VisitSheet({
 }) {
   const { t } = useTranslation()
   const names = new Map(meta.sides.flatMap((s) => s.members.map((m) => [m.id, m.name])))
-  const isX01 = meta.config.mode === 'x01'
+  const { config } = meta
 
   if (visits.length === 0) return <p className="visits-empty muted">{t('match.noVisits')}</p>
 
   const visit = (v: VisitRecord, withName: boolean) => {
-    const result = v.bust ? t('match.bust') : isX01 ? String(v.score) : t('history.marksTag', { count: v.marks ?? 0 })
+    const result = visitResult(config, v)
     const name = names.get(v.participant) ?? '–'
     const content = (
       <>
         {withName ? <span className="visit-name truncate">{name}</span> : null}
-        <span className={`visit-result fig ${v.bust ? 'tag-danger' : v.finish ? 'tag-green' : ''}`}>{result}</span>
-        <span className="visit-darts truncate">{v.darts ? v.darts.map(dartShort).join('  ') : null}</span>
-        <span className="visit-rest fig">{isX01 ? v.after : v.score > 0 ? `+${v.score}` : ''}</span>
+        <span className={`visit-result fig ${v.bust ? `tag-danger ${/\d/.test(result) ? '' : 'visit-word'}` : v.finish ? 'tag-green' : ''}`}>{result}</span>
+        <span className="visit-darts truncate">{v.darts ? v.darts.map((code) => dartIn(config, code)).join('  ') : null}</span>
+        <span className="visit-rest fig">{visitBalance(config, v)}</span>
       </>
     )
     return onSelectVisit ? (
@@ -56,7 +60,7 @@ export function VisitSheet({
         aria-label={[
           `${name}, ${t('match.round', { round: v.round })}: ${result}`,
           v.darts?.map(formatDartLabel).join(' '),
-          isX01 ? `${t('match.rest')} ${v.after}` : null,
+          config.mode === 'cricket' ? null : `${pointsLabel(config)} ${v.after}`,
         ]
           .filter(Boolean)
           .join(', ')}
@@ -104,6 +108,9 @@ export function VisitSheet({
   )
 }
 
+/** Where a dart had a target, a miss may have landed anywhere. */
+const dartIn = (config: GameConfig, code: DartCode) => (code === 'M' && hasTargets(config) ? '–' : dartShort(code))
+
 export function AmendVisitSheet({
   visit,
   playerName,
@@ -113,7 +120,7 @@ export function AmendVisitSheet({
 }: {
   visit: VisitRecord | null
   playerName: string
-  mode: 'x01' | 'cricket'
+  mode: ModeName
   onClose: () => void
   onSave: (targetEventId: string, input: VisitInput) => void
 }) {
@@ -144,12 +151,15 @@ function AmendForm({
 }: {
   visit: VisitRecord
   playerName: string
-  mode: 'x01' | 'cricket'
+  mode: ModeName
   onClose: () => void
   onSave: (targetEventId: string, input: VisitInput) => void
 }) {
   const { t } = useTranslation()
-  const [kind, setKind] = useState<'total' | 'darts'>(mode === 'cricket' ? 'darts' : visit.kind)
+  // Where every field counts, a visit may also be entered as its sum.
+  const withTotal = mode === 'x01' || mode === 'checkout' || mode === 'highscore'
+  const countsDown = withTotal && mode !== 'highscore'
+  const [kind, setKind] = useState<'total' | 'darts'>(visit.kind)
   const [total, setTotal] = useState(visit.bust ? '' : String(visit.score))
   const [bust, setBust] = useState(visit.bust)
   const [dartsUsed, setDartsUsed] = useState<string>(String(visit.dartsThrown))
@@ -179,8 +189,8 @@ function AmendForm({
           kind: 'total',
           total: parsedTotal,
           bust: bust || undefined,
-          dartsUsed: Number.isInteger(parsedDarts) ? parsedDarts : undefined,
-          doubleAttempts: parsedAttempts,
+          dartsUsed: countsDown && Number.isInteger(parsedDarts) ? parsedDarts : undefined,
+          doubleAttempts: countsDown ? parsedAttempts : undefined,
         })
       }
       onClose()
@@ -195,7 +205,7 @@ function AmendForm({
         {t('match.amendVisitInfo', { leg: visit.leg, round: visit.round, name: playerName })}
       </p>
 
-      {mode === 'x01' ? (
+      {withTotal ? (
         <SegmentedControl
           full
           ariaLabel={t('match.amendTitle')}
@@ -210,7 +220,7 @@ function AmendForm({
 
       {kind === 'total' ? (
         <div className="stack-sm">
-          <Toggle id="amend-bust" label={t('match.bust')} checked={bust} onChange={setBust} />
+          {countsDown ? <Toggle id="amend-bust" label={t('match.bust')} checked={bust} onChange={setBust} /> : null}
           {!bust ? (
             <Field label={t('match.quickMode')} htmlFor="amend-total">
               <TextInput
@@ -225,31 +235,33 @@ function AmendForm({
               />
             </Field>
           ) : null}
-          <div className="grid-2">
-            <Field label={t('match.dartsUsed')} htmlFor="amend-darts">
-              <TextInput
-                id="amend-darts"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={3}
-                value={dartsUsed}
-                onChange={(e) => setDartsUsed(e.target.value)}
-              />
-            </Field>
-            <Field label={t('match.doubleAttempts')} htmlFor="amend-attempts" hint={t('match.notRecorded')}>
-              <TextInput
-                id="amend-attempts"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={3}
-                placeholder="–"
-                value={attempts}
-                onChange={(e) => setAttempts(e.target.value)}
-              />
-            </Field>
-          </div>
+          {countsDown ? (
+            <div className="grid-2">
+              <Field label={t('match.dartsUsed')} htmlFor="amend-darts">
+                <TextInput
+                  id="amend-darts"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={3}
+                  value={dartsUsed}
+                  onChange={(e) => setDartsUsed(e.target.value)}
+                />
+              </Field>
+              <Field label={t('match.doubleAttempts')} htmlFor="amend-attempts" hint={t('match.notRecorded')}>
+                <TextInput
+                  id="amend-attempts"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={3}
+                  placeholder="–"
+                  value={attempts}
+                  onChange={(e) => setAttempts(e.target.value)}
+                />
+              </Field>
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="stack-sm">
@@ -275,7 +287,7 @@ function AmendForm({
             ))}
           </div>
           <div className="keys keys-three">
-            {([['SB', t('match.outerBull')], ['DB', t('match.bull')], ['M', t('match.miss')]] as const).map(([code, label]) => (
+            {([['SB', t('match.outerBull')], ['DB', t('match.bull')], ['M', t(withTotal || mode === 'cricket' ? 'match.miss' : 'modes.missed')]] as const).map(([code, label]) => (
               <button key={code} type="button" className="key key-word" disabled={darts.length >= 3} onClick={() => setDarts((prev) => [...prev, code])}>
                 {label}
               </button>

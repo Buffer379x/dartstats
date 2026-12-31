@@ -3,6 +3,7 @@ import type { MatchListItem } from '../api/types'
 import { useMe } from '../app/session'
 import { fmtDay } from '../ui/format'
 import { formatModeShort, sideDisplayName } from '../ui/matchHelpers'
+import { isDecidedByPoints, resultLabel, sideResult } from '../ui/modes'
 import { Tag } from '../ui/primitives'
 import './MatchRow.css'
 
@@ -31,19 +32,25 @@ export function MatchRow({
   let result: string | null = null
   if (match.sides.length === 2) {
     const first = Math.max(0, mine)
-    result = `${wonBy(first)}:${wonBy(1 - first)}`
+    result = [first, 1 - first].map((i) => sideResult(match.config, match.sides[i], false)).join(':')
     if (mine >= 0) title = t('match.against', { name: names[1 - mine] })
   } else if (match.sides.length === 1) {
     const alone = match.context === 'training' ? t('nav.training') : t('match.alone')
     title = inTraining ? formatModeShort(match.config) : mine >= 0 ? alone : `${names[0]}, ${alone}`
   }
 
+  // Alone there is nobody to win against. What was reached counts.
+  const points = match.sides.length === 1 && isDecidedByPoints(match.config)
+  if (points && match.status === 'finished') result = sideResult(match.config, match.sides[0], true)
+
   const outcome =
     match.status === 'live'
       ? t('history.statusLive')
       : match.status === 'aborted'
         ? t('history.statusAborted')
-        : match.sides.length === 1
+        : points
+          ? result === null ? '' : resultLabel(match.config)
+          : match.sides.length === 1
           ? t(match.config.format.sets > 1 ? 'match.countSets' : 'match.countLegs', { count: wonBy(0) })
           : match.winner === null
             ? ''

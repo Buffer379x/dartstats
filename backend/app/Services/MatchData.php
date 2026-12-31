@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Game\MatchEngine;
 use App\Http\Input;
 use App\Models\User;
 use App\Policies\MatchPolicy;
@@ -134,7 +135,7 @@ final class MatchData
             'to' => 'sometimes|string',
             'opponent' => 'sometimes|'.Input::UUID,
             'context' => 'sometimes|string|in:match,training',
-            'mode' => 'sometimes|string|in:x01,cricket',
+            'mode' => 'sometimes|string|in:'.implode(',', array_keys(MatchEngine::MODES)),
         ] + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512'] : []));
         foreach (['mode', 'context', 'status'] as $k) {
             if (isset($d[$k])) {

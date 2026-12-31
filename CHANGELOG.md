@@ -6,10 +6,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ### Neu
 
+- Sechs weitere Spiele: Shanghai, Around the Clock, High Score, Halve-It, Baseball und Killer
+- Trainingsprogramme: Bob's 27, JDC Challenge, Checkout-Training (Catch 40, Leiter, fester Rest, zufällige Reste) und Zielübung auf ein Feld nach Wahl
+- Rekorde: Bestwert, Durchschnitt, Trefferquote und Verlauf je Spiel und Programm in der Statistik, der Bestwert auch vor dem Start und im Ergebnis
 - Gäste mit einem anderen Spieler zusammenführen, alle Matches ziehen mit um
 - Werte eines Spielers zurücksetzen, die eigenen unter *Profil*. Mitspieler behalten gemeinsame Matches
 - *Verwaltung → System → Alles zurücksetzen* löscht alle Matches und auf Wunsch alle Gäste. Vorher entsteht ein Backup
 - Geräte entfernen ihre Kopien von Matches, die anderswo gelöscht wurden
+
+### Geändert
+
+- Bestes, durchschnittliches und längstes Leg zählen nur X01 und Cricket
 
 ### Behoben
 

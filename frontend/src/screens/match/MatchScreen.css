@@ -266,6 +266,21 @@
   font-size: 1.875rem;
 }
 
+/* "Any double" is a word, and words are not set in the figures. */
+.route-word {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.panel-foot .route-word {
+  font-size: var(--text-lg);
+}
+
+/* Out of lives. */
+.panel-out {
+  opacity: 0.4;
+}
+
 /* ---- More players: a line for each --------------------------------------------------------- */
 
 .board-table {
@@ -353,6 +368,15 @@
 .match-phone .stage-crowd .board-route {
   grid-column: auto;
   margin-left: -60px;
+}
+
+/* In Killer that column tells who may take lives. */
+.match-phone .stage-crowd.stage-killer .board-row {
+  grid-template-columns: minmax(0, 1fr) 40px 40px 34px minmax(44px, auto);
+}
+
+.match-phone .stage-crowd.stage-killer .board-last {
+  display: block;
 }
 
 /* A small phone held sideways: the name needs the room more than the last visit. */
@@ -612,6 +636,46 @@
   height: var(--key);
 }
 
+/* Single, double and triple of the number, or the one field that counts. */
+.keys-target {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.keys-target .key {
+  height: calc(var(--key) * 2.2);
+  font-size: 3rem;
+}
+
+/* Twenty doubles and the bull. */
+.keys-segments .key:nth-child(21) {
+  grid-column: 1 / -1;
+}
+
+.keys-target-rest { grid-template-columns: minmax(0, 1fr) 48px; }
+.keys-target-rest .key { height: calc(var(--key) * 1.12); }
+
+.keys-killer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.keys-killer .key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: max(44px, var(--key));
+  padding: 0 var(--sp-3);
+}
+
+.key-name {
+  font: 500 var(--text-md) / 1 var(--font-sans);
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+.key-wide {
+  grid-column: span 2;
+}
+
 /* Inside a dialog the keys lie on its surface. */
 .modal-body .keys-segments .key,
 .modal-body .keys-three .key:not(.key-flat) {
@@ -731,6 +795,19 @@
   flex-shrink: 0;
   font-size: 6.5rem;
   line-height: 0.8;
+}
+
+.summary-score-long {
+  font-size: 4rem;
+}
+
+/* Alone the result stands with what it counts. */
+.summary-own {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-2);
+  text-align: right;
 }
 
 .summary-actions {
@@ -918,13 +995,19 @@
     grid-auto-rows: minmax(0, 1fr);
   }
 
-  .score-input > :is(.keys-three, .keys-cricket-rest) {
+  .score-input > :is(.keys-target, .keys-killer) {
+    flex: 3 1 calc(2 * var(--gap));
+    max-height: calc(2 * var(--key-max) + var(--gap));
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .score-input > :is(.keys-three, .keys-cricket-rest, .keys-target-rest) {
     flex: 1 1 0;
     max-height: var(--key-max);
     grid-auto-rows: minmax(0, 1fr);
   }
 
-  .score-input > :is(.keys-segments, .keys-numbers, .keys-cricket, .keys-three, .keys-cricket-rest) .key {
+  .score-input > :is(.keys-segments, .keys-numbers, .keys-cricket, .keys-three, .keys-cricket-rest, .keys-target, .keys-killer, .keys-target-rest) .key {
     height: auto;
   }
 }
@@ -979,6 +1062,10 @@
 .match:not(.match-phone) .panel-foot .checkout-route {
   margin: 0 calc(-1 * var(--sp-5)) calc(-1 * var(--sp-3));
   font-size: 2.5rem;
+}
+
+.match:not(.match-phone) .panel-foot .route-word {
+  font-size: 1.75rem;
 }
 
 .match:not(.match-phone) .panel-score {
@@ -1095,6 +1182,10 @@
 
   .match:not(.match-phone) .score-input .key:not(.key-word) {
     font-size: 2.25rem;
+  }
+
+  .match:not(.match-phone) .score-input .keys-target .key {
+    font-size: 4rem;
   }
 
   /* What is being thrown can be read from the oche. */

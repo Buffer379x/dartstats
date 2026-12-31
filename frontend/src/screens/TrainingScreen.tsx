@@ -6,9 +6,11 @@ import { api } from '../api/endpoints'
 import type { Player } from '../api/types'
 import { useMe, useSession } from '../app/session'
 import { loadAllLocal, toListItem, unsyncedIds } from '../match/localMatch'
-import { startMatch } from '../match/startMatch'
-import { errorText, fmtDec, fmtInt } from '../ui/format'
+import { validateSetup } from '../engine'
+import { drawn, startMatch } from '../match/startMatch'
+import { errorText, fmtDay, fmtDec, fmtInt } from '../ui/format'
 import { mergeMatchLists } from '../ui/matchHelpers'
+import { formatResult, programKey } from '../ui/modes'
 import { Button, ErrorState, Figure, LoadingState, OfflineBanner, Section } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { MatchRow } from './MatchRow'
@@ -51,7 +53,14 @@ export function TrainingScreen() {
     return mergeMatchLists(local, historyQuery.data?.data ?? [], unsyncedIds(localQuery.data ?? []))
   }, [localQuery.data, historyQuery.data])
 
-  const validStart = config.mode === 'cricket' || (config.start >= 2 && config.start <= 9999)
+  const validStart = useMemo(() => {
+    try {
+      validateSetup(drawn(config, 1), [{ members: [me.playerId] }])
+      return true
+    } catch {
+      return false
+    }
+  }, [config, me.playerId])
 
   const handleStart = async () => {
     if (!validStart) return
@@ -81,6 +90,7 @@ export function TrainingScreen() {
   }
 
   const stats = statsQuery.data
+  const before = stats?.programs?.find((p) => programKey(p.config) === programKey(config))
 
   return (
     <div className="page">
@@ -93,6 +103,11 @@ export function TrainingScreen() {
       <div className="setup">
         <div className="setup-side">
           <GameFields solo game={game} onChange={change} />
+          {before && before.best !== null ? (
+            <p data-testid="program-best">
+              {t('modes.bestOn', { best: formatResult(config, before.best), date: fmtDay(before.bestAt!) })}
+            </p>
+          ) : null}
           <Button variant="primary" size="lg" full disabled={!validStart || starting} onClick={handleStart}>
             {starting ? t('newMatch.starting') : t('training.startSession')}
           </Button>
@@ -103,7 +118,7 @@ export function TrainingScreen() {
             <div className="figures">
               <Figure label={t('training.sessions')} value={fmtInt(stats.training.sessions)} />
               <Figure label={t('training.minutes')} value={fmtInt(stats.training.minutes)} />
-              <Figure label={t('stats.average')} value={fmtDec(stats.x01.average, 2)} />
+              {stats.x01.visits > 0 ? <Figure label={t('stats.average')} value={fmtDec(stats.x01.average, 2)} /> : null}
               {stats.cricket.visits > 0 ? (
                 <Figure label={t('stats.cricketMpr')} value={fmtDec(stats.cricket.marksPerRound, 2)} />
               ) : null}

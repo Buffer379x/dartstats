@@ -449,6 +449,10 @@ button.list-row:hover + .list-row::before {
   gap: var(--sp-2);
 }
 
+.choices-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .choice {
   min-height: 52px;
   border: 0;

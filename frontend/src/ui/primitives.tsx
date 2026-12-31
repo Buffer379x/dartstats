@@ -210,14 +210,16 @@ export function Choices<T extends string>({
   value,
   onChange,
   ariaLabel,
+  columns = 3,
 }: {
   options: { value: T; label: string }[]
   value: T
   onChange: (value: T) => void
   ariaLabel: string
+  columns?: 2 | 3
 }) {
   return (
-    <div className="choices" role="group" aria-label={ariaLabel}>
+    <div className={`choices ${columns === 2 ? 'choices-2' : ''}`} role="group" aria-label={ariaLabel}>
       {options.map((opt) => (
         <button key={opt.value} type="button" className={`choice ${/^\d/.test(opt.label) ? '' : 'choice-word'}`} aria-pressed={value === opt.value} onClick={() => onChange(opt.value)}>
           {opt.label}

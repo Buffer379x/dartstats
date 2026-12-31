@@ -12,6 +12,8 @@ interface QuickKeypadProps {
   before: number
   opened: boolean
   config: X01Config
+  /** Points so far in a mode that counts up. Then there is no rest and no bust. */
+  collected?: number
   canUndo: boolean
   disabled?: boolean
   onCommit: (visit: TotalVisitInput) => void
@@ -30,6 +32,7 @@ export function QuickKeypad({
   before,
   opened,
   config,
+  collected,
   canUndo,
   disabled = false,
   onCommit,
@@ -111,14 +114,14 @@ export function QuickKeypad({
       } else if (e.key === 'Enter' && typed !== null && preview?.valid) {
         e.preventDefault()
         submitScore(typed, false)
-      } else if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      } else if (collected === undefined && (e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
         submitScore(null, true)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [disabled, pending, pressDigit, pressBackspace, typed, preview, submitScore])
+  }, [disabled, pending, pressDigit, pressBackspace, typed, preview, collected, submitScore])
 
   const remark = !preview
     ? null
@@ -128,7 +131,9 @@ export function QuickKeypad({
         ? { tone: 'danger', text: t('match.bust') }
         : preview.isFinish
           ? { tone: 'green', text: t('match.checkoutLabel') }
-          : { tone: 'neutral', text: t('match.rest'), rest: preview.after }
+          : collected !== undefined
+            ? { tone: 'neutral', text: t('match.cricketPoints'), rest: collected + (typed ?? 0) }
+            : { tone: 'neutral', text: t('match.rest'), rest: preview.after }
 
   return (
     <div className="score-input">
@@ -166,10 +171,12 @@ export function QuickKeypad({
             {d}
           </button>
         ))}
-        <button type="button" className="key key-word key-bust" disabled={disabled} onClick={() => submitScore(null, true)}>
-          {t('match.bust')}
-        </button>
-        <button type="button" className="key" disabled={disabled} onClick={() => pressDigit('0')}>
+        {collected === undefined ? (
+          <button type="button" className="key key-word key-bust" disabled={disabled} onClick={() => submitScore(null, true)}>
+            {t('match.bust')}
+          </button>
+        ) : null}
+        <button type="button" className={`key ${collected === undefined ? '' : 'key-wide'}`} disabled={disabled} onClick={() => pressDigit('0')}>
           0
         </button>
         <button

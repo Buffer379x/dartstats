@@ -141,6 +141,22 @@ export interface AppendEventsRequest {
 }
 
 /** null always means: not recorded or no data. Never shown as 0. */
+export interface ProgramStats {
+  /** Without format, numbers drawn (Killer) and targets drawn (random checkouts). */
+  config: Omit<GameConfig, 'format'>
+  sessions: number
+  /** null where there is none: Killer, teams, a clock never finished. */
+  best: number | null
+  bestAt: string | null
+  average: number | null
+  /** Darts that had an effect. null where nothing is aimed at. */
+  hits: number | null
+  darts: number
+  minutes: number
+  /** The latest 30 results, the oldest first. */
+  history: { date: string; result: number }[]
+}
+
 export interface PlayerStats {
   playerId: string
   matches: { played: number; won: number; lost: number; winRate: number | null; currentStreak: number; bestStreak: number }
@@ -175,6 +191,8 @@ export interface PlayerStats {
     doubles: { segment: number; hits: number; attempts: number }[]
   }
   cricket: { visits: number; darts: number; marksPerRound: number | null }
+  /** Every mode except X01 and Cricket, one entry for each set of rules. */
+  programs: ProgramStats[]
   trend: { date: string; average: number | null; darts: number; matches: number }[]
   opponents: { playerId: string; name: string; played: number; won: number }[]
   modes: { mode: string; played: number; won: number }[]

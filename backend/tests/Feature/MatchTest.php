@@ -358,6 +358,13 @@ class MatchTest extends TestCase
             Projection::replace(DB::table('matches')->find($id), MatchEngine::replay($m['config'], $m['sides'], $m['events']));
             foreach ($ids as $p => $participant) {
                 $server = json_decode(json_encode((new PlayerStats)->get($players[$p])), true);
+                $program = $m['stats'][$participant]['program'];
+                unset($m['stats'][$participant]['program']);
+                $this->assertCount($program ? 1 : 0, $server['programs']);
+                if ($program) {
+                    $this->assertSame($program, ['result' => $server['programs'][0]['best'], 'hits' => $server['programs'][0]['hits'], 'darts' => $server['programs'][0]['darts']], $m['name']);
+                    $compared++;
+                }
                 foreach ($m['stats'][$participant] as $group => $expected) {
                     $actual = array_intersect_key($server[$group], $expected);
                     $this->assertEqualsWithDelta($expected, $actual, 1e-9, "{$m['name']} $p $group");

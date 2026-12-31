@@ -62,7 +62,7 @@ Scheitert ein Update, geschieht das von selbst. Eine laufende Version später zu
 
 Über GitHub: *Actions → Rollback → Run workflow*. Ohne Angabe geht es zu der Version, die vor der aktiven lief. Gescheiterte Updates werden gelöscht und kommen dafür nicht in Frage. Die letzten drei Versionen liegen auf dem Server.
 
-Der Rollback tauscht nur den Programmcode, die Datenbank bleibt. Das geht, weil Datenbankänderungen nur erweitern. Wo das einmal nicht möglich ist, verweigert das Skript den Rollback und verweist auf [BACKUP-RESTORE.md](BACKUP-RESTORE.md).
+Der Rollback tauscht nur den Programmcode, die Datenbank bleibt. Das geht, weil Datenbankänderungen nur erweitern. Wo das einmal nicht möglich ist, verweigert das Skript den Rollback und verweist auf [BACKUP-RESTORE.md](BACKUP-RESTORE.md). Matches in einem Spielmodus, den die ältere Version nicht kennt, bleiben gespeichert, lassen sich dort aber nicht öffnen.
 
 Ohne GitHub geht es per SSH: `bash dartstats/bin/dartstats-deploy rollback`.
 

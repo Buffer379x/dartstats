@@ -124,6 +124,50 @@
   color: var(--chart-2);
 }
 
+/* ---- Records and programs: the best of each, more behind it ------------------------------ */
+
+.program {
+  border-top: 1px solid var(--border);
+}
+
+.program > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 52px;
+  padding: 6px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.program > summary::-webkit-details-marker {
+  display: none;
+}
+
+.program > summary > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.program[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.program-name {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.programs-pair .fig {
+  min-width: 68px;
+  text-align: right;
+}
+
+.program-more {
+  padding: 0 0 var(--sp-4) 26px;
+}
+
 /* ---- Doubles --------------------------------------------------------------------------- */
 
 .double {

@@ -1,8 +1,17 @@
 import { useMemo, useState } from 'react'
-import type { CricketVariant, GameConfig, SegmentRule } from '../../engine'
+import type { CheckoutTrainingConfig, ClockConfig, CricketVariant, GameConfig, ModeName, SegmentRule, Target } from '../../engine'
 
-export type ModeChoice = '301' | '501' | '701' | '901' | 'custom' | 'cricket'
-export const MODES: ModeChoice[] = ['301', '501', '701', '901', 'custom', 'cricket']
+type X01Choice = '301' | '501' | '701' | '901' | 'custom'
+export type ModeChoice = X01Choice | Exclude<ModeName, 'x01'>
+
+const X01_CHOICES: X01Choice[] = ['301', '501', '701', '901', 'custom']
+const GAMES: ModeChoice[] = [...X01_CHOICES, 'cricket', 'shanghai', 'clock', 'highscore', 'halveit', 'baseball']
+export const MATCH_MODES: ModeChoice[] = [...GAMES, 'killer']
+export const TRAINING_GAMES = GAMES
+export const TRAINING_PROGRAMS: ModeChoice[] = ['bobs27', 'jdc', 'checkout', 'targets']
+
+/** The number an exercise is thrown at: 1 to 20, 25 for bull, or all of them in turn. */
+export type Aim = number | 'all'
 
 export interface GameSetup {
   mode: ModeChoice
@@ -10,30 +19,130 @@ export interface GameSetup {
   inRule: SegmentRule
   outRule: SegmentRule
   variant: CricketVariant
+  shanghaiRounds: number
+  highscoreRounds: number
+  hit: ClockConfig['hit']
+  lives: number
+  program: CheckoutTrainingConfig['program']
+  /** Fixed: the score to finish. */
+  checkoutTarget: string
+  /** Ladder: where it starts and never falls below. */
+  ladderStart: string
+  attempts: number
+  attemptVisits: number
+  ring: 'S' | 'D' | 'T'
+  aim: Aim
+  exerciseVisits: number
   formatType: 'first_to' | 'best_of'
   legs: number
   sets: number
 }
 
-function initial(config: GameConfig | undefined, defaults: Partial<GameSetup>): GameSetup {
-  const x01 = config?.mode === 'x01' ? config : undefined
-  const known = MODES.find((m) => m === String(x01?.start))
-  return {
-    mode: config?.mode === 'cricket' ? 'cricket' : x01 ? (known ?? 'custom') : '501',
-    customStart: String(x01?.start ?? 501),
-    inRule: x01?.in ?? 'straight',
-    outRule: x01?.out ?? 'double',
-    variant: config?.mode === 'cricket' ? config.variant : 'standard',
-    formatType: config?.format.type ?? 'first_to',
-    legs: config?.format.legs ?? 3,
-    sets: config?.format.sets ?? 1,
-    ...defaults,
+const DEFAULTS: GameSetup = {
+  mode: '501',
+  customStart: '501',
+  inRule: 'straight',
+  outRule: 'double',
+  variant: 'standard',
+  shanghaiRounds: 7,
+  highscoreRounds: 10,
+  hit: 'any',
+  lives: 3,
+  program: 'catch40',
+  checkoutTarget: '121',
+  ladderStart: '41',
+  attempts: 10,
+  attemptVisits: 3,
+  ring: 'T',
+  aim: 20,
+  exerciseVisits: 20,
+  formatType: 'first_to',
+  legs: 3,
+  sets: 1,
+}
+
+/** What a match was played with before, back in the form. Only games: a program is never the last match. */
+function fromConfig(config: GameConfig): Partial<GameSetup> {
+  const format = { formatType: config.format.type, legs: config.format.legs, sets: config.format.sets }
+  switch (config.mode) {
+    case 'x01':
+      return {
+        ...format,
+        mode: X01_CHOICES.find((m) => m === String(config.start)) ?? 'custom',
+        customStart: String(config.start),
+        inRule: config.in,
+        outRule: config.out,
+      }
+    case 'cricket':
+      return { ...format, mode: 'cricket', variant: config.variant }
+    case 'shanghai':
+      return { ...format, mode: 'shanghai', shanghaiRounds: config.rounds }
+    case 'highscore':
+      return { ...format, mode: 'highscore', highscoreRounds: config.rounds }
+    case 'clock':
+      return { ...format, mode: 'clock', hit: config.hit }
+    case 'killer':
+      return { ...format, mode: 'killer', lives: config.lives }
+    case 'halveit':
+    case 'baseball':
+      return { ...format, mode: config.mode }
+    default:
+      return {}
+  }
+}
+
+function targetsOf(ring: GameSetup['ring'], aim: Aim): Target[] {
+  if (aim === 'all') return Array.from({ length: 20 }, (_, i) => `${ring}${i + 1}`)
+  if (aim === 25) return [ring === 'D' ? 'DB' : 'SB']
+  return [`${ring}${aim}`]
+}
+
+export const isLegGame = (mode: ModeChoice) => mode === 'cricket' || X01_CHOICES.includes(mode as X01Choice)
+
+function toConfig(game: GameSetup, format: GameConfig['format']): GameConfig {
+  const once = { type: 'first_to', legs: 1, sets: 1 } as const
+  switch (game.mode) {
+    case 'cricket':
+      return { mode: 'cricket', variant: game.variant, format }
+    case 'shanghai':
+      return { mode: 'shanghai', rounds: game.shanghaiRounds, format }
+    case 'highscore':
+      return { mode: 'highscore', rounds: game.highscoreRounds, format }
+    case 'clock':
+      return { mode: 'clock', hit: game.hit, format }
+    case 'killer':
+      return { mode: 'killer', lives: game.lives, numbers: [], format }
+    case 'halveit':
+    case 'baseball':
+      return { mode: game.mode, format }
+    case 'bobs27':
+    case 'jdc':
+      return { mode: game.mode, format: once }
+    case 'targets':
+      return { mode: 'targets', targets: targetsOf(game.ring, game.aim), visits: game.exerciseVisits, format: once }
+    case 'checkout': {
+      const shared = { mode: 'checkout', program: game.program, out: game.outRule, format: once } as const
+      if (game.program === 'catch40') {
+        return { ...shared, targets: Array.from({ length: 40 }, (_, i) => 61 + i), attempts: 40, visits: 2, out: 'double' }
+      }
+      const target = Number.parseInt(game.program === 'ladder' ? game.ladderStart : game.checkoutTarget, 10)
+      return {
+        ...shared,
+        targets: game.program === 'random' ? [] : [Number.isFinite(target) ? target : 0],
+        attempts: game.attempts,
+        visits: game.attemptVisits,
+      }
+    }
+    default: {
+      const start = Number.parseInt(game.mode === 'custom' ? game.customStart : game.mode, 10)
+      return { mode: 'x01', start: Number.isFinite(start) ? start : 0, in: game.inRule, out: game.outRule, format }
+    }
   }
 }
 
 /** What is played, as entered. `bestOf` tells whether the number of sides allows that format. */
-export function useGameSetup(config: GameConfig | undefined, bestOf: boolean, defaults: Partial<GameSetup> = {}) {
-  const [game, setGame] = useState(() => initial(config, defaults))
+export function useGameSetup(saved: GameConfig | undefined, bestOf: boolean, defaults: Partial<GameSetup> = {}) {
+  const [game, setGame] = useState<GameSetup>(() => ({ ...DEFAULTS, ...(saved ? fromConfig(saved) : {}), ...defaults }))
   const type = bestOf ? game.formatType : 'first_to'
 
   // "Best of" an even number could end in a draw.
@@ -41,16 +150,16 @@ export function useGameSetup(config: GameConfig | undefined, bestOf: boolean, de
   const legs = countable(game.legs)
   const sets = countable(game.sets)
 
-  const result = useMemo<GameConfig>(() => {
-    const format = { type, legs, sets }
-    if (game.mode === 'cricket') return { mode: 'cricket', variant: game.variant, format }
-    const start = Number.parseInt(game.mode === 'custom' ? game.customStart : game.mode, 10)
-    return { mode: 'x01', start: Number.isFinite(start) ? start : 0, in: game.inRule, out: game.outRule, format }
-  }, [game.mode, game.customStart, game.variant, game.inRule, game.outRule, type, legs, sets])
+  const config = useMemo(() => toConfig(game, { type, legs, sets }), [game, type, legs, sets])
 
   return {
     game: { ...game, formatType: type, legs, sets },
-    config: result,
-    change: (part: Partial<GameSetup>) => setGame((prev) => ({ ...prev, ...part })),
+    config,
+    change: (part: Partial<GameSetup>) =>
+      setGame((prev) => {
+        // The other games take as long as several legs of X01, and one of them is the usual match.
+        const other = part.mode !== undefined && isLegGame(part.mode) !== isLegGame(prev.mode)
+        return { ...prev, ...(other ? { legs: isLegGame(part.mode!) ? DEFAULTS.legs : 1, sets: 1 } : {}), ...part }
+      }),
   }
 }

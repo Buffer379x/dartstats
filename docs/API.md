@@ -47,7 +47,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte. `userId` ist bei Gästen `null` |
 | POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id`. Wurde der Gast inzwischen zusammengeführt, kommt das neue Profil zurück |
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
-| GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID) |
+| GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID). `programs` enthält je Spielmodus und Einstellung Bestwert, Durchschnitt und die letzten 30 Ergebnisse, für alle Modi außer X01 und Cricket |
 | POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten. Will der Besitzer von `into` Matches bestätigen, warten die Teilnahmen auf seine Zustimmung |
 | POST | `/players/{id}/reset` | 204. Allein gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
 | GET | `/claims` | offene Zuordnungswünsche, die mich betreffen, `PlayerClaim[]` |
@@ -60,7 +60,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`. `revision` zeigt, welche von zwei Kopien neuer ist |
-| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict` |
+| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen |
 | POST | `/matches/known` | `{ ids }` (höchstens 500) → die davon noch vorhandenen und sichtbaren IDs. Damit räumt ein Gerät Kopien gelöschter Matches weg |
 | GET | `/matches/{id}` | `MatchDetail` |
 | GET | `/matches/{id}/changes?revision=R&version=V` | 204, wenn sich nichts geändert hat, sonst `MatchChanges` |

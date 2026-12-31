@@ -71,7 +71,7 @@ button.visit:active {
   font-size: var(--fig-md);
 }
 
-.visit-result.tag-danger {
+.visit-result.visit-word {
   font-family: var(--font-sans);
   font-size: var(--text-md);
 }

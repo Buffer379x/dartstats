@@ -7,7 +7,21 @@ interface GameMode
     /**
      * @param  array<mixed>  $config
      */
-    public function validate(array $config): void;
+    public function validate(array $config, int $sides): void;
+
+    /**
+     * For one side and one leg only.
+     *
+     * @param  array<mixed>  $config
+     */
+    public function solo(array $config): bool;
+
+    /**
+     * Eliminated sides are skipped until the leg ends.
+     *
+     * @param  array<mixed>  $side
+     */
+    public function out(array $side): bool;
 
     /**
      * @param  array<mixed>  $config

@@ -5,7 +5,7 @@ import type { Player } from '../api/types'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { EngineError, validateSetup } from '../engine'
-import { startMatch } from '../match/startMatch'
+import { drawn, startMatch } from '../match/startMatch'
 import { errorText } from '../ui/format'
 import { IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
 import { useLayout } from '../ui/layout'
@@ -23,6 +23,7 @@ import {
   TextInput,
   Toggle,
 } from '../ui/primitives'
+import { shuffled } from '../ui/shuffled'
 import { useToast } from '../ui/Toast'
 import { loadLastSetup, saveLastSetup } from './setupStorage'
 import { GameFields } from './setup/GameFields'
@@ -31,15 +32,6 @@ import { useGameSetup } from './setup/useGameSetup'
 interface TeamDraft {
   name: string
   playerIds: string[]
-}
-
-function shuffled<T>(items: T[]): T[] {
-  const out = [...items]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
 }
 
 export function NewMatchScreen() {
@@ -119,7 +111,7 @@ export function NewMatchScreen() {
       ? validTeams.map((td) => ({ members: td.playerIds }))
       : validSoloIds.map((id) => ({ members: [id] }))
     try {
-      validateSetup(config, sides)
+      validateSetup(drawn(config, sides.length), sides)
       return null
     } catch (err) {
       if (err instanceof EngineError) return errorText(err)

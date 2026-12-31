@@ -2,8 +2,9 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MatchMeta } from '../../api/types'
 import { summarize, summarizeSides, type MatchState, type ParticipantSummary } from '../../engine'
-import { fmtDec, fmtInt, NULL_DISPLAY } from '../../ui/format'
+import { fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
+import { isDecidedByPoints, pointsLabel, resultLabel, formatResult } from '../../ui/modes'
 import './Comparison.css'
 
 interface Row {
@@ -37,36 +38,71 @@ export function Comparison({
     return summarize(state, members.map((m) => m.id)).map((summary, i) => ({ name: members[i].name, summary, side: members[i].side }))
   }, [meta.sides, state, full])
 
-  const legs: Row = { label: t('newMatch.legs'), value: (_, side) => fmtInt(state.sides[side].legsTotal), full: true }
+  const { config } = meta
+  // With one leg the points are the result. A drawn round more or less changes nothing about that.
+  const legs: Row = isDecidedByPoints(config)
+    ? {
+        label: config.mode === 'checkout' ? resultLabel(config) : pointsLabel(config),
+        value: (_, side) => (columns.length === 1 ? formatResult(config, state.sides[side].points) : fmtInt(state.sides[side].points)),
+        full: true,
+      }
+    : { label: t('newMatch.legs'), value: (_, side) => fmtInt(state.sides[side].legsTotal), full: true }
   const visits: Row = { label: t('match.statsColVisits'), value: (s) => fmtInt(s.visits), full: true }
-  const rows: Row[] =
-    meta.config.mode === 'x01'
-      ? [
-          legs,
-          { label: t('stats.average'), short: t('match.avgShort'), value: (s) => fmtDec(s.average, 2), onBoard: true },
-          { label: t('stats.first9'), value: (s) => fmtDec(s.first9, 2) },
-          { label: t('stats.highestVisit'), short: t('match.statsColHigh'), value: (s) => fmtInt(s.highest) },
-          { label: '60–99', value: (s) => fmtInt(s.count60), full: true },
-          { label: '100–139', value: (s) => fmtInt(s.count100) },
-          { label: '140–179', value: (s) => fmtInt(s.count140) },
-          { label: '180', value: (s) => fmtInt(s.count180) },
-          { label: t('match.statsColCheckouts'), value: (s) => fmtInt(s.checkouts), full: true },
-          { label: t('stats.checkoutHighest'), short: t('match.statsColHighCo'), value: (s) => fmtInt(s.highestCheckout), full: true },
-          {
-            label: t('match.statsColDoubles'),
-            value: (s) => (s.doubleAttempts === null ? NULL_DISPLAY : `${s.doubleHits}/${s.doubleAttempts}`),
-            onBoard: true,
-          },
-          { label: t('match.statsColDarts'), value: (s) => fmtInt(s.darts), onBoard: true },
-          visits,
-        ]
-      : [
-          legs,
-          { label: t('stats.cricketMpr'), short: t('match.mprShort'), value: (s) => fmtDec(s.marksPerRound, 2) },
-          { label: t('match.statsColMarks'), value: (s) => fmtInt(s.marks) },
-          { label: t('match.statsColDarts'), value: (s) => fmtInt(s.darts) },
-          visits,
-        ]
+  const average: Row = { label: t('stats.average'), short: t('match.avgShort'), value: (s) => fmtDec(s.average, 2), onBoard: true }
+  const highest: Row = { label: t('stats.highestVisit'), short: t('match.statsColHigh'), value: (s) => fmtInt(s.highest) }
+  const ranges: Row[] = [
+    { label: '60–99', value: (s) => fmtInt(s.count60), full: true },
+    { label: '100–139', value: (s) => fmtInt(s.count100) },
+    { label: '140–179', value: (s) => fmtInt(s.count140) },
+    { label: '180', value: (s) => fmtInt(s.count180) },
+  ]
+  const checkouts: Row[] = [
+    { label: t('match.statsColCheckouts'), value: (s) => fmtInt(s.checkouts), full: true },
+    { label: t('stats.checkoutHighest'), short: t('match.statsColHighCo'), value: (s) => fmtInt(s.highestCheckout), full: true },
+    {
+      label: t('match.statsColDoubles'),
+      value: (s) => (s.doubleAttempts === null ? NULL_DISPLAY : `${s.doubleHits}/${s.doubleAttempts}`),
+      onBoard: true,
+    },
+  ]
+  const darts: Row = { label: t('match.statsColDarts'), value: (s) => fmtInt(s.darts) }
+  let rows: Row[]
+  switch (config.mode) {
+    case 'x01':
+      rows = [legs, average, { label: t('stats.first9'), value: (s) => fmtDec(s.first9, 2) }, highest, ...ranges, ...checkouts, { ...darts, onBoard: true }, visits]
+      break
+    case 'cricket':
+      rows = [
+        legs,
+        { label: t('stats.cricketMpr'), short: t('match.mprShort'), value: (s) => fmtDec(s.marksPerRound, 2) },
+        { label: t('match.statsColMarks'), value: (s) => fmtInt(s.marks) },
+        darts,
+        visits,
+      ]
+      break
+    case 'highscore':
+      rows = [legs, average, highest, ...ranges, darts, visits]
+      break
+    case 'checkout':
+      rows = [
+        // Every checkout is a point in most programs, and the highest one is the result of the ladder.
+        ...(config.program === 'catch40' ? [legs] : []),
+        ...checkouts.map((row) => ({ ...row, full: false })),
+        average,
+        darts,
+        visits,
+      ]
+      break
+    default:
+      rows = [
+        // In an exercise every hit is a point.
+        ...(config.mode === 'targets' ? [] : [legs]),
+        { label: t('modes.hits'), value: (s) => fmtInt(s.marks) },
+        { label: t('modes.hitRate'), short: '%', value: (s) => fmtPct(s.darts > 0 && s.marks !== null ? s.marks / s.darts : null, 1), onBoard: true },
+        darts,
+        visits,
+      ]
+  }
   // Next to a board with many players, which shows their averages already, only what fits.
   const shown = rows.filter((row) => full || (!row.full && !(columns.length > 2 && row.onBoard)))
 

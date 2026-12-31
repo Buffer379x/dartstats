@@ -31,7 +31,93 @@ export interface CricketConfig {
   format: MatchFormat
 }
 
-export type GameConfig = X01Config | CricketConfig
+/**
+ * What a dart is thrown at. S20 = any segment of the 20, SB = any bull, D20, T20 and DB = exactly
+ * this one, D = any double, T = any triple.
+ */
+export type Target = string
+
+export interface ShanghaiConfig {
+  mode: 'shanghai'
+  rounds: number
+  format: MatchFormat
+}
+
+export interface HighscoreConfig {
+  mode: 'highscore'
+  rounds: number
+  format: MatchFormat
+}
+
+export interface HalveItConfig {
+  mode: 'halveit'
+  format: MatchFormat
+}
+
+export interface BaseballConfig {
+  mode: 'baseball'
+  format: MatchFormat
+}
+
+export interface ClockConfig {
+  mode: 'clock'
+  hit: 'any' | 'double' | 'triple'
+  format: MatchFormat
+}
+
+export interface KillerConfig {
+  mode: 'killer'
+  lives: number
+  /** The number of every side, drawn when the match is created. */
+  numbers: number[]
+  format: MatchFormat
+}
+
+export interface Bobs27Config {
+  mode: 'bobs27'
+  format: MatchFormat
+}
+
+export interface JdcConfig {
+  mode: 'jdc'
+  format: MatchFormat
+}
+
+export interface TargetsConfig {
+  mode: 'targets'
+  /** Dart codes, one visit each in turn. */
+  targets: Target[]
+  visits: number
+  format: MatchFormat
+}
+
+export interface CheckoutTrainingConfig {
+  mode: 'checkout'
+  program: 'catch40' | 'ladder' | 'fixed' | 'random'
+  /** Scores to finish, in turn. Ladder: only the lowest. */
+  targets: number[]
+  attempts: number
+  /** Visits per attempt. */
+  visits: number
+  out: SegmentRule
+  format: MatchFormat
+}
+
+export type GameConfig =
+  | X01Config
+  | CricketConfig
+  | ShanghaiConfig
+  | HighscoreConfig
+  | HalveItConfig
+  | BaseballConfig
+  | ClockConfig
+  | KillerConfig
+  | Bobs27Config
+  | JdcConfig
+  | TargetsConfig
+  | CheckoutTrainingConfig
+
+export type ModeName = GameConfig['mode']
 
 /** A side is one player or one team. Members are participant ids in throwing order. */
 export interface Side {
@@ -73,13 +159,15 @@ export interface VisitRecord {
   round: number
   kind: 'total' | 'darts'
   darts: DartCode[] | null
-  /** Points counted for this visit (0 on bust). Cut-throat: points handed out. */
+  /** Points counted for this visit (0 on bust). Cut-throat: points handed out. Killer: lives taken. */
   score: number
-  /** Cricket marks that closed or scored. null for other modes. */
+  /** Cricket: marks that closed or scored. Modes with targets: darts that had an effect. Otherwise null. */
   marks: number | null
   dartsThrown: number
+  /** Points of the side. Checkout training: what was left of the target. */
   before: number
   after: number
+  /** Halve-It and Bob's 27: a visit without a hit, which costs points. */
   bust: boolean
   /** This visit ended the leg. */
   finish: boolean
@@ -94,12 +182,14 @@ export interface SideState {
   /** Legs won in the current set. */
   legsWon: number
   legsTotal: number
-  /** X01: points remaining. Cricket: points scored. */
+  /** X01: points remaining. Killer: lives. Clock: targets done. Otherwise points scored. */
   points: number
-  /** X01: in-rule fulfilled. Always true for other modes. */
+  /** X01: in-rule fulfilled. Killer: is a killer. Always true for other modes. */
   opened: boolean
   /** Cricket: marks per target (0..3). null for other modes. */
   marks: Record<string, number> | null
+  /** Checkout training only. */
+  task?: { number: number; target: number; rest: number; visits: number }
 }
 
 export interface LegRecord {

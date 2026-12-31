@@ -1,5 +1,7 @@
 import { attemptsPossible, isOneDartFinish } from './finish'
+import { regularRounds } from './rounds'
 import { perThree } from './summary'
+import { hasTargets } from './target'
 import type { GameConfig, MatchState, Side, VisitRecord } from './types'
 import { dartDetails } from './x01'
 
@@ -33,6 +35,14 @@ export interface MatchStats {
     doubles: { segment: number; hits: number; attempts: number }[]
   }
   cricket: { visits: number; darts: number; marksPerRound: number | null }
+  /** Every mode except X01 and Cricket. */
+  program: {
+    /** See bestResult. */
+    result: number | null
+    /** Darts that had an effect. null where nothing is aimed at. */
+    hits: number | null
+    darts: number
+  } | null
   darts: Record<string, number>
 }
 
@@ -50,14 +60,49 @@ function wonLegDarts(state: MatchState, side: number): number[] {
     )
 }
 
+/**
+ * The figure a mode is compared by from match to match: the best leg, without tie-break rounds.
+ * Clock: fewest darts of a leg that was won. Checkout training: points. null for X01, Cricket and
+ * Killer, and for teams.
+ */
+export function bestResult(config: GameConfig, sides: readonly Side[], state: MatchState, side: number): number | null {
+  if (sides[side]?.members.length !== 1) return null
+  switch (config.mode) {
+    case 'x01':
+    case 'cricket':
+    case 'killer':
+      return null
+    case 'clock': {
+      const darts = wonLegDarts(state, side)
+      return darts.length > 0 ? Math.min(...darts) : null
+    }
+    case 'checkout':
+      return state.sides[side].points
+    default: {
+      const last = regularRounds(config)
+      return max(
+        state.legs.flatMap((leg) =>
+          state.visits
+            .filter((v) => v.side === side && v.set === leg.set && v.leg === leg.leg && v.round <= last)
+            .slice(-1)
+            .map((v) => v.after),
+        ),
+      )
+    }
+  }
+}
+
 export function matchStats(config: GameConfig, sides: readonly Side[], state: MatchState, participant: string): MatchStats {
   const side = sides.findIndex((s) => s.members.includes(participant))
   const visits = state.visits.filter((v) => v.participant === participant)
-  // As on the server: darts per leg only make sense for a side of one.
-  const legDarts = sides[side]?.members.length === 1 ? wonLegDarts(state, side) : []
+  // As on the server: darts per leg only make sense for a side of one, and not where the rounds are fixed.
+  const legDarts = sides[side]?.members.length === 1 && (config.mode === 'x01' || config.mode === 'cricket') ? wonLegDarts(state, side) : []
 
   const darts: Record<string, number> = {}
-  for (const code of visits.flatMap((v) => v.darts ?? [])) darts[code] = (darts[code] ?? 0) + 1
+  for (const code of visits.flatMap((v) => v.darts ?? [])) {
+    // "Not the target" says nothing about where the dart went.
+    if (code !== 'M' || !hasTargets(config)) darts[code] = (darts[code] ?? 0) + 1
+  }
 
   const x01Visits = config.mode === 'x01' ? visits : []
   const cricketVisits = config.mode === 'cricket' ? visits : []
@@ -123,6 +168,14 @@ export function matchStats(config: GameConfig, sides: readonly Side[], state: Ma
       darts: cricketDarts,
       marksPerRound: perThree(sum(cricketVisits.map((v) => v.marks ?? 0)), cricketDarts),
     },
+    program:
+      config.mode === 'x01' || config.mode === 'cricket'
+        ? null
+        : {
+            result: bestResult(config, sides, state, side),
+            hits: hasTargets(config) ? sum(visits.map((v) => v.marks ?? 0)) : null,
+            darts: sum(visits.map((v) => v.dartsThrown)),
+          },
     darts,
   }
 }

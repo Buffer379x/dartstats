@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Game\Target;
+use App\Http\Input;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -56,6 +58,8 @@ final class PlayerStats
             ->selectRaw('sum(legs_won) as lw,sum(legs_lost) as ll,sum(sets_won) as sw,sum(sets_lost) as sl')
             ->firstOrFail();
         $l = $visits->clone()
+            // Elsewhere the rounds are fixed, or the darts are the result of the program.
+            ->whereIn('matches.mode', ['x01', 'cricket'])
             ->selectRaw('min(won_leg_darts) as best,max(won_leg_darts) as worst,sum(won_leg_darts) as total,count(won_leg_darts) as n')
             ->firstOrFail();
         $legs = [
@@ -77,6 +81,8 @@ final class PlayerStats
         ];
         $details = $visits->clone()->join('match_darts as d', 'd.visit_id', 'v.id');
         $darts = (object) $details->clone()
+            // "Not the target" says nothing about where the dart went.
+            ->where(fn ($q) => $q->where('d.code', '!=', 'M')->orWhereNotIn('matches.mode', Target::MODES))
             ->selectRaw('code,count(*) as n')
             ->groupBy('d.code')
             ->pluck('n', 'code')
@@ -112,7 +118,54 @@ final class PlayerStats
                 'matches' => (int) $t->n,
             ])->all();
 
-        return compact('playerId', 'matches', 'opponents', 'modes', 'legs', 'sets', 'cricket', 'darts', 'training', 'trend') + $this->scoring($visits->where('mode', 'x01'), $results->where('mode', 'x01'), $doubles);
+        $programs = $this->programs($results->clone());
+
+        return compact('playerId', 'matches', 'opponents', 'modes', 'legs', 'sets', 'cricket', 'programs', 'darts', 'training', 'trend') + $this->scoring($visits->where('mode', 'x01'), $results->where('mode', 'x01'), $doubles);
+    }
+
+    /**
+     * Results of every mode except X01 and Cricket, one entry per mode and settings.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function programs(Builder $results): array
+    {
+        $programs = [];
+        foreach ($results->whereNotIn('matches.mode', ['x01', 'cricket'])
+            ->orderBy('matches.finished_at')
+            ->orderBy('matches.id')
+            ->select('config', 'started_at', 'finished_at', 'result', 'hits', 'darts')
+            ->lazy(500) as $r) {
+            $config = json_decode($r->config, true);
+            // What was drawn or only says how long it takes does not make it another program.
+            unset($config['format'], $config['numbers']);
+            if (($config['program'] ?? null) === 'random') {
+                unset($config['targets']);
+            }
+            $key = Input::canonical($config);
+            $p = $programs[$key] ?? ['config' => $config, 'sessions' => 0, 'best' => null, 'bestAt' => null, 'average' => null, 'hits' => null, 'darts' => 0, 'minutes' => 0, 'history' => []];
+            $p['sessions']++;
+            $p['darts'] += $r->darts;
+            $p['minutes'] += max(0, strtotime($r->finished_at) - strtotime($r->started_at)) / 60;
+            if ($r->hits !== null) {
+                $p['hits'] += $r->hits;
+            }
+            if ($r->result !== null) {
+                $better = $config['mode'] === 'clock' ? $r->result < $p['best'] : $r->result > $p['best'];
+                if ($p['best'] === null || $better) {
+                    $p['best'] = $r->result;
+                    $p['bestAt'] = Input::iso($r->finished_at);
+                }
+                $p['history'][] = ['date' => Input::iso($r->finished_at), 'result' => $r->result];
+            }
+            $programs[$key] = $p;
+        }
+
+        return array_map(fn ($p) => [
+            'average' => $p['history'] ? array_sum(array_column($p['history'], 'result')) / count($p['history']) : null,
+            'minutes' => (int) round($p['minutes']),
+            'history' => array_slice($p['history'], -30),
+        ] + $p, array_values($programs));
     }
 
     /**

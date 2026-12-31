@@ -4,10 +4,21 @@ import {
   minDartsToFinish,
   parseDart,
   possibleTotals,
+  regularRounds,
+  replay,
+  roundTargets,
+  nextTarget,
   satisfies,
   type DartCode,
+  type GameConfig,
+  type MatchEvent,
+  type MatchState,
+  type SideState,
+  type Target,
   type X01Config,
 } from '../../engine'
+import type { MatchMeta } from '../../api/types'
+import { engineSides } from '../../match/localMatch'
 
 export interface QuickVisitPrompt {
   /** Whether the visit is a valid checkout (remaining reaches 0). */
@@ -149,4 +160,104 @@ export function shortcutKeys(route: readonly DartCode[], before: readonly DartCo
   }
   const spare = BIG_TREBLES.filter((code) => !keys.includes(code))
   return keys.map((code) => code ?? (spare.shift() as DartCode))
+}
+
+/** More than can be scored in a visit, so that nothing ends and nothing busts. */
+const ENDLESS = 9999
+
+/** Everything a visit is entered with where any field may count. */
+export interface Scoring {
+  rules: X01Config
+  before: number
+  opened: boolean
+  /** High Score: points so far. There is nothing to count down then. */
+  collected?: number
+}
+
+/** X01, checkout training and High Score share their keys: they all score with every field of the board. */
+export function scoringOf(config: GameConfig, side: SideState): Scoring | null {
+  if (config.mode === 'x01') return { rules: config, before: side.points, opened: side.opened }
+  if (config.mode === 'checkout' && side.task) {
+    const { target, rest } = side.task
+    return { rules: { mode: 'x01', start: target, in: 'straight', out: config.out, format: config.format }, before: rest, opened: true }
+  }
+  if (config.mode === 'highscore') {
+    return {
+      rules: { mode: 'x01', start: ENDLESS, in: 'straight', out: 'straight', format: config.format },
+      before: ENDLESS,
+      opened: true,
+      collected: side.points,
+    }
+  }
+  return null
+}
+
+const withVisit = (meta: MatchMeta, events: MatchEvent[], participant: string, darts: DartCode[]) =>
+  replay(meta.config, engineSides(meta), [
+    ...events,
+    { id: 'preview', type: 'visit', payload: { participant, kind: 'darts', darts } },
+  ])
+
+/** With three darts a visit is over, with fewer only where the leg is. */
+export function isComplete(meta: MatchMeta, events: MatchEvent[], participant: string, darts: DartCode[]): boolean {
+  if (darts.length >= 3) return true
+  try {
+    withVisit(meta, events, participant, darts)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The board as if the visit ended after these darts. Undefined where that says nothing yet. */
+export function sidesAfter(
+  meta: MatchMeta,
+  events: MatchEvent[],
+  state: MatchState,
+  darts: DartCode[],
+): MatchState['sides'] | undefined {
+  if (state.thrower === null) return undefined
+  try {
+    const next = withVisit(meta, events, state.thrower, [...darts, 'M', 'M', 'M'].slice(0, 3))
+    const visit = next.visits[next.visits.length - 1]
+    // Points are taken away for a visit without a hit, not for the darts that are still to come.
+    if (visit.bust) return undefined
+    if (next.legs.length === state.legs.length) return next.sides
+    // The last visit of a leg: the engine has cleared the board already.
+    return state.sides.map((side, i) => (i === visit.side ? { ...side, points: visit.after } : side))
+  } catch {
+    return undefined
+  }
+}
+
+/** What the darts still in hand are thrown at, the same target once only. */
+export function aimsOf(config: GameConfig, state: MatchState, darts: readonly DartCode[]): Target[] {
+  const next = nextTarget(config, state, darts)
+  if (next === null) return []
+  if (config.mode === 'jdc') {
+    const round = state.visits.length + 1
+    if (round <= regularRounds(config)) return [...new Set(roundTargets(config, round)?.slice(Math.min(darts.length, 2)))]
+  }
+  return [next]
+}
+
+export interface TargetKey {
+  code: DartCode
+  /** Whose number it is, in Killer. */
+  side?: number
+}
+
+/** A key for every field that has an effect. Anything else is a miss. */
+export function targetKeys(config: GameConfig, state: MatchState, darts: readonly DartCode[]): TargetKey[] {
+  if (config.mode === 'killer') {
+    return config.numbers.flatMap((n, side) => (state.sides[side].points > 0 ? [{ code: `D${n}`, side }] : []))
+  }
+  const target = nextTarget(config, state, darts)
+  if (target === null) return []
+  const numbers = Array.from({ length: 20 }, (_, i) => i + 1)
+  if (target === 'D') return [...numbers.map((n) => ({ code: `D${n}` })), { code: 'DB' }]
+  if (target === 'T') return numbers.map((n) => ({ code: `T${n}` }))
+  if (target === 'SB') return [{ code: 'SB' }, { code: 'DB' }]
+  if (target.startsWith('S')) return ['S', 'D', 'T'].map((ring) => ({ code: `${ring}${target.slice(1)}` }))
+  return [{ code: target }]
 }

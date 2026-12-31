@@ -1,8 +1,21 @@
 import { pendingGuests } from '../app/players'
 import type { MatchContext, Me } from '../api/types'
-import { validateSetup, type GameConfig } from '../engine'
+import { minDartsToFinish, validateSetup, type GameConfig } from '../engine'
+import { shuffled } from '../ui/shuffled'
 import { deviceId } from '../offline/device'
 import { newLocalMatch, saveLocal, type LocalMatch, type NewMatchSide } from './localMatch'
+
+/** Draws what the rules leave to chance: the numbers in Killer and random checkouts. */
+export function drawn(config: GameConfig, sideCount: number): GameConfig {
+  if (config.mode === 'killer') {
+    return { ...config, numbers: shuffled(Array.from({ length: 20 }, (_, i) => i + 1)).slice(0, sideCount) }
+  }
+  if (config.mode === 'checkout' && config.program === 'random') {
+    const finishes = Array.from({ length: 169 }, (_, i) => i + 2).filter((n) => minDartsToFinish(n, config.out) !== null)
+    return { ...config, targets: shuffled(finishes).slice(0, config.attempts) }
+  }
+  return config
+}
 
 /**
  * Creates a match on this device and returns its id. Works offline; opening the
@@ -14,8 +27,9 @@ export async function startMatch(input: {
   context: MatchContext
   sides: NewMatchSide[]
 }): Promise<string> {
-  validateSetup(input.config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))
-  const match = newLocalMatch({ ...input, deviceId: deviceId(), newGuests: await pendingGuests() })
+  const config = drawn(input.config, input.sides.length)
+  validateSetup(config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))
+  const match = newLocalMatch({ ...input, config, deviceId: deviceId(), newGuests: await pendingGuests() })
   await saveLocal(match)
   return match.id
 }

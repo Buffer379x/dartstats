@@ -25,8 +25,6 @@ Startwert 2 bis 9999 (301, 501, 701, 901 als Auswahl).
 
 **Bust**: Rest unter 0, Rest 1 bei Double/Master Out, oder Rest 0 ohne gültigen Schlussdart. Die Aufnahme zählt 0 Punkte, der Rest und ein in dieser Aufnahme erreichter Einstieg werden zurückgesetzt. Die geworfenen Darts zählen für den Average.
 
-Weitere Plätze nach dem ersten Sieger ausspielen ist für Phase 2 vorgesehen.
-
 ### Quick Scoring (Summe)
 
 - Summen, die mit drei Darts nicht möglich sind, werden abgelehnt (163, 166, 169, 172, 173, 175, 176, 178, 179; bei offenem Einstieg entsprechend mehr).
@@ -54,6 +52,51 @@ Ziele 20 bis 15 und Bull. Single, Double, Triple ergeben 1, 2, 3 Marks, 25 einen
 
 Der Sieg wird nach jedem Dart geprüft. Beim Cut-Throat kann dadurch auch eine Seite gewinnen, die gerade nicht wirft. **MPR** (Marks pro Runde) zählt nur Marks, die ein Ziel geschlossen oder Punkte gebracht haben.
 
+## Rundenspiele
+
+Bei Shanghai, High Score, Halve-It und Baseball wirft jede Seite gleich viele Aufnahmen. Danach gewinnt die höchste Punktzahl das Leg. Steht es an der Spitze unentschieden, spielen alle eine weitere Runde, bis eine Seite allein führt.
+
+**Ziel verfehlt** (`M`): Wo ein Ziel vorgegeben ist, steht `M` für jeden Dart ohne Wirkung, egal wo er steckt. Diese Darts zählen in der Trefferquote, erscheinen aber nicht in der Heatmap. Eine Aufnahme hat immer drei Darts, außer das Leg endet vorher. Außer bei High Score ist die Eingabe Dart für Dart.
+
+| Modus | Einstellung | Regel |
+|---|---|---|
+| Shanghai | Runden 1 bis 20 (Auswahl 7, 10, 20) | Runde n zählt nur Treffer auf die Zahl n, mit ihrem Wert. Single, Double und Triple der Zahl in einer Aufnahme (Shanghai) gewinnen das Leg sofort |
+| High Score | Runden 1 bis 50 (Auswahl 5, 10, 20) | Alle Punkte zählen. Eingabe auch als Summe |
+| Halve-It | keine | Start mit 40 Punkten. Neun Runden: 15, 16, beliebiges Doppel, 17, 18, beliebiges Triple, 19, 20, Bull. Treffer zählen mit ihrem Wert. Ohne Treffer wird der Stand halbiert und aufgerundet |
+| Baseball | keine | Neun Innings, Inning n auf die Zahl n. Single, Double, Triple bringen 1, 2, 3 Runs |
+
+In Zusatzrunden geht es bei Shanghai und Baseball mit der nächsten Zahl weiter, nach der 20 mit Bull. Bei Halve-It bleibt Bull das Ziel.
+
+## Around the Clock
+
+Nacheinander 1 bis 20, dann Bull. Jeder Treffer rückt um ein Ziel weiter, auch mehrmals in einer Aufnahme. Wer Bull trifft, gewinnt das Leg sofort. Variante `hit`: `any` (jedes Segment der Zahl), `double` (nur Doppel, am Ende das innere Bull), `triple` (nur Triple, am Ende beliebiges Bull).
+
+## Killer
+
+Ab zwei Seiten. Jede Seite hat eine eigene Zahl von 1 bis 20, die beim Erstellen ausgelost und mit dem Match gespeichert wird, und 1 bis 9 Leben (Auswahl 3, 5). Es zählen nur Doppel:
+
+- Das eigene Doppel macht zum Killer. Ist man es schon, kostet es ein eigenes Leben.
+- Ein Killer nimmt mit dem Doppel einer anderen Seite dieser ein Leben.
+
+Wer kein Leben mehr hat, scheidet aus und wird übersprungen. Die letzte Seite gewinnt das Leg. Die Aufnahme endet vorzeitig, wenn das Leg entschieden ist oder man sich selbst hinauswirft.
+
+## Trainingsprogramme
+
+Nur für eine Seite, ein Leg. Das Programm endet nach festem Ablauf, das Ergebnis ist die Punktzahl.
+
+| Programm | Einstellung | Regel |
+|---|---|---|
+| Bob's 27 | keine | Start mit 27. Je eine Aufnahme auf Doppel 1 bis 20 und Bull (innen). Jeder Treffer zählt den Wert des Doppels, eine Aufnahme ohne Treffer zieht ihn einmal ab. Bei 0 oder weniger ist Schluss, das Ergebnis ist dann 0 |
+| JDC Challenge | keine | 19 Aufnahmen: 10 bis 15 wie Shanghai, dann Doppel 1 bis 20 und Bull mit je einem Dart (50 Punkte je Treffer), dann 15 bis 20 wie Shanghai. Ein Shanghai bringt 100 Punkte extra |
+| Zielübung | 1 bis 21 Ziele, 1 bis 100 Aufnahmen | Aufnahme für Aufnahme reihum auf die Ziele. Jeder Treffer ein Punkt. `S20` meint jedes Segment der 20, `SB` jedes Bull |
+| Checkout-Training | Programm, Versuche, Aufnahmen je Versuch, Out-Regel | Je Versuch ein Rest, der wie im X01 mit Bust-Regel beendet werden soll |
+
+Checkout-Programme:
+
+- `catch40`: Reste 61 bis 100, je zwei Aufnahmen. 3 Punkte mit höchstens zwei Darts, 2 Punkte mit drei, sonst 1 Punkt.
+- `ladder`: Nach einem Checkout steigt der Rest um 1, sonst sinkt er um 1, nie unter den Startwert. Ergebnis ist der höchste beendete Rest.
+- `fixed`, `random`: vorgegebene oder beim Erstellen ausgeloste Reste. Jeder Checkout ein Punkt.
+
 ## Rückgängig und Korrektur
 
 Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, `undo` (letzte Aufnahme zurücknehmen), `amend` (eine frühere Aufnahme ersetzen). Danach wird das Match neu berechnet. Passt eine spätere Aufnahme nicht mehr zum korrigierten Verlauf, etwa weil das Leg früher endet, wird die Korrektur abgelehnt; dann hilft Rückgängig bis zu dieser Stelle.
@@ -66,7 +109,9 @@ Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, 
 | First 9 | wie oben, nur die ersten drei Aufnahmen jedes Legs |
 | Bereiche | 0–39, 40–59, 60–99, 100–139, 140–179, 180 |
 | Konstanz | Standardabweichung der Aufnahmen |
-| Darts pro Leg | nur gewonnene Einzel-Legs |
+| Darts pro Leg | nur gewonnene Einzel-Legs, nur X01 und Cricket |
+| Ergebnis eines Programms | bestes Leg des Matches, nur Einzelspieler. Zusatzrunden zählen nicht mit. Around the Clock: wenigste Darts eines gewonnenen Legs. Killer: keins |
+| Trefferquote eines Programms | Darts mit Wirkung ÷ geworfene Darts, nur bei Modi mit Ziel |
 | Match-Statistik | nur beendete Matches mit Kontext „Wettkampf“ und mindestens zwei Seiten |
 
 Die Statistik eines einzelnen Matches verwendet dieselben Berechnungen, zeigt aber immer alle Beteiligten, auch während des Spiels.
@@ -75,4 +120,4 @@ Abgebrochene Matches zählen nirgends. Statistiken eines Profils enthalten nur M
 
 ## Noch nicht umgesetzt
 
-Shanghai, Around the Clock, High Score, Killer, Halve-It, Baseball und die Trainingsprogramme folgen in Phase 2 als weitere `GameMode`-Module. Ihre Regeln werden hier vor der Umsetzung festgelegt.
+Weitere Plätze ausspielen, Dart Bot und Ghost Opponent folgen in Phase 2.

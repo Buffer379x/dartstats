@@ -7,9 +7,19 @@ final class Cricket implements GameMode
     /**
      * @param  array<mixed>  $config
      */
-    public function validate(array $config): void
+    public function validate(array $config, int $sides): void
     {
         EngineException::check(count($config) === 3 && in_array($config['variant'] ?? null, ['standard', 'cutthroat', 'noscore'], true), 'invalid_config');
+    }
+
+    public function solo(array $config): bool
+    {
+        return false;
+    }
+
+    public function out(array $side): bool
+    {
+        return false;
     }
 
     /**

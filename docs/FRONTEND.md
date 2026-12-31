@@ -21,6 +21,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | eigenes Konto | `useMe()` hinter der Anmeldung |
 | Spieler, Gäste | `usePlayers()`, `useCreateGuest()`: beide funktionieren offline |
 | Match beginnen | `startMatch({ me, config, context, sides })` → ID, danach zur Match-Ansicht |
+| Auslosen (Killer, zufällige Reste) | macht `startMatch()`, zum Prüfen einer Aufstellung vorher `drawn(config, sideCount)` |
 | Match anzeigen | `useMatch(id)` → `view` und `session`; Ansicht mit `key={id}` einbinden |
 | Aufnahme eintragen | `session.score(visit)`, `undo()`, `amend(eventId, visit)`; werfen `EngineError` mit `code` |
 | Eingabe übernehmen | `session.claim()`, wenn `view.canClaim` |
@@ -38,9 +39,17 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Spielwerte nebeneinander | `<Comparison meta state full>` |
 | Aufnahmen eines Legs | `<VisitSheet meta visits>`, Aufteilung `visitsByLeg()` |
 | Modus, Regeln, Format wählen | `useGameSetup()` und `<GameFields>` |
+| Texte und Ergebnisse je Modus | `src/ui/modes.ts`: Namen, Regeln, Fortschritt, Ergebnis einer Aufnahme und eines Matches |
+| Eingabe je Modus | `scoringOf()` für alles, was jedes Feld zählt (X01, Checkout-Training, High Score), sonst `targetKeys()` und `<TargetInput>` |
 | Einmal sichtbarer Link | `<LinkDialog>` |
 | Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |
 
 Das Logo ist `public/brand/icon.svg`. Bei einer Änderung `favicon.svg` (größer im Rahmen, breitere Fugen), `favicon.ico` (16, 32 und 48 Pixel daraus), die PNG-Dateien und `BrandMark` in `src/ui/icons.tsx` mitziehen. Nichts unter `/icons/` ablegen: Apache leitet diesen Pfad in der Standardkonfiguration auf einen eigenen Ordner um. `maskable-512.png` und `apple-touch-icon.png` haben keine runden Ecken, weil das System sie zuschneidet.
 
 `null` in Statistiken bedeutet „nicht erfasst“ oder „keine Daten“ und wird als „–“ gezeigt, nie als 0.
+
+## Neuer Spielmodus
+
+1. Regel in `docs/GAME-RULES.md`, Modul in `src/engine` und `backend/app/Game`, Eintrag in beiden Registern (`match.ts`, `MatchEngine::MODES`), bei vorgegebenem Ziel auch `target.ts` und `Target.php`.
+2. Felder der Einstellungen in `MatchController` freigeben, Fälle in `scripts/conformance.gen.ts`, `npm run fixtures`, Regeln von Hand in `modes.test.ts` prüfen.
+3. Texte in `src/ui/modes.ts` und `src/i18n`, Auswahl in `useGameSetup.ts` und `GameFields.tsx`.

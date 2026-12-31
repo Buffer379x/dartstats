@@ -95,7 +95,7 @@ final class MatchController extends Controller
         $d = Input::read([
             'id' => Input::UUID,
             'context' => 'required|string|in:match,training',
-            'config' => 'required|array:mode,start,in,out,variant,format',
+            'config' => 'required|array:mode,format,start,in,out,variant,rounds,hit,lives,numbers,targets,visits,program,attempts',
             'sides' => 'required|array|list|max:16',
             'sides.*' => 'array:name,members',
             'sides.*.name' => 'present|nullable|string|max:100',

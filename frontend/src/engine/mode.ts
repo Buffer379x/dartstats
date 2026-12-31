@@ -18,8 +18,12 @@ export interface VisitOutcome<S> {
  * corrections live in match.ts and are shared by all modes.
  */
 export interface GameMode<C extends GameConfig, S> {
-  validate(config: C): void
+  /** For one side and one leg only. */
+  solo?: boolean
+  validate(config: C, sideCount: number): void
   initial(config: C): S
   apply(sides: readonly S[], index: number, visit: VisitInput, config: C): VisitOutcome<S>
-  view(state: S): Pick<SideState, 'points' | 'opened' | 'marks'>
+  view(state: S): Pick<SideState, 'points' | 'opened' | 'marks' | 'task'>
+  /** Eliminated sides are skipped until the leg ends. */
+  out?(state: S): boolean
 }

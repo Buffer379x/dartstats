@@ -1,5 +1,9 @@
+import { checkoutTraining } from './checkoutTraining'
+import { clock } from './clock'
 import { cricket } from './cricket'
+import { killer } from './killer'
 import type { GameMode } from './mode'
+import { rounds, soloRounds } from './rounds'
 import {
   EngineError,
   type GameConfig,
@@ -18,7 +22,20 @@ export const MAX_MEMBERS = 8
 
 // The registry is the only place that knows all modes. The concrete side state is
 // private to each mode, hence the cast.
-const modes = { x01, cricket } as unknown as Record<string, GameMode<GameConfig, unknown>>
+const modes = {
+  x01,
+  cricket,
+  shanghai: rounds,
+  highscore: rounds,
+  halveit: rounds,
+  baseball: rounds,
+  clock,
+  killer,
+  bobs27: soloRounds,
+  jdc: soloRounds,
+  targets: soloRounds,
+  checkout: checkoutTraining,
+} as unknown as Record<string, GameMode<GameConfig, unknown>>
 
 interface EffectiveVisit {
   id: string
@@ -31,7 +48,7 @@ const isInt = (v: unknown, min: number, max: number) =>
 export function validateSetup(config: GameConfig, sides: readonly Side[]): void {
   const mode = Object.hasOwn(modes, config.mode) ? modes[config.mode] : undefined
   if (!mode) throw new EngineError('invalid_config')
-  mode.validate(config)
+  mode.validate(config, sides.length)
   const format: MatchFormat | undefined = config.format
   if (
     !format ||
@@ -53,6 +70,8 @@ export function validateSetup(config: GameConfig, sides: readonly Side[]): void 
   if (format.type === 'best_of' && (sides.length > 2 || format.legs % 2 === 0 || format.sets % 2 === 0)) {
     throw new EngineError('invalid_config')
   }
+  if (mode.solo && sides.length > 1) throw new EngineError('invalid_sides')
+  if (mode.solo && (format.legs > 1 || format.sets > 1)) throw new EngineError('invalid_config')
 }
 
 const target = (format: MatchFormat, count: number) =>
@@ -92,13 +111,13 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
   let current = 0
   let winner: number | null = null
   let modeStates = sides.map(() => mode.initial(config))
-  let rounds = sides.map(() => 0)
+  let thrown = sides.map(() => 0)
 
   const throwerOf = (side: number) => {
     const members = sides[side].members
     // Shift the first thrower of a team every full rotation of leg starters.
     const offset = Math.floor(legs.length / count)
-    return members[(rounds[side] + offset) % members.length]
+    return members[(thrown[side] + offset) % members.length]
   }
 
   for (const { id, input } of effectiveVisits(events)) {
@@ -114,7 +133,7 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
 
     const outcome = mode.apply(modeStates, current, input, config)
     modeStates = outcome.sides ?? modeStates.map((s, i) => (i === current ? outcome.own : s))
-    rounds[current]++
+    thrown[current]++
     const legWinner = outcome.winner === 'self' ? current : outcome.winner
     records.push({
       eventId: id,
@@ -122,7 +141,7 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
       side: current,
       set,
       leg,
-      round: rounds[current],
+      round: thrown[current],
       kind: input.kind,
       darts: input.kind === 'darts' ? [...input.darts] : null,
       ...outcome.result,
@@ -130,7 +149,8 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
     })
 
     if (legWinner === null) {
-      current = (current + 1) % count
+      do current = (current + 1) % count
+      while (mode.out?.(modeStates[current]))
       continue
     }
 
@@ -154,7 +174,7 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
     starter = (set - 1 + leg - 1) % count
     current = starter
     modeStates = sides.map(() => mode.initial(config))
-    rounds = sides.map(() => 0)
+    thrown = sides.map(() => 0)
   }
 
   return {

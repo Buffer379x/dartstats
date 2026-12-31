@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Game\Finish;
 use App\Game\MatchEngine;
+use App\Game\Rounds;
+use App\Game\Target;
 use App\Game\X01;
 use Illuminate\Support\Facades\DB;
 
@@ -15,6 +17,38 @@ final class Projection
             $m = DB::table('matches')->where('id', $id)->lockForUpdate()->firstOrFail();
             self::replace($m, $m->status === 'finished' ? MatchEngine::replay(json_decode($m->config, true), MatchData::sides($id), MatchData::events($id)) : ['status' => $m->status]);
         });
+    }
+
+    /**
+     * The figure a mode is compared by from match to match: the best leg, without tie-break rounds.
+     * Clock: fewest darts of a leg that was won. Checkout training: points.
+     *
+     * @param  array<mixed>  $config
+     * @param  array<mixed>  $side
+     * @param  array<mixed>  $state
+     */
+    private static function result(array $config, array $side, array $state, int $index): ?int
+    {
+        $mode = $config['mode'];
+        if (count($side['members']) > 1 || in_array($mode, ['x01', 'cricket', 'killer'], true)) {
+            return null;
+        }
+        if ($mode === 'checkout') {
+            return $state['sides'][$index]['points'];
+        }
+        $points = $darts = [];
+        foreach ($state['visits'] as $v) {
+            if ($v['side'] !== $index) {
+                continue;
+            }
+            $leg = $v['set'].'/'.$v['leg'];
+            $darts[$leg] = ($darts[$leg] ?? 0) + $v['dartsThrown'];
+            if ($mode === 'clock' ? $v['finish'] : $v['round'] <= Rounds::regular($config)) {
+                $points[$leg] = $mode === 'clock' ? $darts[$leg] : $v['after'];
+            }
+        }
+
+        return $points ? ($mode === 'clock' ? min($points) : max($points)) : null;
     }
 
     /**
@@ -95,9 +129,12 @@ final class Projection
         foreach ($sides as $i => $side) {
             $s = $state['sides'][$i];
             foreach ($side['members'] as $p) {
+                $visits = array_filter($state['visits'], fn ($v) => $v['participant'] === $p);
                 DB::table('match_results')->insert([
                     'match_id' => $m->id,
                     'participant_id' => $p,
+                    'result' => self::result($config, $side, $state, $i),
+                    'hits' => in_array($m->mode, Target::MODES, true) ? array_sum(array_column($visits, 'marks')) : null,
                     'won' => $state['winner'] === $i,
                     'legs_won' => $s['legsTotal'],
                     'legs_lost' => count($state['legs']) - $s['legsTotal'],

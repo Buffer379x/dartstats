@@ -3,17 +3,16 @@ import { useTranslation } from 'react-i18next'
 import type { MatchMeta } from '../../api/types'
 import {
   CRICKET_TARGETS,
-  replay,
   type DartCode,
   type DartsVisitInput,
   type MatchEvent,
   type MatchState,
 } from '../../engine'
-import { engineSides } from '../../match/localMatch'
 import { IconPlay } from '../../ui/icons'
 import { sideDisplayName } from '../../ui/matchHelpers'
 import { DartSlots } from './DartSlots'
 import { BoardInput } from './DetailedInput'
+import { isComplete } from './visitLogic'
 
 /** One, two, three hits as on a chalkboard: a stroke, a cross, a cross in a circle. */
 function Mark({ count }: { count: number }) {
@@ -85,22 +84,7 @@ export function CricketMarks({
   )
 }
 
-/** Marks and points as if the visit ended after these darts. Undefined where the rules do not allow them. */
-export function cricketSidesAfter(
-  meta: MatchMeta, events: MatchEvent[], participant: string, darts: DartCode[],
-): MatchState['sides'] | undefined {
-  const visit = [...darts, 'M', 'M', 'M'].slice(0, 3) as DartCode[]
-  try {
-    return replay(meta.config, engineSides(meta), [
-      ...events,
-      { id: 'preview', type: 'visit', payload: { participant, kind: 'darts', darts: visit } },
-    ]).sides
-  } catch {
-    return undefined
-  }
-}
-
-interface CricketInputProps {
+export interface DartInputProps {
   meta: MatchMeta
   events: MatchEvent[]
   participant: string
@@ -122,7 +106,7 @@ export function CricketInput({
   onUndo,
   onPreviewChange,
   onBusyChange,
-}: CricketInputProps) {
+}: DartInputProps) {
   const { t } = useTranslation()
   const [darts, setDarts] = useState<DartCode[]>([])
   const [view, setView] = useState<'keys' | 'board'>('keys')
@@ -135,35 +119,18 @@ export function CricketInput({
     onPreviewChange?.(darts)
   }, [darts, onPreviewChange])
 
-  const shouldAutoCommit = useCallback(
-    (next: DartCode[]): boolean => {
-      if (next.length >= 3) return true
-      // Probe engine: if <3 darts does not throw incomplete_visit, the leg was won on this dart.
-      try {
-        replay(meta.config, engineSides(meta), [
-          ...events,
-          { id: 'probe', type: 'visit', payload: { participant, kind: 'darts', darts: next } },
-        ])
-        return true
-      } catch {
-        return false
-      }
-    },
-    [meta, events, participant],
-  )
-
   const addDart = useCallback(
     (code: DartCode) => {
       if (disabled || darts.length >= 3) return
       const next = [...darts, code]
-      if (shouldAutoCommit(next)) {
+      if (isComplete(meta, events, participant, next)) {
         onCommit({ participant, kind: 'darts', darts: next })
         setDarts([])
       } else {
         setDarts(next)
       }
     },
-    [disabled, darts, shouldAutoCommit, onCommit, participant],
+    [disabled, darts, meta, events, onCommit, participant],
   )
 
   return (

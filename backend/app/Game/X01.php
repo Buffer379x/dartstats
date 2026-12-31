@@ -7,7 +7,7 @@ final class X01 implements GameMode
     /**
      * @param  array<mixed>  $config
      */
-    public function validate(array $config): void
+    public function validate(array $config, int $sides): void
     {
         $rules = ['straight', 'double', 'master'];
         $start = $config['start'] ?? null;
@@ -17,6 +17,16 @@ final class X01 implements GameMode
             && $start <= 9999
             && in_array($config['in'] ?? null, $rules, true)
             && in_array($config['out'] ?? null, $rules, true), 'invalid_config');
+    }
+
+    public function solo(array $config): bool
+    {
+        return false;
+    }
+
+    public function out(array $side): bool
+    {
+        return false;
     }
 
     /**

@@ -4,6 +4,22 @@ namespace App\Game;
 
 final class MatchEngine
 {
+    /** @var array<string, class-string<GameMode>> */
+    public const MODES = [
+        'x01' => X01::class,
+        'cricket' => Cricket::class,
+        'shanghai' => Rounds::class,
+        'highscore' => Rounds::class,
+        'halveit' => Rounds::class,
+        'baseball' => Rounds::class,
+        'clock' => Clock::class,
+        'killer' => Killer::class,
+        'bobs27' => Rounds::class,
+        'jdc' => Rounds::class,
+        'targets' => Rounds::class,
+        'checkout' => CheckoutTraining::class,
+    ];
+
     private static function id(mixed $v): bool
     {
         return is_string($v) && $v !== '';
@@ -17,12 +33,10 @@ final class MatchEngine
     public static function validateSetup(mixed $config, mixed $sides): GameMode
     {
         EngineException::check(is_array($config), 'invalid_config');
-        $mode = match ($config['mode'] ?? null) {
-            'x01' => new X01,
-            'cricket' => new Cricket,
-            default => throw new EngineException('invalid_config')
-        };
-        $mode->validate($config);
+        $name = $config['mode'] ?? null;
+        EngineException::check(is_string($name) && isset(self::MODES[$name]), 'invalid_config');
+        $mode = new (self::MODES[$name]);
+        $mode->validate($config, is_array($sides) ? count($sides) : 0);
         $format = $config['format'] ?? null;
         EngineException::check(is_array($format)
             && count($format) === 3
@@ -41,6 +55,10 @@ final class MatchEngine
             }
         }
         EngineException::check($format['type'] !== 'best_of' || (count($sides) <= 2 && $format['legs'] % 2 && $format['sets'] % 2), 'invalid_config');
+        if ($mode->solo($config)) {
+            EngineException::check(count($sides) === 1, 'invalid_sides');
+            EngineException::check($format['legs'] === 1 && $format['sets'] === 1, 'invalid_config');
+        }
 
         return $mode;
     }
@@ -147,7 +165,9 @@ final class MatchEngine
                 'finish' => $legWinner !== null,
             ];
             if ($legWinner === null) {
-                $current = ($current + 1) % $count;
+                do {
+                    $current = ($current + 1) % $count;
+                } while ($mode->out($states[$current]));
 
                 continue;
             }
@@ -172,7 +192,7 @@ final class MatchEngine
             $rounds = array_fill(0, $count, 0);
         }
         foreach ($score as $i => $s) {
-            $score[$i] += $states[$i];
+            $score[$i] += array_intersect_key($states[$i], ['points' => 0, 'opened' => 0, 'marks' => 0, 'task' => 0]);
         }
 
         return [

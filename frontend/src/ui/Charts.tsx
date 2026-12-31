@@ -41,9 +41,11 @@ export function TrendLineChart({
   title,
   series,
   compact = false,
+  digits = 2,
 }: {
   title: string
   series: { name: string; points: TrendPoint[] }[]
+  digits?: number
   /** Only the line, for a place where the exact course does not matter. */
   compact?: boolean
 }) {
@@ -64,7 +66,8 @@ export function TrendLineChart({
   const pad = compact ? { top: 8, right: 6, bottom: 8, left: 6 } : { top: 10, right: 12, bottom: 26, left: 34 }
   const innerW = width - pad.left - pad.right
   const innerH = height - pad.top - pad.bottom
-  const step = Math.max(...values) - Math.min(...values) > 40 ? 20 : 10
+  const range = Math.max(...values) - Math.min(...values)
+  const step = [10, 20, 50, 100, 200, 500].find((size) => range / size <= 4) ?? 1000
   const yMin = compact ? Math.min(...values) - 1 : Math.max(0, Math.floor((Math.min(...values) - 2) / step) * step)
   const yMax = compact ? Math.max(...values) + 1 : Math.max(yMin + step, Math.ceil((Math.max(...values) + 2) / step) * step)
   // As far apart as the days are, so that a break looks like one.
@@ -147,7 +150,7 @@ export function TrendLineChart({
               return (
                 <div key={n}>
                   {lines.length > 1 ? `${s.name}: ` : ''}
-                  <b>{fmtDec(point.average, 2)}</b>
+                  <b>{fmtDec(point.average, digits)}</b>
                 </div>
               )
             })}
@@ -169,7 +172,7 @@ export function TrendLineChart({
             <tr key={date}>
               <td>{fmtShortDate(date)}</td>
               {lines.map((s, n) => (
-                <td key={n}>{fmtDec(s.valid.find((p) => p.date === date)?.average ?? null, 2)}</td>
+                <td key={n}>{fmtDec(s.valid.find((p) => p.date === date)?.average ?? null, digits)}</td>
               ))}
             </tr>
           ))}

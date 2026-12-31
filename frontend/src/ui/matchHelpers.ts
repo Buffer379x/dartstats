@@ -1,31 +1,7 @@
-import i18n from '../i18n'
 import type { MatchListItem, MatchSide } from '../api/types'
-import type { GameConfig, MatchState, VisitRecord } from '../engine'
+import type { MatchState, VisitRecord } from '../engine'
 
-/** How it is played, without the mode: "Double Out, First to 3 Legs". */
-export function formatRules(config: GameConfig): string {
-  const t = i18n.t.bind(i18n)
-  const { type, legs, sets } = config.format
-  const parts: string[] = []
-  if (config.mode === 'x01') {
-    if (config.in !== 'straight') parts.push(`${t(`newMatch.${config.in}`)} In`)
-    parts.push(`${t(`newMatch.${config.out}`)} Out`)
-  }
-  const kind = type === 'best_of' ? t('newMatch.bestOf') : t('newMatch.firstTo')
-  const legsText = t('match.countLegs', { count: legs })
-  parts.push(`${kind} ${sets > 1 ? `${t('match.countSets', { count: sets })}, ${legsText}` : legsText}`)
-  return parts.join(', ')
-}
-
-export function formatConfigSummary(config: GameConfig): string {
-  return `${formatModeShort(config)}, ${formatRules(config)}`
-}
-
-export function formatModeShort(config: GameConfig): string {
-  if (config.mode === 'x01') return String(config.start)
-  const t = i18n.t.bind(i18n)
-  return `Cricket ${t(`newMatch.${config.variant}`)}`
-}
+export { formatConfigSummary, formatModeShort, formatRules } from './modes'
 
 export function sideDisplayName(
   side: Pick<MatchSide, 'name'> & { members: { name: string }[] },

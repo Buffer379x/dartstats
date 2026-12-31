@@ -17,6 +17,7 @@ DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch
 | Grün (`--turn`) | nur für den aktiven Spieler und die eine wichtigste Aktion eines Bildschirms |
 | Grün als Text (`--green`) | Links, der gewählte Bereich der Navigation, laufende Matches. Im Match: Checkout-Weg, geschlossene Cricket-Felder und Tasten, die Double oder Triple eintragen |
 | Rot, Bernstein | Bust, Löschen und Fehler, Hinweise mit Handlungsbedarf. Sonst nirgends |
+| Ergebnis | Zählt nur ein Leg und kein X01 oder Cricket, stehen die Punkte an der Stelle der Legs |
 | Zahlen | Ziffernschrift (`.fig`): Punkte, Averages, Ergebnisse. Nie für Wörter |
 | Text | Systemschrift, in 12, 13, 15, 17, 20 und 28 px. Keine Versalien, keine gesperrten Beschriftungen |
 | Radien | 10 Bedienelement, 12 Block, 16 Dialog |
@@ -65,6 +66,7 @@ Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt a
 - Eine Taste nimmt zurück: erst den letzten Dart oder die letzte Ziffer, dann die vorige Aufnahme.
 - Während einer Aufnahme lässt sich die Eingabeart nicht wechseln, damit keine Darts verloren gehen.
 - Cricket: Jedes Feld hat eigene Tasten für Triple, Double und Single.
+- Spiele mit Ziel (Shanghai, Halve-It, Bob's 27 und andere): Es gibt nur Tasten für Felder, die gerade zählen, und eine große für „Daneben“. Das Ziel steht auf der Tafel im selben Streifen wie sonst der Checkout-Weg. Punktabzug für eine Aufnahme ohne Treffer erscheint erst, wenn sie vorbei ist, und färbt die Fläche rot wie ein Bust.
 - Tastatur: Die Kürzel stehen am Desktop unter der Tafel.
 
 ## Was am ersten Entwurf nicht stimmte

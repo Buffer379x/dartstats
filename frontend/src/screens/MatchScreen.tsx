@@ -15,6 +15,7 @@ import { errorText } from '../ui/format'
 import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, formatRules, latestVisits, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
+import { isDecidedByPoints, matchProgress, pointsLabel, targetLabel } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import {
   Block,
@@ -28,12 +29,14 @@ import {
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
-import { CricketInput, CricketMarks, cricketSidesAfter } from './match/CricketView'
+import { CricketInput, CricketMarks } from './match/CricketView'
 import { DetailedInput } from './match/DetailedInput'
 import { MatchSummary } from './match/MatchSummary'
 import { QuickKeypad } from './match/QuickKeypad'
 import { Scoreboard, useCheckoutRoute } from './match/Scoreboard'
+import { TargetInput } from './match/TargetInput'
 import { AmendVisitSheet, VisitSheet } from './match/VisitHistory'
+import { aimsOf, scoringOf, sidesAfter } from './match/visitLogic'
 import { Comparison } from './stats/Comparison'
 import { MatchStatsView } from './stats/MatchStatsView'
 import './match/MatchScreen.css'
@@ -134,10 +137,17 @@ function MatchScreenInner({ id }: { id: string }) {
     [session, toast, t],
   )
 
+  const throwerSide = view.state?.throwerSide ?? null
+  const scoring = useMemo(
+    () => (view.match && view.state && throwerSide !== null ? scoringOf(view.match.meta.config, view.state.sides[throwerSide]) : null),
+    [view.match, view.state, throwerSide],
+  )
+  /** The sum instead of single darts only says enough where every field counts. */
+  const twoInputs = scoring !== null
+
   // Keyboard: Ctrl/Cmd+Z or U takes the last visit back, E changes between sum and single darts.
   useEffect(() => {
     const canScoreNow = view.canScore && view.state?.status === 'live'
-    const isX01 = view.match?.meta.config.mode === 'x01'
     const onKeyDown = (e: KeyboardEvent) => {
       // During a visit the backspace key takes back, dart by dart.
       if (!canScoreNow || entering) return
@@ -154,7 +164,7 @@ function MatchScreenInner({ id }: { id: string }) {
         if (e.key.toLowerCase() === 'u' && (view.state?.visits.length ?? 0) > 0) {
           e.preventDefault()
           handleUndo()
-        } else if (e.key.toLowerCase() === 'e' && isX01) {
+        } else if (e.key.toLowerCase() === 'e' && twoInputs) {
           e.preventDefault()
           setInputMode((m) => (m === 'quick' ? 'detailed' : 'quick'))
           setPreview(null)
@@ -163,7 +173,7 @@ function MatchScreenInner({ id }: { id: string }) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [view.canScore, view.state?.status, view.state?.visits.length, view.match?.meta.config.mode, handleUndo, entering])
+  }, [view.canScore, view.state?.status, view.state?.visits.length, twoInputs, handleUndo, entering])
 
   const handleClaim = async () => {
     setBusyAction(true)
@@ -253,7 +263,7 @@ function MatchScreenInner({ id }: { id: string }) {
     (points: number | null, dartsLeft = 3, opened?: boolean) => setPreview({ turn, points, dartsLeft, opened }),
     [turn],
   )
-  const handleCricketPreview = useCallback(
+  const handleDartsPreview = useCallback(
     (darts: DartCode[]) => setPreview({ turn, points: null, dartsLeft: 3 - darts.length, darts }),
     [turn],
   )
@@ -262,7 +272,9 @@ function MatchScreenInner({ id }: { id: string }) {
     setVisitInProgress(entering && view.canScore)
   }, [entering, view.canScore, setVisitInProgress])
   const current = view.canScore && preview?.turn === turn ? preview : null
-  const previewPoints = current?.points ?? null
+  const counted = current?.points ?? null
+  const previewPoints =
+    counted === null || !scoring ? null : scoring.collected === undefined ? counted : scoring.collected + scoring.before - counted
 
   const switchInput = (mode: 'quick' | 'detailed') => {
     if (entering) return toast.show(t('match.finishVisitFirst'))
@@ -275,14 +287,14 @@ function MatchScreenInner({ id }: { id: string }) {
     setHistoryOpen(false)
     setAmending(visit)
   }
-  // Each dart changes what the next one should be, so the marks do not wait for the end of the visit.
-  const cricketDarts = current?.darts
-  const cricketSides = useMemo(
+  // Each dart changes what the next one should be, so marks, points and lives do not wait for the end of the visit.
+  const dartsInHand = current?.darts
+  const shownSides = useMemo(
     () =>
-      view.match && view.state?.thrower && cricketDarts?.length
-        ? cricketSidesAfter(view.match.meta, eventsOf(view.match), view.state.thrower, cricketDarts)
+      view.match && view.state && dartsInHand?.length
+        ? sidesAfter(view.match.meta, eventsOf(view.match), view.state, dartsInHand)
         : undefined,
-    [view.match, view.state, cricketDarts],
+    [view.match, view.state, dartsInHand],
   )
   const otherInput = inputMode === 'quick' ? 'detailed' : 'quick'
   const otherInputLabel = t(otherInput === 'quick' ? 'match.switchToQuick' : 'match.switchToDetailed')
@@ -331,7 +343,9 @@ function MatchScreenInner({ id }: { id: string }) {
 
   const { match, state } = view
   const meta = match.meta
-  const isX01 = meta.config.mode === 'x01'
+  // Then the number of rounds stands there already.
+  const countsRounds = isDecidedByPoints(meta.config) && ['shanghai', 'highscore', 'targets'].includes(meta.config.mode)
+  const isCricket = meta.config.mode === 'cricket'
   const isAborted = meta.status === 'aborted'
   const isFinished = state.status === 'finished'
   const isLive = !isAborted && !isFinished
@@ -343,21 +357,30 @@ function MatchScreenInner({ id }: { id: string }) {
     conflict: t('match.syncConflict'),
   }[view.sync]
 
-  const activeSideState = state.throwerSide !== null ? state.sides[state.throwerSide] : null
   const canUndo = view.canScore && state.visits.length > 0
   const conflict = match.conflict
   const offline = sessionState.status === 'ready' && sessionState.offline
 
+  const forDarts = {
+    meta,
+    events: eventsOf(match),
+    canUndo,
+    onCommit: handleScore,
+    onUndo: handleUndo,
+    onPreviewChange: handleDartsPreview,
+    onBusyChange: setEntering,
+  }
   const input =
-    isLive && view.canScore && state.thrower && activeSideState ? (
-      meta.config.mode === 'x01' ? (
+    isLive && view.canScore && state.thrower ? (
+      scoring ? (
         inputMode === 'quick' ? (
           <QuickKeypad
             key={turn}
             participant={state.thrower}
-            before={activeSideState.points}
-            opened={activeSideState.opened}
-            config={meta.config}
+            before={scoring.before}
+            opened={scoring.opened}
+            config={scoring.rules}
+            collected={scoring.collected}
             canUndo={canUndo}
             onCommit={handleScore}
             onUndo={handleUndo}
@@ -367,9 +390,9 @@ function MatchScreenInner({ id }: { id: string }) {
           <DetailedInput
             key={turn}
             participant={state.thrower}
-            before={activeSideState.points}
-            opened={activeSideState.opened}
-            config={meta.config}
+            before={scoring.before}
+            opened={scoring.opened}
+            config={scoring.rules}
             canUndo={canUndo}
             route={route}
             onCommit={handleScore}
@@ -378,27 +401,21 @@ function MatchScreenInner({ id }: { id: string }) {
             onBusyChange={setEntering}
           />
         )
+      ) : isCricket ? (
+        <CricketInput key={turn} participant={state.thrower} {...forDarts} />
       ) : (
-        <CricketInput
-          key={turn}
-          meta={meta}
-          events={eventsOf(match)}
-          participant={state.thrower}
-          canUndo={canUndo}
-          onCommit={handleScore}
-          onUndo={handleUndo}
-          onPreviewChange={handleCricketPreview}
-          onBusyChange={setEntering}
-        />
+        <TargetInput key={turn} participant={state.thrower} state={state} {...forDarts} />
       )
     ) : null
+  const active = state.throwerSide === null ? null : state.sides[state.throwerSide]
+  const aims = aimsOf(meta.config, state, [])
 
   const visits = (
     <VisitSheet meta={meta} visits={latestVisits(state)} onSelectVisit={view.canScore ? startAmend : undefined} />
   )
   // The latest leg first, the earlier ones to correct something after all.
   const legs = historyOpen ? visitsByLeg(state.visits).reverse() : []
-  const canSwitchInput = isLive && isX01 && view.canScore
+  const canSwitchInput = isLive && twoInputs && view.canScore
 
   return (
     <div className={`match match-${layout}`}>
@@ -415,13 +432,9 @@ function MatchScreenInner({ id }: { id: string }) {
           <div className="match-title">
             <span className="strong">{formatModeShort(meta.config)}</span>
             <span className="muted truncate">
-              {isLive
-                ? meta.config.format.sets > 1
-                  ? t('match.setLeg', { set: state.set, leg: state.leg })
-                  : t('match.leg', { leg: state.leg })
-                : null}
+              {isLive ? matchProgress(meta.config, state) : null}
             </span>
-            {layout !== 'phone' ? <span className="match-rules truncate">{formatRules(meta.config)}</span> : null}
+            {layout !== 'phone' && !countsRounds ? <span className="match-rules truncate">{formatRules(meta.config)}</span> : null}
           </div>
         )}
 
@@ -518,12 +531,13 @@ function MatchScreenInner({ id }: { id: string }) {
         <>
         <p className="sr-only" aria-live="polite">
           {t('match.throws', { name: participantNames.get(state.thrower ?? '') ?? '' })}
-          {isX01 && activeSideState ? `, ${t('match.rest')} ${activeSideState.points}` : null}
+          {active && !isCricket ? `, ${pointsLabel(meta.config)} ${active.task?.rest ?? active.points}` : null}
+          {aims.length > 0 ? `, ${t('modes.target')} ${aims.map(targetLabel).join(', ')}` : null}
         </p>
         <div className={`stage stage-${meta.config.mode} ${meta.sides.length > 2 ? 'stage-many' : ''} ${meta.sides.length > 5 ? 'stage-crowd' : ''} ${input ? '' : 'stage-watch'}`}>
           <div className="stage-board">
-            <Scoreboard meta={meta} state={state} sides={cricketSides} previewPoints={previewPoints} route={route} bustSide={event?.bustSide} />
-            {isX01 ? null : <CricketMarks meta={meta} state={state} sides={cricketSides} />}
+            <Scoreboard meta={meta} state={state} sides={shownSides} previewPoints={previewPoints} darts={dartsInHand} route={route} bustSide={event?.bustSide} />
+            {!isCricket ? null : <CricketMarks meta={meta} state={state} sides={shownSides} />}
           </div>
 
           {layout !== 'phone' || !input ? (
@@ -546,7 +560,7 @@ function MatchScreenInner({ id }: { id: string }) {
 
       {input && layout === 'desktop' ? (
         <p className="match-keys">
-          {t(!isX01 ? 'match.shortcutsCricket' : inputMode === 'quick' ? 'match.shortcutsQuick' : 'match.shortcutsDetailed')}
+          {t(isCricket ? 'match.shortcutsCricket' : !twoInputs ? 'modes.shortcuts' : inputMode === 'quick' ? 'match.shortcutsQuick' : 'match.shortcutsDetailed')}
         </p>
       ) : null}
 

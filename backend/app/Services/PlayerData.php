@@ -80,7 +80,8 @@ final class PlayerData
             foreach ($ids->chunk(200) as $chunk) {
                 $shared = DB::table('match_participants')
                     ->whereIn('match_id', $chunk)
-                    ->whereNotIn('player_id', [$player, ...Bots::ids()])
+                    ->where('player_id', '!=', $player)
+                    ->whereNotIn('player_id', DB::table('players')->select('id')->whereIn('id', Bots::ids())->whereNull('user_id'))
                     ->distinct()
                     ->pluck('match_id');
                 DB::table('matches')->whereIn('id', $chunk->diff($shared))->delete();

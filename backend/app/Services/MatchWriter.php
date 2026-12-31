@@ -37,7 +37,7 @@ final class MatchWriter
             $target = array_map(fn ($playerId) => $merged[$playerId] ?? $playerId, $target);
         } while ($merged->isNotEmpty());
         ApiError::ensure(count(array_unique($target)) === count($ids));
-        Bots::prepare($ids, $d['context']);
+        Bots::prepare(array_unique([...$ids, ...array_values($target)]), $d['context']);
         $players = DB::table('players')
             ->whereIn('id', $target)
             ->whereNull('merged_into_id')

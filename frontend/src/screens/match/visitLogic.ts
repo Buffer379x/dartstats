@@ -224,7 +224,7 @@ export function sidesAfter(
     const visit = next.visits[next.visits.length - 1]
     // Points are taken away for a visit without a hit, not for the darts that are still to come.
     if (visit.bust) return undefined
-    if (next.legs.length === state.legs.length) return next.sides
+    if (next.legs.length === state.legs.length || next.status === 'finished') return next.sides
     // The last visit of a leg: the engine has cleared the board already.
     return state.sides.map((side, i) => (i === visit.side ? { ...side, points: visit.after } : side))
   } catch {

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\Bots;
+use App\Services\PlayerData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -97,6 +98,21 @@ class BotTest extends TestCase
             $this->postJson('/api/v1/matches', $this->match([$other, $bot]))->assertConflict()->assertJsonPath('code', 'id_conflict');
         }
         $this->assertDatabaseCount('matches', 0);
+
+        // A match they already share stays when the other one is emptied.
+        $match = (string) Str::uuid();
+        DB::table('matches')->insert(['id' => $match, 'fingerprint' => '', 'mode' => 'x01', 'context' => 'match', 'config' => '{}', 'side_names' => '[null,null]', 'side_count' => 2, 'status' => 'finished', 'version' => 0, 'revision' => 1, 'lease_epoch' => 1, 'controller_device_id' => 'one', 'created_by' => $user->id, 'summary' => '[]', 'started_at' => now()]);
+        foreach ([$me, $taken] as $side => $player) {
+            DB::table('match_participants')->insert(['id' => (string) Str::uuid(), 'match_id' => $match, 'player_id' => $player, 'side' => $side, 'position' => 0, 'consent' => 'accepted']);
+        }
+        PlayerData::reset($me);
+        $this->assertDatabaseHas('matches', ['id' => $match]);
+        // A guest that was merged into the id of a bot does not bring it into a real match.
+        $guest = (string) Str::uuid();
+        $free = Bots::ids()[5];
+        DB::table('players')->insert(['id' => $free, 'name' => 'Dart Bot 6']);
+        DB::table('players')->insert(['id' => $guest, 'name' => 'Kim', 'merged_into_id' => $free]);
+        $this->postJson('/api/v1/matches', $this->match([$me, $guest], 'match'))->assertUnprocessable();
     }
 
     public function test_somebody_else_on_the_same_device_has_to_take_over_first(): void

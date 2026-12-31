@@ -119,10 +119,14 @@ export class MatchSession {
   /** Takes over scoring on this device. Needs a connection. */
   async claim(): Promise<void> {
     const detail = await api.claimMatch(this.id, deviceId())
-    const outbox = this.match?.outbox ?? []
+    const acked = this.match?.acked.length ?? 0
+    const unsent = this.match?.outbox ?? []
+    // The server may have stored some of it without the answer getting here.
+    const news = detail.events.slice(acked)
+    const known = news.every((e, i) => e.id === unsent[i]?.id)
+    const outbox = known ? unsent.slice(news.length) : unsent
     // Own unsent input survives only if nobody entered anything in the meantime.
-    const keep = detail.version === (this.match?.acked.length ?? 0)
-    if (outbox.length > 0 && !keep) {
+    if (outbox.length > 0 && !known) {
       // Never drop input silently: the user has to discard it explicitly.
       const conflict = { reason: 'version_conflict' as const, code: 'version_conflict', server: detail }
       this.apply({ ...this.require(), conflict })

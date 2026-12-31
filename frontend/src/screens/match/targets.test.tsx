@@ -50,6 +50,8 @@ describe('sidesAfter', () => {
     const round = (from: number) => visit(String(from), 'a', [0, 1, 2].map((i) => `S${from + i}`))
     const events = [...[1, 4, 7, 10, 13, 16].map(round), visit('last', 'a', ['S19', 'S20', 'M'])]
     expect(sidesAfter(meta, events, stateOf(meta, events), ['DB'])?.[0].points).toBe(21)
+    const duel = metaOf({ mode: 'killer', lives: 1, numbers: [5, 9], format: once }, 'a', 'b')
+    expect(sidesAfter(duel, [], stateOf(duel, []), ['D5', 'D9'])?.map((s) => s.points)).toEqual([1, 0])
   })
 
   it('keeps the points of both when the visit is the last one of the leg', () => {

@@ -220,6 +220,26 @@ describe('match sync', () => {
     expect(session.getView().canScore).toBe(true)
   })
 
+  it('keeps the rest when taking over again after a lost response', async () => {
+    const id = await startMatch()
+    const session = await openSession(id)
+    await synced(session)
+    server.current.loseNextResponse = true
+    total(session, 60)
+    await vi.waitFor(() => expect(session.getView().sync).toBe('offline'))
+    server.current.online = false
+    total(session, 45)
+    server.current.online = true
+    await server.current.api.claimMatch?.(id, 'other-device')
+    await session.flush()
+    expect(session.getView().match?.conflict?.reason).toBe('lease_lost')
+    // The server has the first of the two already, and nobody else has entered anything.
+    await session.claim()
+    await synced(session)
+    expect(session.getView().match?.conflict).toBeNull()
+    expect(stored(id)?.version).toBe(2)
+  })
+
   it('drops local input when the server moved on', async () => {
     const id = await startMatch()
     const session = await openSession(id)

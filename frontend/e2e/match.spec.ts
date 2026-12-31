@@ -206,7 +206,7 @@ test('a member without admin rights can name a scorekeeper', async ({ page }) =>
   await enter(page, 26)
   await page.getByRole('button', { name: 'Weitere Aktionen' }).click()
   await page.getByRole('button', { name: 'Scorekeeper' }).click()
-  await page.getByRole('dialog').getByText('Ada').click()
+  await page.getByRole('dialog').getByText('Ada', { exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click()
   await expect(page.getByText('Scorekeeper aktualisiert')).toBeVisible()
 })

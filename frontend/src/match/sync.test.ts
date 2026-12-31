@@ -349,6 +349,25 @@ describe('match sync', () => {
     expect(session.getView().storageFailed).toBe(false)
   })
 
+  it('shows those who watch that the end was taken back', async () => {
+    const id = await startMatch(40)
+    const session = await openSession(id)
+    session.score({ participant: session.getView().state?.thrower as string, kind: 'darts', darts: ['D20'] })
+    await synced(session)
+    session.stop()
+    await session.settled()
+    await removeLocal(id)
+    const match = stored(id)!
+    match.controllerDeviceId = 'another'
+    const watching = await openSession(id, false)
+    expect(watching.getView().state?.status).toBe('finished')
+    void server.current.api.appendEvents!(id, {
+      deviceId: 'another', leaseEpoch: match.leaseEpoch, baseVersion: match.version,
+      events: [{ id: 'undo', type: 'undo', payload: {}, createdAt: new Date().toISOString() }],
+    })
+    await vi.waitFor(() => expect(watching.getView().state?.status).toBe('live'), 8000)
+  }, 10_000)
+
   it('rejects invalid input without storing it', async () => {
     const session = await openSession(await startMatch())
     expect(() => total(session, 179)).toThrow('impossible_total')

@@ -123,7 +123,8 @@ export function StatsScreen() {
   const compareName = players.find((p) => p.id === compareId)?.name ?? ''
 
   const stats = primaryQuery.data
-  const other = compareId && compareId !== playerId ? compareQuery.data : undefined
+  // An earlier answer is not shown any longer once the statistics have become private.
+  const other = compareId && compareId !== playerId && !compareQuery.isError ? compareQuery.data : undefined
 
   const hasData =
     stats &&
@@ -295,7 +296,7 @@ export function StatsScreen() {
                   name={primaryName}
                   modes={stats.modes}
                   otherModes={compareId === opponent ? other?.modes : undefined}
-                  matches={playerId === me.playerId ? { ...filter, context: 'match', status: 'finished' } : undefined}
+                  matches={playerId === me.playerId ? { ...filter, context: 'match', status: 'finished', counted: '1' } : undefined}
                 />
               ) : null
             }
@@ -374,6 +375,7 @@ function Report({
         {x01 ? (
           <Section title={t('stats.scoring')}>
             <StatLines
+              names={[name, otherName]}
               lines={[
                 line(t('stats.first9'), (s) => fmtDec(s.x01.first9, 2)),
                 line(t('stats.bestMatchAvg'), (s) => fmtDec(s.x01.bestMatchAverage, 2)),
@@ -389,6 +391,7 @@ function Report({
         {x01 || cricket || stats.matches.played > 0 ? (
           <Section title={t('stats.results')}>
             <StatLines
+              names={[name, otherName]}
               lines={[
                 line(
                   t('stats.winRate'),
@@ -442,7 +445,7 @@ function Report({
                       </button>
                     </td>
                     <td className="num">{fmtInt(opp.played)}</td>
-                    <td className="num">{`${opp.won} : ${opp.lost}`}</td>
+                    <td className="num">{`${opp.won} : ${fmtInt(opp.lost)}`}</td>
                     <td className="num">{fmtPct(opp.played > 0 ? opp.won / opp.played : null, 0)}</td>
                   </tr>
                 ))}

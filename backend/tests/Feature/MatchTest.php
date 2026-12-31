@@ -460,4 +460,51 @@ class MatchTest extends TestCase
         $this->assertSame([1, 0, 0], [$record[$b->profile()->id]['played'], $record[$b->profile()->id]['won'], $record[$b->profile()->id]['lost']]);
         $this->assertSame(1, $this->getJson('/api/v1/players/'.$a->profile()->id.'/stats')->json('legs.bestDarts'));
     }
+
+    public function test_private_and_declined_opponents_in_the_head_to_head(): void
+    {
+        [$a, $b, $c] = User::factory(3)->create();
+        $this->actingAs($a);
+        $play = function (bool $won) use ($a, $b): string {
+            $game = $this->setupGame($a, $b);
+            $this->postJson('/api/v1/matches', $game)->assertOk();
+            [$p, $q] = array_map(fn ($s) => $s['members'][0]['id'], $game['sides']);
+            $events = $won ? [] : [$this->event($p, ['total' => 26])];
+            $events[] = $this->event($won ? $p : $q, ['total' => 100, 'dartsUsed' => 2]);
+            $this->postJson('/api/v1/matches/'.$game['id'].'/events', ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => 0, 'events' => $events])->assertOk();
+
+            return $game['id'];
+        };
+        $play(false);
+        $declined = $play(true);
+        $stats = '/api/v1/players/'.$a->profile()->id.'/stats';
+        $rival = '?opponent='.$b->profile()->id;
+        $this->flushSession()->actingAs($b)->putJson('/api/v1/matches/'.$declined.'/participation', ['consent' => 'declined'])->assertNoContent();
+        $this->patchJson('/api/v1/me', ['settings' => ['statsVisibility' => 'private']])->assertOk();
+        $this->getJson($stats)->assertJsonPath('opponents.0.lost', 1);
+
+        $this->flushSession()->actingAs($c)->getJson($stats.$rival)->assertJsonPath('opponents.0.played', 1)
+            ->assertJsonPath('opponents.0.lost', null)->assertJsonPath('opponents.0.legsLost', null);
+        $this->flushSession()->actingAs($a)->getJson($stats)->assertJsonPath('opponents.0.lost', 1);
+        $this->getJson('/api/v1/matches'.$rival)->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/matches'.$rival.'&counted=1')->assertJsonCount(1, 'data');
+    }
+
+    public function test_a_match_taken_back_and_played_on_ends_anew(): void
+    {
+        $user = User::factory()->create();
+        $game = $this->setupGame($user);
+        $game['startedAt'] = now()->subHours(5)->toISOString();
+        $this->actingAs($user)->postJson('/api/v1/matches', $game)->assertOk();
+        $p = $game['sides'][0]['members'][0]['id'];
+        $send = fn (int $version, array ...$events) => $this->postJson('/api/v1/matches/'.$game['id'].'/events', ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => $version, 'events' => $events]);
+        $undo = fn () => ['id' => (string) Str::uuid(), 'type' => 'undo', 'payload' => (object) [], 'createdAt' => now()->toISOString()];
+        $first = ['createdAt' => now()->subHours(4)->toISOString()] + $this->event($p, ['total' => 100, 'dartsUsed' => 2]);
+        $send(0, $first)->assertOk()->assertJsonPath('finishedAt', $first['createdAt']);
+        $second = ['createdAt' => now()->subHour()->toISOString()] + $this->event($p, ['total' => 100, 'dartsUsed' => 3]);
+        $send(1, $undo(), $second)->assertOk()->assertJsonPath('finishedAt', $second['createdAt']);
+        $send(3, $undo())->assertOk()->assertJsonPath('status', 'live')->assertJsonPath('finishedAt', null);
+        $this->assertDatabaseCount('match_results', 0);
+        $this->assertDatabaseCount('match_visits', 0);
+    }
 }

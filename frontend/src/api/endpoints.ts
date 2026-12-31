@@ -16,6 +16,8 @@ export interface StatsFilter {
 export interface MatchFilter extends StatsFilter {
   status?: string
   cursor?: string | null
+  /** With an opponent: only what counts in the statistics of both. */
+  counted?: '1'
 }
 
 export const api = {

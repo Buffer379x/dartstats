@@ -282,8 +282,8 @@
 }
 
 /* Done, but the place has to stay readable. */
-.panel-placed > :not(.board-place, .board-name) {
-  opacity: 0.4;
+.panel-placed :is(.board-num, .board-score) {
+  color: var(--text-muted);
 }
 
 .panel-placed .board-place {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestResult, EngineError, nextTarget, replay, type DartCode, type GameConfig, type MatchState } from '.'
+import { bestResult, EngineError, nextTarget, replay, type DartCode, type GameConfig, type MatchEvent, type MatchState } from '.'
 
 /**
  * Written by hand from docs/GAME-RULES.md. The vectors in shared/conformance only prove that both
@@ -198,6 +198,19 @@ describe('Places', () => {
     expect(code(() => replay(config, sides, [stop]))).toBe('invalid_visit')
     expect(code(() => replay(config, sides, [...events, stop, visit('2', 'b', ['D20'])]))).toBe('match_finished')
     expect(code(() => replay(config, sides, [...events, stop, { id: 'z', type: 'amend', payload: { target: 'x', visit: visit('', 'a', ['D20']).payload } }]))).toBe('unknown_target')
+  })
+
+  it('is only ended by a proper stop', () => {
+    const won = { id: '1', type: 'visit', payload: { participant: 'a', kind: 'darts', darts: ['D20'] } }
+    const bad = [
+      { id: 'x', type: 'stop', payload: { unexpected: 1 } },
+      { id: 'x', type: 'visit', payload: null },
+      { id: '1', type: 'stop', payload: {} },
+      { id: 'x', type: 'amend', payload: { target: '1', visit: null } },
+    ]
+    for (const event of bad) {
+      expect(code(() => replay(config, sides, [won, event] as unknown as MatchEvent[])), JSON.stringify(event)).toBe('invalid_visit')
+    }
   })
 
   it('needs one leg, three sides and a mode in which everybody finishes alone', () => {

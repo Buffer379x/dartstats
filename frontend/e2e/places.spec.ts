@@ -66,7 +66,7 @@ test('the record against an opponent stands first once one is chosen', async ({ 
   const table = page.getByRole('table').filter({ hasText: 'Bilanz' })
   await table.getByRole('button').first().click()
   const versus = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Direkter Vergleich' }) })
-  await expect(versus.locator('.versus-score')).toHaveText(/^\d+:\d+$/)
+  await expect(versus.locator('.duel-score')).toHaveText(/^\d+:\d+$/)
   await expect(versus.getByText('X01', { exact: false }).first()).toBeVisible()
   await expectNoSidewaysScroll(page)
   await versus.locator('.match-row').first().click()

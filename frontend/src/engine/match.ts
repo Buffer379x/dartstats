@@ -41,8 +41,8 @@ const modes = {
 
 interface EffectiveVisit {
   id: string
-  /** null = the remaining places are not played out. */
-  input: VisitInput | null
+  /** 'stop' = the remaining places are not played out. */
+  input: VisitInput | 'stop'
 }
 
 const isInt = (v: unknown, min: number, max: number) =>
@@ -92,18 +92,26 @@ export const canPlayPlaces = (mode: string) => Object.hasOwn(modes, mode) && mod
 /** Applies undo and amend events, leaving the list of visits that count. */
 export function effectiveVisits(events: readonly MatchEvent[]): EffectiveVisit[] {
   const visits: EffectiveVisit[] = []
+  const seen = new Set<string>()
+  const visitOf = (input: VisitInput) => {
+    if (typeof input !== 'object' || input === null) throw new EngineError('invalid_visit')
+    return input
+  }
   for (const event of events) {
+    if (seen.has(event.id)) throw new EngineError('invalid_visit')
+    seen.add(event.id)
     if (event.type === 'visit') {
-      visits.push({ id: event.id, input: event.payload })
+      visits.push({ id: event.id, input: visitOf(event.payload) })
     } else if (event.type === 'undo') {
       if (visits.length === 0) throw new EngineError('nothing_to_undo')
       visits.pop()
     } else if (event.type === 'stop') {
-      visits.push({ id: event.id, input: null })
+      if (Object.keys(event.payload ?? { missing: true }).length > 0) throw new EngineError('invalid_visit')
+      visits.push({ id: event.id, input: 'stop' })
     } else {
-      const index = visits.findIndex((v) => v.id === event.payload.target && v.input !== null)
+      const index = visits.findIndex((v) => v.id === event.payload.target && v.input !== 'stop')
       if (index < 0) throw new EngineError('unknown_target')
-      visits[index] = { id: visits[index].id, input: event.payload.visit }
+      visits[index] = { id: visits[index].id, input: visitOf(event.payload.visit) }
     }
   }
   return visits
@@ -144,7 +152,7 @@ export function replay(config: GameConfig, sides: readonly Side[], events: reado
 
   for (const { id, input } of effectiveVisits(events)) {
     if (winner !== null) throw new EngineError('match_finished')
-    if (input === null) {
+    if (input === 'stop') {
       const first = places.indexOf(1)
       if (first < 0) throw new EngineError('invalid_visit')
       endWithPlaces(first)

@@ -69,7 +69,7 @@
 
 /* ---- One against the other ------------------------------------------------------------ */
 
-.versus {
+.duel {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
@@ -77,39 +77,39 @@
   padding-top: var(--sp-3);
 }
 
-.versus-name {
+.duel-name {
   font-size: var(--text-lg);
   font-weight: 600;
 }
 
-.versus-name:first-child {
+.duel-name:first-child {
   text-align: right;
 }
 
-.versus-score {
+.duel-score {
   display: flex;
   gap: 0.15em;
   font-size: 4.25rem;
   line-height: 0.8;
 }
 
-.versus-note {
+.duel-note {
   margin: var(--sp-3) 0 var(--sp-4);
   text-align: center;
 }
 
-.versus-parts {
+.duel-parts {
   display: grid;
   gap: var(--sp-5);
   align-items: start;
 }
 
 @media (min-width: 744px) {
-  .versus-score {
+  .duel-score {
     font-size: 6.5rem;
   }
 
-  .versus-parts {
+  .duel-parts {
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: var(--sp-10);
   }

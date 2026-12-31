@@ -312,8 +312,11 @@ export class MatchSession {
     if (this.offline) {
       this.schedule(this.retryDelay)
       this.retryDelay = Math.min(this.retryDelay * 2, RETRY_MAX)
-    } else if (!now || now.conflict || now.meta.status !== 'live') {
+    } else if (!now || now.conflict || now.meta.status === 'aborted') {
       return
+    } else if (now.meta.status === 'finished') {
+      // The end can be taken back on the scoring device. Those who watch have to see that.
+      if (now.meta.controllerDeviceId !== deviceId()) this.schedule(POLL_SLOW)
     } else if (now.meta.controllerDeviceId === deviceId() && !this.view.otherTab) {
       // The scoring device only has to notice a takeover.
       this.schedule(isUnsynced(now) ? 0 : 15_000)

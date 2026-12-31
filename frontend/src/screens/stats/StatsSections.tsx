@@ -15,7 +15,15 @@ export interface StatLine {
   sub?: string
 }
 
-export function StatLines({ lines }: { lines: StatLine[] }) {
+export function StatLines({
+  lines,
+  names,
+}: {
+  lines: StatLine[]
+  /** Of both, for those who cannot see the colours. */
+  names?: [string, string]
+}) {
+  const nameOf = (i: 0 | 1) => (names ? <span className="sr-only">{names[i]}: </span> : null)
   return (
     <dl className="stat-lines">
       {lines.map((line) => (
@@ -24,8 +32,11 @@ export function StatLines({ lines }: { lines: StatLine[] }) {
             {line.label}
             {line.sub ? <span className="stat-sub">{line.sub}</span> : null}
           </dt>
-          <dd className="fig fig-md">{line.value}</dd>
-          {line.other !== undefined ? <dd className="fig fig-md stat-other">{line.other}</dd> : null}
+          <dd className="fig fig-md">
+            {line.other !== undefined ? nameOf(0) : null}
+            {line.value}
+          </dd>
+          {line.other !== undefined ? <dd className="fig fig-md stat-other">{nameOf(1)}{line.other}</dd> : null}
         </div>
       ))}
     </dl>
@@ -55,6 +66,7 @@ export function CheckoutSection({
   return (
     <Section title={t('stats.checkoutTitle')}>
       <StatLines
+        names={names}
         lines={[
           line(
             t('stats.checkoutRate'),

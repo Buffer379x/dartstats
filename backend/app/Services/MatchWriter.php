@@ -156,13 +156,15 @@ final class MatchWriter
             DB::table('match_events')->insert($chunk);
         }
         $finished = $state['status'] === 'finished';
+        // A correction leaves the end where it was. Taken back and played on, the match ends anew.
+        $endedBefore = in_array('undo', array_column($new, 'type'), true) ? null : $m->finished_at;
         $values = [
             'version' => $seq,
             'revision' => $m->revision + 1,
             'summary' => json_encode($state['sides']),
             'status' => $state['status'],
             'winner_side' => $state['winner'],
-            'finished_at' => $finished ? ($m->finished_at ?? $rows[count($rows) - 1]['created_at']) : null,
+            'finished_at' => $finished ? ($endedBefore ?? $rows[count($rows) - 1]['created_at']) : null,
         ];
         DB::table('matches')->where('id', $m->id)->update($values);
         if ($finished || $m->status === 'finished') {

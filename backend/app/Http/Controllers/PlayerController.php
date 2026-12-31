@@ -96,7 +96,30 @@ final class PlayerController extends Controller
             abort_if(User::findOrFail($p->user_id)->settings['statsVisibility'] === 'private', 404);
         }
 
-        return $stats->get($id);
+        $data = $stats->get($id);
+
+        return $p->user_id === Auth::id() ? $data : ['opponents' => $this->withoutPrivate($data['opponents'])] + $data;
+    }
+
+    /**
+     * What an opponent with private statistics has won is not told to others.
+     *
+     * @param  list<array<string, mixed>>  $opponents
+     * @return list<array<string, mixed>>
+     */
+    private function withoutPrivate(array $opponents): array
+    {
+        $owners = DB::table('players')
+            ->whereIn('id', array_column($opponents, 'playerId'))
+            ->whereNotNull('user_id')
+            ->where('user_id', '!=', Auth::id())
+            ->pluck('user_id', 'id');
+        $private = User::whereIn('id', $owners)->get()->filter(fn (User $u) => $u->settings['statsVisibility'] === 'private')->pluck('id')->all();
+
+        return array_map(
+            fn ($o) => in_array($owners[$o['playerId']] ?? null, $private, true) ? ['lost' => null, 'legsLost' => null] + $o : $o,
+            $opponents,
+        );
     }
 
     /** Members may tidy up their own guests. Into an account only its owner (by a claim) or an administrator may merge. */

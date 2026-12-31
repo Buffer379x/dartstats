@@ -136,7 +136,7 @@ final class MatchData
             'opponent' => 'sometimes|'.Input::UUID,
             'context' => 'sometimes|string|in:match,training',
             'mode' => 'sometimes|string|in:'.implode(',', array_keys(MatchEngine::MODES)),
-        ] + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512'] : []));
+        ] + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1'] : []));
         foreach (['mode', 'context', 'status'] as $k) {
             if (isset($d[$k])) {
                 $query->where('matches.'.$k, $d[$k]);
@@ -152,15 +152,16 @@ final class MatchData
             }
         }
         if (isset($d['opponent'])) {
-            $query->whereExists(function ($q) use ($d, $player, $list) {
+            // Statistics are visible to others, so a declined participation must not show up there.
+            $counted = ! $list || isset($d['counted']);
+            $query->whereExists(function ($q) use ($d, $player, $counted) {
                 $q->from('match_participants as opponent')
                     ->join('match_participants as own', 'own.match_id', 'opponent.match_id')
                     ->whereColumn('opponent.match_id', 'matches.id')
                     ->where('opponent.player_id', $d['opponent'])
                     ->where('own.player_id', $player)
                     ->whereColumn('own.side', '!=', 'opponent.side')
-                    // Statistics are visible to others, so a declined participation must not show up there.
-                    ->when(! $list, fn ($q) => $q->where('opponent.consent', 'accepted'));
+                    ->when($counted, fn ($q) => $q->where('opponent.consent', 'accepted')->where('own.consent', 'accepted'));
             });
         }
     }

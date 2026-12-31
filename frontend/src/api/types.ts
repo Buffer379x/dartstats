@@ -207,11 +207,11 @@ export interface PlayerStats {
     name: string
     played: number
     won: number
-    /** Won by this opponent. With more sides somebody else may have won. */
-    lost: number
+    /** Won by this opponent. With more sides somebody else may have won. null = private. */
+    lost: number | null
     legsWon: number
-    /** Legs of this opponent in the same matches. */
-    legsLost: number
+    /** Legs of this opponent in the same matches. null = private. */
+    legsLost: number | null
   }[]
   modes: { mode: string; played: number; won: number }[]
   /** Detailed scoring only. key: dart code (T20, DB, M, ...). */

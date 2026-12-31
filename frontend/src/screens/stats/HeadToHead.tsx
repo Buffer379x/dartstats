@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { api, type MatchFilter } from '../../api/endpoints'
 import type { PlayerStats } from '../../api/types'
 import type { ModeName } from '../../engine'
+import { fmtInt } from '../../ui/format'
 import { modeName } from '../../ui/modes'
 import { Section } from '../../ui/primitives'
 import { MatchRow } from '../MatchRow'
@@ -32,28 +33,29 @@ export function HeadToHead({
     queryFn: ({ signal }) => api.matches(matches!, signal),
     enabled: matches !== undefined,
   })
-  const elsewhere = record.played - record.won - record.lost
+  const elsewhere = record.lost === null ? 0 : record.played - record.won - record.lost
   const rows = latest.data?.data.slice(0, 5) ?? []
 
   return (
     <Section title={t('stats.headToHead')}>
-      <div className="versus">
-        <span className="versus-name truncate">{name}</span>
-        <span className="versus-score fig">
+      <div className="duel">
+        <span className="duel-name truncate">{name}</span>
+        <span className="duel-score fig">
           <span>{record.won}</span>
-          <span aria-hidden="true">:</span>
-          <span className="stat-other">{record.lost}</span>
+          <span>:</span>
+          <span className="stat-other">{fmtInt(record.lost)}</span>
         </span>
-        <span className="versus-name truncate">{record.name}</span>
+        <span className="duel-name truncate">{record.name}</span>
       </div>
-      <p className="versus-note muted">
+      <p className="duel-note muted">
         {t('stats.versusMatches', { count: record.played })}
         {elsewhere > 0 ? `, ${t('stats.versusElsewhere', { count: elsewhere })}` : null}
       </p>
-      <div className="versus-parts">
+      <div className="duel-parts">
         <StatLines
+          names={[name, record.name]}
           lines={[
-            { label: t('newMatch.legs'), value: String(record.legsWon), other: String(record.legsLost) },
+            { label: t('newMatch.legs'), value: String(record.legsWon), other: fmtInt(record.legsLost) },
             ...(otherModes
               ? modes.map((m) => ({
                   label: modeName(m.mode as ModeName),

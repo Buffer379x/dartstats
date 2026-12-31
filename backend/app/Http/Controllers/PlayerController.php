@@ -102,7 +102,7 @@ final class PlayerController extends Controller
     /** Members may tidy up their own guests. Into an account only its owner (by a claim) or an administrator may merge. */
     public function merge(string $id): Response
     {
-        $into = Input::read(['into' => Input::UUID])['into'];
+        [$id, $into] = [strtolower($id), strtolower(Input::read(['into' => Input::UUID])['into'])];
         ApiError::ensure($into !== $id);
         Access::confirmed();
         DB::transaction(function () use ($id, $into) {
@@ -118,6 +118,7 @@ final class PlayerController extends Controller
     public function reset(string $id): Response
     {
         Access::confirmed();
+        $id = strtolower($id);
         DB::transaction(function () use ($id) {
             $p = PlayerData::lock([$id])[$id];
             abort_unless($p->user_id === Auth::id() || $this->player($p)['canManage'] || Auth::user()->role === 'admin', 403);
@@ -194,6 +195,10 @@ final class PlayerController extends Controller
     private function decide(int $id, bool $approve): Response
     {
         DB::transaction(function () use ($id, $approve) {
+            $c = $this->pending()->where('c.id', $id)->firstOrFail();
+            if ($approve) {
+                PlayerData::lock([$c->guest_id, $c->target]);
+            }
             $c = $this->pending()->where('c.id', $id)->lockForUpdate()->firstOrFail();
             abort_unless($this->resource($c)['canDecide'] || (! $approve && $c->user_id === Auth::id()), 403);
             $audit = ['decided_at' => Input::now(), 'decided_by' => Auth::id()];

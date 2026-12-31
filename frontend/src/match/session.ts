@@ -3,6 +3,7 @@ import { api } from '../api/endpoints'
 import type { MatchChanges, MatchMeta } from '../api/types'
 import type { MatchState, VisitInput } from '../engine'
 import { deviceId } from '../offline/device'
+import { dropCopy } from './background'
 import {
   eventsOf, fromDetail, isUnsynced, loadLocal, removeLocal, saveLocal, stateOf, type LocalMatch, type OutboxEvent,
 } from './localMatch'
@@ -359,10 +360,12 @@ export class MatchSession {
       if (error.status === 404) {
         // Input may have been added while waiting. Uploading it fails, and the user decides about it.
         if (this.stopped || (this.match && isUnsynced(this.match))) return
+        if (this.hasTabLock) return this.drop()
+        // Another tab may have stored input this one does not know.
         this.match = null
         this.stop()
         this.emit({ phase: 'missing', match: null, state: null })
-        await removeLocal(this.id)
+        await dropCopy(this.id)
       } else if (error.isTransient) {
         this.offline = true
         this.emit(this.match ? {} : { phase: 'error' })

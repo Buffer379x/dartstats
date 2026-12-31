@@ -95,11 +95,14 @@ final class PlayerData
      */
     public static function resetAll(bool $guests, \Closure $backup): void
     {
-        $matches = fn () => DB::table('matches')->orderBy('id');
-        $saved = $matches()->pluck('revision', 'id');
+        $present = fn (bool $lock = false) => [
+            DB::table('matches')->orderBy('id')->lock($lock)->pluck('revision', 'id')->all(),
+            $guests ? DB::table('players')->whereNull('user_id')->orderBy('id')->lock($lock)->pluck('id')->all() : [],
+        ];
+        $saved = $present();
         $backup();
-        DB::transaction(function () use ($guests, $matches, $saved) {
-            ApiError::ensure($matches()->lockForUpdate()->pluck('revision', 'id')->all() === $saved->all(), 'data_changed', 409);
+        DB::transaction(function () use ($guests, $present, $saved) {
+            ApiError::ensure($present(true) === $saved, 'data_changed', 409);
             // Participants, events and statistics go with their match.
             DB::table('matches')->delete();
             if (! $guests) {

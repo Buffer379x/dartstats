@@ -27,6 +27,17 @@ export async function uploadPending(): Promise<number> {
   return waiting
 }
 
+/** Removes the copy of a match the server no longer has. Not while another session uses it. */
+export async function dropCopy(id: string): Promise<boolean> {
+  const done = await tryLockMatch(id, async () => {
+    const match = await loadLocal(id)
+    if (!match || isUnsynced(match)) return false
+    await removeLocal(id)
+    return true
+  })
+  return done === true
+}
+
 /**
  * Drops the copies of matches that were deleted elsewhere and returns how many. Input the server
  * has not got is never touched, nor is a match that is open right now.
@@ -38,13 +49,7 @@ export async function forgetDeleted(): Promise<number> {
     const part = ids.slice(i, i + 500)
     const known = new Set(await api.knownMatches(part))
     for (const id of part.filter((one) => !known.has(one))) {
-      const done = await tryLockMatch(id, async () => {
-        const match = await loadLocal(id)
-        if (!match || isUnsynced(match)) return false
-        await removeLocal(id)
-        return true
-      })
-      if (done) dropped++
+      if (await dropCopy(id)) dropped++
     }
   }
   return dropped

@@ -134,11 +134,13 @@ class PlayerDataTest extends TestCase
         $member = $this->user();
         $this->signIn($member, false);
         $id = $this->play([$member->profile()->id], false);
-        try {
-            PlayerData::resetAll(true, fn () => DB::table('matches')->where('id', $id)->increment('revision'));
-            $this->fail();
-        } catch (ApiError $e) {
-            $this->assertSame('data_changed', $e->getMessage());
+        foreach ([fn () => DB::table('matches')->where('id', $id)->increment('revision'), fn () => $this->guest('New')] as $meanwhile) {
+            try {
+                PlayerData::resetAll(true, $meanwhile);
+                $this->fail();
+            } catch (ApiError $e) {
+                $this->assertSame('data_changed', $e->getMessage());
+            }
         }
         $this->assertDatabaseCount('matches', 1);
     }

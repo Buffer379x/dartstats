@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type Query } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router'
 import { forgetDeleted } from '../match/background'
@@ -39,7 +39,12 @@ export function Shell({ children }: { children: ReactNode }) {
     queryKey: ['deleted-matches', pathname],
     queryFn: async () => {
       const dropped = await forgetDeleted()
-      if (dropped > 0) void queries.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'deleted-matches' })
+      if (dropped > 0) {
+        const others = { predicate: (q: Query) => q.queryKey[0] !== 'deleted-matches' }
+        // What is not on the screen must not come back from the cache.
+        queries.removeQueries({ ...others, type: 'inactive' })
+        void queries.invalidateQueries(others)
+      }
       return dropped
     },
     enabled: !offline && !inMatch,

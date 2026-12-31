@@ -15,6 +15,8 @@ function useFinalAction<T>(run: (input: T) => Promise<void>, message: string, on
   const toast = useToast()
   const { withPasswordConfirm } = usePasswordConfirm()
   return useMutation({
+    // Without a connection it fails at once instead of running later without being asked for again.
+    networkMode: 'always',
     mutationFn: (input: T) => withPasswordConfirm(() => run(input)),
     onSuccess: () => {
       void queries.invalidateQueries()

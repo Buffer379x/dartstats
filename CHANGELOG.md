@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [0.4.0] - 2026-12-31
 
+Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor ein neues Spiel gespielt oder etwas zurückgesetzt wird. Geräte mit der alten Version können Matches der neuen Spiele nicht anzeigen.
+
 ### Neu
 
 - Sechs weitere Spiele: Shanghai, Around the Clock, High Score, Halve-It, Baseball und Killer

@@ -8,15 +8,13 @@ import {
   IconAdmin,
   IconHistory,
   IconHome,
-  IconPlay,
   IconPlayers,
   IconProfile,
-  IconSidebar,
   IconStats,
   IconTraining,
 } from '../ui/icons'
 import { useLayout } from '../ui/layout'
-import { Badge, Button } from '../ui/primitives'
+import { Button, Tag } from '../ui/primitives'
 import './Shell.css'
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -24,116 +22,65 @@ export function Shell({ children }: { children: ReactNode }) {
   const me = useMe()
   const { state } = useSession()
   const layout = useLayout()
-  const location = useLocation()
+  const { pathname } = useLocation()
   const { updateReady, triggerUpdate } = usePwaUpdate()
   const [updating, setUpdating] = useState(false)
-  const [tabletCollapseOverride, setTabletCollapseOverride] = useState<boolean | null>(null)
 
-  const inMatch = location.pathname.startsWith('/match/')
+  // While a match is running, the whole screen belongs to it. Setting one up is a step on the way there.
+  const inMatch = pathname.startsWith('/match/')
+  const hasTabbar = layout === 'phone' && !inMatch && pathname !== '/play'
   const offline = state.status === 'ready' && state.offline
-  const collapsed =
-    layout === 'tablet'
-      ? (tabletCollapseOverride ?? (typeof window !== 'undefined' && window.innerWidth < 900))
-      : false
 
   useEffect(() => {
-    if (inMatch && layout === 'phone') {
-      document.documentElement.classList.add('match-lock')
-    } else {
-      document.documentElement.classList.remove('match-lock')
-    }
+    document.documentElement.classList.toggle('match-lock', inMatch)
     return () => document.documentElement.classList.remove('match-lock')
-  }, [inMatch, layout])
+  }, [inMatch])
 
-  const sidebarItems = [
-    { to: '/', label: t('nav.dashboard'), icon: IconHome, end: true },
-    { to: '/play', label: t('nav.play'), icon: IconPlay },
+  const main = [
+    { to: '/', label: t('nav.home'), icon: IconHome },
     { to: '/training', label: t('nav.training'), icon: IconTraining },
-    { to: '/stats', label: t('nav.stats'), icon: IconStats },
     { to: '/history', label: t('nav.history'), icon: IconHistory },
-    { to: '/players', label: t('nav.players'), icon: IconPlayers },
-    { to: '/profile', label: t('nav.settings'), icon: IconProfile },
-    ...(me.role === 'admin' ? [{ to: '/admin', label: t('nav.admin'), icon: IconAdmin }] : []),
-  ]
-
-  const tabItems = [
-    { to: '/', label: t('nav.home'), icon: IconHome, end: true },
-    { to: '/play', label: t('nav.play'), icon: IconPlay },
-    { to: '/training', label: t('nav.training'), icon: IconTraining },
     { to: '/stats', label: t('nav.stats'), icon: IconStats },
-    { to: '/profile', label: t('nav.profile'), icon: IconProfile },
   ]
+  const more = [
+    { to: '/players', label: t('nav.players'), icon: IconPlayers },
+    ...(me.role === 'admin' ? [{ to: '/admin', label: t('nav.admin'), icon: IconAdmin }] : []),
+    { to: '/profile', label: me.name, icon: IconProfile },
+  ]
+  const profileTab = { to: '/profile', label: t('nav.profile'), icon: IconProfile }
 
-  const initials = me.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('')
+  const link = ({ to, label, icon: Icon }: (typeof main)[number], also?: string[]) => (
+    <NavLink
+      key={to}
+      to={to}
+      end={to === '/'}
+      className={({ isActive }) => `nav-item ${isActive || also?.includes(pathname) ? 'active' : ''}`}
+    >
+      <Icon size={24} />
+      <span className="truncate">{label}</span>
+    </NavLink>
+  )
 
   return (
-    <div className="shell">
-      {layout !== 'phone' ? (
-        <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`} aria-label={t('common.appName')}>
-          <div className="sidebar-brand">
-            <NavLink to="/" className="brand-link" title={t('common.appName')}>
-              <BrandMark size={28} />
-              {!collapsed ? <span>{t('common.appName')}</span> : null}
-            </NavLink>
-            {layout === 'tablet' ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                iconOnly
-                aria-label={collapsed ? t('common.expandSidebar') : t('common.collapseSidebar')}
-                onClick={() => setTabletCollapseOverride(!collapsed)}
-              >
-                <IconSidebar size={18} />
-              </Button>
-            ) : null}
-          </div>
-
-          <nav className="sidebar-nav">
-            {sidebarItems.map((item) => {
-              const Icon = item.icon
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  title={collapsed ? item.label : undefined}
-                  className={({ isActive }) => `sidebar-item ${isActive ? 'active' : ''}`}
-                >
-                  <Icon size={20} />
-                  {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                </NavLink>
-              )
-            })}
-          </nav>
-
-          <div className="sidebar-footer">
-            <NavLink to="/profile" className="sidebar-user" title={me.name}>
-              <span className="user-avatar" aria-hidden="true">
-                {initials || 'U'}
-              </span>
-              {!collapsed ? (
-                <span className="stack-sm" style={{ gap: 2, minWidth: 0 }}>
-                  <span className="truncate" style={{ fontSize: 'var(--text-sm)', fontWeight: 600 }}>
-                    {me.name}
-                  </span>
-                  {offline ? <Badge tone="warning">{t('common.offline')}</Badge> : null}
-                </span>
-              ) : null}
-            </NavLink>
-          </div>
-        </aside>
+    <div className={`shell shell-${layout} ${hasTabbar ? 'has-tabbar' : ''}`}>
+      {layout !== 'phone' && !inMatch ? (
+        <nav className="sidebar" aria-label={t('nav.label')}>
+          <NavLink to="/" className="brand" aria-label={t('common.appName')}>
+            <BrandMark size={32} />
+            {layout === 'desktop' ? <span>{t('common.appName')}</span> : null}
+          </NavLink>
+          {main.map((item) => link(item, item.to === '/' ? ['/play'] : undefined))}
+          <div className="sidebar-gap" />
+          {offline ? <Tag tone="warning">{t('common.offline')}</Tag> : null}
+          {more.map((item) => link(item))}
+        </nav>
       ) : null}
 
-      <div className={`shell-main ${inMatch ? 'match-mode' : ''}`}>
-        {updateReady ? (
-          <div className="update-banner" role="status">
+      <main className={`shell-main ${inMatch ? 'shell-match' : ''}`}>
+        {updateReady && !inMatch ? (
+          <div className="update-bar" role="status">
             <span>{t('common.updateAvailable')}</span>
             <Button
-              variant="primary"
               size="sm"
               disabled={updating}
               onClick={async () => {
@@ -149,28 +96,13 @@ export function Shell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         ) : null}
+        {children}
+      </main>
 
-        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          {children}
-        </main>
-      </div>
-
-      {layout === 'phone' && !inMatch ? (
-        <nav className="tabbar" aria-label={t('common.appName')}>
-          {tabItems.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `tabbar-item ${isActive ? 'active' : ''}`}
-              >
-                <Icon size={21} />
-                <span>{item.label}</span>
-              </NavLink>
-            )
-          })}
+      {hasTabbar ? (
+        <nav className="tabbar" aria-label={t('nav.label')}>
+          {main.map((item) => link(item))}
+          {link(profileTab, ['/players', '/admin'])}
         </nav>
       ) : null}
     </div>

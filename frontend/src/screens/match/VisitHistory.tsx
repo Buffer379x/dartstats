@@ -4,102 +4,96 @@ import type { MatchMeta } from '../../api/types'
 import {
   CRICKET_TARGETS,
   type DartCode,
-  type MatchState,
   type VisitInput,
   type VisitRecord,
 } from '../../engine'
-import { errorText, formatDartLabel } from '../../ui/format'
+import { dartShort, errorText } from '../../ui/format'
+import { sideDisplayName } from '../../ui/matchHelpers'
 import { Modal } from '../../ui/Modal'
-import { Badge, Button, Field, SegmentedControl, TextInput, Toggle } from '../../ui/primitives'
+import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../ui/primitives'
+import { DartSlots } from './DartSlots'
+import './VisitHistory.css'
 
-export function VisitHistoryList({
+/**
+ * The visits of a leg, on the scoring screen with the latest round first. One or two sides get a
+ * column each, like on a chalkboard: scored and left. More sides become one list.
+ */
+export function VisitSheet({
   meta,
-  state,
-  canAmend,
+  visits,
+  fromStart = false,
   onSelectVisit,
 }: {
-  meta: MatchMeta
-  state: MatchState
-  canAmend: boolean
+  meta: Pick<MatchMeta, 'config' | 'sides'>
+  visits: VisitRecord[]
+  /** To read it afterwards: from the first round on and with names. */
+  fromStart?: boolean
+  /** Only where a visit may be corrected. */
   onSelectVisit?: (visit: VisitRecord) => void
 }) {
   const { t } = useTranslation()
-  const names = new Map<string, string>()
-  for (const s of meta.sides) {
-    for (const m of s.members) names.set(m.id, m.name)
+  const names = new Map(meta.sides.flatMap((s) => s.members.map((m) => [m.id, m.name])))
+  const isX01 = meta.config.mode === 'x01'
+
+  if (visits.length === 0) return <p className="visits-empty muted">{t('match.noVisits')}</p>
+
+  const visit = (v: VisitRecord, withName: boolean) => {
+    const result = v.bust ? t('match.bust') : isX01 ? String(v.score) : t('history.marksTag', { count: v.marks ?? 0 })
+    const name = names.get(v.participant) ?? '–'
+    const content = (
+      <>
+        {withName ? <span className="visit-name truncate">{name}</span> : null}
+        <span className={`visit-result fig ${v.bust ? 'tag-danger' : v.finish ? 'tag-green' : ''}`}>{result}</span>
+        <span className="visit-darts truncate">{v.darts ? v.darts.map(dartShort).join('  ') : null}</span>
+        <span className="visit-rest fig">{isX01 ? v.after : v.score > 0 ? `+${v.score}` : ''}</span>
+      </>
+    )
+    return onSelectVisit ? (
+      <button
+        key={v.eventId}
+        type="button"
+        className="visit"
+        aria-label={`${name}, ${t('match.round', { round: v.round })}: ${result}`}
+        onClick={() => onSelectVisit(v)}
+      >
+        {content}
+      </button>
+    ) : (
+      <div key={v.eventId} className="visit">
+        {content}
+      </div>
+    )
   }
 
-  const currentLegVisits = state.visits
-    .filter((v) => v.set === state.set && v.leg === state.leg)
-    .slice()
-    .reverse()
-
-  const list = currentLegVisits.length > 0 ? currentLegVisits : state.visits.slice(-20).reverse()
-
+  const rounds = [...new Set(visits.map((v) => v.round))].sort((a, b) => (fromStart ? a - b : b - a))
+  const columns = meta.sides.length <= 2
   return (
-    <div className="history-panel">
-      <div className="history-panel-head">
-        <span>{t('match.history')}</span>
-        {canAmend && list.length > 0 ? <span>{t('match.tapToAmend')}</span> : null}
-      </div>
-      {list.length === 0 ? (
-        <div style={{ padding: 'var(--sp-4)', textAlign: 'center' }} className="muted">
-          {t('match.noVisits')}
+    <div className={`visits ${columns ? `visits-${meta.sides.length}` : 'visits-list'}`}>
+      {fromStart && meta.sides.length === 2 ? (
+        <div className="visits-row visits-names">
+          <span className="truncate">{sideDisplayName(meta.sides[0])}</span>
+          <span />
+          <span className="truncate">{sideDisplayName(meta.sides[1])}</span>
         </div>
-      ) : (
-        <div>
-          {list.map((v) => {
-            const playerName = names.get(v.participant) ?? '–'
-            const detail = v.darts ? v.darts.map(formatDartLabel).join(' · ') : null
-            const scoreLabel =
-              v.bust
-                ? t('match.bust')
-                : meta.config.mode === 'cricket'
-                  ? `${v.marks ?? 0} M${v.score > 0 ? ` (+${v.score})` : ''}`
-                  : String(v.score)
-
-            const content = (
-              <>
-                <div className="stack-sm" style={{ gap: 2, minWidth: 0 }}>
-                  <div className="row" style={{ gap: 6 }}>
-                    <span className="muted tabular" style={{ fontSize: 'var(--text-xs)' }}>
-                      L{v.leg}·R{v.round}
-                    </span>
-                    <span className="truncate" style={{ fontWeight: 600 }}>
-                      {playerName}
-                    </span>
-                  </div>
-                  {detail ? (
-                    <span className="muted tabular" style={{ fontSize: 'var(--text-xs)' }}>
-                      {detail}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="row" style={{ gap: 6 }}>
-                  {v.checkout !== null ? (
-                    <Badge tone="primary">{t('history.checkoutTag', { value: v.checkout })}</Badge>
-                  ) : v.bust ? (
-                    <Badge tone="danger">{t('history.bustTag')}</Badge>
-                  ) : null}
-                  <span className="tabular" style={{ fontWeight: 700 }}>
-                    {scoreLabel}
-                  </span>
-                </div>
-              </>
-            )
-
-            return canAmend && onSelectVisit ? (
-              <button key={v.eventId} type="button" className="visit-row" onClick={() => onSelectVisit(v)}>
-                {content}
-              </button>
-            ) : (
-              <div key={v.eventId} className="visit-row">
-                {content}
-              </div>
-            )
-          })}
-        </div>
-      )}
+      ) : null}
+      {rounds.map((round) => {
+        const inRound = visits.filter((v) => v.round === round)
+        const number = (
+          <span key="round" className="visits-round fig" title={t('match.round', { round })}>
+            {round}
+          </span>
+        )
+        return (
+          <div key={round} className="visits-row">
+            {columns
+              ? meta.sides.map((_, side) => {
+                  const v = inRound.find((x) => x.side === side)
+                  return [side === 1 || meta.sides.length === 1 ? number : null, v ? visit(v, false) : <span key={`empty-${side}`} />]
+                })
+              : [number, <div key="visits">{(fromStart ? inRound : inRound.toReversed()).map((v) => visit(v, true))}</div>]}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -191,7 +185,7 @@ function AmendForm({
 
   return (
     <form className="stack" onSubmit={submit}>
-      <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
+      <p className="muted">
         {t('match.amendVisitInfo', { leg: visit.leg, round: visit.round, name: playerName })}
       </p>
 
@@ -253,38 +247,20 @@ function AmendForm({
         </div>
       ) : (
         <div className="stack-sm">
-          <div className="dart-slots" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-            {[0, 1, 2].map((idx) => (
-              <button
-                key={idx}
-                type="button"
-                className={`dart-slot ${darts[idx] ? 'filled' : ''}`}
-                disabled={!darts[idx]}
-                onClick={() => setDarts((prev) => prev.filter((_, i) => i !== idx))}
-              >
-                {darts[idx] ? formatDartLabel(darts[idx]) : '–'}
-              </button>
-            ))}
-          </div>
-          <div className="mod-row" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          <DartSlots darts={darts} onRemove={(index) => setDarts((prev) => prev.filter((_, i) => i !== index))} />
+          <div className="keys keys-three">
             {(['S', 'D', 'T'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className="mod-btn"
-                aria-pressed={mod === m}
-                onClick={() => setMod(m)}
-              >
-                {m}
+              <button key={m} type="button" className="key key-word key-flat" aria-pressed={mod === m} onClick={() => setMod(m)}>
+                {m === 'S' ? t('match.single') : m === 'D' ? t('match.double') : t('match.triple')}
               </button>
             ))}
           </div>
-          <div className="detailed-grid" style={{ gridTemplateColumns: mode === 'cricket' ? 'repeat(3, 1fr)' : 'repeat(5, 1fr)' }}>
+          <div className={`keys ${mode === 'cricket' ? 'keys-three' : 'keys-segments'} ${mod === 'S' ? '' : 'keys-marked'}`}>
             {segments.map((seg) => (
               <button
                 key={seg}
                 type="button"
-                className="seg-key"
+                className="key"
                 disabled={darts.length >= 3}
                 onClick={() => setDarts((prev) => [...prev, `${mod}${seg}`])}
               >
@@ -292,27 +268,23 @@ function AmendForm({
               </button>
             ))}
           </div>
-          <div className="grid-2" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
-            <button type="button" className="seg-key seg-key-accent" disabled={darts.length >= 3} onClick={() => setDarts((prev) => [...prev, 'SB'])}>
-              25
-            </button>
-            <button type="button" className="seg-key seg-key-accent" disabled={darts.length >= 3} onClick={() => setDarts((prev) => [...prev, 'DB'])}>
-              Bull
-            </button>
-            <button type="button" className="seg-key seg-key-accent" disabled={darts.length >= 3} onClick={() => setDarts((prev) => [...prev, 'M'])}>
-              Miss
-            </button>
+          <div className="keys keys-three">
+            {([['SB', t('match.outerBull')], ['DB', t('match.bull')], ['M', t('match.miss')]] as const).map(([code, label]) => (
+              <button key={code} type="button" className="key key-word" disabled={darts.length >= 3} onClick={() => setDarts((prev) => [...prev, code])}>
+                {label}
+              </button>
+            ))}
           </div>
         </div>
       )}
 
       {error ? (
-        <div className="notice notice-danger" role="alert">
+        <Notice tone="danger" role="alert">
           <span>{error}</span>
-        </div>
+        </Notice>
       ) : null}
 
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <div className="form-actions">
         <Button variant="ghost" onClick={onClose}>
           {t('common.cancel')}
         </Button>

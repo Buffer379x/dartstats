@@ -40,12 +40,12 @@ function VisitDetailsSheetContent({
       {prompt.askDarts ? (
         <div className="stack-sm">
           <span className="field-label">{t('match.dartsUsed')}</span>
-          <div className="choice-grid" role="group" aria-label={t('match.dartsUsed')}>
+          <div className="keys keys-auto" role="group" aria-label={t('match.dartsUsed')}>
             {dartChoices.map((n) => (
               <button
                 key={n}
                 type="button"
-                className="choice-btn"
+                className="key key-flat"
                 aria-pressed={dartsUsed === n}
                 onClick={() => {
                   setDartsUsed(n)
@@ -62,12 +62,12 @@ function VisitDetailsSheetContent({
       {prompt.askAttempts ? (
         <div className="stack-sm">
           <span className="field-label">{t('match.doubleAttempts')}</span>
-          <div className="choice-grid" role="group" aria-label={t('match.doubleAttempts')}>
+          <div className="keys keys-auto" role="group" aria-label={t('match.doubleAttempts')}>
             {attemptChoices.map((n) => (
               <button
                 key={n}
                 type="button"
-                className="choice-btn"
+                className="key key-flat"
                 aria-pressed={effectiveAttempts === n}
                 onClick={() => setAttempts(n)}
               >
@@ -77,8 +77,7 @@ function VisitDetailsSheetContent({
           </div>
           <button
             type="button"
-            className="choice-btn"
-            style={{ fontSize: 'var(--text-sm)', minHeight: 44 }}
+            className="key key-word key-flat"
             aria-pressed={effectiveAttempts === null}
             onClick={() => setAttempts(null)}
           >
@@ -87,7 +86,7 @@ function VisitDetailsSheetContent({
         </div>
       ) : null}
 
-      <div className="row" style={{ justifyContent: 'flex-end', marginTop: 'var(--sp-2)' }}>
+      <div className="form-actions">
         <Button variant="ghost" onClick={onCancel}>
           {t('common.cancel')}
         </Button>

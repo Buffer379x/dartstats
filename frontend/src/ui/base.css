@@ -20,7 +20,6 @@ body {
   margin: 0;
   min-height: 100dvh;
   background: var(--bg);
-  color: var(--text);
   overflow-x: clip;
 }
 
@@ -32,18 +31,26 @@ h1, h2, h3, h4, p, ul, ol, dl, dd, figure {
   margin: 0;
 }
 
+h1, h2, h3, h4 {
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
 ul, ol {
   padding: 0;
   list-style: none;
 }
 
 a {
-  color: var(--primary);
+  color: var(--green);
   text-decoration: none;
 }
 
-a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  a:hover {
+    text-decoration: underline;
+  }
 }
 
 button,
@@ -62,19 +69,47 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+button:disabled {
+  cursor: default;
+}
+
+/* Below 16 px iOS zooms into the field. */
 input,
 select,
 textarea {
-  font-size: 16px; /* Prevents iOS Safari auto-zoom */
+  font-size: 16px;
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
-.tabular {
+/* ---- Text -------------------------------------------------------------- */
+
+/* Figures: scores, averages, results. Never for words. */
+.fig {
+  font-family: var(--font-figures);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.fig-sm { font-size: var(--fig-sm); }
+.fig-md { font-size: var(--fig-md); }
+.fig-lg { font-size: var(--fig-lg); }
+.fig-xl { font-size: var(--fig-xl); }
+
+.tabular { font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-secondary); }
+.small { font-size: var(--text-sm); }
+.strong { font-weight: 600; }
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .sr-only {
@@ -89,54 +124,93 @@ textarea {
   border: 0;
 }
 
-.truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* ---- Page -------------------------------------------------------------- */
 
-/* Shared page structure */
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5);
+  gap: var(--sp-8);
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--content-width);
   margin: 0 auto;
-  padding: calc(var(--sp-4) + var(--safe-top)) calc(var(--sp-4) + var(--safe-right)) calc(var(--sp-6) + var(--tabbar-height) + var(--safe-bottom)) calc(var(--sp-4) + var(--safe-left));
+  padding:
+    calc(var(--sp-4) + var(--safe-top))
+    calc(var(--gutter) + var(--safe-right))
+    calc(var(--sp-8) + var(--safe-bottom))
+    calc(var(--gutter) + var(--safe-left));
+}
+
+.has-tabbar .page {
+  padding-bottom: calc(var(--sp-8) + var(--tabbar-height) + var(--safe-bottom));
 }
 
 @media (min-width: 744px) {
   .page {
-    padding: var(--sp-6) var(--sp-6) var(--sp-8);
-    gap: var(--sp-6);
+    gap: var(--sp-10);
+    padding-top: calc(var(--sp-8) + var(--safe-top));
   }
+}
+
+.page-narrow {
+  max-width: 760px;
 }
 
 .page-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-  flex-wrap: wrap;
+  min-height: var(--touch);
 }
 
 .page-title {
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: var(--leading-tight);
+}
+
+.page-header-sub {
+  min-height: 0;
+}
+
+.page-header-sub .row {
+  gap: 0;
+}
+
+.page-header-sub .page-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* A part of a page: a heading and what belongs to it, without a box around it. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
 }
 
 .section-title {
-  font-size: var(--text-lg);
+  font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-.muted {
-  color: var(--text-secondary);
+.section-link {
+  font-size: var(--text-md);
+  padding: var(--sp-2) 0;
+  margin: calc(-1 * var(--sp-2)) 0;
 }
+
+/* ---- Arrangement --------------------------------------------------------- */
 
 .row {
   display: flex;
@@ -151,10 +225,13 @@ textarea {
   gap: var(--sp-3);
 }
 
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
 }
 
 .stack-sm {
@@ -169,35 +246,44 @@ textarea {
   gap: var(--sp-3);
 }
 
-.grid-auto {
+/* Two columns as soon as both have enough room, otherwise one below the other. */
+.columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--sp-3);
+  gap: var(--sp-8);
+  align-items: start;
 }
 
-.grid-2-md {
-  display: grid;
-  gap: var(--sp-4);
+.columns > * {
+  min-width: 0;
 }
 
-@media (min-width: 744px) {
-  .grid-2-md {
+@media (min-width: 1000px) {
+  .columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-10) var(--sp-12);
   }
 }
 
-@media (min-width: 1180px) {
-  .grid-3-lg {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--sp-4);
-  }
-}
-
-/* Lock scroll / overscroll when scoring a match on mobile */
+/* No scrolling or bouncing while scoring. */
 html.match-lock,
 html.match-lock body {
   overscroll-behavior: none;
   overflow: hidden;
   height: 100dvh;
+}
+
+/* Looks like a link, does something on this page. */
+.link {
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green);
+  font-weight: inherit;
+  text-align: left;
+}
+
+/* Its arrow, not its touch area, lines up with the edge of the page. */
+.back {
+  margin-left: calc(-1 * var(--sp-3));
 }

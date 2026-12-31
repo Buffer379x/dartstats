@@ -38,8 +38,8 @@ function page(string $title, string $body, int $status = 200): void
     header('X-Robots-Tag: noindex');
     header("Content-Security-Policy: default-src 'none'; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     echo '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DartStats</title><style nonce="'.$nonce.'">
-:root{color-scheme:light dark;--bg:#F4F5F6;--card:#FFF;--text:#14181F;--soft:#5A6472;--line:#D5D9DE;--accent:#078566;--on:#FFF;--bad:#B3261E}
-@media(prefers-color-scheme:dark){:root{--bg:#10141C;--card:#181E27;--text:#F2F4F7;--soft:#A3ADBB;--line:#323B48;--accent:#4DE4B3;--on:#10141C;--bad:#FF8A80}}
+:root{color-scheme:light dark;--bg:#F3F4F2;--card:#FFF;--text:#171A18;--soft:#525954;--line:#DADEDA;--accent:#0B6B48;--on:#FFF;--bad:#B3291E}
+@media(prefers-color-scheme:dark){:root{--bg:#151716;--card:#1E2120;--text:#F0F1EE;--soft:#A9AFAB;--line:#313533;--accent:#0F7650;--on:#FFF;--bad:#FF8A7D}}
 *{box-sizing:border-box}body{margin:0;padding:24px 16px 64px;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 main{max-width:560px;margin:0 auto}h1{font-size:28px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}p{margin:0 0 12px}
 section{background:var(--card);border-radius:14px;padding:20px;margin:16px 0}label{display:block;font-weight:600;margin:14px 0 4px}

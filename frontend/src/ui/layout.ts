@@ -5,7 +5,8 @@ export type LayoutKind = 'phone' | 'tablet' | 'desktop'
 function computeLayout(): LayoutKind {
   if (typeof window === 'undefined') return 'desktop'
   const w = window.innerWidth
-  if (w < 744) return 'phone'
+  // A phone held sideways is as wide as a small tablet, but only as high as a hand.
+  if (w < 744 || (window.innerHeight < 480 && w < 1000)) return 'phone'
   if (w < 1180) return 'tablet'
   // Touch tablets at wide landscape (e.g. 1180+) still count as tablet if coarse pointer
   if (window.matchMedia?.('(pointer: coarse)').matches && w < 1400) return 'tablet'

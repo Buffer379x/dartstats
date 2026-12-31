@@ -1,29 +1,33 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { api, type StatsFilter } from '../api/endpoints'
+import type { PlayerStats } from '../api/types'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { dayEnd, dayOf, dayStart } from '../ui/dates'
 import { RangeBarChart, TrendLineChart } from '../ui/Charts'
+import i18n from '../i18n'
 import { errorText, fmtDec, fmtInt, fmtPct } from '../ui/format'
+import { IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
+import { Modal } from '../ui/Modal'
 import {
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Field,
   LoadingState,
+  Notice,
   OfflineBanner,
+  Section,
   SegmentedControl,
   SelectInput,
-  StatTile,
   TextInput,
 } from '../ui/primitives'
-import { CheckoutCard, ComparedValue, HeatmapCard } from './stats/StatsCards'
+import { CheckoutSection, DoublesSection, HeatmapSection, StatLines, type StatLine } from './stats/StatsSections'
 import { SingleMatchStats } from './stats/SingleMatchStats'
 import './StatsScreen.css'
 
@@ -71,6 +75,7 @@ export function StatsScreen() {
   const [mode, setMode] = useState<string>('')
   const [context, setContext] = useState<string>('')
   const [opponent, setOpponent] = useState<string>('')
+  const [filterOpen, setFilterOpen] = useState(false)
 
   const filter = useMemo<StatsFilter>(() => {
     const { from, to } = dateRangeFor(preset, customFrom, customTo)
@@ -108,305 +113,297 @@ export function StatsScreen() {
       stats.cricket.visits > 0 ||
       stats.training.sessions > 0)
 
-  const valPair = (a: string, b?: string) => (other ? <ComparedValue value={a} other={b} /> : a)
+  const periods: { value: DatePreset; label: string }[] = [
+    { value: 'today', label: t('stats.rangeToday') },
+    { value: '7d', label: t('stats.range7d') },
+    { value: '30d', label: t('stats.range30d') },
+    { value: 'month', label: t('stats.rangeMonth') },
+    { value: 'year', label: t('stats.rangeYear') },
+    { value: 'all', label: t('stats.rangeAll') },
+    { value: 'custom', label: t('stats.rangeCustom') },
+  ]
+  const others = players.filter((p) => p.id !== playerId)
+
+  const select = (
+    id: string,
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    options: { value: string; label: string }[],
+  ) => (
+    <Field label={label} htmlFor={id}>
+      <SelectInput id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </SelectInput>
+    </Field>
+  )
+  const namesOf = (list: typeof players) => list.map((p) => ({ value: p.id, label: p.name }))
+  const filters = (
+    <>
+      {select('stats-player', t('stats.player'), playerId, setPlayerId, namesOf(players))}
+      {select('stats-compare', t('stats.compareWith'), compareId, setCompareId, [
+        { value: '', label: t('stats.noCompare') },
+        ...namesOf(others),
+      ])}
+      {select('stats-mode', t('stats.mode'), mode, setMode, [
+        { value: '', label: t('common.all') },
+        { value: 'x01', label: 'X01' },
+        { value: 'cricket', label: 'Cricket' },
+      ])}
+      {select('stats-context', t('stats.context'), context, setContext, [
+        { value: '', label: t('common.all') },
+        { value: 'match', label: t('stats.contextMatch') },
+        { value: 'training', label: t('stats.contextTraining') },
+      ])}
+      {select('stats-opponent', t('stats.opponent'), opponent, setOpponent, [
+        { value: '', label: t('stats.allOpponents') },
+        ...namesOf(others),
+      ])}
+    </>
+  )
+  // What the sheet is set to, so that nobody wonders about the figures below it.
+  const chosen = [
+    playerId !== me.playerId ? primaryName : '',
+    other || compareName ? t('stats.comparedTo', { name: compareName }) : '',
+    mode === 'x01' ? 'X01' : mode ? 'Cricket' : '',
+    context ? t(context === 'match' ? 'stats.contextMatch' : 'stats.contextTraining') : '',
+    opponent ? t('stats.against', { name: players.find((p) => p.id === opponent)?.name ?? '' }) : '',
+  ].filter(Boolean)
+
+  const customRange =
+    preset === 'custom' ? (
+      <div className="grid-2">
+        <Field label={t('stats.from')} htmlFor="stats-from">
+          <TextInput id="stats-from" type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
+        </Field>
+        <Field label={t('stats.to')} htmlFor="stats-to">
+          <TextInput id="stats-to" type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
+        </Field>
+      </div>
+    ) : null
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">{t('stats.title')}</h1>
-        {layout === 'phone' ? (
-          <Link to="/history" className="btn btn-secondary btn-sm">
-            {t('nav.history')}
-          </Link>
-        ) : null}
-      </div>
-
-      {offline ? <OfflineBanner /> : null}
-
-      <SegmentedControl
-        full
-        ariaLabel={t('stats.scope')}
-        value={scope}
-        onChange={setScope}
-        options={[
-          { value: 'all', label: t('stats.scopeAll') },
-          { value: 'match', label: t('stats.scopeMatch') },
-        ]}
-      />
-
-      {scope === 'match' ? <SingleMatchStats offline={offline} /> : null}
-
-      {/* Filters */}
-      {scope === 'all' ? <Card>
-        <div className="stats-filters">
+      <div className="stats-top">
+        <div className="page-header wrap">
+          <h1 className="page-title">{t('stats.title')}</h1>
           <SegmentedControl
-            wrap
-            ariaLabel={t('stats.range')}
-            value={preset}
-            onChange={setPreset}
+            full={layout === 'phone'}
+            ariaLabel={t('stats.scope')}
+            value={scope}
+            onChange={setScope}
             options={[
-              { value: 'today', label: t('stats.rangeToday') },
-              { value: '7d', label: t('stats.range7d') },
-              { value: '30d', label: t('stats.range30d') },
-              { value: 'month', label: t('stats.rangeMonth') },
-              { value: 'year', label: t('stats.rangeYear') },
-              { value: 'all', label: t('stats.rangeAll') },
-              { value: 'custom', label: t('stats.rangeCustom') },
+              { value: 'all', label: t('stats.scopeAll') },
+              { value: 'match', label: t('stats.scopeMatch') },
             ]}
           />
+        </div>
 
-          {preset === 'custom' ? (
-            <div className="grid-2">
-              <Field label={t('stats.from')} htmlFor="stats-from">
-                <TextInput
-                  id="stats-from"
-                  type="date"
-                  value={customFrom}
-                  onChange={(e) => setCustomFrom(e.target.value)}
-                />
-              </Field>
-              <Field label={t('stats.to')} htmlFor="stats-to">
-                <TextInput
-                  id="stats-to"
-                  type="date"
-                  value={customTo}
-                  onChange={(e) => setCustomTo(e.target.value)}
-                />
-              </Field>
-            </div>
-          ) : null}
+        {offline ? <OfflineBanner /> : null}
 
-          <div className="stats-filter-row">
-            <Field label={t('stats.player')} htmlFor="stats-player">
+        {scope === 'match' || offline ? null : layout === 'phone' ? (
+          <>
+            <div className="row">
               <SelectInput
-                id="stats-player"
-                value={playerId}
-                onChange={(e) => setPlayerId(e.target.value)}
+                className="grow"
+                aria-label={t('stats.range')}
+                value={preset}
+                onChange={(e) => setPreset(e.target.value as DatePreset)}
               >
-                {players.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+                {periods.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
                   </option>
                 ))}
               </SelectInput>
-            </Field>
+              <Button onClick={() => setFilterOpen(true)}>
+                <IconFilter size={20} />
+                {t('stats.filter')}
+              </Button>
+            </div>
+            {chosen.length > 0 ? <p className="small muted">{chosen.join(', ')}</p> : null}
+            {customRange}
+            <Modal open={filterOpen} onClose={() => setFilterOpen(false)} title={t('stats.filter')}>
+              <div className="stack">
+                {filters}
+                <Button variant="primary" size="lg" full onClick={() => setFilterOpen(false)}>
+                  {t('stats.show')}
+                </Button>
+              </div>
+            </Modal>
+          </>
+        ) : (
+          <>
+            <SegmentedControl scroll ariaLabel={t('stats.range')} value={preset} onChange={setPreset} options={periods} />
+            {customRange}
+            <div className="filter-bar">{filters}</div>
+          </>
+        )}
+      </div>
 
-            <Field label={t('stats.compareWith')} htmlFor="stats-compare">
-              <SelectInput
-                id="stats-compare"
-                value={compareId}
-                onChange={(e) => setCompareId(e.target.value)}
-              >
-                <option value="">{t('stats.noCompare')}</option>
-                {players
-                  .filter((p) => p.id !== playerId)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </SelectInput>
-            </Field>
-
-            <Field label={t('stats.mode')} htmlFor="stats-mode">
-              <SelectInput id="stats-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option value="">{t('common.all')}</option>
-                <option value="x01">X01</option>
-                <option value="cricket">Cricket</option>
-              </SelectInput>
-            </Field>
-
-            <Field label={t('stats.context')} htmlFor="stats-context">
-              <SelectInput
-                id="stats-context"
-                value={context}
-                onChange={(e) => setContext(e.target.value)}
-              >
-                <option value="">{t('common.all')}</option>
-                <option value="match">{t('stats.contextMatch')}</option>
-                <option value="training">{t('stats.contextTraining')}</option>
-              </SelectInput>
-            </Field>
-
-            <Field label={t('stats.opponent')} htmlFor="stats-opponent">
-              <SelectInput
-                id="stats-opponent"
-                value={opponent}
-                onChange={(e) => setOpponent(e.target.value)}
-              >
-                <option value="">{t('stats.allOpponents')}</option>
-                {players
-                  .filter((p) => p.id !== playerId)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </SelectInput>
-            </Field>
-          </div>
-        </div>
-      </Card> : null}
-
-      {offline || scope === 'match' ? null : primaryQuery.isLoading ? (
+      {scope === 'match' ? (
+        <SingleMatchStats offline={offline} />
+      ) : offline ? null : primaryQuery.isLoading ? (
         <LoadingState />
       ) : primaryQuery.isError ? (
-        <ErrorState
-          message={
-            primaryQuery.error instanceof ApiError && primaryQuery.error.status === 404
-              ? t('stats.privateError')
-              : errorText(primaryQuery.error)
-          }
-          onRetry={() => void primaryQuery.refetch()}
-        />
+        <ErrorState message={failure(primaryQuery.error)} onRetry={() => void primaryQuery.refetch()} />
       ) : !stats || !hasData ? (
-        <Card>
-          <EmptyState title={t('stats.emptyTitle')} description={t('stats.emptyDesc')} />
-        </Card>
+        <EmptyState title={t('stats.emptyTitle')} description={t('stats.emptyDesc')} />
       ) : (
         <>
           {compareId && compareQuery.isError ? (
-            <div className="notice notice-warning">
+            <Notice tone="warning">
               <span>
-                {compareName}:{' '}
-                {compareQuery.error instanceof ApiError && compareQuery.error.status === 404
-                  ? t('stats.privateError')
-                  : errorText(compareQuery.error)}
+                {compareName}: {failure(compareQuery.error)}
               </span>
-            </div>
+            </Notice>
           ) : null}
-
-          {/* KPI Tiles */}
-          <div className="stats-kpi-grid">
-            <StatTile
-              label={t('stats.average')}
-              value={valPair(fmtDec(stats.x01.average, 2), other ? fmtDec(other.x01.average, 2) : undefined)}
-              highlight
-            />
-            <StatTile
-              label={t('stats.first9')}
-              value={valPair(fmtDec(stats.x01.first9, 2), other ? fmtDec(other.x01.first9, 2) : undefined)}
-            />
-            <StatTile
-              label={t('stats.bestMatchAvg')}
-              value={valPair(
-                fmtDec(stats.x01.bestMatchAverage, 2),
-                other ? fmtDec(other.x01.bestMatchAverage, 2) : undefined,
-              )}
-            />
-            <StatTile
-              label={t('stats.winRate')}
-              value={valPair(fmtPct(stats.matches.winRate), other ? fmtPct(other.matches.winRate) : undefined)}
-              sub={t('stats.matchesRecord', { won: stats.matches.won, lost: stats.matches.lost })}
-            />
-            <StatTile
-              label={t('stats.highestVisit')}
-              value={valPair(fmtInt(stats.x01.highestVisit), other ? fmtInt(other.x01.highestVisit) : undefined)}
-              sub={`${t('stats.count180')}: ${fmtInt(stats.x01.count180)}`}
-            />
-            <StatTile
-              label={t('stats.deviation')}
-              value={valPair(fmtDec(stats.x01.deviation, 1), other ? fmtDec(other.x01.deviation, 1) : undefined)}
-              sub={`${t('stats.highestOpening')}: ${fmtInt(stats.x01.highestOpening)}`}
-            />
-            <StatTile
-              label={t('stats.bestLeg')}
-              value={valPair(fmtInt(stats.legs.bestDarts), other ? fmtInt(other.legs.bestDarts) : undefined)}
-              sub={`${t('stats.avgLeg')}: ${fmtDec(stats.legs.averageDarts, 1)} · ${t('stats.worstLeg')}: ${fmtInt(stats.legs.worstDarts)}`}
-            />
-            <StatTile
-              label={t('stats.cricketMpr')}
-              value={valPair(
-                fmtDec(stats.cricket.marksPerRound, 2),
-                other ? fmtDec(other.cricket.marksPerRound, 2) : undefined,
-              )}
-              sub={t('stats.cricketVisits', {
-                visits: stats.cricket.visits,
-                darts: stats.cricket.darts,
-              })}
-            />
-          </div>
-
-          {/* Trend + Score distribution charts */}
-          <div className="stats-charts-grid">
-            <Card>
-              <div className="card-header">
-                <h2 className="card-title">{t('stats.trendTitle')}</h2>
-              </div>
-              <TrendLineChart
-                title={t('stats.trendTitle')}
-                series={[
-                  { name: primaryName, colorVar: '--chart-series-1', points: stats.trend },
-                  ...(other ? [{ name: compareName, colorVar: '--chart-series-2', points: other.trend }] : []),
-                ]}
-              />
-            </Card>
-
-            <Card>
-              <div className="card-header">
-                <h2 className="card-title">{t('stats.rangesTitle')}</h2>
-              </div>
-              <RangeBarChart
-                title={t('stats.rangesTitle')}
-                series={[
-                  { name: primaryName, colorVar: '--chart-series-1', ranges: stats.x01.ranges },
-                  ...(other ? [{ name: compareName, colorVar: '--chart-series-2', ranges: other.x01.ranges }] : []),
-                ]}
-              />
-            </Card>
-          </div>
-
-          {/* Checkout block + Doubles + Heatmap */}
-          <div className="stats-charts-grid">
-            <CheckoutCard checkout={stats.checkout} other={other?.checkout} />
-            <HeatmapCard darts={stats.darts} />
-          </div>
-
-          {/* Opponents table */}
-          <Card>
-            <div className="card-header">
-              <h2 className="card-title">{t('stats.opponentsTitle')}</h2>
-              {opponent ? (
-                <Button variant="ghost" size="sm" onClick={() => setOpponent('')}>
-                  {t('stats.allOpponents')}
-                </Button>
-              ) : null}
-            </div>
-            {stats.opponents.length === 0 ? (
-              <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-                {t('stats.opponentsEmpty')}
-              </p>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>{t('stats.opponentName')}</th>
-                      <th className="num">{t('stats.opponentPlayed')}</th>
-                      <th className="num">{t('stats.opponentWon')}</th>
-                      <th className="num">{t('stats.opponentRate')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stats.opponents.map((opp) => (
-                      <tr
-                        key={opp.playerId}
-                        className="clickable"
-                        onClick={() => setOpponent(opp.playerId === opponent ? '' : opp.playerId)}
-                      >
-                        <td style={{ fontWeight: 600 }}>{opp.name}</td>
-                        <td className="num">{fmtInt(opp.played)}</td>
-                        <td className="num">{fmtInt(opp.won)}</td>
-                        <td className="num">{fmtPct(opp.played > 0 ? opp.won / opp.played : null)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+          <Report
+            stats={stats}
+            name={primaryName}
+            other={other}
+            otherName={compareName}
+            onOpponent={(id) => setOpponent(id === opponent ? '' : id)}
+          />
         </>
       )}
     </div>
+  )
+}
+
+function failure(error: unknown): string {
+  return error instanceof ApiError && error.status === 404 ? i18n.t('stats.privateError') : errorText(error)
+}
+
+function Report({
+  stats,
+  name,
+  other,
+  otherName,
+  onOpponent,
+}: {
+  stats: PlayerStats
+  name: string
+  other?: PlayerStats
+  otherName: string
+  onOpponent: (id: string) => void
+}) {
+  const { t } = useTranslation()
+  const line = (label: string, format: (s: PlayerStats) => string, sub?: string): StatLine => ({
+    label,
+    value: format(stats),
+    other: other && format(other),
+    sub,
+  })
+  const both = <T,>(of: (s: PlayerStats) => T) => [
+    { name, ...of(stats) },
+    ...(other ? [{ name: otherName, ...of(other) }] : []),
+  ]
+  // Without X01 in the selection the marks take the place of the average.
+  const x01 = stats.x01.visits > 0 || (other?.x01.visits ?? 0) > 0
+  const cricket = stats.cricket.visits > 0 || (other?.cricket.visits ?? 0) > 0
+
+  return (
+    <>
+      <section className={x01 ? 'lead' : ''}>
+        <div className={`lead-figures ${other ? 'lead-pair' : ''}`}>
+          {(other ? [stats, other] : [stats]).map((s, i) => (
+            <div key={i}>
+              <span className={`lead-value fig ${i ? 'stat-other' : ''}`}>
+                {x01 ? fmtDec(s.x01.average, 2) : fmtDec(s.cricket.marksPerRound, 2)}
+              </span>
+              <span className="muted">
+                {other ? `${i ? otherName : name}, ` : ''}
+                {x01 ? t('stats.average') : t('stats.cricketMpr')}
+              </span>
+            </div>
+          ))}
+        </div>
+        {x01 ? <TrendLineChart title={t('stats.trendTitle')} series={both((s) => ({ points: s.trend }))} /> : null}
+      </section>
+
+      <div className="stats-parts">
+        {x01 ? (
+          <Section title={t('stats.scoring')}>
+            <StatLines
+              lines={[
+                line(t('stats.first9'), (s) => fmtDec(s.x01.first9, 2)),
+                line(t('stats.bestMatchAvg'), (s) => fmtDec(s.x01.bestMatchAverage, 2)),
+                line(t('stats.highestVisit'), (s) => fmtInt(s.x01.highestVisit)),
+                line(t('stats.count180'), (s) => fmtInt(s.x01.count180)),
+                line(t('stats.highestOpening'), (s) => fmtInt(s.x01.highestOpening)),
+                line(t('stats.deviation'), (s) => fmtDec(s.x01.deviation, 1), t('stats.deviationHint')),
+              ]}
+            />
+          </Section>
+        ) : null}
+        {x01 ? <CheckoutSection checkout={stats.checkout} other={other?.checkout} /> : null}
+        <Section title={t('stats.results')}>
+          <StatLines
+            lines={[
+              line(
+                t('stats.winRate'),
+                (s) => fmtPct(s.matches.winRate),
+                t('stats.matchesRecord', { won: stats.matches.won, lost: stats.matches.lost }),
+              ),
+              line(t('stats.bestLeg'), (s) => fmtInt(s.legs.bestDarts), t('stats.inDarts')),
+              line(t('stats.avgLeg'), (s) => fmtDec(s.legs.averageDarts, 1)),
+              line(t('stats.worstLeg'), (s) => fmtInt(s.legs.worstDarts)),
+              ...(cricket && x01
+                ? [
+                    line(
+                      t('stats.cricketMpr'),
+                      (s) => fmtDec(s.cricket.marksPerRound, 2),
+                      t('stats.cricketVisits', { visits: stats.cricket.visits, darts: stats.cricket.darts }),
+                    ),
+                  ]
+                : []),
+            ]}
+          />
+        </Section>
+        {x01 ? <DoublesSection checkout={stats.checkout} /> : null}
+        {x01 ? (
+          <Section title={t('stats.rangesTitle')}>
+            <RangeBarChart title={t('stats.rangesTitle')} series={both((s) => ({ ranges: s.x01.ranges }))} />
+          </Section>
+        ) : null}
+        <HeatmapSection darts={stats.darts} />
+      </div>
+
+      {stats.opponents.length > 0 ? (
+        <Section title={t('stats.opponentsTitle')}>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{t('stats.opponentName')}</th>
+                  <th className="num">{t('stats.opponentPlayed')}</th>
+                  <th className="num">{t('stats.opponentWon')}</th>
+                  <th className="num">{t('stats.opponentRate')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stats.opponents.map((opp) => (
+                  <tr key={opp.playerId}>
+                    <td>
+                      <button type="button" className="link" onClick={() => onOpponent(opp.playerId)}>
+                        {opp.name}
+                      </button>
+                    </td>
+                    <td className="num">{fmtInt(opp.played)}</td>
+                    <td className="num">{fmtInt(opp.won)}</td>
+                    <td className="num">{fmtPct(opp.played > 0 ? opp.won / opp.played : null, 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      ) : null}
+    </>
   )
 }

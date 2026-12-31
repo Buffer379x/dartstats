@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TotalVisitInput, X01Config } from '../../engine'
 import { IconBackspace, IconUndo } from '../../ui/icons'
-import { Badge, Button } from '../../ui/primitives'
 import { VisitDetailsSheet } from './VisitDetailsSheet'
 import { evaluateQuickTotal, getQuickVisitPrompt, type QuickVisitPrompt } from './visitLogic'
 
@@ -127,98 +126,56 @@ export function QuickKeypad({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [disabled, pending, pressDigit, pressBackspace, typed, preview, submitScore])
 
-  const invalid = preview !== null && !preview.valid
+  const remark = !preview
+    ? null
+    : !preview.valid
+      ? { tone: 'danger', text: t('match.impossibleScore') }
+      : preview.isBust
+        ? { tone: 'danger', text: t('match.bust') }
+        : preview.isFinish
+          ? { tone: 'green', text: t('match.checkoutLabel') }
+          : { tone: 'neutral', text: t('match.restPreview', { value: preview.after }) }
 
   return (
-    <div className="keypad-wrap">
-      <div className={`keypad-display ${invalid ? 'invalid' : ''}`}>
-        <span className="keypad-typed" data-testid="quick-display">
+    <div className="score-input">
+      <div className="entry">
+        <span className={`entry-value fig ${digits === '' ? 'entry-empty' : ''}`} data-testid="quick-display">
           {digits === '' ? '0' : digits}
         </span>
-        <div className="row">
-          {preview ? (
-            !preview.valid ? (
-              <Badge tone="danger">{t('match.impossibleScore')}</Badge>
-            ) : preview.isBust ? (
-              <Badge tone="danger">{t('match.bust')}</Badge>
-            ) : preview.isFinish ? (
-              <Badge tone="primary">{t('match.checkoutLabel')}</Badge>
-            ) : (
-              <span className="keypad-preview">{t('match.restPreview', { value: preview.after })}</span>
-            )
-          ) : (
-            <span className="keypad-preview">{t('match.restPreview', { value: before })}</span>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            aria-label={t('match.clear')}
-            disabled={disabled || digits === ''}
-            onClick={pressBackspace}
-          >
-            <IconBackspace size={18} />
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            iconOnly
-            aria-label={t('match.undo')}
-            disabled={disabled || !canUndo}
-            onClick={onUndo}
-          >
-            <IconUndo size={18} />
-          </Button>
-        </div>
+        <span className={`entry-remark tag-${remark?.tone ?? 'neutral'}`} role="status">
+          {remark?.text}
+        </span>
+        <button type="button" className="key key-icon key-flat" aria-label={t('match.clear')} disabled={disabled || digits === ''} onClick={pressBackspace}>
+          <IconBackspace size={22} />
+        </button>
+        <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !canUndo} onClick={onUndo}>
+          <IconUndo size={22} />
+        </button>
       </div>
 
-      {/* Common scores */}
-      <div className="keypad-presets">
+      <div className="keys keys-presets">
         {COMMON_SCORES.map((score) => (
-          <button
-            key={score}
-            type="button"
-            className="preset-key"
-            disabled={disabled}
-            onClick={() => submitScore(score, false)}
-          >
+          <button key={score} type="button" className="key key-flat" disabled={disabled} onClick={() => submitScore(score, false)}>
             {score}
           </button>
         ))}
       </div>
 
-      {/* Numeric keypad */}
-      <div className="keypad-grid">
+      <div className="keys keys-numbers">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-          <button
-            key={d}
-            type="button"
-            className="num-key"
-            disabled={disabled}
-            onClick={() => pressDigit(d)}
-          >
+          <button key={d} type="button" className="key" disabled={disabled} onClick={() => pressDigit(d)}>
             {d}
           </button>
         ))}
-        <button
-          type="button"
-          className="num-key num-key-bust"
-          disabled={disabled}
-          onClick={() => submitScore(null, true)}
-        >
+        <button type="button" className="key key-word key-bust" disabled={disabled} onClick={() => submitScore(null, true)}>
           {t('match.bust')}
         </button>
-        <button
-          type="button"
-          className="num-key"
-          disabled={disabled}
-          onClick={() => pressDigit('0')}
-        >
+        <button type="button" className="key" disabled={disabled} onClick={() => pressDigit('0')}>
           0
         </button>
         <button
           type="button"
-          className="num-key num-key-ok"
+          className="key key-word key-ok"
           disabled={disabled || typed === null || !preview?.valid}
           onClick={() => {
             if (typed !== null) submitScore(typed, false)

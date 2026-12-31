@@ -4,5 +4,5 @@ export { attemptsPossible, canFinish, isDeadScore, isOneDartFinish, minDartsToFi
 export { CRICKET_TARGETS } from './cricket'
 export { effectiveVisits, replay, validateSetup, MAX_SIDES } from './match'
 export { suggestCheckouts, type CheckoutOptions } from './checkout'
-export { summarize, perThree, type ParticipantSummary } from './summary'
+export { summarize, summarizeSides, perThree, type ParticipantSummary } from './summary'
 export { matchStats, type MatchStats } from './stats'

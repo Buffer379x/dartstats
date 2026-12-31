@@ -16,7 +16,7 @@ DartStats ist eine private Dart-Scoring-PWA: Laravel in `backend/`, React in `fr
 - Kein herstellerspezifisches SQL. Tests laufen gegen SQLite, MariaDB und MySQL.
 - Keine absoluten Pfade speichern, kein `config:cache`: SSH und Webserver können verschiedene Pfade sehen.
 - UI-Texte nur über `frontend/src/i18n`, Deutsch und Englisch immer gemeinsam. Der Server liefert Codes, keine Texte.
-- Farben, Abstände und Schriftgrößen nur über `frontend/src/ui/tokens.css`.
+- Farben, Abstände und Schriftgrößen nur über `frontend/src/ui/tokens.css`. Vor Änderungen an der Oberfläche `docs/DESIGN.md` lesen.
 - Keine externen Dienste, Schriften oder Skripte zur Laufzeit, keine Telemetrie.
 - Keine Zugangsdaten im Repository. Deployments, Releases und Tags nur nach ausdrücklicher Freigabe.
 - Codekommentare auf Englisch, Dokumentation auf Deutsch.

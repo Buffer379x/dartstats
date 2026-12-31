@@ -6,27 +6,19 @@ import { api } from '../api/endpoints'
 import type { CreatedLink, Player } from '../api/types'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useSession } from '../app/session'
-import { errorText, fmtDateTime } from '../ui/format'
-import { IconCopy, IconPlus } from '../ui/icons'
+import { errorText, fmtDay } from '../ui/format'
+import { IconChevronRight, IconMore } from '../ui/icons'
+import { LinkDialog } from '../ui/LinkDialog'
+import { useLayout } from '../ui/layout'
 import { Modal } from '../ui/Modal'
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  Field,
-  LoadingState,
-  OfflineBanner,
-  TextInput,
-  Toggle,
-} from '../ui/primitives'
+import { PageHeader } from '../ui/PageHeader'
+import { Block, Button, ErrorState, Field, LoadingState, OfflineBanner, Section, Tag, TextInput, Toggle } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
-import './MasterDetail.css'
 
 export function PlayersScreen() {
   const { t } = useTranslation()
   const { state } = useSession()
+  const layout = useLayout()
   const toast = useToast()
   const queries = useQueryClient()
   const offline = state.status === 'ready' && state.offline
@@ -41,6 +33,7 @@ export function PlayersScreen() {
 
   const [showArchived, setShowArchived] = useState(false)
   const [newGuestName, setNewGuestName] = useState('')
+  const [openGuest, setOpenGuest] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<Player | null>(null)
   const [renameText, setRenameText] = useState('')
@@ -106,212 +99,149 @@ export function PlayersScreen() {
     }
   }
 
-  const copyLink = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.show(t('common.copied'), 'primary')
-    } catch {
-      toast.show(url)
-    }
+  const actionsFor = guests.find((g) => g.id === openGuest) ?? null
+  const act = (action: () => void) => {
+    setOpenGuest(null)
+    action()
   }
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">{t('players.title')}</h1>
-      </div>
+      <PageHeader title={t('players.title')} back={layout === 'phone' ? '/profile' : undefined} />
 
       {offline ? <OfflineBanner /> : null}
 
-      {/* Pending claims */}
       {claims.length > 0 ? (
-        <section className="stack-sm">
-          <h2 className="section-title">{t('players.pendingClaims')}</h2>
-          <Card className="card-list">
+        <Section title={t('players.pendingClaims')}>
+          <Block className="block-rows">
             {claims.map((claim) => (
-              <div key={claim.id} className="list-row" style={{ flexWrap: 'wrap' }}>
-                <div className="stack-sm" style={{ gap: 2 }}>
-                  <span>
-                    {t('players.claimDescription', {
-                      user: claim.user.name,
-                      guest: claim.guest.name,
-                    })}
-                  </span>
-                  <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                    {fmtDateTime(claim.createdAt)}
-                  </span>
-                </div>
+              <div key={claim.id} className="option-row wrap">
+                <span>
+                  {t('players.claimDescription', { user: claim.user.name, guest: claim.guest.name })}{' '}
+                  <span className="small muted">{fmtDay(claim.createdAt)}</span>
+                </span>
                 <div className="row">
                   {claim.canDecide ? (
-                    <>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={decideClaimMutation.isPending}
-                        onClick={() => decideClaimMutation.mutate({ id: claim.id, approve: true })}
-                      >
-                        {t('players.approve')}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={decideClaimMutation.isPending}
-                        onClick={() => decideClaimMutation.mutate({ id: claim.id, approve: false })}
-                      >
-                        {t('players.reject')}
-                      </Button>
-                    </>
-                  ) : (
                     <Button
-                      variant="ghost"
                       size="sm"
                       disabled={decideClaimMutation.isPending}
-                      onClick={() => decideClaimMutation.mutate({ id: claim.id, approve: false })}
+                      onClick={() => decideClaimMutation.mutate({ id: claim.id, approve: true })}
                     >
-                      {t('players.withdraw')}
+                      {t('players.approve')}
                     </Button>
-                  )}
+                  ) : null}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={decideClaimMutation.isPending}
+                    onClick={() => decideClaimMutation.mutate({ id: claim.id, approve: false })}
+                  >
+                    {claim.canDecide ? t('players.reject') : t('players.withdraw')}
+                  </Button>
                 </div>
               </div>
             ))}
-          </Card>
-        </section>
+          </Block>
+        </Section>
       ) : null}
-
-      {/* Add Guest inline */}
-      <Card>
-        <form className="row" onSubmit={handleCreateGuest}>
-          <TextInput
-            aria-label={t('players.createGuest')}
-            placeholder={t('newMatch.guestNamePlaceholder')}
-            value={newGuestName}
-            onChange={(e) => setNewGuestName(e.target.value)}
-            disabled={creating}
-          />
-          <Button type="submit" variant="primary" disabled={creating || !newGuestName.trim()}>
-            <IconPlus size={18} />
-            {t('players.createGuest')}
-          </Button>
-        </form>
-      </Card>
 
       {playersQuery.isLoading ? (
         <LoadingState />
       ) : playersQuery.isError ? (
         <ErrorState message={errorText(playersQuery.error)} onRetry={() => void playersQuery.refetch()} />
       ) : (
-        <div className="grid-2-md">
-          {/* Members */}
-          <section className="stack-sm">
-            <h2 className="section-title">
-              {t('players.members')} ({members.length})
-            </h2>
-            <Card className="card-list">
+        <div className="columns">
+          <Section title={t('players.members')}>
+            <Block className="block-rows">
               {members.map((p) => (
-                <div key={p.id} className="list-row">
-                  <div className="row" style={{ minWidth: 0 }}>
-                    <span className="truncate" style={{ fontWeight: 600 }}>
-                      {p.name}
-                    </span>
-                    {p.isMe ? <Badge tone="primary">{t('common.you')}</Badge> : null}
-                  </div>
-                  <Link to={`/stats?player=${p.id}`} className="btn btn-ghost btn-sm">
-                    {t('players.viewStats')}
-                  </Link>
-                </div>
+                <Link key={p.id} to={`/stats?player=${p.id}`} className="nav-row" aria-label={`${p.name}, ${t('nav.stats')}`}>
+                  <span className="grow truncate">{p.name}</span>
+                  {p.isMe ? <Tag>{t('common.you')}</Tag> : null}
+                  <IconChevronRight size={18} />
+                </Link>
               ))}
-            </Card>
-          </section>
+            </Block>
+          </Section>
 
-          {/* Guests */}
-          <section className="stack-sm">
-            <div className="row-between" style={{ flexWrap: 'wrap' }}>
-              <h2 className="section-title">
-                {t('players.guests')} ({guests.length})
-              </h2>
-              <Toggle
-                id="show-archived"
-                label={t('players.showArchived')}
-                checked={showArchived}
-                onChange={setShowArchived}
+          <Section title={t('players.guests')}>
+            <form className="row" onSubmit={handleCreateGuest}>
+              <TextInput
+                aria-label={t('newMatch.guestNamePlaceholder')}
+                placeholder={t('newMatch.guestNamePlaceholder')}
+                value={newGuestName}
+                onChange={(e) => setNewGuestName(e.target.value)}
+                disabled={creating}
               />
-            </div>
-
+              <Button type="submit" disabled={creating || !newGuestName.trim()}>
+                {t('newMatch.addGuest')}
+              </Button>
+            </form>
             {guests.length === 0 ? (
-              <Card>
-                <EmptyState title={t('players.guests')} description={t('players.emptyGuests')} />
-              </Card>
+              <p className="muted">{t('players.emptyGuests')}</p>
             ) : (
-              <Card className="card-list">
+              <Block className="block-rows">
                 {guests.map((g) => (
-                  <div key={g.id} className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 'var(--sp-2)' }}>
-                    <div className="row-between">
-                      <div className="row" style={{ minWidth: 0 }}>
-                        <span className="truncate" style={{ fontWeight: 600 }}>
-                          {g.name}
-                        </span>
-                        {g.archived ? <Badge tone="neutral">{t('common.archived')}</Badge> : null}
-                      </div>
-                      <Link to={`/stats?player=${g.id}`} className="btn btn-ghost btn-sm">
-                        {t('players.viewStats')}
-                      </Link>
-                    </div>
-                    <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-                      {g.canManage && !offline ? (
-                        <>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => {
-                              setRenaming(g)
-                              setRenameText(g.name)
-                            }}
-                          >
-                            {t('players.rename')}
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={updateGuestMutation.isPending}
-                            onClick={() =>
-                              updateGuestMutation.mutate({ id: g.id, body: { archived: !g.archived } })
-                            }
-                          >
-                            {g.archived ? t('players.unarchive') : t('players.archive')}
-                          </Button>
-                          {!g.archived ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={inviteMutation.isPending}
-                              onClick={() => inviteMutation.mutate(g.id)}
-                            >
-                              {t('players.inviteGuest')}
-                            </Button>
-                          ) : null}
-                        </>
-                      ) : null}
-
-                      {!offline && !g.archived ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={claimGuestMutation.isPending}
-                          onClick={() => claimGuestMutation.mutate(g.id)}
-                        >
-                          {t('players.claimMe')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
+                  <button key={g.id} type="button" className="menu-row" onClick={() => setOpenGuest(g.id)}>
+                    <span className="grow truncate">{g.name}</span>
+                    {g.archived ? <Tag>{t('common.archived')}</Tag> : null}
+                    <IconMore size={20} />
+                  </button>
                 ))}
-              </Card>
+              </Block>
             )}
-          </section>
+            {players.some((p) => p.type === 'guest' && p.archived) ? (
+              <Toggle id="show-archived" label={t('players.showArchived')} checked={showArchived} onChange={setShowArchived} />
+            ) : null}
+          </Section>
         </div>
       )}
 
-      {/* Rename guest modal */}
+      <Modal open={actionsFor !== null} title={actionsFor?.name ?? ''} onClose={() => setOpenGuest(null)}>
+        {actionsFor ? (
+          <Block className="block-rows">
+            <Link to={`/stats?player=${actionsFor.id}`} className="nav-row">
+              <span className="grow">{t('nav.stats')}</span>
+              <IconChevronRight size={18} />
+            </Link>
+            {!offline && !actionsFor.archived ? (
+              <button type="button" className="menu-row" onClick={() => act(() => claimGuestMutation.mutate(actionsFor.id))}>
+                {t('players.claimMe')}
+              </button>
+            ) : null}
+            {actionsFor.canManage && !offline ? (
+              <>
+                {!actionsFor.archived ? (
+                  <button type="button" className="menu-row" onClick={() => act(() => inviteMutation.mutate(actionsFor.id))}>
+                    {t('players.inviteGuest')}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="menu-row"
+                  onClick={() =>
+                    act(() => {
+                      setRenaming(actionsFor)
+                      setRenameText(actionsFor.name)
+                    })
+                  }
+                >
+                  {t('players.rename')}
+                </button>
+                <button
+                  type="button"
+                  className="menu-row"
+                  onClick={() =>
+                    act(() => updateGuestMutation.mutate({ id: actionsFor.id, body: { archived: !actionsFor.archived } }))
+                  }
+                >
+                  {actionsFor.archived ? t('players.unarchive') : t('players.archive')}
+                </button>
+              </>
+            ) : null}
+          </Block>
+        ) : null}
+      </Modal>
+
       <Modal
         open={renaming !== null}
         title={t('players.rename')}
@@ -344,35 +274,12 @@ export function PlayersScreen() {
         </Field>
       </Modal>
 
-      {/* Created invitation link modal */}
-      <Modal
-        open={createdInvite !== null}
+      <LinkDialog
+        link={createdInvite}
         title={t('players.inviteCreatedTitle')}
+        description={t('players.inviteCreatedDesc')}
         onClose={() => setCreatedInvite(null)}
-        footer={
-          <Button variant="primary" onClick={() => setCreatedInvite(null)}>
-            {t('common.close')}
-          </Button>
-        }
-      >
-        {createdInvite ? (
-          <div className="stack">
-            <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-              {t('players.inviteCreatedDesc')}
-            </p>
-            <TextInput readOnly value={createdInvite.url} onFocus={(e) => e.currentTarget.select()} />
-            <div className="row-between">
-              <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                {t('auth.linkExpires', { date: fmtDateTime(createdInvite.expiresAt) })}
-              </span>
-              <Button variant="secondary" size="sm" onClick={() => copyLink(createdInvite.url)}>
-                <IconCopy size={16} />
-                {t('common.copy')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </Modal>
+      />
     </div>
   )
 }

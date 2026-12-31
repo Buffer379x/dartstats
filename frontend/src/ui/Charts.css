@@ -1,14 +1,12 @@
-.chart-wrap {
+.chart {
+  position: relative;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
+  min-width: 0;
 }
 
 .chart-svg {
-  width: 100%;
-  height: auto;
   display: block;
+  width: 100%;
   overflow: visible;
 }
 
@@ -17,29 +15,56 @@
   stroke-width: 1;
 }
 
-.chart-axis-text {
-  fill: var(--chart-axis);
-  font-size: 11px;
+.chart-cross {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.chart-text {
+  fill: var(--text-secondary);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/* Points lie on the line, a ring in the colour of the ground sets them apart. */
+.chart-point {
+  stroke: var(--bg);
+  stroke-width: 2;
 }
 
 .chart-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-3);
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
+  gap: var(--sp-1) var(--sp-4);
+  margin-bottom: var(--sp-2);
+  font-size: var(--text-sm);
 }
 
-.chart-legend-item {
+.chart-key {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.chart-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  display: inline-block;
+.chart-key::before {
+  content: "";
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--key);
+}
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

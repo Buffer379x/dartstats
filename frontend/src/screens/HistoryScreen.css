@@ -1,0 +1,85 @@
+@media (max-width: 999px) {
+  .history-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The list and the match it points to, each scrolls on its own so that the place in the list stays. */
+.master-detail {
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr);
+  gap: var(--sp-10);
+  align-items: start;
+}
+
+.detail-pane {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  max-height: 100dvh;
+  overflow-y: auto;
+  padding: var(--sp-3) var(--sp-1) var(--sp-8);
+  scrollbar-width: thin;
+}
+
+.detail {
+  gap: var(--sp-6);
+}
+
+.result {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.result-side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.result-name {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.result-score {
+  font-size: var(--fig-lg);
+}
+
+.result-duel {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-10);
+}
+
+.result-duel .result-side:last-child {
+  position: relative;
+}
+
+.result-duel .result-side:last-child::before {
+  content: ":";
+  position: absolute;
+  left: calc(-1 * var(--sp-5));
+  transform: translateX(-50%);
+  font: 700 3rem/0.8 var(--font-figures);
+  color: var(--text-muted);
+}
+
+.result-duel .result-score {
+  font-size: 4rem;
+  line-height: 0.8;
+}
+
+/* Both scores meet in the middle. */
+.result-duel .result-side:last-child {
+  flex-direction: row-reverse;
+}
+
+.notice .notice-actions {
+  flex: 0 0 auto;
+}
+
+.detail-delete {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--sp-4));
+}

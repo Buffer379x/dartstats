@@ -4,33 +4,29 @@ import { useNavigate } from 'react-router'
 import type { Player } from '../api/types'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
-import {
-  EngineError,
-  validateSetup,
-  type CricketVariant,
-  type GameConfig,
-  type SegmentRule,
-} from '../engine'
+import { EngineError, validateSetup } from '../engine'
 import { startMatch } from '../match/startMatch'
 import { errorText } from '../ui/format'
-import { IconArrowDown, IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
+import { IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
+import { useLayout } from '../ui/layout'
+import { PageHeader } from '../ui/PageHeader'
 import {
-  Badge,
+  Block,
   Button,
-  Card,
   ErrorState,
   Field,
   LoadingState,
+  Notice,
   OfflineBanner,
-  SegmentedControl,
+  Section,
+  Stepper,
   TextInput,
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { loadLastSetup, saveLastSetup } from './setupStorage'
-import './NewMatch.css'
-
-type ModeChoice = '301' | '501' | '701' | '901' | 'custom' | 'cricket'
+import { GameFields } from './setup/GameFields'
+import { useGameSetup } from './setup/useGameSetup'
 
 interface TeamDraft {
   name: string
@@ -46,46 +42,18 @@ function shuffled<T>(items: T[]): T[] {
   return out
 }
 
-function initialMode(cfg: GameConfig | undefined): ModeChoice {
-  if (!cfg) return '501'
-  if (cfg.mode === 'cricket') return 'cricket'
-  if (cfg.start === 301 || cfg.start === 501 || cfg.start === 701 || cfg.start === 901) {
-    return String(cfg.start) as ModeChoice
-  }
-  return 'custom'
-}
-
 export function NewMatchScreen() {
   const { t } = useTranslation()
   const me = useMe()
   const { state } = useSession()
   const navigate = useNavigate()
+  const layout = useLayout()
   const toast = useToast()
   const playersQuery = usePlayers()
   const createGuest = useCreateGuest()
   const offline = state.status === 'ready' && state.offline
 
   const saved = useMemo(() => loadLastSetup(), [])
-
-  const [mode, setMode] = useState<ModeChoice>(() => initialMode(saved?.config))
-  const [customStart, setCustomStart] = useState<string>(() =>
-    saved?.config.mode === 'x01' ? String(saved.config.start) : '501',
-  )
-  const [inRule, setInRule] = useState<SegmentRule>(() =>
-    saved?.config.mode === 'x01' ? saved.config.in : 'straight',
-  )
-  const [outRule, setOutRule] = useState<SegmentRule>(() =>
-    saved?.config.mode === 'x01' ? saved.config.out : 'double',
-  )
-  const [cricketVariant, setCricketVariant] = useState<CricketVariant>(() =>
-    saved?.config.mode === 'cricket' ? saved.config.variant : 'standard',
-  )
-  const [formatType, setFormatType] = useState<'first_to' | 'best_of'>(() =>
-    saved?.config.format.type ?? 'first_to',
-  )
-  const [legs, setLegs] = useState<number>(() => saved?.config.format.legs ?? 3)
-  const [sets, setSets] = useState<number>(() => saved?.config.format.sets ?? 1)
-
   const [teamsEnabled, setTeamsEnabled] = useState<boolean>(() => saved?.teams ?? false)
   const [soloIds, setSoloIds] = useState<string[]>(() => {
     if (saved && !saved.teams && saved.sides.length > 0) {
@@ -133,16 +101,7 @@ export function NewMatchScreen() {
   const sideCount = teamsEnabled ? validTeams.length : validSoloIds.length
   const bestOfAllowed = sideCount <= 2
 
-  const effectiveFormatType = bestOfAllowed ? formatType : 'first_to'
-
-  const config = useMemo<GameConfig>(() => {
-    const fmt = { type: effectiveFormatType, legs, sets }
-    if (mode === 'cricket') {
-      return { mode: 'cricket', variant: cricketVariant, format: fmt }
-    }
-    const startVal = mode === 'custom' ? Number.parseInt(customStart, 10) : Number.parseInt(mode, 10)
-    return { mode: 'x01', start: Number.isFinite(startVal) ? startVal : 0, in: inRule, out: outRule, format: fmt }
-  }, [mode, customStart, inRule, outRule, cricketVariant, effectiveFormatType, legs, sets])
+  const { game, config, change } = useGameSetup(saved?.config, bestOfAllowed)
 
   const validationError = useMemo<string | null>(() => {
     if (teamsEnabled) {
@@ -154,9 +113,6 @@ export function NewMatchScreen() {
     } else if (validSoloIds.length < 1) {
       return t('newMatch.noPlayersSelected')
     }
-    if (effectiveFormatType === 'best_of' && (legs % 2 === 0 || sets % 2 === 0 || sideCount > 2)) {
-      return t('newMatch.bestOfHint')
-    }
     const sides = teamsEnabled
       ? validTeams.map((td) => ({ members: td.playerIds }))
       : validSoloIds.map((id) => ({ members: [id] }))
@@ -167,14 +123,16 @@ export function NewMatchScreen() {
       if (err instanceof EngineError) return errorText(err)
       return t('errors.invalid_config')
     }
-  }, [teamsEnabled, validTeams, validSoloIds, effectiveFormatType, legs, sets, sideCount, config, t])
+  }, [teamsEnabled, validTeams, validSoloIds, config, t])
 
   const addPlayer = (id: string) => {
     if (selectedSet.has(id)) return
     if (teamsEnabled) {
-      setTeamDrafts((prev) =>
-        prev.map((td, idx) => (idx === activeTeamIdx ? { ...td, playerIds: [...td.playerIds, id] } : td)),
-      )
+      const next = validTeams.map((td, idx) => (idx === activeTeamIdx ? { ...td, playerIds: [...td.playerIds, id] } : td))
+      setTeamDrafts(next)
+      // On to the team that still lacks somebody, so that filling them is one tap for each player.
+      const sizes = next.map((td) => td.playerIds.length)
+      if (Math.min(...sizes) < sizes[activeTeamIdx]) setActiveTeamIdx(sizes.indexOf(Math.min(...sizes)))
     } else {
       setSoloIds((prev) => [...prev, id])
     }
@@ -188,12 +146,10 @@ export function NewMatchScreen() {
     }
   }
 
-  const moveSolo = (idx: number, dir: -1 | 1) => {
+  const moveUp = (idx: number) => {
     setSoloIds((prev) => {
       const next = [...prev]
-      const target = idx + dir
-      if (target < 0 || target >= next.length) return prev
-      ;[next[idx], next[target]] = [next[target], next[idx]]
+      ;[next[idx - 1], next[idx]] = [next[idx], next[idx - 1]]
       return next
     })
   }
@@ -262,446 +218,196 @@ export function NewMatchScreen() {
     }
   }
 
-  const adjustStep = (current: number, delta: number, oddOnly: boolean) => {
-    const step = oddOnly ? 2 : 1
-    let next = current + delta * step
-    if (oddOnly && next % 2 === 0) next += delta > 0 ? 1 : -1
-    return Math.min(99, Math.max(1, next))
-  }
-
-  const switchFormatType = (next: 'first_to' | 'best_of') => {
-    setFormatType(next)
-    if (next === 'best_of') {
-      if (legs % 2 === 0) setLegs((v) => Math.min(99, v + 1))
-      if (sets % 2 === 0) setSets((v) => Math.min(99, v + 1))
-    }
-  }
+  const free = players.filter((p) => !selectedSet.has(p.id))
+  const teamName = (idx: number) => validTeams[idx].name.trim() || t('newMatch.teamName', { index: idx + 1 })
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">{t('newMatch.title')}</h1>
-      </div>
+    <div className="page setup-page">
+      <PageHeader title={t('newMatch.title')} back={layout === 'phone' ? '/' : undefined} />
 
       {offline ? <OfflineBanner /> : null}
 
-      <div className="setup-layout">
-        {/* Left: Mode & Format */}
-        <Card>
-          <div className="stack">
-            <Field label={t('newMatch.mode')}>
-              <div className="mode-chips" role="group" aria-label={t('newMatch.mode')}>
-                {(['301', '501', '701', '901', 'custom', 'cricket'] as ModeChoice[]).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className="chip-btn"
-                    aria-pressed={mode === m}
-                    onClick={() => setMode(m)}
-                  >
-                    {m === 'custom' ? 'X01' : m === 'cricket' ? 'Cricket' : m}
-                  </button>
-                ))}
-              </div>
-            </Field>
+      <div className="setup">
+        <Section title={t('newMatch.game')}>
+          <GameFields game={game} onChange={change} bestOf={bestOfAllowed} />
+        </Section>
 
-            {mode === 'custom' ? (
-              <Field label={t('newMatch.customStart')} htmlFor="custom-start">
-                <TextInput
-                  id="custom-start"
-                  type="number"
-                  inputMode="numeric"
-                  min={2}
-                  max={9999}
-                  value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
-                />
-              </Field>
-            ) : null}
-
-            {mode !== 'cricket' ? (
-              <div className="grid-2">
-                <Field label={t('newMatch.inRule')}>
-                  <SegmentedControl
-                    full
-                    ariaLabel={t('newMatch.inRule')}
-                    value={inRule}
-                    onChange={setInRule}
-                    options={[
-                      { value: 'straight', label: t('newMatch.straight') },
-                      { value: 'double', label: t('newMatch.double') },
-                      { value: 'master', label: t('newMatch.master') },
-                    ]}
-                  />
-                </Field>
-                <Field label={t('newMatch.outRule')}>
-                  <SegmentedControl
-                    full
-                    ariaLabel={t('newMatch.outRule')}
-                    value={outRule}
-                    onChange={setOutRule}
-                    options={[
-                      { value: 'straight', label: t('newMatch.straight') },
-                      { value: 'double', label: t('newMatch.double') },
-                      { value: 'master', label: t('newMatch.master') },
-                    ]}
-                  />
-                </Field>
-              </div>
-            ) : (
-              <Field label={t('newMatch.cricketVariant')}>
-                <SegmentedControl
-                  full
-                  ariaLabel={t('newMatch.cricketVariant')}
-                  value={cricketVariant}
-                  onChange={setCricketVariant}
-                  options={[
-                    { value: 'standard', label: t('newMatch.standard') },
-                    { value: 'cutthroat', label: t('newMatch.cutthroat') },
-                    { value: 'noscore', label: t('newMatch.noscore') },
-                  ]}
-                />
-              </Field>
-            )}
-
-            <Field
-              label={t('newMatch.format')}
-              hint={!bestOfAllowed ? t('newMatch.bestOfHint') : undefined}
-            >
-              <SegmentedControl
-                full
-                ariaLabel={t('newMatch.format')}
-                value={effectiveFormatType}
-                onChange={switchFormatType}
-                options={[
-                  { value: 'first_to', label: t('newMatch.firstTo') },
-                  { value: 'best_of', label: t('newMatch.bestOf'), disabled: !bestOfAllowed },
-                ]}
-              />
-            </Field>
-
-            <div className="grid-2">
-              <Field label={t('newMatch.legs')}>
-                <div className="stepper">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`${t('newMatch.legs')} -`}
-                    onClick={() => setLegs((v) => adjustStep(v, -1, effectiveFormatType === 'best_of'))}
-                    disabled={legs <= 1}
-                  >
-                    −
-                  </Button>
-                  <span className="stepper-val">{legs}</span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`${t('newMatch.legs')} +`}
-                    onClick={() => setLegs((v) => adjustStep(v, 1, effectiveFormatType === 'best_of'))}
-                    disabled={legs >= 99}
-                  >
-                    +
-                  </Button>
-                </div>
-              </Field>
-
-              <Field label={t('newMatch.sets')}>
-                <div className="stepper">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`${t('newMatch.sets')} -`}
-                    onClick={() => setSets((v) => adjustStep(v, -1, effectiveFormatType === 'best_of'))}
-                    disabled={sets <= 1}
-                  >
-                    −
-                  </Button>
-                  <span className="stepper-val">{sets}</span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`${t('newMatch.sets')} +`}
-                    onClick={() => setSets((v) => adjustStep(v, 1, effectiveFormatType === 'best_of'))}
-                    disabled={sets >= 99}
-                  >
-                    +
-                  </Button>
-                </div>
-              </Field>
-            </div>
-          </div>
-        </Card>
-
-        {/* Right: Players & Teams */}
-        <Card>
-          <div className="stack">
-            <div className="row-between">
-              <h2 className="card-title">
-                {t('newMatch.participants')}{' '}
-                <span className="muted" style={{ fontWeight: 400, fontSize: 'var(--text-sm)' }}>
-                  ({selectedSet.size})
-                </span>
-              </h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={randomizeOrder}
-                disabled={selectedSet.size < 2}
-              >
-                <IconShuffle size={16} />
-                {t('newMatch.randomOrder')}
-              </Button>
-            </div>
-
-            <Toggle
-              id="teams-toggle"
-              label={t('newMatch.teamsEnabled')}
-              checked={teamsEnabled}
-              onChange={(checked) => {
-                setTeamsEnabled(checked)
-                if (checked && teamDrafts.every((td) => td.playerIds.length === 0)) {
-                  setTeamDrafts([
-                    { name: '', playerIds: validSoloIds.slice(0, 1) },
-                    { name: '', playerIds: validSoloIds.slice(1, 2) },
-                  ])
-                }
-              }}
-            />
-
+        <div className="setup-side">
+          <Section
+            title={t('newMatch.participants')}
+            aside={
+              selectedSet.size > 1 ? (
+                <Button variant="ghost" size="sm" className="aside-btn" onClick={randomizeOrder}>
+                  <IconShuffle size={18} />
+                  {t('newMatch.randomOrder')}
+                </Button>
+              ) : null
+            }
+          >
             {playersQuery.isLoading ? (
               <LoadingState />
             ) : playersQuery.isError ? (
-              <ErrorState
-                message={errorText(playersQuery.error)}
-                onRetry={() => void playersQuery.refetch()}
-              />
+              <ErrorState message={errorText(playersQuery.error)} onRetry={() => void playersQuery.refetch()} />
             ) : (
-              <>
-                {/* Selected lineup */}
-                {!teamsEnabled ? (
-                  <div className="selected-list">
-                    {validSoloIds.length === 0 ? (
-                      <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-                        {t('newMatch.noPlayersSelected')}
-                      </p>
-                    ) : (
-                      validSoloIds.map((id, idx) => {
-                        const p = playerMap.get(id)
-                        if (!p) return null
-                        return (
-                          <div key={id} className={`selected-item ${idx === 0 ? 'starter' : ''}`}>
-                            <div className="row" style={{ minWidth: 0 }}>
-                              <span className="tabular muted" style={{ fontSize: 'var(--text-xs)', width: 18 }}>
-                                {idx + 1}.
-                              </span>
-                              <span className="truncate" style={{ fontWeight: 600 }}>
-                                {p.name}
-                              </span>
-                              {idx === 0 ? <Badge tone="primary">{t('newMatch.starter')}</Badge> : null}
-                            </div>
-                            <div className="row" style={{ gap: 4 }}>
-                              {idx > 0 ? (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setStarterSide(idx)}
-                                >
-                                  {t('newMatch.setStarter')}
-                                </Button>
-                              ) : null}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                iconOnly
-                                aria-label={t('newMatch.moveUp')}
-                                disabled={idx === 0}
-                                onClick={() => moveSolo(idx, -1)}
-                              >
-                                <IconArrowUp size={16} />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                iconOnly
-                                aria-label={t('newMatch.moveDown')}
-                                disabled={idx === validSoloIds.length - 1}
-                                onClick={() => moveSolo(idx, 1)}
-                              >
-                                <IconArrowDown size={16} />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                iconOnly
-                                aria-label={t('newMatch.remove')}
-                                onClick={() => removePlayer(id)}
-                              >
-                                <IconClose size={16} />
-                              </Button>
-                            </div>
-                          </div>
-                        )
-                      })
-                    )}
-                  </div>
-                ) : (
-                  <div className="stack-sm">
-                    <div className="row-between">
-                      <span className="field-label">{t('newMatch.sideCount')}</span>
-                      <div className="stepper">
+              <div className="stack">
+                <Block className="block-rows">
+                  <Toggle
+                    id="teams-toggle"
+                    label={t('newMatch.teamsEnabled')}
+                    checked={teamsEnabled}
+                    onChange={(checked) => {
+                      setTeamsEnabled(checked)
+                      if (checked && teamDrafts.every((td) => td.playerIds.length === 0)) {
+                        setTeamDrafts([
+                          { name: '', playerIds: validSoloIds.slice(0, 1) },
+                          { name: '', playerIds: validSoloIds.slice(1, 2) },
+                        ])
+                      }
+                    }}
+                  />
+                  {teamsEnabled ? (
+                    <Stepper
+                      label={t('newMatch.sideCount')}
+                      value={validTeams.length}
+                      min={2}
+                      max={4}
+                      onStep={(direction) => {
+                        if (direction > 0) {
+                          setTeamDrafts((prev) => [...prev, { name: '', playerIds: [] }])
+                          setActiveTeamIdx(validTeams.length)
+                        } else {
+                          setTeamDrafts((prev) => prev.slice(0, -1))
+                          setActiveTeamIdx((i) => Math.min(i, validTeams.length - 2))
+                        }
+                      }}
+                    />
+                  ) : (
+                    validSoloIds.map((id, idx) => (
+                      <div key={id} className="lineup-row">
+                        <span className="grow">
+                          <span className="lineup-name truncate">{playerMap.get(id)?.name}</span>
+                          {idx === 0 ? <span className="small muted">{t('newMatch.starter')}</span> : null}
+                        </span>
+                        {idx > 1 ? (
+                          <Button variant="ghost" size="sm" onClick={() => setStarterSide(idx)}>
+                            {t('newMatch.setStarter')}
+                          </Button>
+                        ) : null}
+                        {idx > 0 ? (
+                          <Button
+                            variant="ghost"
+                            iconOnly
+                            aria-label={t('newMatch.moveUp', { name: playerMap.get(id)?.name })}
+                            onClick={() => moveUp(idx)}
+                          >
+                            <IconArrowUp size={20} />
+                          </Button>
+                        ) : null}
                         <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={validTeams.length <= 2}
-                          onClick={() => {
-                            setTeamDrafts((prev) => prev.slice(0, -1))
-                            setActiveTeamIdx((i) => Math.min(i, validTeams.length - 2))
-                          }}
+                          variant="ghost"
+                          iconOnly
+                          aria-label={t('newMatch.remove', { name: playerMap.get(id)?.name })}
+                          onClick={() => removePlayer(id)}
                         >
-                          −
-                        </Button>
-                        <span className="stepper-val">{validTeams.length}</span>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={validTeams.length >= 4}
-                          onClick={() => setTeamDrafts((prev) => [...prev, { name: '', playerIds: [] }])}
-                        >
-                          +
+                          <IconClose size={20} />
                         </Button>
                       </div>
-                    </div>
+                    ))
+                  )}
+                </Block>
 
-                    {validTeams.map((team, tIdx) => (
-                      <div
-                        key={tIdx}
-                        className={`team-box ${tIdx === 0 ? 'starter' : ''}`}
-                        onClick={() => setActiveTeamIdx(tIdx)}
-                      >
-                        <div className="row-between">
-                          <div className="row">
-                            <span style={{ fontWeight: 600, fontSize: 'var(--text-sm)' }}>
-                              {t('newMatch.teamName', { index: tIdx + 1 })}
-                            </span>
-                            {tIdx === 0 ? <Badge tone="primary">{t('newMatch.starter')}</Badge> : null}
-                            {activeTeamIdx === tIdx ? <Badge tone="accent">+</Badge> : null}
-                          </div>
-                          {tIdx > 0 ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setStarterSide(tIdx)
-                              }}
-                            >
+                {teamsEnabled
+                  ? validTeams.map((team, idx) => (
+                      <Block key={idx} className={`team ${activeTeamIdx === idx ? 'team-active' : ''}`}>
+                        <div className="row">
+                          <TextInput
+                            aria-label={t('newMatch.teamNamePlaceholder')}
+                            placeholder={t('newMatch.teamName', { index: idx + 1 })}
+                            maxLength={100}
+                            value={team.name}
+                            onFocus={() => setActiveTeamIdx(idx)}
+                            onChange={(e) => {
+                              const name = e.target.value
+                              setTeamDrafts((prev) => prev.map((td, i) => (i === idx ? { ...td, name } : td)))
+                            }}
+                          />
+                          {idx === 0 ? (
+                            <span className="small muted team-first">{t('newMatch.starter')}</span>
+                          ) : (
+                            <Button variant="ghost" size="sm" onClick={() => setStarterSide(idx)}>
                               {t('newMatch.setStarter')}
                             </Button>
+                          )}
+                        </div>
+                        <div className="chips">
+                          {team.playerIds.map((pid) => (
+                            <button key={pid} type="button" className="chip" onClick={() => removePlayer(pid)}>
+                              <span>{playerMap.get(pid)?.name}</span>
+                              <IconClose size={16} />
+                            </button>
+                          ))}
+                          {activeTeamIdx !== idx ? (
+                            <button type="button" className="chip chip-plain" onClick={() => setActiveTeamIdx(idx)}>
+                              <IconPlus size={16} />
+                              {t('newMatch.addPlayer')}
+                            </button>
                           ) : null}
                         </div>
-                        <TextInput
-                          placeholder={t('newMatch.teamNamePlaceholder')}
-                          maxLength={100}
-                          value={team.name}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            setTeamDrafts((prev) => prev.map((td, i) => (i === tIdx ? { ...td, name: val } : td)))
-                          }}
-                        />
-                        <div className="player-pool">
-                          {team.playerIds.map((pid) => {
-                            const p = playerMap.get(pid)
-                            if (!p) return null
-                            return (
-                              <button
-                                key={pid}
-                                type="button"
-                                className="player-pill"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  removePlayer(pid)
-                                }}
-                              >
-                                <span>{p.name}</span>
-                                <IconClose size={14} />
-                              </button>
-                            )
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      </Block>
+                    ))
+                  : null}
 
-                {/* Player pool */}
-                <Field label={t('newMatch.addPlayer')} hint={t('newMatch.maxPlayersHint')}>
-                  <div className="player-pool">
-                    {players.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className="player-pill"
-                        disabled={selectedSet.has(p.id)}
-                        onClick={() => addPlayer(p.id)}
-                      >
-                        <IconPlus size={14} />
+                <Field label={teamsEnabled ? t('newMatch.addToTeam', { team: teamName(activeTeamIdx) }) : t('newMatch.addPlayer')}>
+                  <div className="chips player-pool">
+                    {free.map((p) => (
+                      <button key={p.id} type="button" className="chip" onClick={() => addPlayer(p.id)}>
+                        <IconPlus size={16} />
                         <span>{p.name}</span>
-                        {p.type === 'guest' ? (
-                          <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                            {t('common.guest')}
-                          </span>
-                        ) : null}
+                        {p.type === 'guest' ? <span className="small muted">{t('common.guest')}</span> : null}
                       </button>
                     ))}
                   </div>
                 </Field>
 
-                {/* Inline guest creation (works offline) */}
+                {/* Also works offline. */}
                 <form className="row" onSubmit={handleAddGuest}>
                   <TextInput
-                    aria-label={t('newMatch.addGuest')}
+                    aria-label={t('newMatch.guestNamePlaceholder')}
                     placeholder={t('newMatch.guestNamePlaceholder')}
                     maxLength={100}
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
                     disabled={addingGuest}
                   />
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    disabled={addingGuest || !guestName.trim()}
-                  >
+                  <Button type="submit" disabled={addingGuest || !guestName.trim()}>
                     {t('newMatch.addGuest')}
                   </Button>
                 </form>
-              </>
+              </div>
             )}
+          </Section>
+
+          <div className="setup-start">
+            {submitError ? (
+              <Notice tone="danger" role="alert">
+                <span>{submitError}</span>
+              </Notice>
+            ) : validationError && !playersQuery.isLoading ? (
+              <p className="small muted" role="status">
+                {validationError}
+              </p>
+            ) : null}
+            <Button
+              variant="primary"
+              size="lg"
+              full
+              disabled={Boolean(validationError) || starting || playersQuery.isLoading}
+              onClick={handleStart}
+            >
+              {starting ? t('newMatch.starting') : t('newMatch.start')}
+            </Button>
           </div>
-        </Card>
-      </div>
-
-      {validationError ? (
-        <div className="notice notice-warning" role="status">
-          <span>{validationError}</span>
         </div>
-      ) : null}
-
-      {submitError ? (
-        <div className="notice notice-danger" role="alert">
-          <span>{submitError}</span>
-        </div>
-      ) : null}
-
-      <div className="setup-submit-bar">
-        <Button
-          variant="primary"
-          size="lg"
-          full
-          disabled={Boolean(validationError) || starting || playersQuery.isLoading}
-          onClick={handleStart}
-        >
-          {starting ? t('newMatch.starting') : t('newMatch.start')}
-        </Button>
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
@@ -12,26 +12,29 @@ import { eventsOf } from '../match/localMatch'
 import { rematchSides, startMatch } from '../match/startMatch'
 import { useMatch } from '../match/useMatch'
 import { errorText } from '../ui/format'
-import { IconChevronLeft, IconHistory, IconKeypad, IconMore, IconPlay, IconStats } from '../ui/icons'
+import { IconChevronLeft, IconChevronRight, IconHistory, IconKeypad, IconMore, IconPlay } from '../ui/icons'
 import { useLayout } from '../ui/layout'
-import { formatModeShort, sideDisplayName } from '../ui/matchHelpers'
+import { formatModeShort, formatRules, latestVisits, sideDisplayName } from '../ui/matchHelpers'
 import { Modal } from '../ui/Modal'
 import {
-  Badge,
+  Block,
   Button,
   EmptyState,
   ErrorState,
   LoadingState,
+  Notice,
   SegmentedControl,
+  Tag,
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
-import { CricketInput, CricketMarksTable } from './match/CricketView'
+import { CricketInput, CricketMarks } from './match/CricketView'
 import { DetailedInput } from './match/DetailedInput'
 import { MatchSummary } from './match/MatchSummary'
 import { QuickKeypad } from './match/QuickKeypad'
-import { Scoreboard } from './match/Scoreboard'
-import { AmendVisitSheet, VisitHistoryList } from './match/VisitHistory'
+import { Scoreboard, useCheckoutRoute } from './match/Scoreboard'
+import { AmendVisitSheet, VisitSheet } from './match/VisitHistory'
+import { Comparison } from './stats/Comparison'
 import { MatchStatsView } from './stats/MatchStatsView'
 import './match/MatchScreen.css'
 
@@ -62,7 +65,8 @@ function MatchScreenInner({ id }: { id: string }) {
   const [abortOpen, setAbortOpen] = useState(false)
   const [scorekeepersOpen, setScorekeepersOpen] = useState(false)
   const [amending, setAmending] = useState<VisitRecord | null>(null)
-  const [legNotice, setLegNotice] = useState<string | null>(null)
+  /** What just happened on the board. It goes away by itself. */
+  const [event, setEvent] = useState<{ legWon?: string; bustSide?: number } | null>(null)
   const [busyAction, setBusyAction] = useState(false)
 
   // Register active match session so PWA updates wait for session.settled()
@@ -80,13 +84,11 @@ function MatchScreenInner({ id }: { id: string }) {
     }
   }, [session, registerMatchSession, setVisitInProgress, queries])
 
-  // Clear leg-won banner automatically
-  const legNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
-    return () => {
-      if (legNoticeTimer.current) clearTimeout(legNoticeTimer.current)
-    }
-  }, [])
+    if (!event) return
+    const timer = setTimeout(() => setEvent(null), event.legWon ? 3200 : 1400)
+    return () => clearTimeout(timer)
+  }, [event])
 
   const handleScore = useCallback(
     (visit: VisitInput) => {
@@ -95,14 +97,16 @@ function MatchScreenInner({ id }: { id: string }) {
         const nextState = session.score(visit)
         setPreviewPoints(null)
         setDartsLeft(3)
-        if (nextState.status === 'live' && nextState.legs.length > beforeLegs && view.match) {
+        if (nextState.status !== 'live' || !view.match) return
+        const last = nextState.visits.at(-1)
+        if (nextState.legs.length > beforeLegs) {
           const won = nextState.legs[nextState.legs.length - 1]
-          const winnerSide = view.match.meta.sides[won.winner]
-          if (winnerSide) {
-            setLegNotice(t('match.legWon', { name: sideDisplayName(winnerSide), leg: won.leg }))
-            if (legNoticeTimer.current) clearTimeout(legNoticeTimer.current)
-            legNoticeTimer.current = setTimeout(() => setLegNotice(null), 3200)
-          }
+          const name = sideDisplayName(view.match.meta.sides[won.winner])
+          setEvent({ legWon: t('match.legWon', { name, leg: won.leg }) })
+        } else if (last?.bust) {
+          setEvent({ bustSide: last.side })
+        } else {
+          setEvent(null)
         }
       } catch (err) {
         toast.show(errorText(err), 'danger')
@@ -129,7 +133,7 @@ function MatchScreenInner({ id }: { id: string }) {
     [session, toast, t],
   )
 
-  // Global keyboard shortcuts on desktop: Ctrl/Cmd+Z or U = undo, D = toggle input mode
+  // Keyboard: Ctrl/Cmd+Z or U takes the last visit back, E changes between sum and single darts.
   useEffect(() => {
     const canScoreNow = view.canScore && view.state?.status === 'live'
     const isX01 = view.match?.meta.config.mode === 'x01'
@@ -148,9 +152,11 @@ function MatchScreenInner({ id }: { id: string }) {
         if (e.key.toLowerCase() === 'u' && (view.state?.visits.length ?? 0) > 0) {
           e.preventDefault()
           handleUndo()
-        } else if (e.key.toLowerCase() === 'd' && isX01) {
+        } else if (e.key.toLowerCase() === 'e' && isX01) {
           e.preventDefault()
           setInputMode((m) => (m === 'quick' ? 'detailed' : 'quick'))
+          setPreviewPoints(null)
+          setDartsLeft(3)
         }
       }
     }
@@ -254,9 +260,17 @@ function MatchScreenInner({ id }: { id: string }) {
   const otherInput = inputMode === 'quick' ? 'detailed' : 'quick'
   const otherInputLabel = t(otherInput === 'quick' ? 'match.switchToQuick' : 'match.switchToDetailed')
 
+  const route = useCheckoutRoute(
+    view.match?.meta,
+    view.state,
+    previewPoints,
+    inputMode === 'detailed' ? dartsLeft : 3,
+    me.settings.preferredDoubles,
+  )
+
   if (view.phase === 'loading') {
     return (
-      <div className="match-root" style={{ justifyContent: 'center' }}>
+      <div className="match match-waiting">
         <LoadingState />
       </div>
     )
@@ -293,65 +307,104 @@ function MatchScreenInner({ id }: { id: string }) {
   const isFinished = state.status === 'finished'
   const isLive = !isAborted && !isFinished
 
-  const syncTone =
-    view.sync === 'synced'
-      ? 'primary'
-      : view.sync === 'pending'
-        ? 'neutral'
-        : view.sync === 'offline'
-          ? 'warning'
-          : 'danger'
-  const syncLabel =
-    view.sync === 'synced'
-      ? t('match.syncSynced')
-      : view.sync === 'pending'
-        ? t('match.syncPending')
-        : view.sync === 'offline'
-          ? t('match.syncOffline')
-          : t('match.syncConflict')
+  const syncLabel = {
+    synced: t('match.syncSynced'),
+    pending: t('match.syncPending'),
+    offline: t('match.syncOffline'),
+    conflict: t('match.syncConflict'),
+  }[view.sync]
 
   const activeSideState = state.throwerSide !== null ? state.sides[state.throwerSide] : null
   const canUndo = view.canScore && state.visits.length > 0
   const conflict = match.conflict
   const offline = sessionState.status === 'ready' && sessionState.offline
 
+  const input =
+    isLive && view.canScore && state.thrower && activeSideState ? (
+      meta.config.mode === 'x01' ? (
+        inputMode === 'quick' ? (
+          <QuickKeypad
+            key={`${state.set}-${state.leg}-${state.visits.length}`}
+            participant={state.thrower}
+            before={activeSideState.points}
+            opened={activeSideState.opened}
+            config={meta.config}
+            canUndo={canUndo}
+            onCommit={handleScore}
+            onUndo={handleUndo}
+            onPreviewChange={setPreviewPoints}
+            onBusyChange={setVisitInProgress}
+          />
+        ) : (
+          <DetailedInput
+            key={`${state.set}-${state.leg}-${state.visits.length}`}
+            participant={state.thrower}
+            before={activeSideState.points}
+            opened={activeSideState.opened}
+            config={meta.config}
+            canUndo={canUndo}
+            route={route}
+            onCommit={handleScore}
+            onUndo={handleUndo}
+            onPreviewChange={handleDetailedPreview}
+            onBusyChange={setVisitInProgress}
+          />
+        )
+      ) : (
+        <CricketInput
+          key={`${state.set}-${state.leg}-${state.visits.length}`}
+          meta={meta}
+          events={eventsOf(match)}
+          participant={state.thrower}
+          canUndo={canUndo}
+          onCommit={handleScore}
+          onUndo={handleUndo}
+          onBusyChange={setVisitInProgress}
+        />
+      )
+    ) : null
+
+  const visits = (
+    <VisitSheet meta={meta} visits={latestVisits(state)} onSelectVisit={view.canScore ? setAmending : undefined} />
+  )
+  const canSwitchInput = isLive && isX01 && view.canScore
+
   return (
-    <div className="match-root">
-      {/* Top Bar */}
-      <header className="match-topbar">
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={t('match.leaveMatch')}
-          onClick={() => navigate('/')}
-        >
-          <IconChevronLeft size={20} />
+    <div className={`match match-${layout}`}>
+      <header className="match-bar">
+        <Button variant="ghost" iconOnly aria-label={t('match.leaveMatch')} onClick={() => navigate('/')}>
+          <IconChevronLeft size={24} />
         </Button>
 
-        <div className="match-topbar-title">
-          <span className="match-topbar-mode truncate">{formatModeShort(meta.config)}</span>
-          <span className="match-topbar-sub">
-            {meta.config.format.sets > 1
-              ? t('match.setLeg', { set: state.set, leg: state.leg })
-              : t('match.leg', { leg: state.leg })}
-          </span>
-        </div>
+        {event?.legWon ? (
+          <div className="match-event" role="status">
+            {event.legWon}
+          </div>
+        ) : (
+          <div className="match-title">
+            <span className="strong">{formatModeShort(meta.config)}</span>
+            <span className="muted truncate">
+              {isLive
+                ? meta.config.format.sets > 1
+                  ? t('match.setLeg', { set: state.set, leg: state.leg })
+                  : t('match.leg', { leg: state.leg })
+                : null}
+            </span>
+            {layout !== 'phone' ? <span className="match-rules truncate">{formatRules(meta.config)}</span> : null}
+          </div>
+        )}
 
-        <div className="row" style={{ gap: 6 }}>
-          {layout !== 'phone' || view.sync !== 'synced' ? (
-            <Badge tone={syncTone}>{syncLabel}</Badge>
+        <div className="match-tools">
+          {/* All is well most of the time, and that needs no word. */}
+          {view.sync === 'synced' ? (
+            <span className="sr-only">{syncLabel}</span>
           ) : (
-            <span
-              className="sync-dot-ok"
-              title={syncLabel}
-              aria-label={syncLabel}
-            />
+            <Tag tone={view.sync === 'conflict' ? 'danger' : view.sync === 'offline' ? 'warning' : 'neutral'}>{syncLabel}</Tag>
           )}
 
-          {layout !== 'phone' && isLive && isX01 && view.canScore ? (
+          {canSwitchInput && layout !== 'phone' ? (
             <SegmentedControl
-              ariaLabel={t('match.quickMode')}
+              ariaLabel={t('match.inputMode')}
               value={inputMode}
               onChange={switchInput}
               options={[
@@ -361,89 +414,54 @@ function MatchScreenInner({ id }: { id: string }) {
             />
           ) : null}
 
-          {layout === 'phone' && isLive && isX01 && view.canScore ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label={otherInputLabel}
-              title={otherInputLabel}
-              onClick={() => switchInput(otherInput)}
-            >
-              {otherInput === 'quick' ? <IconKeypad size={18} /> : <IconPlay size={18} />}
+          {canSwitchInput && layout === 'phone' ? (
+            <Button variant="ghost" iconOnly aria-label={otherInputLabel} title={otherInputLabel} onClick={() => switchInput(otherInput)}>
+              {otherInput === 'quick' ? <IconKeypad size={22} /> : <IconPlay size={22} />}
             </Button>
           ) : null}
 
           {layout === 'phone' && isLive ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label={t('match.history')}
-              onClick={() => setHistoryOpen(true)}
-            >
-              <IconHistory size={18} />
+            <Button variant="ghost" iconOnly aria-label={t('match.history')} onClick={() => setHistoryOpen(true)}>
+              <IconHistory size={22} />
             </Button>
           ) : null}
 
           {isLive ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label={t('match.menu')}
-              onClick={() => setMenuOpen(true)}
-            >
-              <IconMore size={18} />
+            <Button variant="ghost" iconOnly aria-label={t('match.menu')} onClick={() => setMenuOpen(true)}>
+              <IconMore size={22} />
             </Button>
           ) : null}
         </div>
       </header>
 
-      {/* Contextual status banners */}
-      {view.otherTab || view.storageFailed || (!view.canScore && isLive) || legNotice ? (
-        <div className="match-banners">
-          {legNotice ? (
-            <div className="leg-won-banner" role="status">
-              {legNotice}
-            </div>
-          ) : null}
-
+      {view.storageFailed || view.otherTab || (!view.canScore && isLive) ? (
+        <div className="match-notices">
           {view.storageFailed ? (
-            <div className="notice notice-danger" role="alert">
+            <Notice tone="danger" role="alert">
               <span>{t('match.storageFailed')}</span>
-            </div>
+            </Notice>
           ) : null}
 
           {view.otherTab ? (
-            <div className="notice notice-warning" role="status">
+            <Notice tone="warning">
               <span>{t('match.otherTabNotice')}</span>
-            </div>
-          ) : null}
-
-          {!view.canScore && !view.otherTab && isLive ? (
-            <div className="notice notice-primary" role="status">
-              <div className="row-between" style={{ flex: 1, flexWrap: 'wrap' }}>
-                <div>
-                  <strong>{t('match.readOnlyBanner')}</strong>
-                  {meta.controllerName ? (
-                    <span className="muted" style={{ marginLeft: 8 }}>
-                      {t('match.controlledBy', { name: meta.controllerName })}
-                    </span>
-                  ) : null}
-                </div>
-                {view.canClaim ? (
-                  <Button variant="primary" size="sm" disabled={busyAction || offline} onClick={handleClaim}>
-                    {busyAction ? t('match.takingOver') : t('match.takeOver')}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
+            </Notice>
+          ) : !view.canScore && isLive ? (
+            <Notice>
+              <span>
+                <span className="strong">{t('match.readOnlyBanner')}</span>{' '}
+                {meta.controllerName ? <span className="muted">{t('match.controlledBy', { name: meta.controllerName })}</span> : null}
+              </span>
+              {view.canClaim ? (
+                <Button variant="primary" size="sm" disabled={busyAction || offline} onClick={handleClaim}>
+                  {busyAction ? t('match.takingOver') : t('match.takeOver')}
+                </Button>
+              ) : null}
+            </Notice>
           ) : null}
         </div>
       ) : null}
 
-      {/* Main Content */}
       {isAborted ? (
         <div className="page">
           <EmptyState
@@ -466,94 +484,48 @@ function MatchScreenInner({ id }: { id: string }) {
           rematchBusy={busyAction}
         />
       ) : (
-        <div className={`match-body ${isX01 ? 'match-x01' : ''}`}>
-          <div className="match-left">
-            {isX01 ? (
-              <Scoreboard
-                meta={meta}
-                state={state}
-                preferredDoubles={me.settings.preferredDoubles}
-                dartsLeft={inputMode === 'detailed' ? dartsLeft : 3}
-                previewPoints={previewPoints}
-              />
-            ) : (
-              <CricketMarksTable meta={meta} state={state} />
-            )}
-
-            {layout !== 'phone' || (isX01 && view.canScore && meta.sides.length <= 4) ? (
-              <VisitHistoryList
-                meta={meta}
-                state={state}
-                canAmend={view.canScore}
-                onSelectVisit={setAmending}
-              />
-            ) : null}
+        <div className={`stage stage-${meta.config.mode} ${meta.sides.length > 2 ? 'stage-many' : ''} ${input ? '' : 'stage-watch'}`}>
+          <div className="stage-board">
+            <Scoreboard meta={meta} state={state} previewPoints={previewPoints} route={route} bustSide={event?.bustSide} />
+            {isX01 ? null : <CricketMarks meta={meta} state={state} />}
           </div>
 
-          {view.canScore && state.thrower && activeSideState ? (
-            <div className="match-right">
-              {isX01 && meta.config.mode === 'x01' ? (
-                inputMode === 'quick' ? (
-                  <QuickKeypad
-                    key={`${state.set}-${state.leg}-${state.visits.length}`}
-                    participant={state.thrower}
-                    before={activeSideState.points}
-                    opened={activeSideState.opened}
-                    config={meta.config}
-                    canUndo={canUndo}
-                    onCommit={handleScore}
-                    onUndo={handleUndo}
-                    onPreviewChange={setPreviewPoints}
-                    onBusyChange={setVisitInProgress}
-                  />
-                ) : (
-                  <DetailedInput
-                    key={`${state.set}-${state.leg}-${state.visits.length}`}
-                    participant={state.thrower}
-                    before={activeSideState.points}
-                    opened={activeSideState.opened}
-                    config={meta.config}
-                    canUndo={canUndo}
-                    onCommit={handleScore}
-                    onUndo={handleUndo}
-                    onPreviewChange={handleDetailedPreview}
-                    onBusyChange={setVisitInProgress}
-                  />
-                )
-              ) : (
-                <CricketInput
-                  key={`${state.set}-${state.leg}-${state.visits.length}`}
-                  meta={meta}
-                  events={eventsOf(match)}
-                  participant={state.thrower}
-                  canUndo={canUndo}
-                  onCommit={handleScore}
-                  onUndo={handleUndo}
-                  onBusyChange={setVisitInProgress}
-                />
-              )}
+          {layout !== 'phone' || !input ? (
+            <div className="stage-more">
+              <section className="stage-visits" aria-label={t('match.history')}>
+                {visits}
+              </section>
+              {layout !== 'phone' ? (
+                <section className="stage-stats" aria-label={t('match.summary')}>
+                  <Comparison meta={meta} state={state} />
+                </section>
+              ) : null}
             </div>
-          ) : layout === 'phone' ? (
-            <VisitHistoryList meta={meta} state={state} canAmend={false} />
           ) : null}
+
+          {input ? <div className="stage-input">{input}</div> : null}
         </div>
       )}
 
-      {/* Desktop keyboard shortcut strip */}
-      {isLive && view.canScore ? (
-        <div className="shortcuts-bar">{t('match.shortcuts')}</div>
+      {input && layout === 'desktop' ? (
+        <p className="match-keys">
+          {t(!isX01 ? 'match.shortcutsCricket' : inputMode === 'quick' ? 'match.shortcutsQuick' : 'match.shortcutsDetailed')}
+        </p>
       ) : null}
 
-      {/* Phone Visit History Sheet */}
       <Modal open={historyOpen} title={t('match.history')} onClose={() => setHistoryOpen(false)}>
-        <VisitHistoryList
+        {view.canScore && state.visits.length > 0 ? <p className="muted small">{t('match.tapToAmend')}</p> : null}
+        <VisitSheet
           meta={meta}
-          state={state}
-          canAmend={view.canScore}
-          onSelectVisit={(v) => {
-            setHistoryOpen(false)
-            setAmending(v)
-          }}
+          visits={latestVisits(state)}
+          onSelectVisit={
+            view.canScore
+              ? (v) => {
+                  setHistoryOpen(false)
+                  setAmending(v)
+                }
+              : undefined
+          }
         />
       </Modal>
 
@@ -568,56 +540,45 @@ function MatchScreenInner({ id }: { id: string }) {
 
       {/* Match Actions Menu */}
       <Modal open={menuOpen} title={formatModeShort(meta.config)} onClose={() => setMenuOpen(false)}>
-        <div className="stack-sm">
-          <Button
-            variant="secondary"
-            full
+        <p className="muted">{formatRules(meta.config)}</p>
+        <Block className="block-rows">
+          <button
+            type="button"
+            className="menu-row"
             onClick={() => {
               setMenuOpen(false)
               setStatsOpen(true)
             }}
           >
-            <IconStats size={18} />
             {t('match.summary')}
-          </Button>
-
+            <IconChevronRight size={18} />
+          </button>
           {meta.permissions.manage && !offline && match.create === null ? (
-            <Button
-              variant="secondary"
-              full
+            <button
+              type="button"
+              className="menu-row"
               onClick={() => {
                 setMenuOpen(false)
                 setScorekeepersOpen(true)
               }}
             >
               {t('match.scorekeepers')}
-            </Button>
+              <IconChevronRight size={18} />
+            </button>
           ) : null}
-
-          <Button
-            variant="secondary"
-            full
-            onClick={() => {
-              setMenuOpen(false)
-              navigate('/')
-            }}
-          >
-            {t('match.leaveMatch')}
-          </Button>
-
           {view.canScore ? (
-            <Button
-              variant="danger-soft"
-              full
+            <button
+              type="button"
+              className="menu-row menu-row-danger"
               onClick={() => {
                 setMenuOpen(false)
                 setAbortOpen(true)
               }}
             >
               {t('match.abortMatch')}
-            </Button>
+            </button>
           ) : null}
-        </div>
+        </Block>
       </Modal>
 
       {/* Statistics while the match is running */}
@@ -668,13 +629,13 @@ function MatchScreenInner({ id }: { id: string }) {
                   ? t('match.conflictVersion')
                   : t('match.conflictRejected')}
             </p>
-            <div className="notice notice-danger">
+            <Notice tone="danger">
               <span>
                 {match.outbox.length > 0
                   ? t('match.conflictLoss', { count: match.outbox.length })
                   : t('match.conflictNoLoss')}
               </span>
-            </div>
+            </Notice>
             <div className="stack-sm">
               {conflict.reason === 'lease_lost' && meta.permissions.score ? (
                 <Button variant="primary" full disabled={busyAction} onClick={handleClaim}>
@@ -751,11 +712,11 @@ function ScorekeepersForm({
 
   return (
     <div className="stack">
-      <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
+      <p className="muted">
         {t('match.scorekeepersHint')}
       </p>
       {users.length === 0 ? (
-        <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
+        <p className="muted">
           {t('common.noData')}
         </p>
       ) : (
@@ -773,7 +734,7 @@ function ScorekeepersForm({
           ))}
         </div>
       )}
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <div className="form-actions">
         <Button variant="ghost" onClick={onClose}>
           {t('common.cancel')}
         </Button>

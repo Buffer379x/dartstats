@@ -8,7 +8,6 @@
 
 .dartboard-svg {
   width: 100%;
-  max-width: 340px;
   height: auto;
   display: block;
   touch-action: manipulation;
@@ -19,19 +18,25 @@
 .dartboard-seg {
   stroke: var(--board-wire);
   stroke-width: 0.9;
-  transition: opacity var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
+}
+
+.dartboard-heat .dartboard-seg {
+  stroke: var(--bg);
+  stroke-width: 1.5;
 }
 
 .dartboard-interactive .dartboard-seg {
   cursor: pointer;
 }
 
-.dartboard-interactive .dartboard-seg:hover {
-  filter: brightness(1.22);
+@media (hover: hover) {
+  .dartboard-interactive .dartboard-seg:hover {
+    filter: brightness(1.3);
+  }
 }
 
 .dartboard-interactive .dartboard-seg:active {
-  filter: brightness(1.38);
+  filter: brightness(1.6);
 }
 
 .dartboard-seg-dim {
@@ -40,27 +45,24 @@
 
 .dartboard-number {
   fill: var(--board-number);
-  font-size: 13px;
+  font-family: var(--font-figures);
+  font-size: 22px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
   pointer-events: none;
   text-anchor: middle;
   dominant-baseline: central;
 }
 
-.dartboard-legend {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  max-width: 340px;
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-  gap: var(--sp-2);
+.dartboard-heat .dartboard-number {
+  fill: var(--text-secondary);
 }
 
-.dartboard-hover-pill {
+.dartboard-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--text);
 }

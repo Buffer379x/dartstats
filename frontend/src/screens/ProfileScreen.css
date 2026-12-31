@@ -1,0 +1,22 @@
+.profile-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+
+.profile-column form.row {
+  align-items: flex-end;
+}
+
+.profile-column form .field {
+  flex: 1;
+}
+
+.double-choice {
+  display: flex;
+  align-items: center;
+}
+
+.block-rows > .double-choice {
+  padding-right: var(--sp-1);
+}

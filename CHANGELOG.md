@@ -9,6 +9,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Updates auf Knopfdruck unter *Verwaltung → Softwareaktualisierung*, ohne SSH und ohne GitHub-Zugang. Nur signierte Pakete, vorher ein Backup, automatisches Zurückwechseln bei Fehlern
 - Die Installations-ZIP lässt sich über eine vorhandene Installation entpacken. So kommen 0.1.0 und 0.2.0 einmalig auf diese Version
 
+### Geändert
+
+- Neues Design für alle Ansichten. Beim Spielen füllt der Rest den Bildschirm, die Fläche des Spielers am Wurf wird grün
+- iPad und Desktop zeigen im Match Spielstand, Aufnahmen, Werte und Eingabe zugleich, ohne Seitenleiste
+- Weniger Berührungen: T20, T19, T18 oder der Checkout-Weg als eigene Tasten, im Cricket jedes Feld mit einer Berührung
+- Startseite mit laufendem Match und Verlauf des Averages, Ergebnisse aus eigener Sicht
+- Statistik: der Average zuerst, danach Scoring, Finish und Legs. Diagramme zeigen genaue Werte beim Berühren
+- Verlauf in der unteren Leiste des Handys, Verwaltung und Gäste als Listen mit Aktionen
+- Tastatur: E wechselt die Eingabeart, bisher D
+
 ### Behoben
 
 - Ein nur auf diesem Gerät gespeichertes Match, das in einem anderen Tab gelöscht wurde, zeigte ohne Verbindung eine Fehlermeldung statt des Hinweises, dass es das Match nicht mehr gibt

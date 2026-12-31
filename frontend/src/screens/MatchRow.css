@@ -1,0 +1,19 @@
+.match-row-title {
+  display: block;
+  font-weight: 600;
+}
+
+.match-row-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 45%;
+}
+
+.match-row-result > .small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

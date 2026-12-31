@@ -5,27 +5,15 @@ import { useNavigate } from 'react-router'
 import { api } from '../api/endpoints'
 import type { Player } from '../api/types'
 import { useMe, useSession } from '../app/session'
-import type { CricketVariant, GameConfig, SegmentRule } from '../engine'
 import { loadAllLocal, toListItem } from '../match/localMatch'
 import { startMatch } from '../match/startMatch'
-import { errorText, fmtDate, fmtDec, fmtInt } from '../ui/format'
-import { IconChevronRight, IconTraining } from '../ui/icons'
-import { formatModeShort, mergeMatchLists } from '../ui/matchHelpers'
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  Field,
-  LoadingState,
-  OfflineBanner,
-  SegmentedControl,
-  StatTile,
-  TextInput,
-} from '../ui/primitives'
+import { errorText, fmtDec, fmtInt } from '../ui/format'
+import { mergeMatchLists } from '../ui/matchHelpers'
+import { Button, ErrorState, Figure, LoadingState, OfflineBanner, Section } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
-import './NewMatch.css'
+import { MatchRow } from './MatchRow'
+import { GameFields } from './setup/GameFields'
+import { useGameSetup } from './setup/useGameSetup'
 
 export function TrainingScreen() {
   const { t } = useTranslation()
@@ -35,13 +23,7 @@ export function TrainingScreen() {
   const toast = useToast()
   const offline = state.status === 'ready' && state.offline
 
-  const [mode, setMode] = useState<'x01' | 'cricket'>('x01')
-  const [x01Start, setX01Start] = useState<'301' | '501' | '701' | 'custom'>('501')
-  const [customStart, setCustomStart] = useState('501')
-  const [inRule, setInRule] = useState<SegmentRule>('straight')
-  const [outRule, setOutRule] = useState<SegmentRule>('double')
-  const [cricketVariant, setCricketVariant] = useState<CricketVariant>('noscore')
-  const [legs, setLegs] = useState(3)
+  const { game, config, change } = useGameSetup(undefined, false, { variant: 'noscore' })
   const [starting, setStarting] = useState(false)
 
   const statsQuery = useQuery({
@@ -69,27 +51,12 @@ export function TrainingScreen() {
     return mergeMatchLists(local, historyQuery.data?.data ?? [])
   }, [localQuery.data, historyQuery.data])
 
-  const startNum = x01Start === 'custom' ? Number.parseInt(customStart, 10) : Number.parseInt(x01Start, 10)
-  const validStart = mode === 'cricket' || (Number.isInteger(startNum) && startNum >= 2 && startNum <= 9999)
+  const validStart = config.mode === 'cricket' || (config.start >= 2 && config.start <= 9999)
 
   const handleStart = async () => {
     if (!validStart) return
     setStarting(true)
     try {
-      const config: GameConfig =
-        mode === 'x01'
-          ? {
-              mode: 'x01',
-              start: startNum,
-              in: inRule,
-              out: outRule,
-              format: { type: 'first_to', legs, sets: 1 },
-            }
-          : {
-              mode: 'cricket',
-              variant: cricketVariant,
-              format: { type: 'first_to', legs, sets: 1 },
-            }
       const selfPlayer: Player = {
         id: me.playerId,
         name: me.name,
@@ -113,6 +80,8 @@ export function TrainingScreen() {
     }
   }
 
+  const stats = statsQuery.data
+
   return (
     <div className="page">
       <div className="page-header">
@@ -121,168 +90,44 @@ export function TrainingScreen() {
 
       {offline ? <OfflineBanner /> : null}
 
-      {/* Summary tiles */}
-      {!offline && statsQuery.data ? (
-        <div className="grid-auto">
-          <StatTile label={t('training.sessions')} value={fmtInt(statsQuery.data.training.sessions)} highlight />
-          <StatTile label={t('training.minutes')} value={fmtInt(statsQuery.data.training.minutes)} />
-          <StatTile label={t('stats.average')} value={fmtDec(statsQuery.data.x01.average, 2)} />
-          <StatTile label={t('stats.cricketMpr')} value={fmtDec(statsQuery.data.cricket.marksPerRound, 2)} />
+      <div className="setup">
+        <div className="setup-side">
+          <GameFields solo game={game} onChange={change} />
+          <Button variant="primary" size="lg" full disabled={!validStart || starting} onClick={handleStart}>
+            {starting ? t('newMatch.starting') : t('training.startSession')}
+          </Button>
         </div>
-      ) : null}
 
-      <div className="setup-layout">
-        <Card>
-          <div className="stack">
-            <SegmentedControl
-              full
-              ariaLabel={t('newMatch.mode')}
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'x01', label: t('training.soloX01') },
-                { value: 'cricket', label: t('training.soloCricket') },
-              ]}
-            />
-
-            {mode === 'x01' ? (
-              <>
-                <div className="mode-chips" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
-                  {(['301', '501', '701', 'custom'] as const).map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      className="chip-btn"
-                      aria-pressed={x01Start === opt}
-                      onClick={() => setX01Start(opt)}
-                    >
-                      {opt === 'custom' ? 'X01' : opt}
-                    </button>
-                  ))}
-                </div>
-
-                {x01Start === 'custom' ? (
-                  <Field label={t('newMatch.customStart')} htmlFor="training-custom-start">
-                    <TextInput
-                      id="training-custom-start"
-                      type="number"
-                      inputMode="numeric"
-                      min={2}
-                      max={9999}
-                      value={customStart}
-                      onChange={(e) => setCustomStart(e.target.value)}
-                    />
-                  </Field>
-                ) : null}
-
-                <div className="grid-2">
-                  <Field label={t('newMatch.inRule')}>
-                    <SegmentedControl
-                      full
-                      ariaLabel={t('newMatch.inRule')}
-                      value={inRule}
-                      onChange={setInRule}
-                      options={[
-                        { value: 'straight', label: t('newMatch.straight') },
-                        { value: 'double', label: t('newMatch.double') },
-                        { value: 'master', label: t('newMatch.master') },
-                      ]}
-                    />
-                  </Field>
-                  <Field label={t('newMatch.outRule')}>
-                    <SegmentedControl
-                      full
-                      ariaLabel={t('newMatch.outRule')}
-                      value={outRule}
-                      onChange={setOutRule}
-                      options={[
-                        { value: 'straight', label: t('newMatch.straight') },
-                        { value: 'double', label: t('newMatch.double') },
-                        { value: 'master', label: t('newMatch.master') },
-                      ]}
-                    />
-                  </Field>
-                </div>
-              </>
-            ) : (
-              <Field label={t('newMatch.cricketVariant')}>
-                <SegmentedControl
-                  full
-                  ariaLabel={t('newMatch.cricketVariant')}
-                  value={cricketVariant}
-                  onChange={setCricketVariant}
-                  options={[
-                    { value: 'noscore', label: t('newMatch.noscore') },
-                    { value: 'standard', label: t('newMatch.standard') },
-                  ]}
-                />
-              </Field>
-            )}
-
-            <Field label={t('newMatch.legs')}>
-              <div className="stepper">
-                <Button variant="secondary" size="sm" disabled={legs <= 1} onClick={() => setLegs((v) => v - 1)}>
-                  −
-                </Button>
-                <span className="stepper-val">{legs}</span>
-                <Button variant="secondary" size="sm" disabled={legs >= 99} onClick={() => setLegs((v) => v + 1)}>
-                  +
-                </Button>
-              </div>
-            </Field>
-
-            <Button
-              variant="primary"
-              size="lg"
-              full
-              disabled={!validStart || starting}
-              onClick={handleStart}
-            >
-              <IconTraining size={18} />
-              {starting ? t('newMatch.starting') : t('training.startSession')}
-            </Button>
-          </div>
-        </Card>
-
-        {/* Training history */}
-        <section className="stack-sm">
-          <h2 className="section-title">{t('training.history')}</h2>
+        <Section title={t('training.history')}>
+          {stats && stats.training.sessions > 0 ? (
+            <div className="figures">
+              <Figure label={t('training.sessions')} value={fmtInt(stats.training.sessions)} />
+              <Figure label={t('training.minutes')} value={fmtInt(stats.training.minutes)} />
+              <Figure label={t('stats.average')} value={fmtDec(stats.x01.average, 2)} />
+              {stats.cricket.visits > 0 ? (
+                <Figure label={t('stats.cricketMpr')} value={fmtDec(stats.cricket.marksPerRound, 2)} />
+              ) : null}
+            </div>
+          ) : null}
           {historyQuery.isLoading && history.length === 0 ? (
             <LoadingState />
           ) : historyQuery.isError && history.length === 0 ? (
             <ErrorState message={errorText(historyQuery.error)} onRetry={() => void historyQuery.refetch()} />
           ) : history.length === 0 ? (
-            <Card>
-              <EmptyState title={t('training.history')} description={t('training.emptyHistory')} />
-            </Card>
+            <p className="muted">{t('training.emptyHistory')}</p>
           ) : (
-            <Card className="card-list">
+            <div className="list">
               {history.slice(0, 12).map((m) => (
-                <button
+                <MatchRow
                   key={m.id}
-                  type="button"
-                  className="list-row"
+                  match={m}
+                  inTraining
                   onClick={() => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)}
-                >
-                  <div className="stack-sm" style={{ gap: 2 }}>
-                    <span style={{ fontWeight: 600 }}>{formatModeShort(m.config)}</span>
-                    <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                      {fmtDate(m.startedAt)}
-                    </span>
-                  </div>
-                  <div className="row">
-                    <Badge tone={m.status === 'live' ? 'primary' : 'neutral'}>
-                      {m.status === 'live'
-                        ? t('history.statusLive')
-                        : `${m.sides[0]?.legsWon ?? 0} ${t('match.legsShort')}`}
-                    </Badge>
-                    <IconChevronRight size={18} style={{ color: 'var(--text-muted)' }} />
-                  </div>
-                </button>
+                />
               ))}
-            </Card>
+            </div>
           )}
-        </section>
+        </Section>
       </div>
     </div>
   )

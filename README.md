@@ -14,7 +14,7 @@ X01 (301 bis 901 und frei), Cricket in drei Varianten, 1 bis 8 Teilnehmer, Teams
 | eine neue Version einspielen oder zurückwechseln | [docs/UPDATE-GUIDE.md](docs/UPDATE-GUIDE.md) |
 | Daten sichern oder wiederherstellen | [docs/BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md) |
 | die Spielregeln und Kennzahlen nachlesen | [docs/GAME-RULES.md](docs/GAME-RULES.md) |
-| den Aufbau verstehen | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API.md](docs/API.md), [docs/FRONTEND.md](docs/FRONTEND.md) |
+| den Aufbau verstehen | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/API.md](docs/API.md), [docs/FRONTEND.md](docs/FRONTEND.md), [docs/DESIGN.md](docs/DESIGN.md) |
 
 ## Entwicklung
 

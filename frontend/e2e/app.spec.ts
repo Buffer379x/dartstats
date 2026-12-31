@@ -126,37 +126,42 @@ test('registering another account in one tab moves the other tab along', async (
   await expect(page.locator('#profile-name')).toHaveValue(name)
 })
 
-test('an administrator installs an update with one button', async ({ page }) => {
-  await signIn(page)
-  let active = '1.0.0'
-  // The server side is tested with real packages in scripts/test-installer.py.
-  const answer = () => ({
-    installed: { version: active, commit: null, builtAt: null },
-    latest: { version: '1.1.0', publishedAt: '2027-01-01T10:00:00Z', notes: '- Neu', url: 'https://github.com/' },
-    state: active === '1.1.0' ? 'current' : 'outdated', canInstall: true, reason: null, checkedAt: '2027-01-01T10:00:00Z',
-    workflowUrl: 'https://github.com/', workflowRun: null, deployments: [],
-  })
-  await page.route('**/api/v1/admin/updates', (route) => route.fulfill({ json: answer() }))
-  await page.route('**/api/v1/health', (route) => route.fulfill({ json: { status: 'ok', version: active } }))
-  let confirmed = false
-  await page.route('**/api/v1/me/confirm-password', async (route) => {
-    confirmed = true
-    await route.fulfill({ status: 204 })
-  })
-  await page.route('**/api/v1/admin/updates/install', async (route) => {
-    if (!confirmed) return route.fulfill({ status: 403, json: { code: 'password_confirmation_required', message: '' } })
-    expect(route.request().postDataJSON()).toEqual({ version: '1.1.0' })
-    setTimeout(() => (active = '1.1.0'), 1000)
-    await route.fulfill({ status: 202, json: { version: '1.1.0' } })
-  })
+test.describe('update', () => {
+  // A request that passes through the service worker never reaches the answers set up here.
+  test.use({ serviceWorkers: 'block' })
 
-  await page.goto('/admin')
-  await page.getByRole('button', { name: 'Softwareaktualisierung' }).click()
-  await page.getByRole('button', { name: 'Auf 1.1.0 aktualisieren' }).click()
-  await page.getByRole('dialog').getByLabel('Passwort').fill(PASSWORD)
-  await page.getByRole('dialog').getByRole('button', { name: 'Bestätigen' }).click()
-  await expect(page.getByRole('button', { name: 'Wird aktualisiert …' })).toBeDisabled()
-  await expectNoSidewaysScroll(page)
-  await expect(page.getByText('DartStats ist aktualisiert.')).toBeVisible()
-  await expect(page.getByRole('button', { name: /aktualisieren$/ })).toHaveCount(0)
+  test('an administrator installs an update with one button', async ({ page }) => {
+    await signIn(page)
+    let active = '1.0.0'
+    // The server side is tested with real packages in scripts/test-installer.py.
+    const answer = () => ({
+      installed: { version: active, commit: null, builtAt: null },
+      latest: { version: '1.1.0', publishedAt: '2027-01-01T10:00:00Z', notes: '- Neu', url: 'https://github.com/' },
+      state: active === '1.1.0' ? 'current' : 'outdated', canInstall: true, reason: null, checkedAt: '2027-01-01T10:00:00Z',
+      workflowUrl: 'https://github.com/', workflowRun: null, deployments: [],
+    })
+    await page.route('**/api/v1/admin/updates', (route) => route.fulfill({ json: answer() }))
+    await page.route('**/api/v1/health', (route) => route.fulfill({ json: { status: 'ok', version: active } }))
+    let confirmed = false
+    await page.route('**/api/v1/me/confirm-password', async (route) => {
+      confirmed = true
+      await route.fulfill({ status: 204 })
+    })
+    await page.route('**/api/v1/admin/updates/install', async (route) => {
+      if (!confirmed) return route.fulfill({ status: 403, json: { code: 'password_confirmation_required', message: '' } })
+      expect(route.request().postDataJSON()).toEqual({ version: '1.1.0' })
+      setTimeout(() => (active = '1.1.0'), 1000)
+      await route.fulfill({ status: 202, json: { version: '1.1.0' } })
+    })
+
+    await page.goto('/admin')
+    await page.getByRole('button', { name: 'Softwareaktualisierung' }).click()
+    await page.getByRole('button', { name: 'Auf 1.1.0 aktualisieren' }).click()
+    await page.getByRole('dialog').getByLabel('Passwort').fill(PASSWORD)
+    await page.getByRole('dialog').getByRole('button', { name: 'Bestätigen' }).click()
+    await expect(page.getByRole('button', { name: 'Wird aktualisiert …' })).toBeDisabled()
+    await expectNoSidewaysScroll(page)
+    await expect(page.getByText('DartStats ist aktualisiert.')).toBeVisible()
+    await expect(page.getByRole('button', { name: /aktualisieren$/ })).toHaveCount(0)
+  })
 })

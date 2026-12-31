@@ -9,21 +9,14 @@ import { useMe, useSession } from '../app/session'
 import { uploadPending } from '../match/background'
 import { isUnsynced, loadAllLocal, toListItem } from '../match/localMatch'
 import { startMatch } from '../match/startMatch'
-import { errorText, fmtDate, fmtDec, fmtInt, fmtPct } from '../ui/format'
-import { IconChevronRight, IconPlay, IconSync, IconTraining } from '../ui/icons'
+import { TrendLineChart } from '../ui/Charts'
+import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
+import { IconPlay } from '../ui/icons'
 import { useLayout } from '../ui/layout'
-import { formatConfigSummary, formatModeShort, mergeMatchLists, sideDisplayName } from '../ui/matchHelpers'
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  OfflineBanner,
-  StatTile,
-} from '../ui/primitives'
+import { formatModeShort, mergeMatchLists, sideDisplayName } from '../ui/matchHelpers'
+import { Block, Button, ErrorState, Figure, LoadingState, Notice, OfflineBanner, Section } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { MatchRow } from './MatchRow'
 import { loadLastSetup } from './setupStorage'
 import './HomeScreen.css'
 
@@ -193,306 +186,209 @@ export function HomeScreen() {
   }
 
   const stats = statsQuery.data
+  const [current, ...otherRunning] = runningMatches
   const hasAnyMatches = runningMatches.length > 0 || recentMatches.length > 0
   const initialLoading = localQuery.isLoading && recentServerQuery.isLoading && !offline
+  const open = (m: MatchListItem) => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)
 
   return (
     <div className="page">
       <div className="page-header">
-        <h1 className="page-title">{layout === 'phone' ? t('home.title') : t('home.dashboardTitle')}</h1>
+        <h1 className="page-title">{layout === 'phone' ? t('common.appName') : t('nav.home')}</h1>
       </div>
 
       {offline ? <OfflineBanner /> : null}
 
-      {unsyncedIds.size > 0 ? (
-        <div className="notice notice-primary" role="status">
-          <IconSync size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <div className="row-between" style={{ flex: 1, flexWrap: 'wrap' }}>
-            <span>{t('home.unsynced', { count: unsyncedIds.size })}</span>
-            {!offline ? (
-              <Button variant="secondary" size="sm" disabled={syncing} onClick={handleSync}>
-                {syncing ? t('home.syncing') : t('home.syncNow')}
-              </Button>
+      {unsyncedIds.size > 0 && !offline ? (
+        <Notice>
+          <span>{t('home.unsynced', { count: unsyncedIds.size })}</span>
+          <Button size="sm" disabled={syncing} onClick={handleSync}>
+            {syncing ? t('home.syncing') : t('home.syncNow')}
+          </Button>
+        </Notice>
+      ) : null}
+
+      <div className="home">
+        <div className="home-column">
+          {current ? <RunningMatch match={current} onResume={() => open(current)} /> : null}
+
+          <div className="home-start">
+            <Button variant={current ? 'secondary' : 'primary'} size="lg" onClick={() => navigate('/play')}>
+              {t('home.newMatch')}
+            </Button>
+            <Button size="lg" onClick={() => navigate('/training')}>
+              {t('nav.training')}
+            </Button>
+            {resolvedLastSetup && !current ? (
+              <button type="button" className="home-last" disabled={quickBusy} onClick={handleQuickStart}>
+                <span className="grow">
+                  <span className="strong">{t('home.quickStartLast')}</span>
+                  <span className="small muted truncate">
+                    {resolvedLastSetup.sides.map((s) => s.name || s.players.map((p) => p.name).join(' & ')).join(' – ')}
+                    {`, ${formatModeShort(resolvedLastSetup.config)}`}
+                  </span>
+                </span>
+                <IconPlay size={22} />
+              </button>
             ) : null}
           </div>
-        </div>
-      ) : null}
 
-      {/* Running matches */}
-      {runningMatches.length > 0 ? (
-        <section className="stack-sm">
-          <h2 className="section-title">{t('home.runningMatches')}</h2>
-          <Card className="card-list">
-            {(showAllRunning ? runningMatches : runningMatches.slice(0, RUNNING_SHOWN)).map((m) => (
-              <MatchListRow
-                key={m.id}
-                match={m}
-                unsynced={unsyncedIds.has(m.id)}
-                actionLabel={t('home.resume')}
-                onClick={() => navigate(`/match/${m.id}`)}
-              />
-            ))}
-          </Card>
-          {runningMatches.length > RUNNING_SHOWN ? (
-            <Button variant="ghost" size="sm" onClick={() => setShowAllRunning((all) => !all)}>
-              {showAllRunning ? t('common.showLess') : t('common.showAll', { total: runningMatches.length })}
-            </Button>
+          {pendingConsents.length > 0 || pendingClaims.length > 0 ? (
+            <Section title={t('home.pendingActions')}>
+              <Block className="block-rows">
+                {pendingConsents.map((m) => (
+                  <Request
+                    key={m.id}
+                    text={m.sides.map(sideDisplayName).join(' – ')}
+                    sub={`${formatModeShort(m.config)}, ${fmtDay(m.startedAt)}`}
+                    yes={t('home.accept')}
+                    no={t('home.decline')}
+                    busy={consentMutation.isPending}
+                    onAnswer={(yes) => consentMutation.mutate({ id: m.id, consent: yes ? 'accepted' : 'declined' })}
+                  />
+                ))}
+                {pendingClaims.map((claim) => (
+                  <Request
+                    key={claim.id}
+                    text={t('players.claimDescription', { user: claim.user.name, guest: claim.guest.name })}
+                    yes={t('players.approve')}
+                    no={t('players.reject')}
+                    busy={claimMutation.isPending}
+                    onAnswer={(approve) => claimMutation.mutate({ id: claim.id, approve })}
+                  />
+                ))}
+              </Block>
+            </Section>
           ) : null}
-        </section>
-      ) : null}
 
-      {/* Quick Start + Pending requests */}
-      <div className="home-hero-grid">
-        <Card>
-          <div className="stack">
-            <h2 className="card-title">{t('home.quickStart')}</h2>
-            {resolvedLastSetup ? (
-              <div className="stack-sm">
-                <p style={{ fontSize: 'var(--text-sm)', fontWeight: 600 }}>
-                  {resolvedLastSetup.sides.map((s) => s.name || s.players.map((p) => p.name).join(' & ')).join(' vs. ')}
-                </p>
-                <p className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                  {formatConfigSummary(resolvedLastSetup.config)}
-                </p>
-                <div className="quick-actions" style={{ marginTop: 'var(--sp-1)' }}>
-                  <Button variant="primary" disabled={quickBusy} onClick={handleQuickStart}>
-                    <IconPlay size={18} />
-                    {t('home.quickStartLast')}
-                  </Button>
-                  <Button variant="secondary" onClick={() => navigate('/play')}>
-                    {t('home.newMatch')}
-                  </Button>
-                  <Button variant="secondary" onClick={() => navigate('/training')}>
-                    <IconTraining size={18} />
-                    {t('home.startTraining')}
-                  </Button>
-                </div>
+          {otherRunning.length > 0 ? (
+            <Section title={t('home.otherRunning')}>
+              <div className="list">
+                {(showAllRunning ? otherRunning : otherRunning.slice(0, RUNNING_SHOWN)).map((m) => (
+                  <MatchRow key={m.id} match={m} unsynced={unsyncedIds.has(m.id)} onClick={() => open(m)} />
+                ))}
               </div>
-            ) : (
-              <div className="quick-actions">
-                <Button variant="primary" onClick={() => navigate('/play')}>
-                  <IconPlay size={18} />
-                  {t('home.newMatch')}
+              {otherRunning.length > RUNNING_SHOWN ? (
+                <Button size="sm" onClick={() => setShowAllRunning((all) => !all)}>
+                  {showAllRunning ? t('common.showLess') : t('common.showAll', { total: otherRunning.length })}
                 </Button>
-                <Button variant="secondary" onClick={() => navigate('/training')}>
-                  <IconTraining size={18} />
-                  {t('home.startTraining')}
-                </Button>
-              </div>
-            )}
-          </div>
-        </Card>
+              ) : null}
+            </Section>
+          ) : null}
+        </div>
 
-        {pendingConsents.length > 0 || pendingClaims.length > 0 ? (
-          <Card>
-            <div className="stack">
-              <h2 className="card-title">{t('home.pendingActions')}</h2>
-              {pendingConsents.map((m) => (
-                <div key={m.id} className="row-between" style={{ gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
-                  <div className="stack-sm" style={{ gap: 2, minWidth: 0 }}>
-                    <span className="truncate" style={{ fontSize: 'var(--text-sm)', fontWeight: 600 }}>
-                      {m.sides.map(sideDisplayName).join(' vs. ')}
-                    </span>
-                    <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                      {formatModeShort(m.config)} · {fmtDate(m.startedAt)}
-                    </span>
-                  </div>
-                  <div className="row">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={consentMutation.isPending}
-                      onClick={() => consentMutation.mutate({ id: m.id, consent: 'accepted' })}
-                    >
-                      {t('home.accept')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={consentMutation.isPending}
-                      onClick={() => consentMutation.mutate({ id: m.id, consent: 'declined' })}
-                    >
-                      {t('home.decline')}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-              {pendingClaims.map((claim) => (
-                <div key={claim.id} className="row-between" style={{ gap: 'var(--sp-2)', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 'var(--text-sm)' }}>
-                    {t('players.claimDescription', { user: claim.user.name, guest: claim.guest.name })}
-                  </span>
-                  <div className="row">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={claimMutation.isPending}
-                      onClick={() => claimMutation.mutate({ id: claim.id, approve: true })}
-                    >
-                      {t('players.approve')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={claimMutation.isPending}
-                      onClick={() => claimMutation.mutate({ id: claim.id, approve: false })}
-                    >
-                      {t('players.reject')}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        ) : null}
-      </div>
-
-      {/* Last 30 days KPIs */}
-      {!offline ? (
-        <section className="stack-sm">
-          <div className="row-between">
-            <h2 className="section-title">{t('home.last30Days')}</h2>
-            <Link to="/stats" style={{ fontSize: 'var(--text-sm)', fontWeight: 600 }}>
-              {t('nav.stats')}
-            </Link>
-          </div>
-          {statsQuery.isLoading ? (
+        <div className="home-column">
+          {offline ? null : statsQuery.isLoading ? (
             <LoadingState />
           ) : statsQuery.isError ? (
             <ErrorState message={errorText(statsQuery.error)} onRetry={() => void statsQuery.refetch()} />
-          ) : stats ? (
-            <div className="home-stats-grid">
-              <StatTile label={t('stats.average')} value={fmtDec(stats.x01.average, 2)} highlight />
-              <StatTile label={t('stats.first9')} value={fmtDec(stats.x01.first9, 2)} />
-              <StatTile
-                label={t('stats.checkoutRate')}
-                value={fmtPct(stats.checkout.rate)}
-                sub={
-                  stats.checkout.relevantVisits > 0
-                    ? t('stats.checkoutCoverage', {
-                        recorded: stats.checkout.recordedVisits,
-                        relevant: stats.checkout.relevantVisits,
-                      })
-                    : undefined
-                }
-              />
-              <StatTile
-                label={t('stats.matchesPlayed')}
-                value={fmtInt(stats.matches.played)}
-                sub={
-                  stats.matches.played > 0
-                    ? t('stats.matchesRecord', { won: stats.matches.won, lost: stats.matches.lost })
-                    : undefined
-                }
-              />
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
-      {/* Recent matches or empty state */}
-      <section className="stack-sm">
-        <div className="row-between">
-          <h2 className="section-title">{t('home.recentMatches')}</h2>
-          <Link to="/history" style={{ fontSize: 'var(--text-sm)', fontWeight: 600 }}>
-            {t('home.allHistory')}
-          </Link>
-        </div>
-
-        {initialLoading ? (
-          <LoadingState />
-        ) : recentServerQuery.isError && localRecentItems.length === 0 ? (
-          <ErrorState
-            message={errorText(recentServerQuery.error)}
-            onRetry={() => void recentServerQuery.refetch()}
-          />
-        ) : recentMatches.length === 0 && hasAnyMatches ? (
-          <p className="muted">{t('home.noFinished')}</p>
-        ) : !hasAnyMatches ? (
-          <Card>
-            <EmptyState
-              title={t('home.emptyTitle')}
-              description={t('home.emptyDesc')}
-              action={
-                <div className="row">
-                  <Button variant="primary" onClick={() => navigate('/play')}>
-                    {t('home.newMatch')}
-                  </Button>
-                  <Button variant="secondary" onClick={() => navigate('/training')}>
-                    {t('home.startTraining')}
-                  </Button>
-                </div>
+          ) : stats && stats.x01.visits > 0 ? (
+            <Section
+              title={t('home.last30Days')}
+              aside={
+                <Link to="/stats" className="section-link">
+                  {t('nav.stats')}
+                </Link>
               }
-            />
-          </Card>
-        ) : (
-          <Card className="card-list">
-            {recentMatches.map((m) => (
-              <MatchListRow
-                key={m.id}
-                match={m}
-                unsynced={unsyncedIds.has(m.id)}
-                onClick={() => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)}
-              />
-            ))}
-          </Card>
-        )}
-      </section>
+            >
+              <div className="home-average">
+                <Figure size="lg" label={t('stats.average')} value={fmtDec(stats.x01.average, 2)} />
+                <TrendLineChart compact title={t('stats.trendTitle')} series={[{ name: me.name, points: stats.trend }]} />
+              </div>
+              <div className="home-figures">
+                <Figure label={t('stats.first9')} value={fmtDec(stats.x01.first9, 1)} />
+                <Figure label={t('stats.checkoutRate')} value={fmtPct(stats.checkout.rate, 0)} />
+                <Figure label={t('home.wins')} value={`${fmtInt(stats.matches.won)}/${fmtInt(stats.matches.played)}`} />
+              </div>
+            </Section>
+          ) : null}
+
+          <Section
+            title={t('home.recentMatches')}
+            aside={
+              hasAnyMatches ? (
+                <Link to="/history" className="section-link">
+                  {t('nav.history')}
+                </Link>
+              ) : null
+            }
+          >
+            {initialLoading ? (
+              <LoadingState />
+            ) : recentServerQuery.isError && localRecentItems.length === 0 ? (
+              <ErrorState message={errorText(recentServerQuery.error)} onRetry={() => void recentServerQuery.refetch()} />
+            ) : recentMatches.length === 0 ? (
+              <p className="muted">{t('home.noFinished')}</p>
+            ) : (
+              <div className="list">
+                {recentMatches.map((m) => (
+                  <MatchRow key={m.id} match={m} unsynced={unsyncedIds.has(m.id)} onClick={() => open(m)} />
+                ))}
+              </div>
+            )}
+          </Section>
+        </div>
+      </div>
     </div>
   )
 }
 
-function MatchListRow({
-  match,
-  unsynced,
-  actionLabel,
-  onClick,
-}: {
-  match: MatchListItem
-  unsynced: boolean
-  actionLabel?: string
-  onClick: () => void
-}) {
+/** The match that was left: how it stands, and the way back into it. */
+function RunningMatch({ match, onResume }: { match: MatchListItem; onResume: () => void }) {
   const { t } = useTranslation()
-  const title = match.sides.map(sideDisplayName).join(' vs. ')
-  const scoreSummary =
-    match.sides.length === 2
-      ? match.config.format.sets > 1
-        ? `${match.sides[0].setsWon}:${match.sides[1].setsWon}`
-        : `${match.sides[0].legsWon}:${match.sides[1].legsWon}`
-      : match.sides.length === 1
-        ? `${match.sides[0].legsWon} ${t('match.legsShort')}`
-        : `${match.sides.length} ${t('newMatch.participants')}`
-
-  const statusTone =
-    match.status === 'live' ? 'primary' : match.status === 'aborted' ? 'danger' : 'neutral'
-  const statusText =
-    match.status === 'live'
-      ? t('history.statusLive')
-      : match.status === 'aborted'
-        ? t('history.statusAborted')
-        : t('history.statusFinished')
-
+  const sets = match.config.format.sets > 1
   return (
-    <button type="button" className="list-row" onClick={onClick}>
-      <div className="match-row-main">
-        <span className="match-row-players truncate">{title}</span>
-        <span className="match-row-meta">
-          <span>{formatModeShort(match.config)}</span>
-          <span>·</span>
-          <span>{fmtDate(match.startedAt)}</span>
-          {actionLabel ? null : <Badge tone={statusTone}>{statusText}</Badge>}
-          {unsynced ? <Badge tone="warning">{t('home.localOnly')}</Badge> : null}
-        </span>
-      </div>
+    <Section title={t('home.running')} aside={<span className="small muted">{`${formatModeShort(match.config)}, ${fmtDay(match.startedAt)}`}</span>}>
+      <Block className="running">
+        <div className={match.sides.length > 2 ? 'running-many' : 'running-sides'}>
+          {match.sides.map((side, i) => (
+            <div key={i} className="running-side">
+              <span className="truncate strong">{sideDisplayName(side)}</span>
+              <span className="running-score fig">{side.points}</span>
+              <span className="small muted">
+                {sets ? `${t('match.countSets', { count: side.setsWon })}, ` : ''}
+                {t('match.countLegs', { count: side.legsWon })}
+              </span>
+            </div>
+          ))}
+        </div>
+        <Button variant="primary" size="lg" full onClick={onResume}>
+          {t('home.resume')}
+        </Button>
+      </Block>
+    </Section>
+  )
+}
+
+function Request({
+  text,
+  sub,
+  yes,
+  no,
+  busy,
+  onAnswer,
+}: {
+  text: string
+  sub?: string
+  yes: string
+  no: string
+  busy: boolean
+  onAnswer: (yes: boolean) => void
+}) {
+  return (
+    <div className="request">
+      <span>
+        {text}
+        {sub ? <span className="small muted request-sub">{sub}</span> : null}
+      </span>
       <div className="row">
-        <span className="match-row-score">{scoreSummary}</span>
-        {actionLabel ? (
-          <Badge tone="primary">{actionLabel}</Badge>
-        ) : (
-          <IconChevronRight size={18} style={{ color: 'var(--text-muted)' }} />
-        )}
+        <Button size="sm" disabled={busy} onClick={() => onAnswer(true)}>
+          {yes}
+        </Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => onAnswer(false)}>
+          {no}
+        </Button>
       </div>
-    </button>
+    </div>
   )
 }

@@ -1,6 +1,6 @@
 # Frontend
 
-React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek.
+React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. Gestaltungsregeln: [DESIGN.md](DESIGN.md).
 
 | Ordner | Inhalt |
 |---|---|
@@ -33,6 +33,12 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek.
 | Match laden, auch offline | `useMatchDetail(id, offline)` |
 | lokale Matches in Listen | `loadAllLocal()`, `toListItem()` |
 | neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()`, nur wenn das `true` ergibt |
+| Seitentitel, Unterseite mit Zurück | `<PageHeader title back>` |
+| Match in einer Liste | `<MatchRow match onClick>` |
+| Spielwerte nebeneinander | `<Comparison meta state full>` |
+| Aufnahmen eines Legs | `<VisitSheet meta visits>`, Aufteilung `visitsByLeg()` |
+| Modus, Regeln, Format wählen | `useGameSetup()` und `<GameFields>` |
+| Einmal sichtbarer Link | `<LinkDialog>` |
 | Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |
 
 Das Logo ist `public/icons/icon.svg`. Bei einer Änderung `favicon.svg`, die PNG-Dateien und `BrandMark` in `src/ui/icons.tsx` mitziehen. `maskable-512.png` und `apple-touch-icon.png` haben keine runden Ecken, weil das System sie zuschneidet.

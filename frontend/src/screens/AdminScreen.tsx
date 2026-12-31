@@ -1,76 +1,103 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Navigate } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { api } from '../api/endpoints'
 import type { AdminSettings, AdminUser, BackupInfo, CreatedLink, Role } from '../api/types'
 import { usePlayers } from '../app/players'
 import { lookForUpdate } from '../app/pwa'
 import { useMe, useSession } from '../app/session'
 import { installUpdate } from '../app/update'
-import { errorText, fmtBytes, fmtDateTime, NULL_DISPLAY } from '../ui/format'
-import { IconCopy, IconDownload, IconSync, IconTrash } from '../ui/icons'
+import { errorText, fmtBytes, fmtDateTime, fmtDay, NULL_DISPLAY } from '../ui/format'
+import { IconChevronRight, IconDownload, IconMore, IconSync, IconTrash } from '../ui/icons'
+import { useLayout } from '../ui/layout'
+import { LinkDialog } from '../ui/LinkDialog'
 import { Modal } from '../ui/Modal'
+import { ReleaseNotes } from '../ui/ReleaseNotes'
+import { PageHeader } from '../ui/PageHeader'
 import { usePasswordConfirm } from '../ui/PasswordConfirm'
 import {
-  Badge,
+  Block,
   Button,
-  Card,
-  EmptyState,
   ErrorState,
   Field,
+  Figure,
   LoadingState,
   OfflineBanner,
+  Section,
   SegmentedControl,
   SelectInput,
+  Tag,
   TextInput,
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import './AdminScreen.css'
 
-type AdminTab = 'users' | 'invitations' | 'settings' | 'backups' | 'updates'
+const TABS = ['users', 'invitations', 'settings', 'backups', 'updates'] as const
+type AdminTab = (typeof TABS)[number]
 
 export function AdminScreen() {
   const { t } = useTranslation()
   const me = useMe()
   const { state } = useSession()
+  const layout = useLayout()
+  const [params, setParams] = useSearchParams()
   const offline = state.status === 'ready' && state.offline
-  const [tab, setTab] = useState<AdminTab>('users')
+  const phone = layout === 'phone'
+  const chosen = TABS.find((tab) => tab === params.get('area'))
+  // A phone starts with the list of areas, larger screens have room to show them above the first one.
+  const tab = chosen ?? (phone ? null : 'users')
 
   if (me.role !== 'admin') return <Navigate to="/" replace />
 
+  const label: Record<AdminTab, string> = {
+    users: t('admin.tabUsers'),
+    invitations: t('admin.tabInvitations'),
+    settings: t('admin.tabSettings'),
+    backups: t('admin.tabBackups'),
+    updates: t('admin.tabUpdates'),
+  }
+
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">{t('admin.title')}</h1>
-      </div>
+      <PageHeader title={phone && tab ? label[tab] : t('admin.title')} back={phone ? (tab ? '/admin' : '/profile') : undefined} />
 
       {offline ? <OfflineBanner /> : null}
 
-      <SegmentedControl<AdminTab>
-        wrap
-        ariaLabel={t('admin.title')}
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'users', label: t('admin.tabUsers') },
-          { value: 'invitations', label: t('admin.tabInvitations') },
-          { value: 'settings', label: t('admin.tabSettings') },
-          { value: 'backups', label: t('admin.tabBackups') },
-          { value: 'updates', label: t('admin.tabUpdates') },
-        ]}
-      />
+      {phone ? null : (
+        <SegmentedControl<AdminTab>
+          scroll
+          ariaLabel={t('admin.title')}
+          value={tab ?? 'users'}
+          onChange={(area) => setParams({ area }, { replace: true })}
+          options={TABS.map((value) => ({ value, label: label[value] }))}
+        />
+      )}
 
-      {offline ? null : tab === 'users' ? (
-        <UsersTab />
-      ) : tab === 'invitations' ? (
-        <InvitationsTab />
-      ) : tab === 'settings' ? (
-        <SettingsTab />
-      ) : tab === 'backups' ? (
-        <BackupsTab />
+      {offline ? null : tab === null ? (
+        <Block className="block-rows">
+          {TABS.map((area) => (
+            <button key={area} type="button" className="menu-row" onClick={() => setParams({ area })}>
+              {label[area]}
+              <IconChevronRight size={18} />
+            </button>
+          ))}
+        </Block>
       ) : (
-        <UpdatesTab />
+        <div className="admin-area">
+          {tab === 'users' ? (
+            <UsersTab />
+          ) : tab === 'invitations' ? (
+            <InvitationsTab />
+          ) : tab === 'settings' ? (
+            <SettingsTab />
+          ) : tab === 'backups' ? (
+            <BackupsTab />
+          ) : (
+            <UpdatesTab />
+          )}
+        </div>
       )}
     </div>
   )
@@ -83,6 +110,7 @@ function UsersTab() {
   const queries = useQueryClient()
   const { withPasswordConfirm } = usePasswordConfirm()
 
+  const [openUser, setOpenUser] = useState<number | null>(null)
   const [resetModal, setResetModal] = useState<CreatedLink | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null)
 
@@ -117,15 +145,6 @@ function UsersTab() {
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
 
-  const copy = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.show(t('common.copied'), 'primary')
-    } catch {
-      toast.show(url)
-    }
-  }
-
   if (usersQuery.isLoading) return <LoadingState />
   if (usersQuery.isError) {
     return <ErrorState message={errorText(usersQuery.error)} onRetry={() => void usersQuery.refetch()} />
@@ -133,97 +152,71 @@ function UsersTab() {
 
   const users = usersQuery.data ?? []
 
+  const user = users.find((u) => u.id === openUser) ?? null
+  const act = (action: () => void) => {
+    setOpenUser(null)
+    action()
+  }
+
   return (
     <>
-      <Card className="card-list">
+      <Block className="block-rows">
         {users.map((u) => (
-          <div key={u.id} className="list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 'var(--sp-2)' }}>
-            <div className="row-between" style={{ flexWrap: 'wrap' }}>
-              <div className="row" style={{ gap: 8 }}>
-                <span style={{ fontWeight: 700 }}>{u.name}</span>
-                <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                  @{u.username}
-                </span>
-                <Badge tone={u.role === 'admin' ? 'primary' : 'neutral'}>
-                  {u.role === 'admin' ? t('common.admin') : t('common.member')}
-                </Badge>
-                <Badge tone={u.active ? 'accent' : 'danger'}>
-                  {u.active ? t('admin.active') : t('admin.inactive')}
-                </Badge>
-              </div>
-              <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                {t('admin.lastLogin')}: {u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : t('admin.neverLoggedIn')}
+          <button key={u.id} type="button" className="menu-row" onClick={() => setOpenUser(u.id)}>
+            <span className="grow">
+              <span className="strong">{u.name}</span>
+              <span className="small muted admin-sub">
+                {u.username}, {u.lastLoginAt ? t('admin.seen', { date: fmtDay(u.lastLoginAt) }) : t('admin.neverSeen')}
               </span>
-            </div>
-
-            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={updateMutation.isPending}
-                onClick={() =>
-                  updateMutation.mutate({ id: u.id, body: { role: u.role === 'admin' ? 'user' : 'admin' } })
-                }
-              >
-                {u.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={updateMutation.isPending || u.id === me.id}
-                onClick={() => updateMutation.mutate({ id: u.id, body: { active: !u.active } })}
-              >
-                {u.active ? t('admin.deactivate') : t('admin.activate')}
-              </Button>
-              {u.active ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={resetMutation.isPending}
-                  onClick={() => resetMutation.mutate(u.id)}
-                >
-                  {t('admin.resetLink')}
-                </Button>
-              ) : null}
-              {u.id !== me.id ? (
-                <Button variant="danger-soft" size="sm" onClick={() => setDeleteTarget(u)}>
-                  <IconTrash size={15} />
-                  {t('common.delete')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
+            </span>
+            {u.role === 'admin' ? <Tag>{t('common.admin')}</Tag> : null}
+            {u.active ? null : <Tag tone="danger">{t('admin.inactive')}</Tag>}
+            <IconMore size={20} />
+          </button>
         ))}
-      </Card>
+      </Block>
 
-      <Modal
-        open={resetModal !== null}
-        title={t('admin.resetLinkTitle')}
-        onClose={() => setResetModal(null)}
-        footer={
-          <Button variant="primary" onClick={() => setResetModal(null)}>
-            {t('common.close')}
-          </Button>
-        }
-      >
-        {resetModal ? (
-          <div className="stack">
-            <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-              {t('admin.resetLinkDesc')}
-            </p>
-            <TextInput readOnly value={resetModal.url} onFocus={(e) => e.currentTarget.select()} />
-            <div className="row-between">
-              <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                {t('auth.linkExpires', { date: fmtDateTime(resetModal.expiresAt) })}
-              </span>
-              <Button variant="secondary" size="sm" onClick={() => copy(resetModal.url)}>
-                <IconCopy size={16} />
-                {t('common.copy')}
-              </Button>
-            </div>
-          </div>
+      <Modal open={user !== null} title={user?.name ?? ''} onClose={() => setOpenUser(null)}>
+        {user ? (
+          <Block className="block-rows">
+            {user.active ? (
+              <button type="button" className="menu-row" onClick={() => act(() => resetMutation.mutate(user.id))}>
+                {t('admin.resetLink')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="menu-row"
+              onClick={() =>
+                act(() => updateMutation.mutate({ id: user.id, body: { role: user.role === 'admin' ? 'user' : 'admin' } }))
+              }
+            >
+              {user.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
+            </button>
+            {user.id !== me.id ? (
+              <>
+                <button
+                  type="button"
+                  className="menu-row"
+                  onClick={() => act(() => updateMutation.mutate({ id: user.id, body: { active: !user.active } }))}
+                >
+                  {user.active ? t('admin.deactivate') : t('admin.activate')}
+                </button>
+                <button type="button" className="menu-row menu-row-danger" onClick={() => act(() => setDeleteTarget(user))}>
+                  {t('common.delete')}
+                </button>
+              </>
+            ) : null}
+          </Block>
         ) : null}
       </Modal>
+
+      <LinkDialog
+        link={resetModal}
+        title={t('admin.resetLinkTitle')}
+        description={t('admin.resetLinkDesc')}
+        onClose={() => setResetModal(null)}
+      />
 
       <Modal
         open={deleteTarget !== null}
@@ -295,18 +288,9 @@ function InvitationsTab() {
 
   const guests = (playersQuery.data ?? []).filter((p) => p.type === 'guest' && !p.archived)
 
-  const copy = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.show(t('common.copied'), 'primary')
-    } catch {
-      toast.show(url)
-    }
-  }
-
   return (
-    <div className="stack">
-      <Card>
+    <div className="columns">
+      <Section title={t('admin.newInvitation')}>
         <form
           className="stack"
           onSubmit={(e) => {
@@ -314,120 +298,78 @@ function InvitationsTab() {
             createMutation.mutate()
           }}
         >
-          <h2 className="card-title">{t('admin.createInvitation')}</h2>
-          <div className="stats-filter-row">
-            <Field label={t('admin.inviteRole')} htmlFor="inv-role">
-              <SelectInput id="inv-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                <option value="user">{t('common.member')}</option>
-                <option value="admin">{t('common.admin')}</option>
-              </SelectInput>
-            </Field>
-            <Field label={t('admin.inviteGuest')} htmlFor="inv-guest">
-              <SelectInput id="inv-guest" value={guestId} onChange={(e) => setGuestId(e.target.value)}>
-                <option value="">{t('admin.inviteNoGuest')}</option>
-                {guests.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
-            <Field label={t('admin.inviteDays')} htmlFor="inv-days">
-              <TextInput
-                id="inv-days"
-                type="number"
-                min={1}
-                max={365}
-                value={days}
-                onChange={(e) => setDays(e.target.value)}
-              />
-            </Field>
-          </div>
-          <div>
-            <Button type="submit" variant="primary" disabled={createMutation.isPending}>
-              {t('admin.createInvitation')}
-            </Button>
-          </div>
-        </form>
-      </Card>
-
-      {listQuery.isLoading ? (
-        <LoadingState />
-      ) : listQuery.isError ? (
-        <ErrorState message={errorText(listQuery.error)} onRetry={() => void listQuery.refetch()} />
-      ) : (listQuery.data ?? []).length === 0 ? (
-        <Card>
-          <EmptyState title={t('admin.tabInvitations')} description={t('admin.emptyInvitations')} />
-        </Card>
-      ) : (
-        <Card className="card-list">
-          {(listQuery.data ?? []).map((inv) => {
-            const expired = !inv.usedAt && nowMs > 0 && new Date(inv.expiresAt).getTime() < nowMs
-            const statusTone = inv.usedAt ? 'neutral' : expired ? 'danger' : 'primary'
-            const statusLabel = inv.usedAt
-              ? t('admin.inviteStatusUsed')
-              : expired
-                ? t('admin.inviteStatusExpired')
-                : t('admin.inviteStatusOpen')
-            return (
-              <div key={inv.id} className="list-row" style={{ flexWrap: 'wrap' }}>
-                <div className="stack-sm" style={{ gap: 2 }}>
-                  <div className="row" style={{ gap: 8 }}>
-                    <Badge tone={inv.role === 'admin' ? 'primary' : 'neutral'}>
-                      {inv.role === 'admin' ? t('common.admin') : t('common.member')}
-                    </Badge>
-                    <Badge tone={statusTone}>{statusLabel}</Badge>
-                    {inv.guest ? <span style={{ fontWeight: 600 }}>{inv.guest.name}</span> : null}
-                  </div>
-                  <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                    {t('admin.createdAt')}: {fmtDateTime(inv.createdAt)} ·{' '}
-                    {t('auth.linkExpires', { date: fmtDateTime(inv.expiresAt) })}
-                  </span>
-                </div>
-                {!inv.usedAt ? (
-                  <Button
-                    variant="danger-soft"
-                    size="sm"
-                    disabled={deleteMutation.isPending}
-                    onClick={() => deleteMutation.mutate(inv.id)}
-                  >
-                    {t('admin.revoke')}
-                  </Button>
-                ) : null}
-              </div>
-            )
-          })}
-        </Card>
-      )}
-
-      <Modal
-        open={created !== null}
-        title={t('players.inviteCreatedTitle')}
-        onClose={() => setCreated(null)}
-        footer={
-          <Button variant="primary" onClick={() => setCreated(null)}>
-            {t('common.close')}
+          <Field label={t('admin.inviteRole')} htmlFor="inv-role">
+            <SelectInput id="inv-role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+              <option value="user">{t('common.member')}</option>
+              <option value="admin">{t('common.admin')}</option>
+            </SelectInput>
+          </Field>
+          <Field label={t('admin.inviteGuest')} htmlFor="inv-guest">
+            <SelectInput id="inv-guest" value={guestId} onChange={(e) => setGuestId(e.target.value)}>
+              <option value="">{t('admin.inviteNoGuest')}</option>
+              {guests.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </SelectInput>
+          </Field>
+          <Field label={t('admin.inviteDays')} htmlFor="inv-days">
+            <TextInput id="inv-days" type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} />
+          </Field>
+          <Button type="submit" variant="primary" size="lg" disabled={createMutation.isPending}>
+            {t('admin.createInvitation')}
           </Button>
-        }
-      >
-        {created ? (
-          <div className="stack">
-            <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-              {t('players.inviteCreatedDesc')}
-            </p>
-            <TextInput readOnly value={created.url} onFocus={(e) => e.currentTarget.select()} />
-            <div className="row-between">
-              <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                {t('auth.linkExpires', { date: fmtDateTime(created.expiresAt) })}
-              </span>
-              <Button variant="secondary" size="sm" onClick={() => copy(created.url)}>
-                <IconCopy size={16} />
-                {t('common.copy')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </Modal>
+        </form>
+      </Section>
+
+      <Section title={t('admin.tabInvitations')}>
+        {listQuery.isLoading ? (
+          <LoadingState />
+        ) : listQuery.isError ? (
+          <ErrorState message={errorText(listQuery.error)} onRetry={() => void listQuery.refetch()} />
+        ) : (listQuery.data ?? []).length === 0 ? (
+          <p className="muted">{t('admin.emptyInvitations')}</p>
+        ) : (
+          <Block className="block-rows">
+            {(listQuery.data ?? []).map((inv) => {
+              const expired = !inv.usedAt && nowMs > 0 && new Date(inv.expiresAt).getTime() < nowMs
+              return (
+                <div key={inv.id} className="option-row">
+                  <span className="grow">
+                    {inv.role === 'admin' ? t('common.admin') : t('common.member')}
+                    {inv.guest ? `, ${inv.guest.name}` : ''}
+                    <span className="small muted admin-sub">
+                      {inv.usedAt
+                        ? t('admin.inviteUsed', { date: fmtDay(inv.usedAt) })
+                        : expired
+                          ? t('admin.inviteExpired', { date: fmtDay(inv.expiresAt) })
+                          : t('auth.linkExpires', { date: fmtDateTime(inv.expiresAt) })}
+                    </span>
+                  </span>
+                  {inv.usedAt ? null : (
+                    <Button
+                      variant="danger-soft"
+                      size="sm"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => deleteMutation.mutate(inv.id)}
+                    >
+                      {t('admin.revoke')}
+                    </Button>
+                  )}
+                </div>
+              )
+            })}
+          </Block>
+        )}
+      </Section>
+
+      <LinkDialog
+        link={created}
+        title={t('players.inviteCreatedTitle')}
+        description={t('players.inviteCreatedDesc')}
+        onClose={() => setCreated(null)}
+      />
     </div>
   )
 }
@@ -486,8 +428,8 @@ function AdminSettingsForm({
   }
 
   return (
-    <Card>
-      <form className="stack" onSubmit={submit} style={{ maxWidth: 480 }}>
+    <form className="stack admin-form" onSubmit={submit}>
+      <Block className="block-rows">
         <Toggle
           id="set-inv-enabled"
           label={t('admin.invitationsEnabled')}
@@ -506,25 +448,23 @@ function AdminSettingsForm({
           checked={form.automaticBackups}
           onChange={(v) => setForm((f) => ({ ...f, automaticBackups: v }))}
         />
-        <Field label={t('admin.backupKeepDays')} htmlFor="set-keep-days">
+        <div className="option-row">
+          <label htmlFor="set-keep-days">{t('admin.backupKeepDays')}</label>
           <TextInput
             id="set-keep-days"
+            className="admin-number"
             type="number"
             min={1}
             max={3650}
             value={form.backupKeepDays}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, backupKeepDays: Number.parseInt(e.target.value, 10) || 1 }))
-            }
+            onChange={(e) => setForm((f) => ({ ...f, backupKeepDays: Number.parseInt(e.target.value, 10) || 1 }))}
           />
-        </Field>
-        <div>
-          <Button type="submit" variant="primary" disabled={saving}>
-            {t('common.save')}
-          </Button>
         </div>
-      </form>
-    </Card>
+      </Block>
+      <Button type="submit" variant="primary" size="lg" disabled={saving}>
+        {t('common.save')}
+      </Button>
+    </form>
   )
 }
 
@@ -579,54 +519,47 @@ function BackupsTab() {
 
   return (
     <div className="stack">
-      <div>
-        <Button
-          variant="primary"
-          disabled={createMutation.isPending}
-          onClick={() => createMutation.mutate()}
-        >
-          {createMutation.isPending ? t('admin.creatingBackup') : t('admin.createBackup')}
-        </Button>
-      </div>
+      <Button
+        variant="primary"
+        size="lg"
+        className="admin-action"
+        disabled={createMutation.isPending}
+        onClick={() => createMutation.mutate()}
+      >
+        {createMutation.isPending ? t('admin.creatingBackup') : t('admin.createBackup')}
+      </Button>
 
       {backupsQuery.isLoading ? (
         <LoadingState />
       ) : backupsQuery.isError ? (
         <ErrorState message={errorText(backupsQuery.error)} onRetry={() => void backupsQuery.refetch()} />
       ) : (backupsQuery.data ?? []).length === 0 ? (
-        <Card>
-          <EmptyState title={t('admin.tabBackups')} description={t('admin.emptyBackups')} />
-        </Card>
+        <p className="muted">{t('admin.emptyBackups')}</p>
       ) : (
-        <Card className="card-list">
+        <Block className="block-rows">
           {(backupsQuery.data ?? []).map((b) => (
-            <div key={b.name} className="list-row" style={{ flexWrap: 'wrap' }}>
-              <div className="stack-sm" style={{ gap: 2, minWidth: 0 }}>
-                <span className="truncate" style={{ fontWeight: 600, fontFamily: 'var(--font-mono)', fontSize: 'var(--text-sm)' }}>
-                  {b.name}
+            <div key={b.name} className="backup-row">
+              <span className="grow">
+                <span className="strong">{fmtDateTime(b.createdAt)}</span>
+                <span className="small muted admin-sub">
+                  {[reasonLabel(b.reason), t('admin.versionOf', { version: b.version }), fmtBytes(b.size)].join(', ')}
                 </span>
-                <span className="muted tabular" style={{ fontSize: 'var(--text-xs)' }}>
-                  {fmtDateTime(b.createdAt)} · {fmtBytes(b.size)} · v{b.version} · {reasonLabel(b.reason)}
-                </span>
-              </div>
-              <div className="row">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={downloading === b.name}
-                  onClick={() => void handleDownload(b.name)}
-                >
-                  <IconDownload size={16} />
-                  {t('admin.downloadBackup')}
-                </Button>
-                <Button variant="danger-soft" size="sm" onClick={() => setDeleteTarget(b)}>
-                  <IconTrash size={15} />
-                  {t('common.delete')}
-                </Button>
-              </div>
+              </span>
+              <Button
+                variant="ghost"
+                iconOnly
+                aria-label={t('admin.downloadBackup', { name: b.name })}
+                disabled={downloading === b.name}
+                onClick={() => void handleDownload(b.name)}
+              >
+                <IconDownload size={22} />
+              </Button>
+              <Button variant="ghost" iconOnly aria-label={t('admin.deleteBackup', { name: b.name })} onClick={() => setDeleteTarget(b)}>
+                <IconTrash size={22} />
+              </Button>
             </div>
           ))}
-        </Card>
+        </Block>
       )}
 
       <Modal
@@ -699,187 +632,120 @@ function UpdatesTab() {
   if (!data) return null
   const installable = data.canInstall && data.state === 'outdated' && data.latest !== null
 
-  const stateTone =
-    data.state === 'current' ? 'primary' : data.state === 'outdated' ? 'warning' : 'neutral'
-  const stateLabel =
+  const { installed, latest } = data
+  const headline =
     data.state === 'current'
-      ? t('admin.updateStateCurrent')
+      ? t('admin.updateCurrent')
       : data.state === 'outdated'
-        ? t('admin.updateStateOutdated')
-        : t('admin.updateStateUnknown')
+        ? t('admin.updateOutdated', { version: latest?.version })
+        : data.reason === 'not_configured'
+          ? t('admin.reasonNotConfigured')
+          : data.reason
+            ? t('admin.reasonUnreachable')
+            : t('admin.updateUnknown')
 
   return (
-    <div className="stack">
-      <Card>
-        <div className="stack">
-          <div className="row-between" style={{ flexWrap: 'wrap' }}>
-            <div className="row">
-              <h2 className="card-title">{t('admin.tabUpdates')}</h2>
-              <Badge tone={stateTone}>{stateLabel}</Badge>
-            </div>
+    <div className="columns">
+      <Section>
+        <div className="versions">
+          <Figure size="lg" label={t('admin.installedVersion')} value={installed.version} />
+          {data.state === 'outdated' && latest ? (
+            <Figure size="lg" label={t('admin.latestVersion')} value={latest.version} />
+          ) : null}
+        </div>
+        <p role="status">{installMutation.isPending ? t('admin.installingHint') : headline}</p>
+
+        {installable ? (
+          <>
             <Button
-              variant="secondary"
-              size="sm"
-              disabled={checkMutation.isPending || installMutation.isPending}
-              onClick={() => checkMutation.mutate()}
+              variant="primary"
+              size="lg"
+              disabled={installMutation.isPending}
+              onClick={() => installMutation.mutate(latest?.version ?? '')}
             >
-              <IconSync size={16} />
-              {checkMutation.isPending ? t('admin.checking') : t('admin.checkNow')}
+              {installMutation.isPending ? t('admin.installing') : t('admin.installUpdate', { version: latest?.version })}
             </Button>
-          </div>
+            {installMutation.isPending ? null : <p className="small muted">{t('admin.installHint')}</p>}
+          </>
+        ) : null}
 
-          <div className="grid-2">
-            <div className="stack-sm">
-              <span className="stat-label">{t('admin.installedVersion')}</span>
-              <span className="tabular" style={{ fontWeight: 700, fontSize: 'var(--text-lg)' }}>
-                {data.installed.version}
-              </span>
-              <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                {t('admin.commit')}: {data.installed.commit ?? NULL_DISPLAY}
-              </span>
-              <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                {t('admin.builtAt')}: {fmtDateTime(data.installed.builtAt)}
-              </span>
-            </div>
-
-            <div className="stack-sm">
-              <span className="stat-label">{t('admin.latestVersion')}</span>
-              <span className="tabular" style={{ fontWeight: 700, fontSize: 'var(--text-lg)' }}>
-                {data.latest ? data.latest.version : NULL_DISPLAY}
-              </span>
-              {data.latest ? (
-                <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                  {fmtDateTime(data.latest.publishedAt)}
-                </span>
-              ) : data.reason ? (
-                <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                  {data.reason === 'not_configured'
-                    ? t('admin.reasonNotConfigured')
-                    : t('admin.reasonUnreachable')}
-                </span>
+        <Block className="block-rows">
+          <button
+            type="button"
+            className="menu-row"
+            disabled={checkMutation.isPending || installMutation.isPending}
+            onClick={() => checkMutation.mutate()}
+          >
+            <span>
+              {checkMutation.isPending ? t('admin.checking') : t('admin.checkNow')}
+              {data.checkedAt ? (
+                <span className="small muted admin-sub">{t('admin.checkedAt', { date: fmtDateTime(data.checkedAt) })}</span>
               ) : null}
-              <span className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                {t('admin.checkedAt')}: {fmtDateTime(data.checkedAt)}
-              </span>
-            </div>
-          </div>
-
-          {installable ? (
-            <div className="stack-sm">
-              <Button variant="primary" disabled={installMutation.isPending} onClick={() => installMutation.mutate(data.latest?.version ?? '')}>
-                {installMutation.isPending
-                  ? t('admin.installing')
-                  : t('admin.installUpdate', { version: data.latest?.version })}
-              </Button>
-              <span className="muted" role="status" style={{ fontSize: 'var(--text-sm)' }}>
-                {installMutation.isPending ? t('admin.installingHint') : t('admin.installHint')}
-              </span>
-            </div>
+            </span>
+            <IconSync size={20} />
+          </button>
+          {latest?.url ? (
+            <a href={latest.url} target="_blank" rel="noopener noreferrer" className="nav-row">
+              <span className="grow">{t('admin.openRelease')}</span>
+              <IconChevronRight size={18} />
+            </a>
           ) : null}
-
-          <div className="row" style={{ flexWrap: 'wrap' }}>
-            {data.latest?.url ? (
-              <a
-                href={data.latest.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-secondary btn-sm"
-              >
-                {t('admin.openRelease')}
-              </a>
-            ) : null}
-            {data.workflowUrl && !data.canInstall ? (
-              <a
-                href={data.workflowUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-primary btn-sm"
-              >
+          {data.workflowUrl && !data.canInstall ? (
+            <a href={data.workflowUrl} target="_blank" rel="noopener noreferrer" className="nav-row">
+              <span className="grow">
                 {t('admin.openWorkflow')}
-              </a>
-            ) : null}
-          </div>
-
-          {data.workflowRun && !data.canInstall ? (
-            <div className="notice">
-              <div className="row-between" style={{ flex: 1, flexWrap: 'wrap' }}>
-                <span>
-                  <strong>{t('admin.lastWorkflowRun')}:</strong> {data.workflowRun.status}
-                  {data.workflowRun.conclusion ? ` (${data.workflowRun.conclusion})` : ''} ·{' '}
-                  {fmtDateTime(data.workflowRun.at)}
-                </span>
-                <a href={data.workflowRun.url} target="_blank" rel="noopener noreferrer">
-                  {t('admin.openWorkflow')}
-                </a>
-              </div>
-            </div>
+                {data.workflowRun ? (
+                  <span className="small muted admin-sub">
+                    {t('admin.lastWorkflowRun', {
+                      result: data.workflowRun.conclusion ?? data.workflowRun.status,
+                      date: fmtDateTime(data.workflowRun.at),
+                    })}
+                  </span>
+                ) : null}
+              </span>
+              <IconChevronRight size={18} />
+            </a>
           ) : null}
-
-          {data.latest?.notes ? (
-            <div className="stack-sm">
-              <span className="stat-label">{t('admin.releaseNotes')}</span>
-              <pre
-                style={{
-                  margin: 0,
-                  padding: 'var(--sp-3)',
-                  borderRadius: 'var(--r-md)',
-                  background: 'var(--surface-subtle)',
-                  border: '1px solid var(--border)',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: 'var(--text-sm)',
-                }}
-              >
-                {data.latest.notes}
-              </pre>
-            </div>
-          ) : null}
-        </div>
-      </Card>
-
-      <Card>
-        <div className="card-header">
-          <h2 className="card-title">{t('admin.deployments')}</h2>
-        </div>
-        {data.deployments.length === 0 ? (
-          <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-            {t('admin.emptyDeployments')}
+        </Block>
+        {installed.commit || installed.builtAt ? (
+          <p className="small muted">
+            {t('admin.build', { commit: installed.commit ?? NULL_DISPLAY, date: fmtDateTime(installed.builtAt) })}
           </p>
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('admin.installedVersion')}</th>
-                  <th>Action</th>
-                  <th>Status</th>
-                  <th>{t('admin.createdAt')}</th>
-                  <th>Message</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.deployments.map((d, idx) => (
-                  <tr key={`${d.at}-${idx}`}>
-                    <td style={{ fontWeight: 600 }}>
-                      {d.version}
-                      {d.previous ? <span className="muted"> ← {d.previous}</span> : null}
-                    </td>
-                    <td>{d.action === 'deploy' ? t('admin.actionDeploy') : t('admin.actionRollback')}</td>
-                    <td>
-                      <Badge tone={d.status === 'success' ? 'primary' : 'danger'}>
-                        {d.status === 'success' ? t('admin.statusSuccess') : t('admin.statusFailed')}
-                      </Badge>
-                    </td>
-                    <td>{fmtDateTime(d.at)}</td>
-                    <td style={{ whiteSpace: 'normal' }}>{d.message ?? NULL_DISPLAY}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+        ) : null}
+      </Section>
+
+      <div className="stack admin-updates">
+        {latest?.notes ? (
+          <Section title={t('admin.releaseNotes', { version: latest.version })}>
+            <ReleaseNotes text={latest.notes} />
+          </Section>
+        ) : null}
+
+        <Section title={t('admin.deployments')}>
+          {data.deployments.length === 0 ? (
+            <p className="muted">{t('admin.emptyDeployments')}</p>
+          ) : (
+            <Block className="block-rows">
+              {data.deployments.map((d, idx) => (
+                <div key={`${d.at}-${idx}`} className="option-row">
+                  <span className="grow">
+                    <span className="strong">{d.version}</span>
+                    {d.action === 'deploy' ? null : `, ${t('admin.actionRollback')}`}
+                    <span className="small muted admin-sub">
+                      {fmtDateTime(d.at)}
+                      {d.previous ? `, ${t('admin.previously', { version: d.previous })}` : ''}
+                    </span>
+                    {d.message ? <span className="small muted admin-sub">{d.message}</span> : null}
+                  </span>
+                  <Tag tone={d.status === 'success' ? 'neutral' : 'danger'}>
+                    {d.status === 'success' ? t('admin.statusSuccess') : t('admin.statusFailed')}
+                  </Tag>
+                </div>
+              ))}
+            </Block>
+          )}
+        </Section>
+      </div>
     </div>
   )
 }

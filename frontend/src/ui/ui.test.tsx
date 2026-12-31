@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import de from '../i18n/de.json'
 import en from '../i18n/en.json'
 import { fmtDate, fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from './format'
-import { StatTile } from './primitives'
-
+import { Figure } from './primitives'
+import { ReleaseNotes } from './ReleaseNotes'
 
 function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
   const keys: string[] = []
@@ -38,9 +38,18 @@ describe('null display formatting', () => {
     expect(fmtDate(null)).toBe(NULL_DISPLAY)
   })
 
-  it('displays en-dash in StatTile when value is null-formatted', () => {
-    render(<StatTile label="3-Dart-Average" value={fmtDec(null)} />)
+  it('displays en-dash in Figure when value is null-formatted', () => {
+    render(<Figure label="3-Dart-Average" value={fmtDec(null)} />)
     expect(screen.getByText('–')).toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()
+  })
+})
+
+describe('release notes', () => {
+  it('turns headings and lists into elements and leaves markup as text', () => {
+    render(<ReleaseNotes text={'### Neu\n\n- Eins\n- <b>Zwei</b>\n\nDanke'} />)
+    expect(screen.getByRole('heading', { name: 'Neu' })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Eins', '<b>Zwei</b>'])
+    expect(screen.getByText('Danke')).toBeInTheDocument()
   })
 })

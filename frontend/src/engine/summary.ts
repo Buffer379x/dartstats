@@ -59,6 +59,11 @@ function summarizeOne(participant: string, visits: VisitRecord[]): ParticipantSu
   }
 }
 
+/** The same figures for a whole side, so a team counts as one. */
+export function summarizeSides(state: MatchState): ParticipantSummary[] {
+  return state.sides.map((_, side) => summarizeOne(String(side), state.visits.filter((v) => v.side === side)))
+}
+
 export function summarize(state: MatchState, participants: readonly string[]): ParticipantSummary[] {
   return participants.map((id) => summarizeOne(id, state.visits.filter((v) => v.participant === id)))
 }

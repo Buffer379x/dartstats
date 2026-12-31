@@ -4,97 +4,75 @@ import type { MatchMeta } from '../../api/types'
 import {
   CRICKET_TARGETS,
   replay,
-  type CricketConfig,
   type DartCode,
   type DartsVisitInput,
   type MatchEvent,
   type MatchState,
 } from '../../engine'
 import { engineSides } from '../../match/localMatch'
-import { Dartboard } from '../../ui/Dartboard'
-import { formatDartLabel } from '../../ui/format'
-import { IconUndo } from '../../ui/icons'
+import { IconPlay } from '../../ui/icons'
 import { sideDisplayName } from '../../ui/matchHelpers'
-import { Button, SegmentedControl } from '../../ui/primitives'
+import { DartSlots } from './DartSlots'
+import { BoardInput } from './DetailedInput'
 
-function MarkGlyph({ count }: { count: number }) {
-  if (count <= 0) return <span className="muted">·</span>
-  if (count === 1) {
-    return (
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-label="1">
-        <line x1="6" y1="18" x2="18" y2="6" stroke="var(--text)" strokeWidth="2.4" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (count === 2) {
-    return (
-      <svg width="20" height="20" viewBox="0 0 24 24" aria-label="2">
-        <line x1="6" y1="18" x2="18" y2="6" stroke="var(--text)" strokeWidth="2.4" strokeLinecap="round" />
-        <line x1="6" y1="6" x2="18" y2="18" stroke="var(--text)" strokeWidth="2.4" strokeLinecap="round" />
-      </svg>
-    )
-  }
+/** One, two, three hits as on a chalkboard: a stroke, a cross, a cross in a circle. */
+function Mark({ count }: { count: number }) {
+  if (count <= 0) return null
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-label="3">
-      <circle cx="12" cy="12" r="9" fill="none" stroke="var(--primary)" strokeWidth="2.2" />
-      <line x1="7.5" y1="16.5" x2="16.5" y2="7.5" stroke="var(--primary)" strokeWidth="2.2" strokeLinecap="round" />
-      <line x1="7.5" y1="7.5" x2="16.5" y2="16.5" stroke="var(--primary)" strokeWidth="2.2" strokeLinecap="round" />
+    <svg className={`mark ${count >= 3 ? 'mark-closed' : ''}`} viewBox="0 0 24 24" role="img" aria-label={String(Math.min(count, 3))}>
+      <path d={count >= 3 ? 'M7.5 16.5l9-9' : 'M5 19L19 5'} />
+      {count >= 2 ? <path d={count >= 3 ? 'M7.5 7.5l9 9' : 'M5 5l14 14'} /> : null}
+      {count >= 3 ? <circle cx="12" cy="12" r="10" /> : null}
     </svg>
   )
 }
 
-export function CricketMarksTable({ meta, state }: { meta: MatchMeta; state: MatchState }) {
+/** Two sides stand left and right of the numbers, more of them next to each other. */
+export function CricketMarks({ meta, state }: { meta: MatchMeta; state: MatchState }) {
   const { t } = useTranslation()
-  const config = meta.config as CricketConfig
-  const showPoints = config.variant !== 'noscore'
-  const showSets = config.format.sets > 1
+  const names = meta.sides.map(sideDisplayName)
+  const duel = names.length === 2
+  const target = (n: number) => (
+    <th scope="row" className="cricket-target fig">
+      {n === 25 ? t('match.bull') : n}
+    </th>
+  )
+  const cell = (n: number, side: number) => (
+    <td key={side} className={state.throwerSide === side ? 'cricket-turn' : undefined}>
+      <Mark count={state.sides[side].marks?.[n] ?? 0} />
+    </td>
+  )
 
   return (
-    <div className="cricket-table-wrap">
-      <table className="cricket-table">
-        <thead>
-          <tr>
-            <th className="cricket-target-cell">{t('match.cricketTarget')}</th>
-            {meta.sides.map((side, i) => (
-              <th key={i} className={state.throwerSide === i ? 'active-col' : undefined}>
-                <div className="truncate" style={{ maxWidth: 96, margin: '0 auto', fontWeight: 700 }}>
-                  {sideDisplayName(side)}
-                </div>
-                <div className="muted" style={{ fontSize: 10 }}>
-                  {showSets ? `${state.sides[i].setsWon}·${state.sides[i].legsWon}` : `${t('match.legsShort')} ${state.sides[i].legsWon}`}
-                </div>
+    <table className={`cricket-table ${duel ? 'cricket-duel' : ''}`}>
+      <thead className={names.length <= 2 ? 'sr-only' : undefined}>
+        <tr>
+          {duel ? <th scope="col">{names[0]}</th> : null}
+          <th scope="col">
+            <span className="sr-only">{t('match.cricketTarget')}</span>
+          </th>
+          {names.map((name, i) =>
+            duel && i === 0 ? null : (
+              <th key={i} scope="col" className={state.throwerSide === i ? 'cricket-turn' : undefined}>
+                <span className="truncate">{name}</span>
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {CRICKET_TARGETS.map((target) => (
-            <tr key={target}>
-              <td className="cricket-target-cell">{target === 25 ? t('match.bull') : target}</td>
-              {state.sides.map((side, i) => (
-                <td key={i} className={state.throwerSide === i ? 'active-col' : undefined}>
-                  <MarkGlyph count={side.marks?.[target] ?? 0} />
-                </td>
-              ))}
+            ),
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        {CRICKET_TARGETS.map((n) => {
+          const closed = state.sides.length > 1 && state.sides.every((side) => (side.marks?.[n] ?? 0) >= 3)
+          return (
+            <tr key={n} className={closed ? 'cricket-done' : undefined}>
+              {duel ? cell(n, 0) : null}
+              {target(n)}
+              {state.sides.map((_, i) => (duel && i === 0 ? null : cell(n, i)))}
             </tr>
-          ))}
-          {showPoints ? (
-            <tr>
-              <td className="cricket-target-cell">{t('match.cricketPoints')}</td>
-              {state.sides.map((side, i) => (
-                <td
-                  key={i}
-                  className={state.throwerSide === i ? 'active-col' : undefined}
-                  style={{ fontWeight: 800, fontSize: 'var(--text-base)' }}
-                >
-                  {side.points}
-                </td>
-              ))}
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 
@@ -121,7 +99,6 @@ export function CricketInput({
 }: CricketInputProps) {
   const { t } = useTranslation()
   const [darts, setDarts] = useState<DartCode[]>([])
-  const [mod, setMod] = useState<'S' | 'D' | 'T'>('S')
   const [view, setView] = useState<'keys' | 'board'>('keys')
 
   useEffect(() => {
@@ -152,111 +129,58 @@ export function CricketInput({
       if (shouldAutoCommit(next)) {
         onCommit({ participant, kind: 'darts', darts: next })
         setDarts([])
-        setMod('S')
       } else {
         setDarts(next)
-        setMod('S')
       }
     },
     [disabled, darts, shouldAutoCommit, onCommit, participant],
   )
 
   return (
-    <div className="keypad-wrap">
-      <div className="dart-slots">
-        {[0, 1, 2].map((idx) => {
-          const code = darts[idx]
-          return (
-            <button
-              key={idx}
-              type="button"
-              className={`dart-slot ${code ? 'filled' : ''}`}
-              disabled={!code || disabled}
-              aria-label={code ? `${t('match.removeDart')} ${formatDartLabel(code)}` : t('match.dartSlot', { index: idx + 1 })}
-              onClick={() => setDarts((prev) => prev.filter((_, i) => i !== idx))}
-            >
-              {code ? formatDartLabel(code) : '–'}
-            </button>
-          )
-        })}
-        <Button
-          variant="secondary"
-          size="sm"
-          iconOnly
-          aria-label={t('match.undo')}
-          disabled={disabled || !canUndo}
-          onClick={onUndo}
-        >
-          <IconUndo size={18} />
-        </Button>
-      </div>
-
-      <div className="row-between" style={{ gap: 6 }}>
-        {view === 'keys' ? (
-          <div className="mod-row" style={{ flex: 1 }}>
-            {(['S', 'D', 'T'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className="mod-btn"
-                aria-pressed={mod === m}
-                disabled={disabled}
-                onClick={() => setMod(m)}
-              >
-                {m === 'S' ? t('match.single') : m === 'D' ? t('match.double') : t('match.triple')}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <span />
-        )}
-        <SegmentedControl
-          ariaLabel={t('match.detailedMode')}
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'keys', label: t('match.keysView') },
-            { value: 'board', label: t('match.boardView') },
-          ]}
-        />
-      </div>
+    <div className="score-input">
+      <DartSlots
+        darts={darts}
+        disabled={disabled}
+        canUndo={canUndo}
+        onRemove={(index) => setDarts((prev) => prev.filter((_, i) => i !== index))}
+        onUndo={onUndo}
+      />
 
       {view === 'board' ? (
-        <Dartboard
-          onSelect={addDart}
-          highlightSegments={CRICKET_TARGETS}
-          disabled={disabled}
-          maxWidth={270}
-        />
+        <BoardInput highlight={CRICKET_TARGETS} disabled={disabled} onSelect={addDart} onClose={() => setView('keys')} />
       ) : (
-        <div className="cricket-keys">
-          {[20, 19, 18, 17, 16, 15].map((seg) => (
-            <button
-              key={seg}
-              type="button"
-              className="num-key"
-              disabled={disabled}
-              onClick={() => addDart(`${mod}${seg}`)}
-            >
-              {mod === 'S' ? seg : `${mod}${seg}`}
+        <>
+          {/* Every field that counts has its own key, so each dart is one touch. */}
+          <div className="keys keys-cricket">
+            {(['T', 'D', 'S'] as const).map((ring) =>
+              [20, 19, 18, 17, 16, 15].map((seg) => (
+                <button
+                  key={`${ring}${seg}`}
+                  type="button"
+                  className={`key ${ring === 'S' ? '' : 'key-ring'}`}
+                  disabled={disabled}
+                  onClick={() => addDart(`${ring}${seg}`)}
+                >
+                  {ring === 'S' ? seg : `${ring}${seg}`}
+                </button>
+              )),
+            )}
+          </div>
+          <div className="keys keys-cricket-rest">
+            <button type="button" className="key" disabled={disabled} onClick={() => addDart('SB')}>
+              {t('match.outerBull')}
             </button>
-          ))}
-          <button type="button" className="num-key" disabled={disabled} onClick={() => addDart('SB')}>
-            {t('match.outerBull')}
-          </button>
-          <button type="button" className="num-key" disabled={disabled} onClick={() => addDart('DB')}>
-            {t('match.bull')}
-          </button>
-          <button
-            type="button"
-            className="num-key seg-key-accent"
-            style={{ gridColumn: 'span 4', minHeight: 44, fontSize: 'var(--text-md)' }}
-            disabled={disabled}
-            onClick={() => addDart('M')}
-          >
-            {t('match.miss')}
-          </button>
-        </div>
+            <button type="button" className="key key-word" disabled={disabled} onClick={() => addDart('DB')}>
+              {t('match.bull')}
+            </button>
+            <button type="button" className="key key-word" disabled={disabled} onClick={() => addDart('M')}>
+              {t('match.miss')}
+            </button>
+            <button type="button" className="key key-icon key-flat" aria-label={t('match.boardView')} onClick={() => setView('board')}>
+              <IconPlay size={22} />
+            </button>
+          </div>
+        </>
       )}
     </div>
   )

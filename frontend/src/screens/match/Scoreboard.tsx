@@ -1,204 +1,166 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MatchMeta } from '../../api/types'
-import {
-  perThree,
-  suggestCheckouts,
-  type MatchState,
-  type VisitRecord,
-} from '../../engine'
-import { fmtDec, formatDartLabel } from '../../ui/format'
-import { useLayout } from '../../ui/layout'
+import { suggestCheckouts, summarizeSides, type DartCode, type MatchState, type VisitRecord } from '../../engine'
+import { dartShort, fmtDec } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
 
 interface ScoreboardProps {
   meta: MatchMeta
   state: MatchState
-  preferredDoubles: number[]
-  /** Remaining darts in hand (3 for quick, 3 - pendingDarts.length for detailed). */
-  dartsLeft?: number
-  /** Preview remaining score for active thrower while entering darts/total. */
+  /** Remaining score of the thrower while a visit is being entered. */
   previewPoints?: number | null
+  /** How to finish from here, for whoever is throwing. */
+  route?: DartCode[]
+  /** Side that has just gone bust. */
+  bustSide?: number | null
 }
 
-function lastVisitForSide(visits: VisitRecord[], side: number, set: number, leg: number): VisitRecord | null {
-  for (let i = visits.length - 1; i >= 0; i--) {
-    const v = visits[i]
-    if (v.side === side && v.set === set && v.leg === leg) return v
-  }
-  return null
+/** The way out for the darts in hand, or nothing. */
+export function useCheckoutRoute(
+  meta: MatchMeta | undefined,
+  state: MatchState | null,
+  previewPoints: number | null,
+  dartsLeft: number,
+  preferredDoubles: number[],
+): DartCode[] {
+  return useMemo(() => {
+    if (!meta || !state || meta.config.mode !== 'x01' || state.status !== 'live' || state.throwerSide === null) return []
+    const side = state.sides[state.throwerSide]
+    if (!side.opened) return []
+    return suggestCheckouts(previewPoints ?? side.points, dartsLeft, meta.config.out, { preferredDoubles, limit: 1 })[0] ?? []
+  }, [meta, state, previewPoints, dartsLeft, preferredDoubles])
 }
 
-function sideAverage(visits: VisitRecord[], side: number, cricket: boolean): number | null {
-  const own = visits.filter((v) => v.side === side)
-  const darts = own.reduce((n, v) => n + v.dartsThrown, 0)
-  if (darts === 0) return null
-  const num = cricket
-    ? own.reduce((n, v) => n + (v.marks ?? 0), 0)
-    : own.reduce((n, v) => n + v.score, 0)
-  return perThree(num, darts)
+function lastVisitOf(state: MatchState, side: number): VisitRecord | undefined {
+  return state.visits.findLast((v) => v.side === side && v.set === state.set && v.leg === state.leg)
 }
 
-export function Scoreboard({
-  meta,
-  state,
-  preferredDoubles,
-  dartsLeft = 3,
-  previewPoints = null,
-}: ScoreboardProps) {
+export function Scoreboard({ meta, state, previewPoints = null, route = [], bustSide = null }: ScoreboardProps) {
   const { t } = useTranslation()
-  const layout = useLayout()
   const isX01 = meta.config.mode === 'x01'
-  const showSets = meta.config.format.sets > 1
-  const count = meta.sides.length
+  const withoutPoints = meta.config.mode === 'cricket' && meta.config.variant === 'noscore'
+  const withSets = meta.config.format.sets > 1
+  const summaries = useMemo(() => summarizeSides(state), [state])
+  const activeRow = useRef<HTMLDivElement>(null)
 
-  const throwerNames = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const side of meta.sides) {
-      for (const m of side.members) map.set(m.id, m.name)
+  // With many players the list may be longer than the screen.
+  useEffect(() => {
+    activeRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [state.throwerSide])
+
+  const sides = meta.sides.map((side, index) => {
+    const active = state.throwerSide === index
+    const last = lastVisitOf(state, index)
+    const throwing = side.members.length > 1 && active ? side.members.find((m) => m.id === state.thrower)?.name : undefined
+    return {
+      index,
+      active,
+      bust: bustSide === index,
+      name: sideDisplayName(side),
+      throwing,
+      points: active && isX01 && previewPoints !== null ? previewPoints : state.sides[index].points,
+      legs: state.sides[index].legsWon,
+      sets: state.sides[index].setsWon,
+      average: fmtDec(isX01 ? summaries[index].average : summaries[index].marksPerRound, isX01 ? 1 : 2),
+      last: !last ? '–' : last.bust ? t('match.bust') : isX01 ? String(last.score) : t('history.marksTag', { count: last.marks ?? 0 }),
+      route: active ? route : [],
     }
-    return map
-  }, [meta.sides])
+  })
 
-  const activeSide = state.throwerSide ?? 0
-  const activeSideState = state.sides[activeSide]
-  const activePoints =
-    isX01 && previewPoints !== null && state.throwerSide === activeSide
-      ? previewPoints
-      : activeSideState?.points ?? 0
+  const averageLabel = isX01 ? t('match.avgShort') : t('match.mprShort')
+  const routeView = (darts: DartCode[]) => (
+    <span className="checkout-route fig" aria-label={`${t('match.checkoutLabel')}: ${darts.map(dartShort).join(', ')}`}>
+      {darts.map((dart, i) => (
+        <span key={i}>{dartShort(dart)}</span>
+      ))}
+    </span>
+  )
 
-  const activeRoute = useMemo(() => {
-    if (!isX01 || meta.config.mode !== 'x01' || state.status !== 'live' || !activeSideState) return []
-    if (!activeSideState.opened) return []
-    return suggestCheckouts(activePoints, dartsLeft, meta.config.out, {
-      preferredDoubles,
-      limit: 1,
-    })[0] ?? []
-  }, [isX01, meta.config, state.status, activeSideState, activePoints, dartsLeft, preferredDoubles])
-
-  // Compact hero + mini-grid for 5–8 sides on phone so everything fits on one screen without scrolling.
-  if (layout === 'phone' && count > 4 && activeSideState) {
-    const activeMeta = meta.sides[activeSide]
-    const activeAvg = sideAverage(state.visits, activeSide, !isX01)
-    const activeLast = lastVisitForSide(state.visits, activeSide, state.set, state.leg)
-    const activeMember = state.thrower ? throwerNames.get(state.thrower) : null
-
+  if (sides.length <= 2) {
+    const digits = isX01 && meta.config.mode === 'x01' ? String(meta.config.start).length : 3
     return (
-      <div className="stack-sm" style={{ gap: 6 }}>
-        <div className="many-active-hero">
-          <div style={{ minWidth: 0 }}>
-            <div className="score-name">
-              <span className="active-dot" />
-              <span className="truncate">{sideDisplayName(activeMeta)}</span>
-              {activeMeta.members.length > 1 && activeMember ? (
-                <span className="muted truncate" style={{ fontSize: 'var(--text-xs)' }}>
-                  ({activeMember})
-                </span>
-              ) : null}
-            </div>
-            <div className="score-meta" style={{ justifyContent: 'flex-start', marginTop: 2 }}>
-              <span>
-                {showSets ? `${t('match.setsShort')} ${activeSideState.setsWon} · ` : ''}
-                {t('match.legsShort')} {activeSideState.legsWon}
+      <div className="board board-duel" style={{ '--digits': digits } as CSSProperties}>
+        {sides.map((s) => (
+          <div key={s.index} className={`panel ${s.active ? 'panel-active' : ''} ${s.bust ? 'panel-bust' : ''}`}>
+            <div className="panel-head">
+              <span className="panel-name truncate">{s.name}</span>
+              <span className="panel-legs">
+                {withSets ? (
+                  <>
+                    <span>{t('match.setsShort')}</span>
+                    <span className="fig">{s.sets}</span>
+                  </>
+                ) : null}
+                <span>{withSets ? t('match.legsShort') : t('newMatch.legs')}</span>
+                <span className="fig">{s.legs}</span>
               </span>
-              <span>
-                {isX01 ? t('match.avgShort') : t('match.mprShort')} {fmtDec(activeAvg, 1)}
-              </span>
-              {activeLast ? (
-                <span>
-                  {t('match.lastVisit')} {activeLast.bust ? t('match.bust') : activeLast.score}
-                </span>
-              ) : null}
             </div>
-            {activeRoute.length > 0 ? (
-              <div className="checkout-bar">
-                <span className="checkout-route">{activeRoute.map(formatDartLabel).join(' · ')}</span>
+            {s.throwing ? <span className="panel-throwing truncate">{t('match.throws', { name: s.throwing })}</span> : null}
+            {withoutPoints ? <div className="panel-score" /> : (
+              <div className="panel-score fig" data-testid={`score-${s.index}`}>
+                {s.points}
               </div>
-            ) : null}
-          </div>
-          <span className="score-main" style={{ color: 'var(--primary)' }}>
-            {activePoints}
-          </span>
-        </div>
-
-        <div className="many-mini-grid">
-          {meta.sides.map((side, idx) => {
-            const st = state.sides[idx]
-            const isActive = state.throwerSide === idx
-            return (
-              <div key={idx} className={`many-mini-card ${isActive ? 'active' : ''}`}>
-                <span className="many-mini-name truncate">{sideDisplayName(side)}</span>
-                <div className="row-between" style={{ gap: 2 }}>
-                  <span className="many-mini-score" data-testid={`score-${idx}`}>{st.points}</span>
-                  <span className="muted tabular" style={{ fontSize: 10 }}>
-                    {showSets ? `${st.setsWon}/${st.legsWon}` : st.legsWon}
+            )}
+            <div className="panel-foot">
+              {s.route.length > 0 ? (
+                routeView(s.route)
+              ) : (
+                <>
+                  <span>
+                    {averageLabel} <b>{s.average}</b>
                   </span>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+                  <span>
+                    {t('match.lastVisit')} <b>{s.last}</b>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        ))}
       </div>
     )
   }
 
-  const gridClass =
-    count === 1 ? 'sides-1' : count === 2 ? 'sides-2' : count <= 4 ? 'sides-4' : 'sides-many'
-
   return (
-    <div className={`scoreboard ${gridClass}`}>
-      {meta.sides.map((side, idx) => {
-        const st = state.sides[idx]
-        const isActive = state.throwerSide === idx
-        const avg = sideAverage(state.visits, idx, !isX01)
-        const last = lastVisitForSide(state.visits, idx, state.set, state.leg)
-        const displayedPoints = isActive && isX01 && previewPoints !== null ? previewPoints : st.points
-        const route = isActive ? activeRoute : []
-        const activeMember = isActive && side.members.length > 1 && state.thrower ? throwerNames.get(state.thrower) : null
-
-        return (
-          <div key={idx} className={`score-card ${isActive ? 'active' : ''}`}>
-            <div className="score-card-top">
-              <div className="score-name">
-                {isActive ? <span className="active-dot" aria-hidden="true" /> : null}
-                <span className="truncate">{sideDisplayName(side)}</span>
-              </div>
-              <span className="score-legs">
-                {showSets ? `${st.setsWon}·${st.legsWon}` : `${t('match.legsShort')} ${st.legsWon}`}
+    <div className="board board-table" role="table" aria-label={t('match.scoreboard')}>
+      <div className="board-row board-row-head" role="row">
+        <span role="columnheader">{t('newMatch.participants')}</span>
+        <span role="columnheader">{averageLabel}</span>
+        <span role="columnheader">{t('match.lastVisit')}</span>
+        <span role="columnheader">{withSets ? `${t('match.setsShort')}/${t('match.legsShort')}` : t('newMatch.legs')}</span>
+        <span role="columnheader">{withoutPoints ? '' : isX01 ? t('match.rest') : t('match.cricketPoints')}</span>
+      </div>
+      <div className="board-rows" role="rowgroup">
+        {sides.map((s) => (
+          <div
+            key={s.index}
+            ref={s.active ? activeRow : undefined}
+            role="row"
+            aria-current={s.active || undefined}
+            className={`board-row ${s.active ? 'panel-active' : ''} ${s.bust ? 'panel-bust' : ''}`}
+          >
+            <span className="board-name" role="cell">
+              <span className="truncate">{s.name}</span>
+              {s.throwing ? <span className="panel-throwing truncate">{t('match.throws', { name: s.throwing })}</span> : null}
+            </span>
+            {s.route.length > 0 ? (
+              <span className="board-route" role="cell">
+                {routeView(s.route)}
               </span>
-            </div>
-
-            {activeMember ? (
-              <span className="muted truncate" style={{ fontSize: 11 }}>
-                {activeMember}
-              </span>
-            ) : null}
-
-            <div className="score-main" data-testid={`score-${idx}`}>{displayedPoints}</div>
-
-            <div className="score-meta">
-              <span>
-                {isX01 ? t('match.avgShort') : t('match.mprShort')} {fmtDec(avg, 1)}
-              </span>
-              {last ? (
-                <span>
-                  {last.bust ? t('match.bust') : isX01 ? last.score : `${last.marks ?? 0}M`}
-                </span>
-              ) : (
-                <span>–</span>
-              )}
-            </div>
-
-            {route.length > 0 ? (
-              <div className="checkout-bar">
-                <span className="checkout-route" aria-label={t('match.checkoutLabel')}>
-                  {route.map(formatDartLabel).join(' · ')}
-                </span>
-              </div>
-            ) : null}
+            ) : (
+              <>
+                <span className="board-num" role="cell">{s.average}</span>
+                <span className="board-num" role="cell">{s.last}</span>
+              </>
+            )}
+            <span className="board-num" role="cell">{withSets ? `${s.sets}/${s.legs}` : s.legs}</span>
+            <span className="board-score fig" role="cell" data-testid={`score-${s.index}`}>
+              {withoutPoints ? '' : s.points}
+            </span>
           </div>
-        )
-      })}
+        ))}
+      </div>
     </div>
   )
 }

@@ -1,0 +1,72 @@
+import { useTranslation } from 'react-i18next'
+import type { MatchListItem } from '../api/types'
+import { useMe } from '../app/session'
+import { fmtDay } from '../ui/format'
+import { formatModeShort, sideDisplayName } from '../ui/matchHelpers'
+import { Tag } from '../ui/primitives'
+import './MatchRow.css'
+
+/** A match in a list, told from the side of whoever is signed in: their own result comes first. */
+export function MatchRow({
+  match,
+  selected = false,
+  unsynced = false,
+  inTraining = false,
+  onClick,
+}: {
+  match: MatchListItem
+  selected?: boolean
+  unsynced?: boolean
+  /** On the training screen every row is training, so the row is named after what was played. */
+  inTraining?: boolean
+  onClick: () => void
+}) {
+  const { t } = useTranslation()
+  const me = useMe()
+  const mine = match.sides.findIndex((s) => s.members.some((p) => p.playerId === me.playerId))
+  const wonBy = (i: number) => (match.config.format.sets > 1 ? match.sides[i].setsWon : match.sides[i].legsWon)
+  const names = match.sides.map(sideDisplayName)
+
+  let title = names.join(match.sides.length > 2 ? ', ' : ' – ')
+  let result: string | null = null
+  if (match.sides.length === 2) {
+    const first = Math.max(0, mine)
+    result = `${wonBy(first)}:${wonBy(1 - first)}`
+    if (mine >= 0) title = t('match.against', { name: names[1 - mine] })
+  } else if (match.sides.length === 1) {
+    title = inTraining ? formatModeShort(match.config) : mine >= 0 ? t('nav.training') : `${names[0]}, ${t('nav.training')}`
+  }
+
+  const outcome =
+    match.status === 'live'
+      ? t('history.statusLive')
+      : match.status === 'aborted'
+        ? t('history.statusAborted')
+        : match.sides.length === 1
+          ? t('match.countLegs', { count: match.sides[0].legsWon })
+          : match.winner === null
+            ? ''
+            : match.winner === mine
+              ? t('match.won')
+              : mine >= 0 && match.sides.length === 2
+                ? t('match.lost')
+                : t('match.wonBy', { name: names[match.winner] })
+
+  return (
+    <button type="button" className={`list-row match-row ${selected ? 'selected' : ''}`} aria-current={selected || undefined} onClick={onClick}>
+      <span className="grow">
+        <span className="match-row-title truncate">{title}</span>
+        <span className="small muted">
+          {inTraining ? '' : `${formatModeShort(match.config)}, `}
+          {fmtDay(match.startedAt)}
+          {unsynced ? <Tag tone="warning"> {t('home.localOnly')}</Tag> : null}
+          {match.myConsent === 'pending' ? <Tag tone="warning"> {t('history.unconfirmed')}</Tag> : null}
+        </span>
+      </span>
+      <span className="match-row-result">
+        {result ? <span className="fig fig-md">{result}</span> : null}
+        <span className={`small ${match.status === 'live' ? 'tag-green' : 'muted'}`}>{outcome}</span>
+      </span>
+    </button>
+  )
+}

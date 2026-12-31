@@ -174,38 +174,12 @@ export function IconArrowUp({ size = 18, ...p }: IconProps) {
   )
 }
 
-export function IconArrowDown({ size = 18, ...p }: IconProps) {
-  return (
-    <svg {...base(size)} {...p}>
-      <path d="M12 5v14" />
-      <path d="M6 13l6 6 6-6" />
-    </svg>
-  )
-}
-
-export function IconCheck({ size = 18, ...p }: IconProps) {
-  return (
-    <svg {...base(size)} {...p}>
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  )
-}
-
 export function IconMore({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>
       <circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none" />
       <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
       <circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
-
-export function IconSidebar({ size = 20, ...p }: IconProps) {
-  return (
-    <svg {...base(size)} {...p}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M9 4v16" />
     </svg>
   )
 }
@@ -262,17 +236,15 @@ export function IconOffline({ size = 18, ...p }: IconProps) {
   )
 }
 
-export function IconWarning({ size = 18, ...p }: IconProps) {
+/** Same drawing as public/icons/icon.svg. */
+export function IconFilter({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>
-      <path d="M12 3L2.5 19.5h19L12 3z" />
-      <path d="M12 9.5v4.5" />
-      <circle cx="12" cy="16.8" r="0.9" fill="currentColor" stroke="none" />
+      <path d="M4 7h16M7 12h10M10 17h4" />
     </svg>
   )
 }
 
-/** Same drawing as public/icons/icon.svg. */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true">

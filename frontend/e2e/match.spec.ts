@@ -30,7 +30,7 @@ test('quick scoring: score, undo, correct, finish, statistics', async ({ page })
   await expectNoSidewaysScroll(page)
 
   await page.getByRole('button', { name: 'Zur Startseite' }).click()
-  await expect(page.getByText('Ada vs. Cleo').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /gegen Cleo.*1:0/ }).first()).toBeVisible()
 })
 
 test('impossible totals are refused and an overthrow is a bust', async ({ page }) => {
@@ -133,7 +133,6 @@ test('cricket marks', async ({ page }) => {
   await page.getByRole('button', { name: 'Cricket', exact: true }).click()
   await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()
   await page.getByRole('button', { name: 'Match starten' }).click()
-  await page.getByRole('button', { name: 'Triple' }).click()
   await page.getByRole('button', { name: 'T20', exact: true }).click()
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Miss', exact: true }).click()
   await expect(page.locator('.cricket-table').getByLabel('3', { exact: true })).toHaveCount(1)

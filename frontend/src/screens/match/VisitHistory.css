@@ -1,0 +1,112 @@
+/* The visits of a leg, like on a chalkboard: scored and left. */
+
+.visits-empty {
+  padding: var(--sp-3) 0;
+}
+
+.visits-row {
+  display: grid;
+  align-items: stretch;
+  border-bottom: 1px solid var(--border);
+}
+
+.visits-row:last-child {
+  border-bottom: 0;
+}
+
+.visits-1 .visits-row,
+.visits-list .visits-row {
+  grid-template-columns: 32px minmax(0, 1fr);
+}
+
+.visits-2 .visits-row {
+  grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
+}
+
+.visits-round {
+  display: grid;
+  place-content: center;
+  font-size: var(--text-base);
+  color: var(--text-muted);
+}
+
+.visits-1 .visits-round,
+.visits-list .visits-round {
+  place-content: center start;
+}
+
+.visit {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 46px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+
+.visits-list .visit {
+  grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr) auto;
+}
+
+button.visit:active {
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  button.visit:hover {
+    background: var(--surface);
+  }
+}
+
+.visit-name {
+  font-weight: 500;
+}
+
+.visit-result {
+  font-size: var(--fig-md);
+}
+
+.visit-result.tag-danger {
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+}
+
+.visit-darts {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.visit-rest {
+  font-size: var(--fig-sm);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 743px) {
+  .visits-2 .visit {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--sp-2);
+    row-gap: 0;
+    padding: 6px;
+  }
+
+  .visits-2 .visit-darts {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-size: var(--text-xs);
+  }
+}
+
+.visits-names {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.visits-names > * {
+  padding: var(--sp-1) var(--sp-2);
+}

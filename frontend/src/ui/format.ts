@@ -35,6 +35,19 @@ export function fmtDate(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(localeTag(), { dateStyle: 'medium' }).format(date)
 }
 
+/** Today and yesterday in words, older days as a date. */
+export function fmtDay(iso: string): string {
+  const date = new Date(iso)
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const ago = Math.round((midnight(new Date()) - midnight(date)) / 86_400_000)
+  if (ago === 0 || ago === 1) return new Intl.RelativeTimeFormat(localeTag(), { numeric: 'auto' }).format(-ago, 'day')
+  return new Intl.DateTimeFormat(localeTag(), {
+    day: 'numeric',
+    month: 'short',
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  }).format(date)
+}
+
 export function fmtShortDate(iso: string | null | undefined): string {
   if (!iso) return NULL_DISPLAY
   const date = new Date(iso)
@@ -74,6 +87,11 @@ export function formatDartLabel(code: string): string {
   if (code === 'SB') return '25'
   if (code === 'DB') return 'Bull'
   return code
+}
+
+/** As players say it: a single is just its number. */
+export function dartShort(code: string): string {
+  return /^S\d/.test(code) ? code.slice(1) : formatDartLabel(code)
 }
 
 export function formatDoubleLabel(segment: number): string {

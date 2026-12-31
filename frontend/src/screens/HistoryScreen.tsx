@@ -6,30 +6,35 @@ import { api, type MatchFilter } from '../api/endpoints'
 import type { MatchDetail } from '../api/types'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
-import { replay, summarize, type VisitRecord } from '../engine'
+import { replay } from '../engine'
 import { engineSides, loadAllLocal, removeLocal, toListItem } from '../match/localMatch'
 import { useMatchDetail } from '../match/useMatchDetail'
 import { dayEnd, dayStart } from '../ui/dates'
-import { errorText, fmtDate, fmtDateTime, fmtDec, fmtInt, formatDartLabel } from '../ui/format'
-import { IconChevronLeft, IconChevronRight, IconTrash } from '../ui/icons'
+import { errorText, fmtDateTime } from '../ui/format'
+import { IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
-import { formatConfigSummary, formatModeShort, mergeMatchLists, sideDisplayName } from '../ui/matchHelpers'
+import { formatConfigSummary, mergeMatchLists, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
 import { Modal } from '../ui/Modal'
+import { PageHeader } from '../ui/PageHeader'
 import {
-  Badge,
+  Block,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   Field,
   LoadingState,
+  Notice,
   OfflineBanner,
+  Section,
   SelectInput,
   TextInput,
+  Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { MatchRow } from './MatchRow'
+import { VisitSheet } from './match/VisitHistory'
 import { MatchStatsView } from './stats/MatchStatsView'
-import './MasterDetail.css'
+import './HistoryScreen.css'
 
 export function HistoryScreen() {
   const { t } = useTranslation()
@@ -94,13 +99,15 @@ export function HistoryScreen() {
     return mergeMatchLists(localItems, serverItems)
   }, [listQuery.data, localQuery.data, status, mode, context, opponent, from, to])
 
-  const { query: detailQuery, detail } = useMatchDetail(selectedId, offline)
+  // Next to a list the latest match is open right away.
+  const shownId = selectedId ?? (layout === 'phone' ? null : (matches[0]?.id ?? null))
+  const { query: detailQuery, detail } = useMatchDetail(shownId, offline)
 
   const participationMutation = useMutation({
     mutationFn: ({ id, consent }: { id: string; consent: 'accepted' | 'declined' }) =>
       api.setParticipation(id, consent),
     onSuccess: () => {
-      void queries.invalidateQueries({ queryKey: ['match-detail', selectedId] })
+      void queries.invalidateQueries({ queryKey: ['match-detail', shownId] })
       void queries.invalidateQueries({ queryKey: ['matches'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
       toast.show(t('common.saved'), 'primary')
@@ -123,201 +130,139 @@ export function HistoryScreen() {
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
 
-  const selectMatch = (id: string | null) => {
-    if (id) setSearchParams({ match: id })
-    else setSearchParams({})
-  }
+  const selectMatch = (id: string) => setSearchParams({ match: id })
 
   const showDetailOnly = layout === 'phone' && Boolean(selectedId)
 
-  return (
-    <div className="page">
-      <div className="page-header">
-        <div className="row">
-          {showDetailOnly ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label={t('common.back')}
-              onClick={() => selectMatch(null)}
-            >
-              <IconChevronLeft size={20} />
-            </Button>
-          ) : null}
-          <h1 className="page-title">{t('history.title')}</h1>
+  const filterCount = Object.keys(filter).length
+  const select = (
+    id: string,
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    options: { value: string; label: string }[],
+  ) => (
+    <Field label={label} htmlFor={id}>
+      <SelectInput id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </SelectInput>
+    </Field>
+  )
+  const any = { value: '', label: t('common.all') }
+  const filters = (
+    <>
+      {select('hist-status', t('history.filterStatus'), status, setStatus, [
+        any,
+        { value: 'live', label: t('history.statusLive') },
+        { value: 'finished', label: t('history.statusFinished') },
+        { value: 'aborted', label: t('history.statusAborted') },
+      ])}
+      {select('hist-mode', t('stats.mode'), mode, setMode, [
+        any,
+        { value: 'x01', label: 'X01' },
+        { value: 'cricket', label: 'Cricket' },
+      ])}
+      {select('hist-context', t('stats.context'), context, setContext, [
+        any,
+        { value: 'match', label: t('stats.contextMatch') },
+        { value: 'training', label: t('stats.contextTraining') },
+      ])}
+      {select('hist-opponent', t('stats.opponent'), opponent, setOpponent, [
+        { value: '', label: t('stats.allOpponents') },
+        ...(playersQuery.data ?? []).filter((p) => !p.isMe).map((p) => ({ value: p.id, label: p.name })),
+      ])}
+      <Field label={t('stats.from')} htmlFor="hist-from">
+        <TextInput id="hist-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+      </Field>
+      <Field label={t('stats.to')} htmlFor="hist-to">
+        <TextInput id="hist-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+      </Field>
+    </>
+  )
+
+  const list =
+    listQuery.isLoading && matches.length === 0 ? (
+      <LoadingState />
+    ) : listQuery.isError && matches.length === 0 ? (
+      <ErrorState message={errorText(listQuery.error)} onRetry={() => void listQuery.refetch()} />
+    ) : matches.length === 0 ? (
+      <EmptyState title={t('history.emptyTitle')} description={t('history.emptyDesc')} />
+    ) : (
+      <div className="stack">
+        <div className="list">
+          {matches.map((m) => (
+            <MatchRow key={m.id} match={m} selected={shownId === m.id} onClick={() => selectMatch(m.id)} />
+          ))}
         </div>
-        {layout === 'phone' && !showDetailOnly ? (
-          <Button
-            variant={Object.keys(filter).length > 0 ? 'primary' : 'secondary'}
-            size="sm"
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            {t('history.filters')}
+        {listQuery.hasNextPage ? (
+          <Button full disabled={listQuery.isFetchingNextPage} onClick={() => void listQuery.fetchNextPage()}>
+            {t('common.loadMore')}
           </Button>
         ) : null}
       </div>
+    )
+
+  const detailPane = detail ? (
+    <MatchHistoryDetail
+      key={detail.id}
+      detail={detail}
+      offline={offline}
+      onOpenLive={() => navigate(`/match/${detail.id}`)}
+      onConsent={(consent) => participationMutation.mutate({ id: detail.id, consent })}
+      onDelete={() => setDeleteTarget(detail.id)}
+      consentBusy={participationMutation.isPending}
+    />
+  ) : detailQuery.isLoading ? (
+    <LoadingState />
+  ) : detailQuery.isError ? (
+    <ErrorState message={errorText(detailQuery.error)} onRetry={() => void detailQuery.refetch()} />
+  ) : (
+    <EmptyState title={t('errors.offline')} />
+  )
+
+  return (
+    <div className="page">
+      <PageHeader title={showDetailOnly ? t('stats.match') : t('history.title')} back={showDetailOnly ? '/history' : undefined}>
+        {layout === 'phone' && !showDetailOnly ? (
+          <Button onClick={() => setFiltersOpen(true)}>
+            <IconFilter size={20} />
+            {t('stats.filter')}
+            {filterCount > 0 ? ` (${filterCount})` : ''}
+          </Button>
+        ) : null}
+      </PageHeader>
 
       {offline ? <OfflineBanner /> : null}
 
-      {!showDetailOnly && (layout !== 'phone' || filtersOpen) ? (
-        <Card>
-          <div className="stats-filter-row">
-            <Field label={t('history.filterStatus')} htmlFor="hist-status">
-              <SelectInput id="hist-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="">{t('common.all')}</option>
-                <option value="live">{t('history.statusLive')}</option>
-                <option value="finished">{t('history.statusFinished')}</option>
-                <option value="aborted">{t('history.statusAborted')}</option>
-              </SelectInput>
-            </Field>
-            <Field label={t('stats.mode')} htmlFor="hist-mode">
-              <SelectInput id="hist-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-                <option value="">{t('common.all')}</option>
-                <option value="x01">X01</option>
-                <option value="cricket">Cricket</option>
-              </SelectInput>
-            </Field>
-            <Field label={t('stats.context')} htmlFor="hist-context">
-              <SelectInput id="hist-context" value={context} onChange={(e) => setContext(e.target.value)}>
-                <option value="">{t('common.all')}</option>
-                <option value="match">{t('stats.contextMatch')}</option>
-                <option value="training">{t('stats.contextTraining')}</option>
-              </SelectInput>
-            </Field>
-            <Field label={t('stats.opponent')} htmlFor="hist-opponent">
-              <SelectInput id="hist-opponent" value={opponent} onChange={(e) => setOpponent(e.target.value)}>
-                <option value="">{t('stats.allOpponents')}</option>
-                {(playersQuery.data ?? [])
-                  .filter((p) => !p.isMe)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </SelectInput>
-            </Field>
-            <Field label={t('stats.from')} htmlFor="hist-from">
-              <TextInput id="hist-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-            </Field>
-            <Field label={t('stats.to')} htmlFor="hist-to">
-              <TextInput id="hist-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-            </Field>
+      {layout === 'phone' ? (
+        <Modal open={filtersOpen} title={t('stats.filter')} onClose={() => setFiltersOpen(false)}>
+          <div className="stack">
+            {filters}
+            <Button variant="primary" size="lg" full onClick={() => setFiltersOpen(false)}>
+              {t('stats.show')}
+            </Button>
           </div>
-        </Card>
-      ) : null}
+        </Modal>
+      ) : (
+        <div className="filter-bar history-filters">{filters}</div>
+      )}
 
-      <div className={layout === 'phone' ? 'stack' : 'master-detail'}>
-        {!showDetailOnly ? (
-          <div className="master-pane">
-            {listQuery.isLoading && matches.length === 0 ? (
-              <LoadingState />
-            ) : listQuery.isError && matches.length === 0 ? (
-              <ErrorState message={errorText(listQuery.error)} onRetry={() => void listQuery.refetch()} />
-            ) : matches.length === 0 ? (
-              <Card>
-                <EmptyState title={t('history.emptyTitle')} description={t('history.emptyDesc')} />
-              </Card>
-            ) : (
-              <>
-                <Card className="card-list">
-                  {matches.map((m) => {
-                    const score =
-                      m.sides.length === 2
-                        ? m.config.format.sets > 1
-                          ? `${m.sides[0].setsWon}:${m.sides[1].setsWon}`
-                          : `${m.sides[0].legsWon}:${m.sides[1].legsWon}`
-                        : `${m.sides[0]?.legsWon ?? 0} ${t('match.legsShort')}`
-                    const tone =
-                      m.status === 'live' ? 'primary' : m.status === 'aborted' ? 'danger' : 'neutral'
-                    const label =
-                      m.status === 'live'
-                        ? t('history.statusLive')
-                        : m.status === 'aborted'
-                          ? t('history.statusAborted')
-                          : t('history.statusFinished')
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        className={`list-row ${selectedId === m.id ? 'selected' : ''}`}
-                        onClick={() => selectMatch(m.id)}
-                      >
-                        <div className="match-row-main">
-                          <span className="match-row-players truncate">
-                            {m.sides.map(sideDisplayName).join(' vs. ')}
-                          </span>
-                          <span className="match-row-meta">
-                            <span>{formatModeShort(m.config)}</span>
-                            <span>·</span>
-                            <span>{fmtDate(m.startedAt)}</span>
-                            <Badge tone={tone}>{label}</Badge>
-                            {m.myConsent === 'pending' ? (
-                              <Badge tone="warning">{t('home.pendingConsents')}</Badge>
-                            ) : null}
-                          </span>
-                        </div>
-                        <div className="row">
-                          <span className="match-row-score">{score}</span>
-                          <IconChevronRight size={18} style={{ color: 'var(--text-muted)' }} />
-                        </div>
-                      </button>
-                    )
-                  })}
-                </Card>
-
-                {listQuery.hasNextPage ? (
-                  <Button
-                    variant="secondary"
-                    full
-                    disabled={listQuery.isFetchingNextPage}
-                    onClick={() => void listQuery.fetchNextPage()}
-                  >
-                    {t('common.loadMore')}
-                  </Button>
-                ) : null}
-              </>
-            )}
-          </div>
-        ) : null}
-
-        {layout !== 'phone' || showDetailOnly ? (
-          <div className="detail-pane">
-            {!selectedId ? (
-              <Card>
-                <EmptyState title={t('history.selectMatch')} />
-              </Card>
-            ) : detailQuery.isLoading ? (
-              <Card>
-                <LoadingState />
-              </Card>
-            ) : detailQuery.isError && !detail ? (
-              <Card>
-                <ErrorState
-                  message={errorText(detailQuery.error)}
-                  onRetry={() => void detailQuery.refetch()}
-                />
-              </Card>
-            ) : detail ? (
-              <MatchHistoryDetail
-                detail={detail}
-                offline={offline}
-                onOpenLive={() => navigate(`/match/${detail.id}`)}
-                onConsent={(consent) =>
-                  participationMutation.mutate({ id: detail.id, consent })
-                }
-                onDelete={() => setDeleteTarget(detail.id)}
-                consentBusy={participationMutation.isPending}
-              />
-            ) : (
-              <Card>
-                <EmptyState title={t('errors.offline')} />
-              </Card>
-            )}
-          </div>
-        ) : null}
-      </div>
+      {layout === 'phone' ? (
+        showDetailOnly ? (
+          detailPane
+        ) : (
+          list
+        )
+      ) : (
+        <div className="master-detail">
+          {list}
+          {shownId ? <div className="detail-pane">{detailPane}</div> : null}
+        </div>
+      )}
 
       <Modal
         open={deleteTarget !== null}
@@ -363,203 +308,88 @@ function MatchHistoryDetail({
 }) {
   const { t } = useTranslation()
   const me = useMe()
-  const state = useMemo(
-    () => replay(detail.config, engineSides(detail), detail.events),
-    [detail],
-  )
-  const participants = useMemo(
-    () => detail.sides.flatMap((s, sideIdx) => s.members.map((m) => ({ ...m, sideIdx }))),
-    [detail.sides],
-  )
-  const summaries = useMemo(
-    () => summarize(state, participants.map((p) => p.id)),
-    [state, participants],
-  )
-  const names = useMemo(() => new Map(participants.map((p) => [p.id, p.name])), [participants])
-
-  const myParticipant = offline ? undefined : participants.find((p) => p.playerId === me.playerId)
-
-  const legsGrouped = useMemo(() => {
-    const groups = new Map<string, { set: number; leg: number; visits: VisitRecord[] }>()
-    for (const v of state.visits) {
-      const key = `${v.set}-${v.leg}`
-      const existing = groups.get(key)
-      if (existing) existing.visits.push(v)
-      else groups.set(key, { set: v.set, leg: v.leg, visits: [v] })
-    }
-    return [...groups.values()]
-  }, [state.visits])
-
-  const isX01 = detail.config.mode === 'x01'
+  const state = useMemo(() => replay(detail.config, engineSides(detail), detail.events), [detail])
+  const legs = useMemo(() => visitsByLeg(state.visits), [state])
+  const myParticipant = offline
+    ? undefined
+    : detail.sides.flatMap((s) => s.members).find((p) => p.playerId === me.playerId)
+  const withSets = detail.config.format.sets > 1
+  const winnerOf = (set: number, leg: number) => state.legs.find((l) => l.set === set && l.leg === leg)?.winner
 
   return (
-    <div className="stack">
-      <Card>
-        <div className="stack">
-          <div className="row-between" style={{ flexWrap: 'wrap' }}>
-            <div>
-              <h2 className="section-title">{detail.sides.map(sideDisplayName).join(' vs. ')}</h2>
-              <p className="muted" style={{ fontSize: 'var(--text-xs)' }}>
-                {formatConfigSummary(detail.config)} · {fmtDateTime(detail.startedAt)}
-              </p>
+    <div className="stack detail">
+      <header className="stack-sm">
+        {/* The rows of the list are told from the own side. Here everyone keeps the place they had at the board. */}
+        <div className={detail.sides.length === 2 ? 'result result-duel' : 'result'}>
+          {detail.sides.map((side, i) => (
+            <div key={i} className="result-side">
+              <span className="result-name truncate">{sideDisplayName(side)}</span>
+              <span className="result-score fig">{withSets ? state.sides[i].setsWon : state.sides[i].legsTotal}</span>
             </div>
-            <div className="row">
-              {detail.status === 'live' ? (
-                <Button variant="primary" size="sm" onClick={onOpenLive}>
-                  {t('history.openMatch')}
-                </Button>
-              ) : null}
-              {detail.permissions.manage && !offline ? (
-                <Button variant="danger-soft" size="sm" onClick={onDelete}>
-                  <IconTrash size={16} />
-                  {t('history.deleteMatch')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-
-          {myParticipant?.consent === 'pending' ? (
-            <div className="notice notice-warning">
-              <div className="row-between" style={{ flex: 1, flexWrap: 'wrap' }}>
-                <span>{t('history.consentPending')}</span>
-                <div className="row">
-                  <Button variant="primary" size="sm" disabled={consentBusy} onClick={() => onConsent('accepted')}>
-                    {t('history.acceptParticipation')}
-                  </Button>
-                  <Button variant="ghost" size="sm" disabled={consentBusy} onClick={() => onConsent('declined')}>
-                    {t('history.declineParticipation')}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : myParticipant?.consent === 'declined' ? (
-            <div className="notice">
-              <div className="row-between" style={{ flex: 1, flexWrap: 'wrap' }}>
-                <span>{t('history.consentDeclined')}</span>
-                <Button variant="secondary" size="sm" disabled={consentBusy} onClick={() => onConsent('accepted')}>
-                  {t('history.acceptParticipation')}
-                </Button>
-              </div>
-            </div>
-          ) : myParticipant && detail.status === 'finished' ? (
-            <div className="row-between muted" style={{ fontSize: 'var(--text-sm)' }}>
-              <span>{t('history.consentAccepted')}</span>
-              <Button variant="ghost" size="sm" disabled={consentBusy} onClick={() => onConsent('declined')}>
-                {t('history.withdrawParticipation')}
-              </Button>
-            </div>
-          ) : null}
-
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('match.statsColPlayer')}</th>
-                  <th className="num">{t('match.legsShort')}</th>
-                  {isX01 ? (
-                    <>
-                      <th className="num">{t('match.statsColAvg')}</th>
-                      <th className="num">{t('match.statsColFirst9')}</th>
-                      <th className="num">{t('match.statsColHigh')}</th>
-                      <th className="num">{t('match.statsColHighCo')}</th>
-                    </>
-                  ) : (
-                    <>
-                      <th className="num">{t('match.statsColMpr')}</th>
-                      <th className="num">{t('match.statsColMarks')}</th>
-                    </>
-                  )}
-                  <th className="num">{t('match.statsColDarts')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {participants.map((p, idx) => {
-                  const s = summaries[idx]
-                  return (
-                    <tr key={p.id}>
-                      <td style={{ fontWeight: 600 }}>{p.name}</td>
-                      <td className="num">{state.sides[p.sideIdx].legsTotal}</td>
-                      {isX01 ? (
-                        <>
-                          <td className="num">{fmtDec(s.average, 2)}</td>
-                          <td className="num">{fmtDec(s.first9, 2)}</td>
-                          <td className="num">{fmtInt(s.highest)}</td>
-                          <td className="num">{fmtInt(s.highestCheckout)}</td>
-                        </>
-                      ) : (
-                        <>
-                          <td className="num">{fmtDec(s.marksPerRound, 2)}</td>
-                          <td className="num">{fmtInt(s.marks)}</td>
-                        </>
-                      )}
-                      <td className="num">{fmtInt(s.darts)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          ))}
         </div>
-      </Card>
+        <p className="muted">
+          {formatConfigSummary(detail.config)}
+          <br />
+          {fmtDateTime(detail.startedAt)}
+          {detail.status === 'aborted' ? `, ${t('history.statusAborted')}` : ''}
+        </p>
+      </header>
 
-      {state.visits.length > 0 ? <MatchStatsView meta={detail} state={state} /> : null}
+      {detail.status === 'live' ? (
+        <Button variant="primary" size="lg" onClick={onOpenLive}>
+          {t('history.openMatch')}
+        </Button>
+      ) : null}
 
-      {/* Leg-by-leg visits */}
-      <div className="stack-sm">
-        <h3 className="section-title">{t('history.legsBreakdown')}</h3>
-        {legsGrouped.length === 0 ? (
-          <Card>
-            <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-              {t('match.noVisits')}
-            </p>
-          </Card>
-        ) : (
-          legsGrouped.map((group) => {
-            const legInfo = state.legs.find((l) => l.set === group.set && l.leg === group.leg)
-            const winnerName = legInfo ? sideDisplayName(detail.sides[legInfo.winner]) : null
-            return (
-              <div key={`${group.set}-${group.leg}`} className="leg-block">
-                <div className="leg-block-head">
-                  {winnerName
-                    ? t('history.legHeader', { set: group.set, leg: group.leg, winner: winnerName })
-                    : t('history.legHeaderLive', { set: group.set, leg: group.leg })}
-                </div>
-                {group.visits.map((v) => (
-                  <div key={v.eventId} className="visit-row">
-                    <div className="row" style={{ gap: 8, minWidth: 0 }}>
-                      <span className="muted tabular" style={{ fontSize: 'var(--text-xs)' }}>
-                        {t('history.roundShort', { round: v.round })}
-                      </span>
-                      <span className="truncate" style={{ fontWeight: 600 }}>
-                        {names.get(v.participant) ?? '–'}
-                      </span>
-                      {v.darts ? (
-                        <span className="muted tabular" style={{ fontSize: 'var(--text-xs)' }}>
-                          {v.darts.map(formatDartLabel).join(' · ')}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="row" style={{ gap: 6 }}>
-                      {v.checkout !== null ? (
-                        <Badge tone="primary">{t('history.checkoutTag', { value: v.checkout })}</Badge>
-                      ) : v.bust ? (
-                        <Badge tone="danger">{t('history.bustTag')}</Badge>
-                      ) : null}
-                      <span className="tabular" style={{ fontWeight: 700 }}>
-                        {v.bust
-                          ? t('history.bustTag')
-                          : isX01
-                            ? `${v.score} → ${v.after}`
-                            : `${v.marks ?? 0} M`}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )
-          })
-        )}
-      </div>
+      {myParticipant?.consent === 'pending' ? (
+        <Notice tone="warning">
+          <span>{t('history.consentPending')}</span>
+          <div className="row notice-actions">
+            <Button size="sm" disabled={consentBusy} onClick={() => onConsent('accepted')}>
+              {t('history.acceptParticipation')}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={consentBusy} onClick={() => onConsent('declined')}>
+              {t('history.declineParticipation')}
+            </Button>
+          </div>
+        </Notice>
+      ) : myParticipant && (detail.status === 'finished' || myParticipant.consent === 'declined') ? (
+        <Block className="block-rows">
+          <Toggle
+            id="history-counts"
+            label={t('history.counts')}
+            checked={myParticipant.consent === 'accepted'}
+            disabled={consentBusy}
+            onChange={(counts) => onConsent(counts ? 'accepted' : 'declined')}
+          />
+        </Block>
+      ) : null}
+
+      <MatchStatsView meta={detail} state={state} />
+
+      {legs.map((leg) => {
+        const winner = winnerOf(leg.set, leg.leg)
+        return (
+          <Section
+            key={`${leg.set}-${leg.leg}`}
+            title={withSets ? t('match.setLeg', { set: leg.set, leg: leg.leg }) : t('history.leg', { leg: leg.leg })}
+            aside={
+              winner !== undefined && detail.sides.length > 1 ? (
+                <span className="small muted">{t('match.wonBy', { name: sideDisplayName(detail.sides[winner]) })}</span>
+              ) : null
+            }
+          >
+            <VisitSheet meta={detail} visits={leg.visits} fromStart />
+          </Section>
+        )
+      })}
+
+      {detail.permissions.manage && !offline ? (
+        <Button variant="danger-soft" className="detail-delete" onClick={onDelete}>
+          {t('history.deleteMatch')}
+        </Button>
+      ) : null}
     </div>
   )
 }

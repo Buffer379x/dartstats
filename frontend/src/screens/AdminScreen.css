@@ -1,0 +1,77 @@
+.admin-area,
+.admin-form {
+  width: 100%;
+}
+
+/* Lists of names and switches are easier to follow when both ends of a row are close. */
+.admin-area > .block,
+.admin-area > .stack {
+  max-width: 720px;
+}
+
+.admin-sub {
+  display: block;
+}
+
+.admin-number {
+  width: 96px;
+  text-align: right;
+}
+
+.admin-form > .btn,
+.admin-action {
+  align-self: flex-start;
+}
+
+.backup-row {
+  display: flex;
+  align-items: center;
+}
+
+.block-rows > .backup-row {
+  padding-right: var(--sp-1);
+}
+
+.versions {
+  display: flex;
+  gap: var(--sp-10);
+}
+
+.admin-updates {
+  gap: var(--sp-8);
+}
+
+.release-notes {
+  display: grid;
+  gap: var(--sp-2);
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+}
+
+.release-notes h3 {
+  margin-top: var(--sp-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.release-notes h3:first-child {
+  margin-top: 0;
+}
+
+.release-notes ul {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding-left: var(--sp-5);
+  list-style: disc;
+}
+
+@media (max-width: 743px) {
+  .admin-form > .btn,
+  .admin-action {
+    align-self: stretch;
+  }
+}

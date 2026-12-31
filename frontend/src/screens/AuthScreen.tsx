@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/endpoints'
 import { useSession } from '../app/session'
 import { errorText } from '../ui/format'
-import { BrandMark, IconOffline, IconWarning } from '../ui/icons'
-import { Button, Card, Field, TextInput, Toggle } from '../ui/primitives'
+import { BrandMark } from '../ui/icons'
+import { Button, Field, Notice, TextInput, Toggle } from '../ui/primitives'
 import './Auth.css'
 
 export function AuthScreen({ bannerMessage }: { bannerMessage?: string | null }) {
@@ -53,98 +53,84 @@ export function AuthScreen({ bannerMessage }: { bannerMessage?: string | null })
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-brand">
-          <BrandMark size={38} />
+          <BrandMark size={44} />
           <h1 className="auth-brand-name">{t('common.appName')}</h1>
         </div>
 
         {bannerMessage ? (
-          <div className="notice notice-primary" role="status">
+          <Notice>
             <span>{bannerMessage}</span>
-          </div>
+          </Notice>
         ) : null}
 
         {offline ? (
-          <div className="notice notice-warning" role="status">
-            <IconOffline size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div className="stack-sm" style={{ flex: 1 }}>
-              <span>{t('auth.offlineNotice')}</span>
-              <div>
-                <Button variant="secondary" size="sm" onClick={retry}>
-                  {t('common.retry')}
-                </Button>
-              </div>
-            </div>
-          </div>
+          <Notice tone="warning">
+            <span>{t('auth.offlineNotice')}</span>
+            <Button size="sm" onClick={retry}>
+              {t('common.retry')}
+            </Button>
+          </Notice>
         ) : null}
 
         {expired ? (
-          <div className="notice notice-warning" role="status">
-            <IconWarning size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <span>
-              {unsyncedCount > 0
-                ? t('auth.expiredUnsynced', { count: unsyncedCount })
-                : t('auth.expiredNotice')}
-            </span>
-          </div>
+          <Notice tone="warning">
+            <span>{unsyncedCount > 0 ? t('auth.expiredUnsynced', { count: unsyncedCount }) : t('auth.expiredNotice')}</span>
+          </Notice>
         ) : null}
 
-        <Card>
-          <form className="stack" onSubmit={submit} noValidate>
-            <h2 className="section-title">{t('auth.signInTitle')}</h2>
-
-            <Field label={t('auth.username')} htmlFor="login-username">
-              <TextInput
-                id="login-username"
-                name="username"
-                autoComplete="username"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                disabled={busy}
-                required
-              />
-            </Field>
-
-            <Field label={t('auth.password')} htmlFor="login-password">
-              <TextInput
-                id="login-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={busy}
-                required
-              />
-            </Field>
-
-            <Toggle
-              id="login-remember"
-              label={t('auth.rememberMe')}
-              checked={remember}
-              onChange={setRemember}
+        <form className="stack" onSubmit={submit} noValidate>
+          <Field label={t('auth.username')} htmlFor="login-username">
+            <TextInput
+              id="login-username"
+              name="username"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               disabled={busy}
+              required
             />
+          </Field>
 
-            {error ? (
-              <div className="notice notice-danger" role="alert">
-                <span>{error}</span>
-              </div>
-            ) : null}
+          <Field label={t('auth.password')} htmlFor="login-password">
+            <TextInput
+              id="login-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={busy}
+              required
+            />
+          </Field>
 
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              full
-              disabled={busy || !username.trim() || !password}
-            >
-              {busy ? t('auth.signingIn') : t('auth.signIn')}
-            </Button>
-          </form>
-        </Card>
+          <Toggle
+            id="login-remember"
+            label={t('auth.rememberMe')}
+            checked={remember}
+            onChange={setRemember}
+            disabled={busy}
+          />
+
+          {error ? (
+            <Notice tone="danger" role="alert">
+              <span>{error}</span>
+            </Notice>
+          ) : null}
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            full
+            disabled={busy || !username.trim() || !password}
+          >
+            {busy ? t('auth.signingIn') : t('auth.signIn')}
+          </Button>
+        </form>
       </div>
     </div>
   )

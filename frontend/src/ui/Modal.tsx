@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { IconClose } from './icons'
@@ -69,6 +69,21 @@ export function Modal({
     }
   }, [open, dismissible])
 
+  // Phone: the sheet follows the finger at its header and closes when it is pulled down far enough.
+  const dragFrom = useRef<number | null>(null)
+  const drag = (event: PointerEvent) => {
+    const panel = panelRef.current
+    if (!panel || dragFrom.current === null) return
+    const distance = Math.max(0, event.clientY - dragFrom.current)
+    if (event.type === 'pointermove') {
+      panel.style.transform = `translateY(${distance}px)`
+      return
+    }
+    dragFrom.current = null
+    panel.style.transform = ''
+    if (event.type === 'pointerup' && distance > 90) onClose()
+  }
+
   if (!open) return null
 
   return createPortal(
@@ -85,21 +100,29 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className="modal-handle" aria-hidden="true" />
-        <div className="modal-header">
+        <div
+          className="modal-header"
+          onPointerDown={(e) => {
+            if (!dismissible || e.pointerType === 'mouse' || (e.target as HTMLElement).closest('button')) return
+            dragFrom.current = e.clientY
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onPointerMove={drag}
+          onPointerUp={drag}
+          onPointerCancel={drag}
+        >
           <h2 id={titleId} className="modal-title">
             {title}
           </h2>
           {dismissible ? (
             <Button
               variant="ghost"
-              size="sm"
               iconOnly
               data-close-btn="true"
               aria-label={t('common.close')}
               onClick={onClose}
             >
-              <IconClose size={18} />
+              <IconClose size={20} />
             </Button>
           ) : null}
         </div>

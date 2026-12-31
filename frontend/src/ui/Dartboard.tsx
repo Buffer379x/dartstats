@@ -69,7 +69,7 @@ export function Dartboard({
     if (!heatmap || maxHeat === 0) return 0
     const count = heatmap[code] ?? 0
     if (count === 0) return 0
-    return 0.18 + 0.78 * Math.sqrt(count / maxHeat)
+    return 0.16 + 0.84 * Math.sqrt(count / maxHeat)
   }
 
   const isHighlighted = (segment: number) =>
@@ -80,13 +80,14 @@ export function Dartboard({
     else setFocused(code)
   }
 
+  const top = heatmap ? Object.entries(heatmap).sort((a, b) => b[1] - a[1])[0] : undefined
   const focusedCount = focused && heatmap ? (heatmap[focused] ?? 0) : null
 
   return (
     <div className="dartboard-wrap">
       <svg
         viewBox="0 0 400 400"
-        className={`dartboard-svg ${interactive ? 'dartboard-interactive' : ''}`}
+        className={`dartboard-svg ${heatmap ? 'dartboard-heat' : ''} ${interactive ? 'dartboard-interactive' : ''}`}
         style={{ maxWidth }}
         role="img"
         aria-label={heatmap ? t('stats.heatmapTitle') : t('match.boardView')}
@@ -96,8 +97,8 @@ export function Dartboard({
           cx={CX}
           cy={CY}
           r={R_MISS}
-          fill="var(--board-bg)"
-          className="dartboard-seg"
+          fill={heatmap ? 'transparent' : 'var(--board-surround)'}
+          className={heatmap ? 'dartboard-ground' : 'dartboard-seg'}
           onClick={() => select('M')}
           onMouseEnter={() => setFocused('M')}
           onMouseLeave={() => setFocused(null)}
@@ -111,7 +112,7 @@ export function Dartboard({
           const even = i % 2 === 0
           const dim = !isHighlighted(seg)
           const singleFill = even ? 'var(--board-dark)' : 'var(--board-light)'
-          const ringFill = even ? 'var(--board-ring-b)' : 'var(--board-ring-a)'
+          const ringFill = even ? 'var(--board-red)' : 'var(--board-green)'
           const [nx, ny] = polar(R_NUM, i * 18)
 
           const parts: { code: DartCode; path: string; fill: string }[] = [
@@ -129,7 +130,7 @@ export function Dartboard({
                   <g key={`${part.code}-${idx}`}>
                     <path
                       d={part.path}
-                      fill={heatmap ? 'var(--surface-raised)' : part.fill}
+                      fill={heatmap ? 'var(--chart-empty)' : part.fill}
                       className="dartboard-seg"
                       onClick={() => select(part.code)}
                       onMouseEnter={() => setFocused(part.code)}
@@ -142,7 +143,7 @@ export function Dartboard({
                     {heat > 0 ? (
                       <path
                         d={part.path}
-                        fill="var(--primary)"
+                        fill="var(--chart-1)"
                         fillOpacity={heat}
                         pointerEvents="none"
                       />
@@ -163,7 +164,7 @@ export function Dartboard({
             cx={CX}
             cy={CY}
             r={R_OUTER_BULL}
-            fill={heatmap ? 'var(--surface-raised)' : 'var(--board-bull-outer)'}
+            fill={heatmap ? 'var(--chart-empty)' : 'var(--board-green)'}
             className="dartboard-seg"
             onClick={() => select('SB')}
             onMouseEnter={() => setFocused('SB')}
@@ -172,7 +173,7 @@ export function Dartboard({
             <title>{heatmap ? `25: ${fmtInt(heatmap.SB ?? 0)}` : '25 (SB)'}</title>
           </circle>
           {heatOpacity('SB') > 0 ? (
-            <circle cx={CX} cy={CY} r={R_OUTER_BULL} fill="var(--primary)" fillOpacity={heatOpacity('SB')} pointerEvents="none" />
+            <circle cx={CX} cy={CY} r={R_OUTER_BULL} fill="var(--chart-1)" fillOpacity={heatOpacity('SB')} pointerEvents="none" />
           ) : null}
 
           {/* Inner bull (50) */}
@@ -180,7 +181,7 @@ export function Dartboard({
             cx={CX}
             cy={CY}
             r={R_INNER_BULL}
-            fill={heatmap ? 'var(--surface-raised)' : 'var(--board-bull-inner)'}
+            fill={heatmap ? 'var(--chart-empty)' : 'var(--board-red)'}
             className="dartboard-seg"
             onClick={() => select('DB')}
             onMouseEnter={() => setFocused('DB')}
@@ -189,17 +190,19 @@ export function Dartboard({
             <title>{heatmap ? `Bull: ${fmtInt(heatmap.DB ?? 0)}` : 'Bull (DB)'}</title>
           </circle>
           {heatOpacity('DB') > 0 ? (
-            <circle cx={CX} cy={CY} r={R_INNER_BULL} fill="var(--accent)" fillOpacity={heatOpacity('DB')} pointerEvents="none" />
+            <circle cx={CX} cy={CY} r={R_INNER_BULL} fill="var(--chart-1)" fillOpacity={heatOpacity('DB')} pointerEvents="none" />
           ) : null}
         </g>
       </svg>
 
-      {heatmap ? (
-        <div className="dartboard-legend" style={{ maxWidth }}>
-          <span className="dartboard-hover-pill">
-            {focused ? `${formatDartLabel(focused)}: ${fmtInt(focusedCount)}` : t('match.miss') + ': ' + fmtInt(heatmap.M ?? 0)}
+      {heatmap && top ? (
+        <div className="dartboard-legend">
+          <span>
+            {focused
+              ? `${formatDartLabel(focused)}: ${fmtInt(focusedCount)}`
+              : t('stats.heatmapTop', { code: formatDartLabel(top[0]), count: top[1] })}
           </span>
-          <span className="tabular">0 → {fmtInt(maxHeat)}</span>
+          {focused ? null : <span>{`${t('match.miss')}: ${fmtInt(heatmap.M ?? 0)}`}</span>}
         </div>
       ) : null}
     </div>

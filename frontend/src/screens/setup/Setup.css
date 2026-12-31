@@ -1,0 +1,120 @@
+.setup {
+  display: grid;
+  gap: var(--sp-8);
+}
+
+.setup-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  min-width: 0;
+}
+
+/* One column: the start belongs to the whole page and can stay at its lower edge. */
+@media (max-width: 899px) {
+  .setup-page .setup {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .setup-page .setup-side {
+    display: contents;
+  }
+}
+
+@media (min-width: 900px) {
+  .setup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-12);
+    align-items: start;
+  }
+}
+
+.aside-btn {
+  margin: -8px calc(-1 * var(--sp-3)) -8px 0;
+}
+
+.lineup-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.block-rows > .lineup-row {
+  padding-right: var(--sp-1);
+}
+
+.lineup-name {
+  display: block;
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.block .chip {
+  background: var(--surface-sunken);
+}
+
+.block .chip-plain {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.chip svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+}
+
+.team-active {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+
+.team-first {
+  white-space: nowrap;
+  padding: 0 var(--sp-2);
+}
+
+.setup-start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* On a phone the start stays at the thumb while the players are chosen above it. */
+@media (max-width: 899px) {
+  .setup-start {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-sticky);
+    margin: 0 calc(-1 * var(--gutter)) calc(-1 * (var(--sp-8) + var(--safe-bottom)));
+    padding: var(--sp-3) var(--gutter) calc(var(--sp-3) + var(--safe-bottom));
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+}

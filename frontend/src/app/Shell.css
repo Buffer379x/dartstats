@@ -1,209 +1,169 @@
 .shell {
   display: flex;
   min-height: 100dvh;
-  width: 100%;
-  background: var(--bg);
 }
 
 .shell-main {
-  flex: 1 1 auto;
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
 }
 
-.shell-main.match-mode {
+.shell-match {
   height: 100dvh;
-  overflow: hidden;
 }
 
-/* Sidebar (iPad + Desktop) */
+.nav-item {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.nav-item:hover {
+  text-decoration: none;
+}
+
+.nav-item svg {
+  flex-shrink: 0;
+}
+
+.nav-item.active {
+  color: var(--green);
+}
+
+/* ---- Phone: bar at the bottom ------------------------------------------------ */
+
+.tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: var(--z-nav);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+}
+
+.tabbar .nav-item {
+  height: var(--tabbar-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+/* ---- Tablet and desktop: rail with captions, list with names ------------------ */
+
 .sidebar {
   position: sticky;
   top: 0;
   height: 100dvh;
   flex-shrink: 0;
-  width: var(--sidebar-width);
-  background: var(--surface);
-  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  padding: var(--sp-4) var(--sp-3);
-  gap: var(--sp-4);
-  z-index: var(--z-nav);
-  transition: width var(--dur-med) var(--ease-out);
-}
-
-.sidebar.collapsed {
-  width: var(--sidebar-rail);
-  padding: var(--sp-4) var(--sp-2);
   align-items: center;
-}
-
-.sidebar-brand {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
-  padding: 0 var(--sp-2);
-  min-height: 40px;
-}
-
-.sidebar.collapsed .sidebar-brand {
-  padding: 0;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.brand-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  color: var(--text);
-  font-weight: 700;
-  font-size: var(--text-lg);
-  letter-spacing: -0.02em;
-}
-
-.brand-link:hover {
-  text-decoration: none;
-}
-
-.sidebar-nav {
-  display: flex;
-  flex-direction: column;
   gap: var(--sp-1);
-  flex: 1 1 auto;
   overflow-y: auto;
+  width: calc(var(--rail-width) + var(--safe-left));
+  padding: calc(var(--sp-5) + var(--safe-top)) 0 calc(var(--sp-4) + var(--safe-bottom)) var(--safe-left);
+  border-right: 1px solid var(--border);
 }
 
-.sidebar-item {
+.brand {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  min-height: var(--touch-min);
+  margin-bottom: var(--sp-4);
+  font-size: var(--text-base);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.sidebar-gap {
+  flex: 1;
+}
+
+.shell-tablet .nav-item {
+  width: 80px;
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.shell-tablet .nav-item span {
+  max-width: 100%;
+}
+
+.shell-desktop .sidebar {
+  width: var(--sidebar-width);
+  align-items: stretch;
+  padding-left: var(--sp-3);
+  padding-right: var(--sp-3);
+}
+
+.shell-desktop .brand {
   padding: 0 var(--sp-3);
-  border-radius: var(--r-md);
-  color: var(--text-secondary);
+}
+
+.shell-desktop .nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 40px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-control);
   font-size: var(--text-md);
   font-weight: 500;
-  white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
-.sidebar.collapsed .sidebar-item {
-  width: 48px;
-  padding: 0;
-  justify-content: center;
+.shell-desktop .nav-item svg {
+  width: 20px;
+  height: 20px;
 }
 
-.sidebar-item:hover {
-  background: var(--surface-hover);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.sidebar-item.active {
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.sidebar-footer {
-  border-top: 1px solid var(--border);
-  padding-top: var(--sp-3);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.sidebar-user {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  min-width: 0;
-  flex: 1;
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--r-md);
+.shell-desktop .nav-item:hover {
   color: var(--text);
 }
 
-.sidebar-user:hover {
-  background: var(--surface-hover);
-  text-decoration: none;
-}
-
-.user-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-full);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-/* Bottom Tab Bar (iPhone) */
-.tabbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: var(--z-nav);
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  height: calc(var(--tabbar-height) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
+.shell-desktop .nav-item.active {
   background: var(--surface);
-  border-top: 1px solid var(--border);
+  color: var(--text);
 }
 
-.tabbar-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 500;
-  min-height: var(--tabbar-height);
-  transition: color var(--dur-fast) var(--ease-out);
+.shell-desktop .nav-item.active svg {
+  color: var(--green);
 }
 
-.tabbar-item:hover {
-  text-decoration: none;
+.shell-desktop .sidebar > .tag {
+  padding: var(--sp-2) var(--sp-3);
 }
 
-.tabbar-item.active {
-  color: var(--primary);
-  font-weight: 600;
-}
+/* ---- A new version is waiting ----------------------------------------------------- */
 
-/* Update banner */
-.update-banner {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-banner);
+.update-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-  padding: calc(var(--sp-2) + var(--safe-top)) var(--sp-4) var(--sp-2);
-  background: var(--primary-soft);
-  border-bottom: 1px solid var(--primary-border);
-  font-size: var(--text-sm);
+  padding: calc(var(--sp-2) + var(--safe-top)) calc(var(--gutter) + var(--safe-right)) var(--sp-2) calc(var(--gutter) + var(--safe-left));
+  background: var(--green-soft);
+  font-size: var(--text-md);
 }
 
-@media (min-width: 744px) {
-  .update-banner {
-    padding: var(--sp-2) var(--sp-6);
-  }
+.update-bar + .page {
+  padding-top: var(--sp-4);
 }

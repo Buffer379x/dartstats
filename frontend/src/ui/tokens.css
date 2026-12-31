@@ -1,28 +1,38 @@
-/* Design tokens for DartStats. All component colours, spacing, typography, radii, shadows, and motion live here. */
+/*
+ * Design tokens. Every colour, distance, radius and type size of DartStats is defined here.
+ * What they mean and when to use them: docs/DESIGN.md
+ */
+
+/* Only for figures. 1 and 7 stay apart from across the room, and three digits fill half a phone. */
+@font-face {
+  font-family: "DartStats Figures";
+  src: url("./fonts/sofia-sans-extra-condensed-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
 
 :root {
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Type */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-figures: "DartStats Figures", "Avenir Next Condensed", "Arial Narrow", sans-serif;
 
-  --text-xs: 0.75rem;      /* 12px */
-  --text-sm: 0.8125rem;    /* 13px */
-  --text-md: 0.9375rem;    /* 15px */
-  --text-base: 1rem;       /* 16px */
-  --text-lg: 1.125rem;     /* 18px */
-  --text-xl: 1.375rem;     /* 22px */
-  --text-2xl: 1.75rem;     /* 28px */
-  --text-3xl: 2.25rem;     /* 36px */
-  --text-score-sm: 1.75rem;
-  --text-score-md: 2.5rem;
-  --text-score-lg: 3.5rem;
-  --text-score-xl: 5rem;
+  --text-xs: 0.75rem;     /* 12 */
+  --text-sm: 0.8125rem;   /* 13 */
+  --text-md: 0.9375rem;   /* 15 */
+  --text-base: 1.0625rem; /* 17 */
+  --text-lg: 1.25rem;     /* 20 */
+  --text-xl: 1.75rem;     /* 28 */
 
-  --leading-tight: 1.15;
+  /* The figures face is narrow and small on its body, so its steps are larger. */
+  --fig-sm: 1.25rem;
+  --fig-md: 1.625rem;
+  --fig-lg: 2.375rem;
+  --fig-xl: 4rem;
+
+  --leading-tight: 1.2;
   --leading-normal: 1.4;
-  --leading-relaxed: 1.55;
 
-  /* 4 px spacing scale */
+  /* Distances, 4 px grid */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -32,21 +42,21 @@
   --sp-8: 32px;
   --sp-10: 40px;
   --sp-12: 48px;
+  /* Between the edge of the window and the content */
+  --gutter: 16px;
 
-  /* Radii */
-  --r-xs: 6px;
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 18px;
-  --r-xl: 24px;
+  /* Radii: controls, blocks, sheets */
+  --r-control: 10px;
+  --r-block: 12px;
+  --r-sheet: 16px;
   --r-full: 9999px;
 
-  /* Touch & layout dimensions */
-  --touch-min: 44px;
-  --tabbar-height: 56px;
-  --sidebar-width: 240px;
-  --sidebar-rail: 72px;
-  --topbar-height: 52px;
+  /* Dimensions */
+  --touch: 44px;
+  --tabbar-height: 52px;
+  --rail-width: 88px;
+  --sidebar-width: 212px;
+  --content-width: 1240px;
 
   /* Safe areas */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -55,8 +65,8 @@
   --safe-left: env(safe-area-inset-left, 0px);
 
   /* Motion */
-  --dur-fast: 150ms;
-  --dur-med: 210ms;
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Same in both themes: the thumb sits on a coloured track. */
@@ -70,141 +80,121 @@
   --brand-top: #C8F558;
   --brand-bull: #F2F5F9;
 
-  /* Z-index layers */
   --z-sticky: 10;
   --z-nav: 20;
-  --z-banner: 30;
   --z-modal: 40;
   --z-toast: 50;
 }
 
-/* Dark theme (default) */
+@media (min-width: 744px) {
+  :root {
+    --gutter: 28px;
+  }
+}
+
+/* Dark: sisal black, light comes from what is active. */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #10141C;
-  --surface: #181E27;
-  --surface-raised: #202835;
-  --surface-subtle: #141922;
-  --surface-active: #273244;
-  --surface-hover: #222B39;
 
-  --primary: #4DE4B3;
-  --primary-hover: #64EBC0;
-  --primary-fg: #072018;
-  --primary-soft: rgba(77, 228, 179, 0.14);
-  --primary-border: rgba(77, 228, 179, 0.35);
+  /* Ground, things you can touch, things that lie on those */
+  --bg: #151716;
+  --surface: #262928;
+  --surface-hover: #2E3230;
+  --surface-raised: #414643;
+  --surface-sunken: #1E2120;
+  --sheet: #1E2120;
 
-  --accent: #C8F558;
-  --accent-fg: #132004;
-  --accent-soft: rgba(200, 245, 88, 0.15);
+  --border: #313533;
+  --border-strong: #565C58;
 
-  --text: #F2F5F9;
-  --text-secondary: #A1AEBF;
-  --text-muted: #7C8B9E;
+  --text: #F0F1EE;
+  --text-secondary: #A9AFAB;
+  --text-muted: #8A918D;
 
-  --border: #263040;
-  --border-strong: #364358;
+  /* Whose turn it is, and the one main action of a screen */
+  --turn: #0F7650;
+  --turn-hover: #11855A;
+  --turn-deep: #0A5A3C;
+  --turn-ink: #FFFFFF;
+  --turn-ink-soft: #DDF0E7;
+  /* The same green as text on the ground */
+  --green: #54C795;
+  --green-soft: #1B3A2D;
 
-  --danger: #FF6473;
-  --danger-fg: #260509;
-  --danger-soft: rgba(255, 100, 115, 0.16);
-  --danger-border: rgba(255, 100, 115, 0.38);
+  --danger: #FF8A7D;
+  --danger-fill: #C23A2B;
+  --danger-soft: #42231F;
+  --warning: #E3AE45;
+  --warning-soft: #3A2F18;
 
-  --warning: #F5B841;
-  --warning-fg: #231702;
-  --warning-soft: rgba(245, 184, 65, 0.16);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --focus: #8FE0BC;
+  --shadow-sheet: 0 12px 48px rgba(0, 0, 0, 0.5);
 
-  --info: #62B0FF;
-  --info-soft: rgba(98, 176, 255, 0.15);
+  /* Dartboard */
+  --board-surround: #0B0C0B;
+  --board-dark: #1B1D1C;
+  --board-light: #D9D2BE;
+  --board-red: #B9382B;
+  --board-green: #14784F;
+  --board-wire: #6C716E;
+  --board-number: #D8DBD8;
 
-  --scrim: rgba(6, 9, 14, 0.72);
-  --focus-ring: #4DE4B3;
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.36);
-  --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.48);
-
-  /* Dartboard & chart palette */
-  --board-bg: #11161F;
-  --board-dark: #1A222E;
-  --board-light: #2B3546;
-  --board-ring-a: #16473A;
-  --board-ring-b: #4B232C;
-  --board-wire: #3E4C63;
-  --board-number: #C3CEDD;
-  --board-bull-outer: #1A6E56;
-  --board-bull-inner: #C84452;
-
-  --chart-grid: #242E3E;
-  --chart-axis: #8D9BAE;
-  --chart-series-1: #4DE4B3;
-  --chart-series-2: #C8F558;
-  --chart-series-3: #62B0FF;
+  --chart-1: #2FA877;
+  --chart-2: #6E9BE8;
+  --chart-grid: #2C302E;
+  --chart-empty: #262928;
 }
 
-/* Light theme */
+/* Light: paper white on a cool ground, the same green carries the turn. */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #F4F5F6;
+
+  --bg: #F3F4F2;
   --surface: #FFFFFF;
-  --surface-raised: #F9FAFB;
-  --surface-subtle: #ECEFF2;
-  --surface-active: #E1E6EC;
-  --surface-hover: #F1F4F7;
+  --surface-hover: #F8F9F7;
+  --surface-raised: #FFFFFF;
+  --surface-sunken: #E6E9E5;
+  --sheet: #F3F4F2;
 
-  --primary: #078566;
-  --primary-hover: #067358;
-  --primary-fg: #FFFFFF;
-  --primary-soft: rgba(7, 133, 102, 0.11);
-  --primary-border: rgba(7, 133, 102, 0.32);
+  --border: #DADEDA;
+  --border-strong: #AEB6B0;
 
-  --accent: #4E7A00;
-  --accent-fg: #FFFFFF;
-  --accent-soft: rgba(78, 122, 0, 0.12);
+  --text: #171A18;
+  --text-secondary: #525954;
+  --text-muted: #626A64;
 
-  --text: #111827;
-  --text-secondary: #4B5563;
-  --text-muted: #5C6675;
+  --turn: #0B6B48;
+  --turn-hover: #095C3E;
+  --turn-deep: #074A32;
+  --turn-ink: #FFFFFF;
+  --turn-ink-soft: #D8EDE3;
+  --green: #0A6544;
+  --green-soft: #DCECE4;
 
-  --border: #DCE1E8;
-  --border-strong: #BFC7D2;
+  --danger: #B3291E;
+  --danger-fill: #B3291E;
+  --danger-soft: #F7E1DE;
+  --warning: #835500;
+  --warning-soft: #F5E9CF;
 
-  --danger: #C92637;
-  --danger-fg: #FFFFFF;
-  --danger-soft: rgba(201, 38, 55, 0.10);
-  --danger-border: rgba(201, 38, 55, 0.32);
+  --scrim: rgba(20, 24, 22, 0.42);
+  --focus: #0B6B48;
+  --shadow-sheet: 0 12px 48px rgba(20, 24, 22, 0.22);
 
-  --warning: #9C5705;
-  --warning-fg: #FFFFFF;
-  --warning-soft: rgba(156, 87, 5, 0.12);
+  --board-surround: #1B1D1C;
+  --board-dark: #222524;
+  --board-light: #EFE9D8;
+  --board-red: #C23A2B;
+  --board-green: #117A50;
+  --board-wire: #8B918D;
+  --board-number: #F0F1EE;
 
-  --info: #1565C0;
-  --info-soft: rgba(21, 101, 192, 0.10);
-
-  --scrim: rgba(17, 24, 39, 0.48);
-  --focus-ring: #078566;
-
-  --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
-  --shadow-md: 0 4px 16px rgba(17, 24, 39, 0.08);
-  --shadow-lg: 0 12px 32px rgba(17, 24, 39, 0.14);
-
-  /* Dartboard & chart palette */
-  --board-bg: #E7EBF0;
-  --board-dark: #252E3C;
-  --board-light: #F3EFE4;
-  --board-ring-a: #0B7A5D;
-  --board-ring-b: #BD3543;
-  --board-wire: #8D99AA;
-  --board-number: #1E2733;
-  --board-bull-outer: #0B7A5D;
-  --board-bull-inner: #BD3543;
-
-  --chart-grid: #E2E6EC;
-  --chart-axis: #525D6E;
-  --chart-series-1: #078566;
-  --chart-series-2: #4E7A00;
-  --chart-series-3: #1565C0;
+  --chart-1: #0E7A53;
+  --chart-2: #2F62B8;
+  --chart-grid: #DDE1DD;
+  --chart-empty: #E3E6E2;
 }
 
 @media (prefers-reduced-motion: reduce) {

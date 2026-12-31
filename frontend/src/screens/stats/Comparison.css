@@ -1,0 +1,61 @@
+.versus-names {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-1);
+  font-weight: 600;
+}
+
+.versus-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 72px;
+  align-items: center;
+}
+
+.versus-row {
+  min-height: 36px;
+  border-top: 1px solid var(--border);
+}
+
+.versus:not(.versus-solo) .versus-row:first-child {
+  border-top: 0;
+}
+
+.versus-row dt {
+  grid-area: 1 / 2;
+  text-align: center;
+  font-size: var(--text-md);
+  color: var(--text-secondary);
+}
+
+.versus-row dd {
+  font-size: var(--fig-md);
+}
+
+.versus-row dd:last-child {
+  grid-area: 1 / 3;
+  text-align: right;
+}
+
+.versus-row dd:nth-of-type(1) {
+  grid-area: 1 / 1;
+  text-align: left;
+}
+
+.versus-solo .versus-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.versus-solo .versus-row:first-child {
+  border-top: 0;
+}
+
+.versus-solo .versus-row dt {
+  grid-area: 1 / 1;
+  text-align: left;
+}
+
+.versus-solo .versus-row dd:nth-of-type(1) {
+  grid-area: 1 / 2;
+  text-align: right;
+}

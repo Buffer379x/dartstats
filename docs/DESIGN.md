@@ -1,0 +1,80 @@
+# Gestaltung
+
+Gilt ab 0.3.0. Die Werte stehen in `frontend/src/ui/tokens.css`, die Bausteine in `frontend/src/ui/primitives.tsx`.
+
+## Idee: die Anzeigetafel
+
+DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch oder steht an der Wand. Daraus folgt alles Weitere.
+
+1. **Die Zahl ist das Bild.** Der Rest füllt die Hälfte des Bildschirms, die einem Spieler gehört. Die Ziffern kommen aus einer eigenen, schmalen Schrift, in der 1 und 7 auch von weitem verschieden aussehen.
+2. **Wer dran ist, steht auf Grün.** Die ganze Fläche des Spielers wird grün, nicht nur ein Rand oder ein Punkt. Bei einem Bust wird sie kurz rot.
+3. **Fläche heißt anfassen.** Was man antippen kann, liegt auf einer Fläche. Was man nur liest, steht ohne Kasten auf dem Grund und wird durch Abstand und feine Linien gegliedert.
+
+## Regeln
+
+| Thema | Regel |
+|---|---|
+| Grün (`--turn`) | nur für den aktiven Spieler und die eine wichtigste Aktion eines Bildschirms |
+| Grün als Text (`--green`) | Links, der gewählte Bereich der Navigation, laufende Matches. Im Match: Checkout-Weg, geschlossene Cricket-Felder und Tasten, die Double oder Triple eintragen |
+| Rot, Bernstein | Bust, Löschen und Fehler, Hinweise mit Handlungsbedarf. Sonst nirgends |
+| Zahlen | Ziffernschrift (`.fig`): Punkte, Averages, Ergebnisse. Nie für Wörter |
+| Text | Systemschrift, in 12, 13, 15, 17, 20 und 28 px. Keine Versalien, keine gesperrten Beschriftungen |
+| Radien | 10 Bedienelement, 12 Block, 16 Dialog |
+| Schatten | nur unter Dialogen. Keine Verläufe, kein Leuchten, kein Milchglas |
+| Kästen | `Block` nur für zusammengehörige Bedienelemente. Kein Block in einem Block |
+| Zustände | in Worten und nur, wenn sie etwas ändern. „Beendet“ steht nicht an jedem beendeten Match |
+| Bewegung | nur als Antwort auf eine Handlung, höchstens 240 ms, aus bei reduzierter Bewegung |
+| Berührung | mindestens 44 px. Kleiner gezeichnete Knöpfe haben eine größere Trefferfläche |
+
+Hell und Dunkel sind getrennt festgelegt. Im Dunkeln heben sich bedienbare Flächen heller vom Grund ab, im Hellen sind sie weiß auf hellem Grau. Das Grün hat in beiden dieselbe Aufgabe, aber eigene Werte, damit weiße Schrift darauf überall mindestens 4,5:1 erreicht.
+
+Diagramme haben höchstens zwei Reihen: Grün für den betrachteten Spieler, Blau für den Vergleich. Beide sind auch bei Farbfehlsichtigkeit unterscheidbar. Die Heatmap verwendet einen Farbton in Stufen. Jedes Diagramm zeigt genaue Werte beim Berühren und enthält für Screenreader eine Tabelle.
+
+## Aufteilung nach Gerät
+
+| | Handy | Tablet | Desktop |
+|---|---|---|---|
+| Navigation | Leiste unten: Start, Training, Verlauf, Statistik, Profil | Leiste links mit Symbol und Wort | Seitenleiste |
+| Unterseiten | kleiner Titel mit Zurück-Pfeil | in der Leiste | in der Seitenleiste |
+| Dialoge | Blatt von unten, lässt sich herunterziehen | Dialog in der Mitte | Dialog in der Mitte |
+| Filter | hinter einem Knopf, die Auswahl steht darunter in Worten | offen | offen |
+| Verlauf | Liste, dann das Match | Liste und Match nebeneinander | Liste und Match nebeneinander |
+
+Ein laufendes Match bekommt auf allen Geräten den ganzen Bildschirm ohne Navigation:
+
+```
+Handy hoch      iPad hoch            iPad quer, Desktop        Handy quer
+┌─────┬─────┐   ┌───────┬───────┐    ┌──────┬──────┬───────┐   ┌────┬────┬──────┐
+│ 180 │ 219 │   │  180  │  219  │    │ 180  │ 219  │ Darts │   │180 │219 │Tasten│
+│     │     │   ├───────┴─┬─────┤    ├──────┴─┬────┤       │   └────┴────┴──────┘
+├─────┴─────┤   │Aufnahmen│Werte│    │Aufnah- │    │Tasten │
+│  Tasten   │   ├─────────┴─────┤    │men     │Werte       │
+└───────────┘   │    Tasten     │    └────────┴────┴───────┘
+                └───────────────┘
+```
+
+Ab drei Seiten wird aus den Hälften eine Zeile je Spieler. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
+
+## Eingabe
+
+- Einzeldarts: Über den Feldern liegen drei Tasten für den nächsten sinnvollen Dart, bei einem möglichen Checkout der vorgeschlagene Weg, sonst T20, T19, T18. Eine 180 sind drei Berührungen.
+- Cricket: Jedes Feld hat eigene Tasten für Triple, Double und Single.
+- Summe: Häufige Ergebnisse als eigene Reihe, der neue Rest steht vor dem Bestätigen daneben.
+- Tastatur: Die Kürzel stehen am Desktop unter der Tafel.
+
+## Was am ersten Entwurf nicht stimmte
+
+Ausgangspunkt für 0.3.0 war eine Durchsicht aller Ansichten bis 0.2.0:
+
+- Mintgrün markierte Navigation, Spieler, Knöpfe, Averages, Abzeichen und Diagramme zugleich und bedeutete deshalb nichts.
+- Jeder Inhalt steckte in einem Kasten mit Rand und Schatten, oft Kasten in Kasten.
+- Der Rest war auf dem iPad 60 bis 76 px hoch, während der Verlauf die größte Fläche einnahm und die Seitenleiste stehen blieb.
+- Dauerhaft sichtbare Zustände ohne Aussage: „Synchron“, „Beendet“, „Mitglied“, „Aktiv“.
+- Eine 180 mit Einzeldarts brauchte sechs Berührungen.
+- Auf der Startseite führten drei Wege zu einem neuen Match, die Ergebnisse standen ohne Blick auf Sieg oder Niederlage da.
+- Die Statistik begann mit einem Block aus Filtern, darunter acht gleich große Kacheln ohne Rangfolge.
+- Auf dem iPhone waren Teile abgeschnitten: „Master“ in der Out-Regel, Karten im Profil, der Startknopf lag über der Spielerliste.
+
+## Schrift
+
+Sofia Sans Extra Condensed 700 (SIL Open Font License, 15 KB, Lizenz in `frontend/src/ui/fonts`). Sie liegt im Paket, es wird nichts nachgeladen.

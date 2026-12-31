@@ -2,7 +2,19 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
 
-## [0.1.0] - unveröffentlicht
+## [0.2.0] - unveröffentlicht
+
+### Neu
+
+- Statistik je Match mit Heatmap, Checkout-Quote, Doppel-Trefferquoten und Aufnahmen-Verteilung: während des Spiels, nach dem Match, im Verlauf und unter Statistik
+
+### Geändert
+
+- Einzeldarts sind die Standard-Eingabe, auch für bestehende Konten. Wer lieber Summen eingibt, stellt das in den Einstellungen um
+- Auf dem Handy wechselt ein Symbol in der Kopfzeile die Eingabeart
+- „Neues Match“ steht auf der Startseite nur noch im Schnellstart
+
+## [0.1.0] - 2026-12-31
 
 ### Neu
 

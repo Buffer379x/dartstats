@@ -1,7 +1,7 @@
 import { parseDart, satisfies } from './darts'
 import { attemptsPossible, isDeadScore, isOneDartFinish, minDartsToFinish, possibleTotals } from './finish'
 import type { GameMode, VisitOutcome } from './mode'
-import { EngineError, type DartsVisitInput, type TotalVisitInput, type X01Config } from './types'
+import { EngineError, type DartCode, type DartsVisitInput, type TotalVisitInput, type X01Config } from './types'
 
 interface X01SideState {
   points: number
@@ -68,40 +68,52 @@ function applyTotal(state: X01SideState, visit: TotalVisitInput, config: X01Conf
   }
 }
 
+interface DartDetail {
+  code: DartCode
+  /** Points left before this dart. */
+  before: number
+  after: number
+  opened: boolean
+  /** Thrown at a finishing segment. */
+  attempt: boolean
+  /** Finished the leg. */
+  hit: boolean
+  bust: boolean
+}
+
+/** What every single dart of a visit did. */
+export function dartDetails(points: number, opened: boolean, codes: readonly DartCode[], config: X01Config): DartDetail[] {
+  const details: DartDetail[] = []
+  for (const [index, code] of codes.entries()) {
+    const last = details.at(-1)
+    if (last && (last.bust || last.hit)) throw new EngineError('darts_after_end')
+    const dart = parseDart(code)
+    const before = points
+    // With 50 left most players set up a double instead of going for the bull,
+    // so it only counts as an attempt on the last dart or when the bull area is hit.
+    const setsUp = before === 50 && config.out !== 'straight' && index < 2 && dart.segment !== 25
+    const aimed = opened && !setsUp && isOneDartFinish(before, config.out)
+    opened = opened || satisfies(dart, config.in)
+    if (opened) points -= dart.value
+    const bust = points === 0 ? !satisfies(dart, config.out) : isDeadScore(points, config.out)
+    const hit = points === 0 && !bust
+    details.push({ code, before, after: points, opened, attempt: aimed || hit, hit, bust })
+  }
+  return details
+}
+
 function applyDarts(state: X01SideState, visit: DartsVisitInput, config: X01Config): VisitOutcome<X01SideState> {
   const before = state.points
-  let points = before
-  let opened = state.opened
-  let attempts = 0
-  let bust = false
-  let finish = false
-
-  visit.darts.forEach((code, index) => {
-    if (bust || finish) throw new EngineError('darts_after_end')
-    const dart = parseDart(code)
-    if (opened && isOneDartFinish(points, config.out)) {
-      // With 50 left most players set up a double instead of going for the bull,
-      // so it only counts as an attempt on the last dart or when the bull area is hit.
-      const setsUp = points === 50 && config.out !== 'straight' && index < 2 && dart.segment !== 25
-      if (!setsUp) attempts++
-    }
-    if (!opened && satisfies(dart, config.in)) opened = true
-    if (!opened) return
-    points -= dart.value
-    if (points === 0) {
-      if (satisfies(dart, config.out)) finish = true
-      else bust = true
-    } else if (isDeadScore(points, config.out)) {
-      bust = true
-    }
-  })
+  const details = dartDetails(before, state.opened, visit.darts, config)
+  const last = details.at(-1)
+  const bust = last?.bust ?? false
+  const finish = last?.hit ?? false
   if (!bust && !finish && visit.darts.length < 3) throw new EngineError('incomplete_visit')
-  if (finish && attempts === 0) attempts = 1
 
-  const after = bust ? before : points
+  const after = bust || !last ? before : last.after
   return {
     sides: null,
-    own: { points: after, opened: bust ? state.opened : opened },
+    own: { points: after, opened: bust || !last ? state.opened : last.opened },
     winner: finish ? 'self' : null,
     result: {
       score: before - after,
@@ -111,7 +123,7 @@ function applyDarts(state: X01SideState, visit: DartsVisitInput, config: X01Conf
       after,
       bust,
       checkout: finish ? before : null,
-      doubleAttempts: attempts,
+      doubleAttempts: details.filter((d) => d.attempt).length,
     },
   }
 }

@@ -28,7 +28,8 @@ jobs:
     environment: production
     env:
       SSH_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-      APP_URL: ${{ vars.APP_URL }}
+      # A secret only to keep the address out of the public logs.
+      APP_URL: ${{ secrets.APP_URL }}
     steps:
       - name: Load the release package
         id: package

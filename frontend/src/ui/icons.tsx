@@ -99,6 +99,16 @@ export function IconUndo({ size = 20, ...p }: IconProps) {
   )
 }
 
+export function IconKeypad({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      {[5.5, 12, 18.5].map((y) =>
+        [5.5, 12, 18.5].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.9" fill="currentColor" stroke="none" />),
+      )}
+    </svg>
+  )
+}
+
 export function IconBackspace({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>

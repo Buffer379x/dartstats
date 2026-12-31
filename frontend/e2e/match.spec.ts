@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { confirmDetails, enter, expectNoSidewaysScroll, score, signIn, startMatch } from './helpers'
+import { confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch } from './helpers'
 
 test('quick scoring: score, undo, correct, finish, statistics', async ({ page }) => {
   await signIn(page)
@@ -41,6 +41,7 @@ test('impossible totals are refused and an overthrow is a bust', async ({ page }
   await page.getByRole('button', { name: '9', exact: true }).click()
   await expect(page.getByRole('button', { name: 'OK', exact: true })).toBeDisabled()
   await page.reload()
+  await inputMode(page, 'Summe')
   await enter(page, 180)
   await enter(page, 0)
   await enter(page, 100)
@@ -54,8 +55,8 @@ test('impossible totals are refused and an overthrow is a bust', async ({ page }
 
 test('detailed scoring ends the visit after three darts and offers a checkout', async ({ page }) => {
   await signIn(page)
-  await startMatch(page)
-  await page.getByRole('button', { name: 'Einzeldarts' }).click()
+  // Single darts are the default.
+  await startMatch(page, '301', 1, null)
   for (let i = 0; i < 3; i++) {
     await page.getByRole('button', { name: 'Triple' }).click()
     await page.getByRole('button', { name: 'T20', exact: true }).click()
@@ -66,6 +67,55 @@ test('detailed scoring ends the visit after three darts and offers a checkout', 
   await page.getByRole('button', { name: 'Triple' }).click()
   await page.getByRole('button', { name: 'T20', exact: true }).click()
   await expect(score(page, 0)).toHaveText('61')
+})
+
+test('statistics of one match: live, afterwards, in the history and on the statistics screen', async ({ page }) => {
+  await signIn(page)
+  const url = await startMatch(page, '301', 1, null)
+  const dart = async (label: string, modifier?: string) => {
+    if (modifier) await page.getByRole('button', { name: modifier, exact: true }).click()
+    await page.getByRole('button', { name: label, exact: true }).click()
+  }
+  const misses = async () => {
+    for (let i = 0; i < 3; i++) await dart('Miss')
+  }
+  const view = page.getByTestId('match-stats')
+  for (let i = 0; i < 3; i++) await dart('T20', 'Triple')
+
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click()
+  await page.getByRole('button', { name: 'Match-Statistik' }).click()
+  await expect(view.getByText('3 erfasste Darts')).toBeVisible()
+  await expect(view.getByText('180,00').first()).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await page.keyboard.press('Escape')
+  await expect(view).toBeHidden()
+
+  await misses()
+  await dart('T20', 'Triple')
+  await dart('1')
+  await dart('D20', 'Double')
+  await misses()
+  await dart('D10', 'Double')
+
+  const finished = async () => {
+    await expect(view.getByText('7 erfasste Darts')).toBeVisible()
+    await expect(view.getByText('1 Treffer aus 1 Versuchen')).toBeVisible()
+    await expect(view.getByText('1/1 (100')).toBeVisible()
+    await view.getByRole('button', { name: 'Cleo' }).click()
+    await expect(view.getByText('6 erfasste Darts')).toBeVisible()
+    await expectNoSidewaysScroll(page)
+  }
+  await finished()
+  const id = url.split('/').pop()!
+  await expect
+    .poll(async () => ((await (await page.request.get(`/api/v1/matches/${id}`)).json()) as { status: string }).status)
+    .toBe('finished')
+  await page.goto(`/history?match=${id}`)
+  await finished()
+  await page.goto('/stats')
+  await page.getByRole('button', { name: 'Einzelnes Match' }).click()
+  await page.getByRole('combobox', { name: 'Match' }).selectOption(id)
+  await finished()
 })
 
 test('cricket marks', async ({ page }) => {
@@ -118,6 +168,7 @@ test('another device follows live and takes over the scoring', async ({ page, br
   await second.goto(url)
   await expect(score(second, 0)).toHaveText('201')
   await second.getByRole('button', { name: 'Eingabe übernehmen' }).click()
+  await inputMode(second, 'Summe')
   await enter(second, 45)
   await expect(score(second, 1)).toHaveText('256')
 
@@ -162,8 +213,8 @@ test('scores and keys are both visible on a phone in landscape', async ({ page }
   await signIn(page)
   await startMatch(page)
   await page.setViewportSize({ width: 734, height: 343 })
-  for (const mode of ['Summe', 'Einzeldarts']) {
-    await page.getByRole('button', { name: mode, exact: true }).click()
+  for (const mode of ['Summe', 'Einzeldarts'] as const) {
+    await inputMode(page, mode)
     await expect(score(page, 0)).toBeInViewport({ ratio: 1 })
     await expect(score(page, 1)).toBeInViewport({ ratio: 1 })
     await expectNoSidewaysScroll(page)

@@ -12,7 +12,7 @@ import { eventsOf } from '../match/localMatch'
 import { rematchSides, startMatch } from '../match/startMatch'
 import { useMatch } from '../match/useMatch'
 import { errorText } from '../ui/format'
-import { IconChevronLeft, IconHistory, IconMore } from '../ui/icons'
+import { IconChevronLeft, IconHistory, IconKeypad, IconMore, IconPlay, IconStats } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, sideDisplayName } from '../ui/matchHelpers'
 import { Modal } from '../ui/Modal'
@@ -32,6 +32,7 @@ import { MatchSummary } from './match/MatchSummary'
 import { QuickKeypad } from './match/QuickKeypad'
 import { Scoreboard } from './match/Scoreboard'
 import { AmendVisitSheet, VisitHistoryList } from './match/VisitHistory'
+import { MatchStatsView } from './stats/MatchStatsView'
 import './match/MatchScreen.css'
 
 export function MatchScreen() {
@@ -57,6 +58,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const [dartsLeft, setDartsLeft] = useState<number>(3)
   const [menuOpen, setMenuOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
   const [abortOpen, setAbortOpen] = useState(false)
   const [scorekeepersOpen, setScorekeepersOpen] = useState(false)
   const [amending, setAmending] = useState<VisitRecord | null>(null)
@@ -244,6 +246,14 @@ function MatchScreenInner({ id }: { id: string }) {
     setDartsLeft(left)
   }, [])
 
+  const switchInput = (mode: 'quick' | 'detailed') => {
+    setInputMode(mode)
+    setPreviewPoints(null)
+    setDartsLeft(3)
+  }
+  const otherInput = inputMode === 'quick' ? 'detailed' : 'quick'
+  const otherInputLabel = t(otherInput === 'quick' ? 'match.switchToQuick' : 'match.switchToDetailed')
+
   if (view.phase === 'loading') {
     return (
       <div className="match-root" style={{ justifyContent: 'center' }}>
@@ -343,16 +353,25 @@ function MatchScreenInner({ id }: { id: string }) {
             <SegmentedControl
               ariaLabel={t('match.quickMode')}
               value={inputMode}
-              onChange={(m) => {
-                setInputMode(m)
-                setPreviewPoints(null)
-                setDartsLeft(3)
-              }}
+              onChange={switchInput}
               options={[
                 { value: 'quick', label: t('match.quickMode') },
                 { value: 'detailed', label: t('match.detailedMode') },
               ]}
             />
+          ) : null}
+
+          {layout === 'phone' && isLive && isX01 && view.canScore ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label={otherInputLabel}
+              title={otherInputLabel}
+              onClick={() => switchInput(otherInput)}
+            >
+              {otherInput === 'quick' ? <IconKeypad size={18} /> : <IconPlay size={18} />}
+            </Button>
           ) : null}
 
           {layout === 'phone' && isLive ? (
@@ -473,22 +492,6 @@ function MatchScreenInner({ id }: { id: string }) {
 
           {view.canScore && state.thrower && activeSideState ? (
             <div className="match-right">
-              {layout === 'phone' && isX01 ? (
-                <SegmentedControl
-                  full
-                  ariaLabel={t('match.quickMode')}
-                  value={inputMode}
-                  onChange={(m) => {
-                    setInputMode(m)
-                    setPreviewPoints(null)
-                    setDartsLeft(3)
-                  }}
-                  options={[
-                    { value: 'quick', label: t('match.quickMode') },
-                    { value: 'detailed', label: t('match.detailedMode') },
-                  ]}
-                />
-              ) : null}
               {isX01 && meta.config.mode === 'x01' ? (
                 inputMode === 'quick' ? (
                   <QuickKeypad
@@ -566,6 +569,18 @@ function MatchScreenInner({ id }: { id: string }) {
       {/* Match Actions Menu */}
       <Modal open={menuOpen} title={formatModeShort(meta.config)} onClose={() => setMenuOpen(false)}>
         <div className="stack-sm">
+          <Button
+            variant="secondary"
+            full
+            onClick={() => {
+              setMenuOpen(false)
+              setStatsOpen(true)
+            }}
+          >
+            <IconStats size={18} />
+            {t('match.summary')}
+          </Button>
+
           {meta.permissions.manage && !offline && match.create === null ? (
             <Button
               variant="secondary"
@@ -603,6 +618,11 @@ function MatchScreenInner({ id }: { id: string }) {
             </Button>
           ) : null}
         </div>
+      </Modal>
+
+      {/* Statistics while the match is running */}
+      <Modal open={statsOpen} wide title={t('match.summary')} onClose={() => setStatsOpen(false)}>
+        {statsOpen ? <MatchStatsView meta={meta} state={state} /> : null}
       </Modal>
 
       {/* Abort Confirmation */}

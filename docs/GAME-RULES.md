@@ -69,6 +69,8 @@ Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, 
 | Darts pro Leg | nur gewonnene Einzel-Legs |
 | Match-Statistik | nur beendete Matches mit Kontext „Wettkampf“ und mindestens zwei Seiten |
 
+Die Statistik eines einzelnen Matches verwendet dieselben Berechnungen, zeigt aber immer alle Beteiligten, auch während des Spiels.
+
 Abgebrochene Matches zählen nirgends. Statistiken eines Profils enthalten nur Matches, deren Zuordnung angenommen ist.
 
 ## Noch nicht umgesetzt

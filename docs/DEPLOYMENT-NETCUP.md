@@ -88,7 +88,7 @@ Den Fingerabdruck des Servers holen und mit dem vergleichen, den SSH bei der ers
 ssh-keyscan -t ed25519 SERVER-IP
 ```
 
-Im GitHub-Repository unter *Settings → Environments* die Umgebung **`production`** anlegen. Empfohlen: dich selbst als *Required reviewer* eintragen (bei privaten Repositories je nach GitHub-Tarif verfügbar). Darin speichern:
+Im GitHub-Repository unter *Settings → Environments* die Umgebung **`production`** anlegen. Empfohlen: dich selbst als *Required reviewer* eintragen (bei öffentlichen Repositories kostenlos, bei privaten je nach Tarif). Darin speichern:
 
 | Art | Name | Inhalt |
 |---|---|---|
@@ -97,7 +97,7 @@ Im GitHub-Repository unter *Settings → Environments* die Umgebung **`productio
 | Secret | `DEPLOY_PORT` | nur, wenn nicht 22 |
 | Secret | `DEPLOY_SSH_KEY` | Inhalt von `dartstats-deploy-key` (privater Schlüssel) |
 | Secret | `DEPLOY_KNOWN_HOSTS` | Ausgabe von `ssh-keyscan` |
-| Variable | `APP_URL` | `https://darts.example.de` |
+| Secret | `APP_URL` | `https://darts.example.de`. Als Secret, weil die Protokolle eines öffentlichen Repositorys für alle lesbar sind |
 
 Danach beide Schlüsseldateien vom eigenen Rechner löschen.
 

@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Game\MatchEngine;
 use App\Models\User;
+use App\Services\PlayerStats;
+use App\Services\Projection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -322,5 +325,54 @@ class MatchTest extends TestCase
         $v = $this->event($game['sides'][0]['members'][0]['id'], ['total' => 60]);
         $this->postJson($url.'/events', $lease + ['baseVersion' => 0, 'events' => [$v]])->assertConflict()->assertJsonPath('code', 'match_closed');
         $this->assertDatabaseCount('match_events', 0);
+    }
+
+    /** The app calculates the figures of a single match on its own (frontend/src/engine/stats.ts). */
+    public function test_statistics_of_one_match_equal_those_of_the_app(): void
+    {
+        $user = User::factory()->create();
+        $file = json_decode(file_get_contents(base_path('../shared/conformance/generated.json')), true, 512, JSON_THROW_ON_ERROR);
+        $compared = 0;
+        foreach (array_filter($file['matches'], fn ($m) => isset($m['stats'])) as $m) {
+            $id = (string) Str::uuid();
+            DB::table('matches')->insert([
+                'id' => $id, 'config' => json_encode($m['config']), 'mode' => $m['config']['mode'], 'context' => 'match', 'status' => 'finished',
+                'side_count' => count($m['sides']), 'side_names' => '[]', 'summary' => '[]', 'created_by' => $user->id,
+                'started_at' => now(), 'finished_at' => now(),
+                'fingerprint' => '', 'version' => 0, 'revision' => 0, 'lease_epoch' => 1, 'controller_device_id' => 'one',
+            ]);
+            $ids = $players = [];
+            foreach ($m['sides'] as $side => $members) {
+                foreach ($members['members'] as $position => $p) {
+                    DB::table('players')->insert(['id' => $players[$p] = (string) Str::uuid(), 'name' => $p]);
+                    DB::table('match_participants')->insert(['id' => $ids[$p] = (string) Str::uuid(), 'match_id' => $id, 'player_id' => $players[$p], 'side' => $side, 'position' => $position, 'consent' => 'accepted']);
+                }
+            }
+            $m = json_decode(strtr(json_encode($m), array_combine(array_map(fn ($p) => "\"$p\"", array_keys($ids)), array_map(fn ($i) => "\"$i\"", $ids))), true);
+            foreach ($m['events'] as $i => $event) {
+                $m['events'][$i]['id'] = $uuids[$event['id']] ??= (string) Str::uuid();
+                if ($event['type'] === 'amend') {
+                    $m['events'][$i]['payload']['target'] = $uuids[$event['payload']['target']];
+                }
+            }
+            Projection::replace(DB::table('matches')->find($id), MatchEngine::replay($m['config'], $m['sides'], $m['events']));
+            foreach ($ids as $p => $participant) {
+                $server = json_decode(json_encode((new PlayerStats)->get($players[$p])), true);
+                foreach ($m['stats'][$participant] as $group => $expected) {
+                    $actual = array_intersect_key($server[$group], $expected);
+                    $this->assertEqualsWithDelta($expected, $actual, 1e-9, "{$m['name']} $p $group");
+                    $compared++;
+                }
+            }
+        }
+        $this->assertGreaterThan(500, $compared);
+    }
+
+    public function test_single_darts_become_the_default_for_existing_accounts(): void
+    {
+        $user = User::factory()->create(['settings' => ['inputMode' => 'quick', 'theme' => 'light'] + User::DEFAULTS]);
+        (require database_path('migrations/2026_12_31_000000_default_to_single_darts.php'))->up();
+        $this->assertEquals(['theme' => 'light'] + User::DEFAULTS, $user->fresh()->settings);
+        $this->assertSame('detailed', User::DEFAULTS['inputMode']);
     }
 }

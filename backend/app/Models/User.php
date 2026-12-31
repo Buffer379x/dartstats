@@ -25,7 +25,7 @@ class User extends Authenticatable
         'consentMode' => 'auto',
         'statsVisibility' => 'members',
         'preferredDoubles' => [],
-        'inputMode' => 'quick',
+        'inputMode' => 'detailed',
     ];
 
     /**

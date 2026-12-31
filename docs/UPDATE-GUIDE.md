@@ -31,11 +31,10 @@ Auf den Geräten erscheint „Neue Version verfügbar“. Die App lädt erst neu
 *Verwaltung → Softwareaktualisierung* zeigt installierte und neueste Version, Änderungen und die letzten Bereitstellungen. Für den Vergleich mit GitHub in `dartstats/shared/.env` eintragen:
 
 ```
-GITHUB_REPOSITORY=benutzer/dartstats
-GITHUB_TOKEN=…
+GITHUB_REPOSITORY=Buffer379x/dartstats
 ```
 
-Bei einem privaten Repository ist das Token nötig: *GitHub → Settings → Developer settings → Fine-grained tokens*, nur dieses Repository, Berechtigungen **Contents: Read** und **Actions: Read**, sonst nichts. Es bleibt auf dem Server.
+Mehr braucht es nicht, solange das Repository öffentlich ist. Nur bei einem privaten kommt `GITHUB_TOKEN=…` dazu: *GitHub → Settings → Developer settings → Fine-grained tokens*, nur dieses Repository, Berechtigungen **Contents: Read** und **Actions: Read**, sonst nichts. Es bleibt auf dem Server.
 
 Ein Deployment lässt sich aus der App bewusst nicht starten. Dafür müsste ein Token mit Schreibrechten auf dem Webspace liegen (Begründung in [ARCHITECTURE.md](ARCHITECTURE.md), Entscheidung 10).
 

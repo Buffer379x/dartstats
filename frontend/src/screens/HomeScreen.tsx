@@ -194,12 +194,6 @@ export function HomeScreen() {
     <div className="page">
       <div className="page-header">
         <h1 className="page-title">{layout === 'phone' ? t('home.title') : t('home.dashboardTitle')}</h1>
-        <div className="row">
-          <Button variant="primary" onClick={() => navigate('/play')}>
-            <IconPlay size={18} />
-            {t('home.newMatch')}
-          </Button>
-        </div>
       </div>
 
       {offline ? <OfflineBanner /> : null}
@@ -258,6 +252,9 @@ export function HomeScreen() {
                   <Button variant="primary" disabled={quickBusy} onClick={handleQuickStart}>
                     <IconPlay size={18} />
                     {t('home.quickStartLast')}
+                  </Button>
+                  <Button variant="secondary" onClick={() => navigate('/play')}>
+                    {t('home.newMatch')}
                   </Button>
                   <Button variant="secondary" onClick={() => navigate('/training')}>
                     <IconTraining size={18} />

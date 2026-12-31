@@ -41,7 +41,7 @@ Nicht dokumentiert und deshalb vom Installer oder mit `dartstats-deploy check` z
 
 **4. Doppelte Buchungen sind ausgeschlossen.** IDs von Matches, Gästen und Ereignissen entstehen auf dem Gerät (UUID). Der Server erkennt Wiederholungen, prüft `baseVersion` unter Zeilensperre und erzwingt `unique(match_id, seq)`.
 
-**5. Statistik als Projektion.** Beim Matchende entstehen Zeilen je Aufnahme, Dart und Ergebnis. Auswertungen lesen nur diese. `php artisan dartstats:rebuild-stats` baut sie jederzeit neu aus den Ereignissen auf.
+**5. Statistik als Projektion.** Beim Matchende entstehen Zeilen je Aufnahme, Dart und Ergebnis. Auswertungen lesen nur diese. `php artisan dartstats:rebuild-stats` baut sie jederzeit neu aus den Ereignissen auf. Die Statistik eines einzelnen Matches berechnet dagegen das Gerät (`frontend/src/engine/stats.ts`), damit sie auch während des Spiels und offline verfügbar ist. Die gemeinsamen Testvektoren stellen sicher, dass beide Wege dieselben Zahlen liefern.
 
 **6. Ein Match, viele Profile.** `match_participants` verknüpft Profile mit dem Match. Wer eingetragen wird, sieht das Match und kann die Zuordnung ablehnen; wer will, stellt sein Profil auf „erst nach meiner Bestätigung“. Standard ist automatisch, weil sonst das normale Spiel mit einem Gerät lauter offene Bestätigungen erzeugt.
 

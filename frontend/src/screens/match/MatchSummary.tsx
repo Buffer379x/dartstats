@@ -6,6 +6,7 @@ import { fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from '../../ui/format'
 import { IconPlay, IconUndo } from '../../ui/icons'
 import { formatConfigSummary, sideDisplayName } from '../../ui/matchHelpers'
 import { Button, Card } from '../../ui/primitives'
+import { MatchStatsView } from '../stats/MatchStatsView'
 
 export function MatchSummary({
   meta,
@@ -147,6 +148,8 @@ export function MatchSummary({
           </table>
         </div>
       </Card>
+
+      <MatchStatsView meta={meta} state={state} />
     </div>
   )
 }

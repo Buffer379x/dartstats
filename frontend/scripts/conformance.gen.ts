@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import {
-  ALL_DARTS, attemptsPossible, EngineError, minDartsToFinish, possibleTotals, replay,
-  type GameConfig, type MatchEvent, type MatchState, type Side, type VisitInput,
+  ALL_DARTS, attemptsPossible, EngineError, matchStats, minDartsToFinish, possibleTotals, replay,
+  type GameConfig, type MatchEvent, type MatchState, type MatchStats, type Side, type VisitInput,
 } from '../src/engine/index.ts'
 
 /** Deterministic random numbers, so regenerating without rule changes gives no diff. */
@@ -21,6 +21,8 @@ interface Vector {
   sides: Side[]
   events: MatchEvent[]
   expected: MatchState | { error: string }
+  /** By participant, finished matches only. Compared with the server statistics in MatchTest.php. */
+  stats?: Record<string, MatchStats>
 }
 
 const rules = ['straight', 'double', 'master'] as const
@@ -95,7 +97,10 @@ function randomMatch(index: number): Vector[] {
       }
     }
   }
-  vectors.unshift({ name: `random-${index}`, config, sides, events, expected: state })
+  const stats = state.status === 'finished'
+    ? Object.fromEntries(sides.flatMap((s) => s.members).map((p) => [p, matchStats(config, sides, state, p)]))
+    : undefined
+  vectors.unshift({ name: `random-${index}`, config, sides, events, expected: state, stats })
   return vectors
 }
 

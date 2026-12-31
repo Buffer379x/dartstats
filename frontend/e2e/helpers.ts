@@ -10,8 +10,16 @@ export async function signIn(page: Page, username = 'ada'): Promise<void> {
   await expect(page.getByRole('navigation')).toBeVisible()
 }
 
-/** Straight in, double out, against the guest Cleo. Returns the match address. */
-export async function startMatch(page: Page, start = '301', legs = 1): Promise<string> {
+/** A phone has one button that switches to the other mode, larger screens show both. */
+export async function inputMode(page: Page, mode: 'Summe' | 'Einzeldarts'): Promise<void> {
+  const button = page.getByRole('button', { name: new RegExp(`^(${mode}|Auf ${mode} umschalten)$`) })
+  const other = page.getByRole('button', { name: /^Auf (Summe|Einzeldarts) umschalten$/ })
+  await expect(button.or(other)).toBeVisible()
+  if (await button.isVisible()) await button.click()
+}
+
+/** Straight in, double out, against the guest Cleo, entered as sums. Returns the match address. */
+export async function startMatch(page: Page, start = '301', legs = 1, mode: 'Summe' | null = 'Summe'): Promise<string> {
   await page.goto('/play')
   await page.getByRole('button', { name: start, exact: true }).click()
   await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()
@@ -19,6 +27,7 @@ export async function startMatch(page: Page, start = '301', legs = 1): Promise<s
   await page.getByRole('button', { name: 'Match starten' }).click()
   await expect(page).toHaveURL(/\/match\//)
   await expect(score(page, 0)).toHaveText(start)
+  if (mode) await inputMode(page, mode)
   return page.url()
 }
 

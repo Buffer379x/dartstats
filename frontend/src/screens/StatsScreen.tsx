@@ -8,8 +8,7 @@ import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { dayEnd, dayOf, dayStart } from '../ui/dates'
 import { RangeBarChart, TrendLineChart } from '../ui/Charts'
-import { Dartboard } from '../ui/Dartboard'
-import { errorText, fmtDec, fmtInt, fmtPct, formatDartLabel, formatDoubleLabel } from '../ui/format'
+import { errorText, fmtDec, fmtInt, fmtPct } from '../ui/format'
 import { useLayout } from '../ui/layout'
 import {
   Button,
@@ -24,6 +23,8 @@ import {
   StatTile,
   TextInput,
 } from '../ui/primitives'
+import { CheckoutCard, ComparedValue, HeatmapCard } from './stats/StatsCards'
+import { SingleMatchStats } from './stats/SingleMatchStats'
 import './StatsScreen.css'
 
 type DatePreset = 'today' | '7d' | '30d' | 'month' | 'year' | 'all' | 'custom'
@@ -62,6 +63,7 @@ export function StatsScreen() {
   const players = useMemo(() => playersQuery.data ?? [], [playersQuery.data])
 
   const [playerId, setPlayerId] = useState<string>(() => searchParams.get('player') || me.playerId)
+  const [scope, setScope] = useState<'all' | 'match'>('all')
   const [compareId, setCompareId] = useState<string>('')
   const [preset, setPreset] = useState<DatePreset>('30d')
   const [customFrom, setCustomFrom] = useState('')
@@ -84,13 +86,13 @@ export function StatsScreen() {
   const primaryQuery = useQuery({
     queryKey: ['stats', playerId, filter],
     queryFn: ({ signal }) => api.stats(playerId, filter, signal),
-    enabled: !offline && Boolean(playerId),
+    enabled: scope === 'all' && !offline && Boolean(playerId),
   })
 
   const compareQuery = useQuery({
     queryKey: ['stats', compareId, filter],
     queryFn: ({ signal }) => api.stats(compareId, filter, signal),
-    enabled: !offline && Boolean(compareId) && compareId !== playerId,
+    enabled: scope === 'all' && !offline && Boolean(compareId) && compareId !== playerId,
   })
 
   const primaryName = players.find((p) => p.id === playerId)?.name ?? me.name
@@ -99,24 +101,6 @@ export function StatsScreen() {
   const stats = primaryQuery.data
   const other = compareId && compareId !== playerId ? compareQuery.data : undefined
 
-  const totalDetailedDarts = useMemo(() => {
-    if (!stats) return 0
-    return Object.values(stats.darts).reduce((a, b) => a + b, 0)
-  }, [stats])
-
-  const topDart = useMemo(() => {
-    if (!stats) return null
-    let bestCode: string | null = null
-    let bestCount = 0
-    for (const [code, count] of Object.entries(stats.darts)) {
-      if (count > bestCount) {
-        bestCount = count
-        bestCode = code
-      }
-    }
-    return bestCode ? { code: bestCode, count: bestCount } : null
-  }, [stats])
-
   const hasData =
     stats &&
     (stats.matches.played > 0 ||
@@ -124,15 +108,7 @@ export function StatsScreen() {
       stats.cricket.visits > 0 ||
       stats.training.sessions > 0)
 
-  const valPair = (a: string, b?: string) =>
-    other ? (
-      <span className="compare-value">
-        <span>{a}</span>
-        <span className="compare-secondary">{b ?? '–'}</span>
-      </span>
-    ) : (
-      a
-    )
+  const valPair = (a: string, b?: string) => (other ? <ComparedValue value={a} other={b} /> : a)
 
   return (
     <div className="page">
@@ -147,8 +123,21 @@ export function StatsScreen() {
 
       {offline ? <OfflineBanner /> : null}
 
+      <SegmentedControl
+        full
+        ariaLabel={t('stats.scope')}
+        value={scope}
+        onChange={setScope}
+        options={[
+          { value: 'all', label: t('stats.scopeAll') },
+          { value: 'match', label: t('stats.scopeMatch') },
+        ]}
+      />
+
+      {scope === 'match' ? <SingleMatchStats offline={offline} /> : null}
+
       {/* Filters */}
-      <Card>
+      {scope === 'all' ? <Card>
         <div className="stats-filters">
           <SegmentedControl
             wrap
@@ -257,9 +246,9 @@ export function StatsScreen() {
             </Field>
           </div>
         </div>
-      </Card>
+      </Card> : null}
 
-      {offline ? null : primaryQuery.isLoading ? (
+      {offline || scope === 'match' ? null : primaryQuery.isLoading ? (
         <LoadingState />
       ) : primaryQuery.isError ? (
         <ErrorState
@@ -369,108 +358,8 @@ export function StatsScreen() {
 
           {/* Checkout block + Doubles + Heatmap */}
           <div className="stats-charts-grid">
-            <Card>
-              <div className="stack">
-                <h2 className="card-title">{t('stats.checkoutTitle')}</h2>
-
-                <div className="grid-2">
-                  <StatTile
-                    label={t('stats.checkoutRate')}
-                    value={valPair(
-                      fmtPct(stats.checkout.rate),
-                      other ? fmtPct(other.checkout.rate) : undefined,
-                    )}
-                    sub={t('stats.checkoutCoverage', {
-                      recorded: stats.checkout.recordedVisits,
-                      relevant: stats.checkout.relevantVisits,
-                    })}
-                    highlight
-                  />
-                  <StatTile
-                    label={t('stats.checkoutHighest')}
-                    value={valPair(
-                      fmtInt(stats.checkout.highest),
-                      other ? fmtInt(other.checkout.highest) : undefined,
-                    )}
-                    sub={`${t('stats.checkoutAverage')}: ${fmtDec(stats.checkout.average, 1)}`}
-                  />
-                </div>
-
-                <div className="row-between muted" style={{ fontSize: 'var(--text-xs)' }}>
-                  <span>
-                    {t('stats.checkoutHits', {
-                      hits: stats.checkout.recordedHits,
-                      attempts: stats.checkout.recordedAttempts,
-                    })}
-                  </span>
-                  <span>
-                    {t('stats.checkoutCount')}: {fmtInt(stats.checkout.count)} · {t('stats.checkoutOver100')}:{' '}
-                    {fmtInt(stats.checkout.over100)}
-                  </span>
-                </div>
-
-                <div className="stack-sm">
-                  <h3 className="field-label">{t('stats.doublesTitle')}</h3>
-                  {stats.checkout.doubles.length === 0 ? (
-                    <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-                      {t('stats.doublesEmpty')}
-                    </p>
-                  ) : (
-                    <div className="doubles-list">
-                      {stats.checkout.doubles
-                        .slice()
-                        .sort((a, b) => b.attempts - a.attempts)
-                        .slice(0, 10)
-                        .map((d) => {
-                          const rate = d.attempts > 0 ? d.hits / d.attempts : 0
-                          return (
-                            <div key={d.segment} className="double-row">
-                              <span style={{ fontWeight: 700 }}>{formatDoubleLabel(d.segment)}</span>
-                              <div className="bar-track" aria-hidden="true">
-                                <div className="bar-fill" style={{ width: `${Math.round(rate * 100)}%` }} />
-                              </div>
-                              <span style={{ textAlign: 'right' }}>
-                                {d.hits}/{d.attempts} ({fmtPct(rate, 0)})
-                              </span>
-                            </div>
-                          )
-                        })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </Card>
-
-            <Card>
-              <div className="stack">
-                <div className="row-between">
-                  <h2 className="card-title">{t('stats.heatmapTitle')}</h2>
-                  {totalDetailedDarts > 0 ? (
-                    <span className="muted tabular" style={{ fontSize: 'var(--text-xs)' }}>
-                      {t('stats.heatmapTotal', { count: totalDetailedDarts })}
-                    </span>
-                  ) : null}
-                </div>
-
-                {totalDetailedDarts === 0 ? (
-                  <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-                    {t('stats.heatmapEmpty')}
-                  </p>
-                ) : (
-                  <div className="stack-sm" style={{ alignItems: 'center' }}>
-                    <Dartboard heatmap={stats.darts} maxWidth={320} />
-                    {topDart ? (
-                      <p className="muted tabular" style={{ fontSize: 'var(--text-xs)' }}>
-                        {t('stats.heatmapTop', {
-                          code: formatDartLabel(topDart.code),
-                          count: topDart.count,
-                        })}
-                      </p>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-            </Card>
+            <CheckoutCard checkout={stats.checkout} other={other?.checkout} />
+            <HeatmapCard darts={stats.darts} />
           </div>
 
           {/* Opponents table */}

@@ -267,7 +267,9 @@
     "statsColDarts": "Darts",
     "statsColMpr": "MPR",
     "statsColMarks": "Marks",
-    "menu": "Weitere Aktionen"
+    "menu": "Weitere Aktionen",
+    "switchToQuick": "Auf Summe umschalten",
+    "switchToDetailed": "Auf Einzeldarts umschalten"
   },
   "training": {
     "title": "Training",
@@ -346,7 +348,15 @@
     "emptyDesc": "Für die gewählten Filter liegen noch keine abgeschlossenen Matches vor.",
     "privateError": "Die Statistik dieses Profils ist privat.",
     "chartDataLabel": "Diagrammdaten",
-    "range": "Zeitraum"
+    "range": "Zeitraum",
+    "scope": "Umfang",
+    "scopeAll": "Alle Matches",
+    "scopeMatch": "Einzelnes Match",
+    "match": "Match",
+    "olderMatches": "Ältere Matches findest du im Verlauf. Dort steht dieselbe Statistik beim jeweiligen Match.",
+    "noFinishedMatch": "Noch kein beendetes Match.",
+    "legsWon_one": "{{count}} Leg gewonnen",
+    "legsWon_other": "{{count}} Legs gewonnen"
   },
   "history": {
     "title": "Verlauf",

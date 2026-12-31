@@ -29,6 +29,8 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek.
 | Braucht der Checkout die Dartzahl? | `minDartsToFinish(rest, out, opened, in) < 3` |
 | Nach Doppelversuchen fragen? | `attemptsPossible(before, after, bust, out, opened, in)` |
 | Kennzahlen im Match | `summarize(state, participantIds)` |
+| Statistik eines Matches | `<MatchStatsView meta state />`, Berechnung `matchStats()` |
+| Match laden, auch offline | `useMatchDetail(id, offline)` |
 | lokale Matches in Listen | `loadAllLocal()`, `toListItem()` |
 | neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()`, nur wenn das `true` ergibt |
 | Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |

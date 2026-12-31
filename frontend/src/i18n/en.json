@@ -267,7 +267,9 @@
     "statsColDarts": "Darts",
     "statsColMpr": "MPR",
     "statsColMarks": "Marks",
-    "menu": "More actions"
+    "menu": "More actions",
+    "switchToQuick": "Switch to Quick",
+    "switchToDetailed": "Switch to Detailed"
   },
   "training": {
     "title": "Training",
@@ -346,7 +348,15 @@
     "emptyDesc": "No finished matches match the selected filters.",
     "privateError": "This profile's statistics are private.",
     "chartDataLabel": "Chart data",
-    "range": "Period"
+    "range": "Period",
+    "scope": "Scope",
+    "scopeAll": "All matches",
+    "scopeMatch": "Single match",
+    "match": "Match",
+    "olderMatches": "You find older matches in the history, with the same statistics for each match.",
+    "noFinishedMatch": "No finished match yet.",
+    "legsWon_one": "{{count}} leg won",
+    "legsWon_other": "{{count}} legs won"
   },
   "history": {
     "title": "History",

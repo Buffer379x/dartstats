@@ -7,7 +7,8 @@ import type { MatchDetail } from '../api/types'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { replay, summarize, type VisitRecord } from '../engine'
-import { engineSides, eventsOf, loadAllLocal, toListItem } from '../match/localMatch'
+import { engineSides, loadAllLocal, toListItem } from '../match/localMatch'
+import { useMatchDetail } from '../match/useMatchDetail'
 import { dayEnd, dayStart } from '../ui/dates'
 import { errorText, fmtDate, fmtDateTime, fmtDec, fmtInt, formatDartLabel } from '../ui/format'
 import { IconChevronLeft, IconChevronRight, IconTrash } from '../ui/icons'
@@ -27,6 +28,7 @@ import {
   TextInput,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { MatchStatsView } from './stats/MatchStatsView'
 import './MasterDetail.css'
 
 export function HistoryScreen() {
@@ -92,18 +94,7 @@ export function HistoryScreen() {
     return mergeMatchLists(localItems, serverItems)
   }, [listQuery.data, localQuery.data, status, mode, context, opponent, from, to])
 
-  const detailQuery = useQuery({
-    queryKey: ['match-detail', selectedId],
-    queryFn: () => api.match(selectedId!),
-    enabled: Boolean(selectedId) && !offline,
-  })
-
-  // Matches on this device stay readable without a connection.
-  const detail = useMemo<MatchDetail | null>(() => {
-    if (detailQuery.data) return detailQuery.data
-    const local = offline ? localQuery.data?.find((m) => m.id === selectedId) : undefined
-    return local ? { ...local.meta, events: eventsOf(local) as MatchDetail['events'] } : null
-  }, [detailQuery.data, localQuery.data, offline, selectedId])
+  const { query: detailQuery, detail } = useMatchDetail(selectedId, offline)
 
   const participationMutation = useMutation({
     mutationFn: ({ id, consent }: { id: string; consent: 'accepted' | 'declined' }) =>
@@ -297,7 +288,7 @@ export function HistoryScreen() {
               <Card>
                 <LoadingState />
               </Card>
-            ) : detailQuery.isError ? (
+            ) : detailQuery.isError && !detail ? (
               <Card>
                 <ErrorState
                   message={errorText(detailQuery.error)}
@@ -506,6 +497,8 @@ function MatchHistoryDetail({
           </div>
         </div>
       </Card>
+
+      {state.visits.length > 0 ? <MatchStatsView meta={detail} state={state} /> : null}
 
       {/* Leg-by-leg visits */}
       <div className="stack-sm">

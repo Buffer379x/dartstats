@@ -403,7 +403,8 @@ def update_and_restore(base):
     foreign_untouched()
     gate = subprocess.run(['bash', tool, 'gate'], env={**os.environ, 'SSH_ORIGINAL_COMMAND': 'status'}, capture_output=True, text=True)
     check(gate.returncode == 0 and newer in gate.stdout, f'gate after a ZIP installation: {gate.stderr}')
-    backup = next((base / 'shared/storage/app/private/backups').glob('*pre-update*.zip')).name
+    # The names begin with the time. Older ones may come from a version that this one does not know.
+    backup = max(p.name for p in (base / 'shared/storage/app/private/backups').glob('*pre-update*.zip'))
     artisan = [PHP, str(base / 'current/artisan')]
     subprocess.run([*artisan, 'dartstats:restore', backup, '--force'], check=True, capture_output=True)
     foreign_untouched()

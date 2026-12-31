@@ -257,13 +257,10 @@ function MatchScreenInner({ id }: { id: string }) {
     (darts: DartCode[]) => setPreview({ turn, points: null, dartsLeft: 3 - darts.length, darts }),
     [turn],
   )
-  const handleBusy = useCallback(
-    (busy: boolean) => {
-      setEntering(busy)
-      setVisitInProgress(busy)
-    },
-    [setVisitInProgress],
-  )
+  // An update of the app waits for the visit, but not for one that another device has taken over.
+  useEffect(() => {
+    setVisitInProgress(entering && view.canScore)
+  }, [entering, view.canScore, setVisitInProgress])
   const current = view.canScore && preview?.turn === turn ? preview : null
   const previewPoints = current?.points ?? null
 
@@ -358,7 +355,7 @@ function MatchScreenInner({ id }: { id: string }) {
             canUndo={canUndo}
             onCommit={handleScore}
             onUndo={handleUndo}
-            onBusyChange={handleBusy}
+            onBusyChange={setEntering}
           />
         ) : (
           <DetailedInput
@@ -372,7 +369,7 @@ function MatchScreenInner({ id }: { id: string }) {
             onCommit={handleScore}
             onUndo={handleUndo}
             onPreviewChange={handlePreview}
-            onBusyChange={handleBusy}
+            onBusyChange={setEntering}
           />
         )
       ) : (
@@ -385,7 +382,7 @@ function MatchScreenInner({ id }: { id: string }) {
           onCommit={handleScore}
           onUndo={handleUndo}
           onPreviewChange={handleCricketPreview}
-          onBusyChange={handleBusy}
+          onBusyChange={setEntering}
         />
       )
     ) : null

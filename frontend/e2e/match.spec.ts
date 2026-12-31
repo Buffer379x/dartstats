@@ -119,6 +119,8 @@ test('statistics of one match: live, afterwards, in the history and on the stati
 
   // A deleted match also disappears from this device.
   await page.goto(`/history?match=${id}`)
+  // The copy on this device shows first. A click while the list still arrives can miss the button.
+  await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'Match löschen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Löschen', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeHidden()

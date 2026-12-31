@@ -98,6 +98,18 @@ Checkout-Programme:
 - `ladder`: Nach einem Checkout steigt der Rest um 1, sonst sinkt er um 1, nie unter den Startwert und nie über 501. Ergebnis ist der höchste beendete Rest.
 - `fixed`, `random`: vorgegebene oder beim Erstellen ausgeloste Reste. Jeder Checkout ein Punkt.
 
+## Dart Bot
+
+Computergegner in zehn Stärken, in allen Spielen und auch im Team. Für die Engine ist er ein Teilnehmer wie jeder andere: Seine Aufnahmen sind gewöhnliche `visit`-Ereignisse mit einzelnen Darts.
+
+- **Wer wirft:** das Gerät, das eingibt (`frontend/src/match/botThrow.ts`). Der Server prüft die Aufnahme wie jede andere. Deshalb geht es auch offline.
+- **Wie er wirft:** Er zielt auf die Mitte eines Felds. Der Dart landet normalverteilt darum, auf einem Board mit echten Maßen. Je stärker der Bot, desto kleiner die Streuung (34,7 bis 7,2 mm). Dazu kommt je Leg eine Tagesform von einigen Prozent. So trifft er statt der 20 eher die 1 oder 5 als ein Feld gegenüber.
+- **Worauf er zielt:** X01: T20, sobald möglich den vorgeschlagenen Checkout, sonst das Feld, das den besten Rest lässt. Cricket: das höchste offene Feld, bei Rückstand Punkte. Killer: das eigene Doppel, dann die Seite mit den meisten Leben. Sonst das vorgegebene Ziel.
+- **Stärke:** die Averages, die in der Auswahl stehen, gelten für 501 Double Out. Ein Test spielt sie nach.
+- **Kein zweiter Versuch:** Der Zufall hängt nur an der Match-ID und der Nummer der Aufnahme. Neu laden oder Zurücknehmen ergibt dieselbe Aufnahme.
+- **Zurücknehmen** nimmt alles bis zur letzten Aufnahme eines Menschen zurück. Aufnahmen des Bots lassen sich nicht korrigieren.
+- **Wertung:** Kontext ist immer „Training“. Averages und Rekorde zählen, Siegquote, Serien und direkter Vergleich nicht.
+
 ## Rückgängig und Korrektur
 
 Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, `undo` (letzte Aufnahme zurücknehmen), `amend` (eine frühere Aufnahme ersetzen), `stop` (übrige Plätze nicht ausspielen, auch das nimmt `undo` zurück). Danach wird das Match neu berechnet. Passt eine spätere Aufnahme nicht mehr zum korrigierten Verlauf, etwa weil das Leg früher endet, wird die Korrektur abgelehnt; dann hilft Rückgängig bis zu dieser Stelle.
@@ -122,4 +134,4 @@ Abgebrochene Matches zählen nirgends. Statistiken eines Profils enthalten nur M
 
 ## Noch nicht umgesetzt
 
-Dart Bot und Ghost Opponent folgen in Phase 2.
+Ghost Opponent folgt in Phase 2.

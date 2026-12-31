@@ -67,7 +67,7 @@ export function MatchRow({
       <span className="grow">
         <span className="match-row-title truncate">{title}</span>
         <span className="small muted">
-          {inTraining ? '' : `${formatModeShort(match.config)}, `}
+          {inTraining && match.sides.length === 1 ? '' : `${formatModeShort(match.config)}, `}
           {fmtDay(match.startedAt)}
           {unsynced ? <Tag tone="warning"> {t('home.localOnly')}</Tag> : null}
           {match.myConsent === 'pending' ? <Tag tone="warning"> {t('history.unconfirmed')}</Tag> : null}

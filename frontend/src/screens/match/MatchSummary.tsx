@@ -67,7 +67,7 @@ export function MatchSummary({
       <div className="summary-result">
         <div>
           <h1 className="summary-title">
-            {meta.context === 'training' ? t('training.finished') : alone || winner === null ? t('match.matchFinished') : t('match.matchWon', { name: sideDisplayName(meta.sides[winner]) })}
+            {alone && meta.context === 'training' ? t('training.finished') : alone || winner === null ? t('match.matchFinished') : t('match.matchWon', { name: sideDisplayName(meta.sides[winner]) })}
           </h1>
           <p>{formatConfigSummary(config)}</p>
           {own !== null && best !== null ? (

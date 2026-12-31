@@ -19,7 +19,7 @@ export function drawn(config: GameConfig, sideCount: number): GameConfig {
 
 /**
  * Creates a match on this device and returns its id. Works offline; opening the
- * match uploads it. Throws EngineError for an invalid setup.
+ * match uploads it. Throws EngineError for an invalid setup. With a bot it is always training.
  */
 export async function startMatch(input: {
   me: Me
@@ -29,7 +29,8 @@ export async function startMatch(input: {
 }): Promise<string> {
   const config = drawn(input.config, input.sides.length)
   validateSetup(config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))
-  const match = newLocalMatch({ ...input, config, deviceId: deviceId(), newGuests: await pendingGuests() })
+  const context = input.sides.some((s) => s.players.some((p) => p.type === 'bot')) ? 'training' : input.context
+  const match = newLocalMatch({ ...input, config, context, deviceId: deviceId(), newGuests: await pendingGuests() })
   await saveLocal(match)
   return match.id
 }

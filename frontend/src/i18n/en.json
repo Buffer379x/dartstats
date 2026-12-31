@@ -171,6 +171,12 @@
     "game": "Game",
     "addToTeam": "Add to {{team}}"
   },
+  "bot": {
+    "strength": "Dart Bot strength",
+    "hint": "Average about {{average}} at 501 double out. A match with the Dart Bot counts as training, not towards the win rate.",
+    "computer": "Computer",
+    "skip": "Skip"
+  },
   "match": {
     "leg": "Leg {{leg}}",
     "setLeg": "Set {{set}}, Leg {{leg}}",

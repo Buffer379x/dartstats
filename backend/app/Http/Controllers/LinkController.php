@@ -6,6 +6,7 @@ use App\Http\Access;
 use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
+use App\Services\Bots;
 use App\Services\Settings;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -153,6 +154,7 @@ final class LinkController extends Controller
             Access::confirmed();
         }
         if ($guest) {
+            abort_if(Bots::is($guest), 404);
             $p = DB::table('players')
                 ->where('id', $guest)
                 ->whereNull('user_id')

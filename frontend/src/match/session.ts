@@ -100,8 +100,11 @@ export class MatchSession {
     return this.push({ type: 'visit', payload: visit })
   }
 
-  undo(): MatchState {
-    return this.push({ type: 'undo', payload: {} })
+  /** Takes back the last visits, more than one where a bot has thrown since. */
+  undo(steps = 1): MatchState {
+    let state = this.push({ type: 'undo', payload: {} })
+    for (let i = 1; i < steps; i++) state = this.push({ type: 'undo', payload: {} })
+    return state
   }
 
   /** Ends a match in which somebody has won already, without the remaining places. */

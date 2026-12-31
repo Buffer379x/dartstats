@@ -2,6 +2,14 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
 
+## [Unveröffentlicht]
+
+Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor gegen den Dart Bot gespielt wird. Geräte mit einer älteren Version werfen nicht für ihn.
+
+### Neu
+
+- Dart Bot: Computergegner in zehn Stärken, vom Einsteiger mit einem Average um 25 bis zum Profi um 95. Er spielt alle Spiele mit, auch mit mehreren Spielern, im Team und offline. Seine Darts erscheinen einzeln auf dem Board und streuen wie echte Würfe. Matches gegen ihn zählen als Training, nicht für die Siegquote
+
 ## [0.5.0] - 2026-12-31
 
 Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor Plätze ausgespielt werden. Geräte mit einer älteren Version können solche Matches nicht anzeigen.

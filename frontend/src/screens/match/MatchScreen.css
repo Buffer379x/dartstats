@@ -767,6 +767,60 @@
   width: 100%;
 }
 
+/* ---- A bot throws: its board lies over the keys ------------------------------------------------ */
+
+.stage-bot {
+  position: relative;
+}
+
+.bot-keys {
+  display: contents;
+  visibility: hidden;
+}
+
+.bot {
+  container-type: size;
+  position: absolute;
+  inset: 0;
+}
+
+.bot .slot:disabled {
+  color: var(--text);
+}
+
+.bot-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+/* Where the keys are low, side by side gives the board all of their height. */
+@container (min-aspect-ratio: 5 / 4) {
+  .bot-board {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+
+  .bot-board .key {
+    flex: 0 0 auto;
+    padding: 0 var(--sp-3);
+  }
+}
+
+.bot .dartboard-wrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.bot .dartboard-svg {
+  height: 100%;
+  min-height: 0;
+}
+
 /* ---- The result ------------------------------------------------------------------------------------------ */
 
 .summary {

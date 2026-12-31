@@ -21,6 +21,7 @@ final class PlayerData
      */
     public static function lock(array $ids): Collection
     {
+        abort_if((bool) array_filter($ids, Bots::is(...)), 404);
         DB::table('invitations')->whereIn('guest_player_id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);
         $players = DB::table('players')
             ->whereIn('id', $ids)
@@ -64,7 +65,7 @@ final class PlayerData
     }
 
     /**
-     * Empties the statistics of one player. What they played alone is deleted. A match with others
+     * Empties the statistics of one player. What they played alone or against a bot is deleted. A match with others
      * stays for the others and no longer counts for this player. Running matches are left alone.
      */
     public static function reset(string $player): void
@@ -79,7 +80,7 @@ final class PlayerData
             foreach ($ids->chunk(200) as $chunk) {
                 $shared = DB::table('match_participants')
                     ->whereIn('match_id', $chunk)
-                    ->where('player_id', '!=', $player)
+                    ->whereNotIn('player_id', [$player, ...Bots::ids()])
                     ->distinct()
                     ->pluck('match_id');
                 DB::table('matches')->whereIn('id', $chunk->diff($shared))->delete();

@@ -8,6 +8,8 @@ import { usePlayers } from '../app/players'
 import { usePwaUpdate } from '../app/pwaContext'
 import { useMe, useSession } from '../app/session'
 import type { DartCode, VisitInput, VisitRecord } from '../engine'
+import { botsIn, undoSteps } from '../match/bots'
+import { botVisit } from '../match/botThrow'
 import { eventsOf } from '../match/localMatch'
 import { rematchSides, startMatch } from '../match/startMatch'
 import { useMatch } from '../match/useMatch'
@@ -29,6 +31,7 @@ import {
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { BotInput } from './match/BotInput'
 import { CricketInput, CricketMarks } from './match/CricketView'
 import { DetailedInput } from './match/DetailedInput'
 import { MatchSummary } from './match/MatchSummary'
@@ -36,10 +39,13 @@ import { QuickKeypad } from './match/QuickKeypad'
 import { Scoreboard, useCheckoutRoute } from './match/Scoreboard'
 import { TargetInput } from './match/TargetInput'
 import { AmendVisitSheet, VisitSheet } from './match/VisitHistory'
-import { aimsOf, scoringOf, sidesAfter } from './match/visitLogic'
+import { aimsOf, previewX01Darts, scoringOf, sidesAfter } from './match/visitLogic'
 import { Comparison } from './stats/Comparison'
 import { MatchStatsView } from './stats/MatchStatsView'
 import './match/MatchScreen.css'
+
+/** A bot has no favourites. */
+const NO_DOUBLES: number[] = []
 
 export function MatchScreen() {
   const { id } = useParams<{ id: string }>()
@@ -121,15 +127,18 @@ function MatchScreenInner({ id }: { id: string }) {
     [session, toast, view.state, view.match, t],
   )
 
+  /** How many visits go when the last one of a person is taken back. 0 if there is none. */
+  const undoable = useMemo(() => (view.match ? undoSteps(view.match) : 0), [view.match])
   const handleUndo = useCallback(() => {
+    if (undoable === 0) return
     try {
-      session.undo()
+      session.undo(undoable)
       setPreview(null)
       setEvent(null)
     } catch (err) {
       toast.show(errorText(err), 'danger')
     }
-  }, [session, toast])
+  }, [session, toast, undoable])
 
   const handleStop = () => {
     setMenuOpen(false)
@@ -171,12 +180,12 @@ function MatchScreenInner({ id }: { id: string }) {
       if (document.querySelector('[role="dialog"]')) return
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        if ((view.state?.visits.length ?? 0) > 0) {
+        if (undoable > 0) {
           e.preventDefault()
           handleUndo()
         }
       } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (e.key.toLowerCase() === 'u' && (view.state?.visits.length ?? 0) > 0) {
+        if (e.key.toLowerCase() === 'u' && undoable > 0) {
           e.preventDefault()
           handleUndo()
         } else if (e.key.toLowerCase() === 'e' && twoInputs) {
@@ -188,7 +197,7 @@ function MatchScreenInner({ id }: { id: string }) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [view.canScore, view.state?.status, view.state?.visits.length, twoInputs, handleUndo, entering])
+  }, [view.canScore, view.state?.status, undoable, twoInputs, handleUndo, entering])
 
   const handleClaim = async () => {
     setBusyAction(true)
@@ -264,6 +273,17 @@ function MatchScreenInner({ id }: { id: string }) {
     }
   }
 
+  const bots = useMemo(() => (view.match ? botsIn(view.match) : new Map<string, number>()), [view.match])
+  const thrower = view.state?.status === 'live' ? view.state.thrower : null
+  const botStrength = thrower === null ? undefined : bots.get(thrower)
+  const botDarts = useMemo(
+    () =>
+      view.match && view.state && view.canScore && botStrength !== undefined
+        ? botVisit(view.match.meta, eventsOf(view.match), view.state, botStrength)
+        : null,
+    [view.match, view.state, view.canScore, botStrength],
+  )
+
   const participantNames = useMemo(() => {
     const map = new Map<string, string>()
     if (!view.match) return map
@@ -318,7 +338,7 @@ function MatchScreenInner({ id }: { id: string }) {
     view.match?.meta,
     view.state,
     current,
-    me.settings.preferredDoubles,
+    botStrength === undefined ? me.settings.preferredDoubles : NO_DOUBLES,
   )
 
   if (view.phase === 'loading') {
@@ -372,19 +392,20 @@ function MatchScreenInner({ id }: { id: string }) {
     conflict: t('match.syncConflict'),
   }[view.sync]
 
-  const canUndo = view.canScore && state.visits.length > 0
+  const canUndo = view.canScore && undoable > 0
   const conflict = match.conflict
   const offline = sessionState.status === 'ready' && sessionState.offline
 
-  const forDarts = {
-    meta,
-    events: eventsOf(match),
+  // While a bot throws, the keys stay where they are without doing anything. So nothing moves.
+  const locked = botDarts !== null
+  const entry = {
     canUndo,
+    disabled: locked,
     onCommit: handleScore,
     onUndo: handleUndo,
-    onPreviewChange: handleDartsPreview,
-    onBusyChange: setEntering,
+    onBusyChange: locked ? undefined : setEntering,
   }
+  const forDarts = { ...entry, meta, events: eventsOf(match), onPreviewChange: locked ? undefined : handleDartsPreview }
   const input =
     isLive && view.canScore && state.thrower ? (
       scoring ? (
@@ -396,10 +417,7 @@ function MatchScreenInner({ id }: { id: string }) {
             opened={scoring.opened}
             config={scoring.rules}
             collected={scoring.collected}
-            canUndo={canUndo}
-            onCommit={handleScore}
-            onUndo={handleUndo}
-            onBusyChange={setEntering}
+            {...entry}
           />
         ) : (
           <DetailedInput
@@ -408,12 +426,9 @@ function MatchScreenInner({ id }: { id: string }) {
             before={scoring.before}
             opened={scoring.opened}
             config={scoring.rules}
-            canUndo={canUndo}
+            {...entry}
             route={route}
-            onCommit={handleScore}
-            onUndo={handleUndo}
-            onPreviewChange={handlePreview}
-            onBusyChange={setEntering}
+            onPreviewChange={locked ? undefined : handlePreview}
           />
         )
       ) : isCricket ? (
@@ -422,11 +437,17 @@ function MatchScreenInner({ id }: { id: string }) {
         <TargetInput key={turn} participant={state.thrower} state={state} {...forDarts} />
       )
     ) : null
+  const showBotDarts = (darts: DartCode[]) => {
+    if (!scoring) return handleDartsPreview(darts)
+    const { points, opened } = previewX01Darts(scoring.before, scoring.opened, darts, scoring.rules)
+    handlePreview(points, Math.max(1, 3 - darts.length), opened)
+  }
+  const dialogOpen = menuOpen || historyOpen || statsOpen || abortOpen || scorekeepersOpen || amending !== null
   const active = state.throwerSide === null ? null : state.sides[state.throwerSide]
   const aims = aimsOf(meta.config, state, [])
 
   const visits = (
-    <VisitSheet meta={meta} visits={latestVisits(state)} onSelectVisit={view.canScore ? startAmend : undefined} />
+    <VisitSheet meta={meta} visits={latestVisits(state)} onSelectVisit={view.canScore ? startAmend : undefined} fixed={bots} />
   )
   // The latest leg first, the earlier ones to correct something after all.
   const legs = historyOpen ? visitsByLeg(state.visits).reverse() : []
@@ -568,7 +589,25 @@ function MatchScreenInner({ id }: { id: string }) {
             </div>
           ) : null}
 
-          {input ? <div className="stage-input">{input}</div> : null}
+          {input && botDarts && state.thrower ? (
+            <div className="stage-input stage-bot">
+              <div className="bot-keys" inert>
+                {input}
+              </div>
+              <BotInput
+                key={turn}
+                name={participantNames.get(state.thrower) ?? ''}
+                visit={botDarts}
+                paused={dialogOpen}
+                canUndo={canUndo}
+                onShow={showBotDarts}
+                onCommit={(darts) => handleScore({ participant: state.thrower!, kind: 'darts', darts })}
+                onUndo={handleUndo}
+              />
+            </div>
+          ) : input ? (
+            <div className="stage-input">{input}</div>
+          ) : null}
         </div>
         </>
       )}
@@ -592,6 +631,7 @@ function MatchScreenInner({ id }: { id: string }) {
               meta={meta}
               visits={leg.visits}
               onSelectVisit={view.canScore ? startAmend : undefined}
+              fixed={bots}
             />
           </div>
         ))}

@@ -7,6 +7,7 @@ use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
+use App\Services\Bots;
 use App\Services\PlayerData;
 use App\Services\PlayerStats;
 use Illuminate\Database\Query\Builder;
@@ -38,7 +39,7 @@ final class PlayerController extends Controller
      */
     public function index(): array
     {
-        return DB::table('players')->whereNull('merged_into_id')->orderBy('name')->get()->map($this->player(...))->all();
+        return DB::table('players')->whereNull('merged_into_id')->whereNotIn('id', Bots::ids())->orderBy('name')->get()->map($this->player(...))->all();
     }
 
     /**
@@ -47,6 +48,7 @@ final class PlayerController extends Controller
     public function store(): array
     {
         $d = Input::read(['name' => Input::NAME, 'id' => Input::UUID]);
+        ApiError::ensure(! Bots::is($d['id']), 'id_conflict', 409);
         $q = DB::table('players')->where('id', $d['id']);
         if (! $q->exists()) {
             try {
@@ -69,6 +71,8 @@ final class PlayerController extends Controller
      */
     public function update(string $id): array
     {
+        abort_if(Bots::is($id), 404);
+
         return DB::transaction(function () use ($id) {
             $q = DB::table('players')->where('id', $id)->whereNull('merged_into_id');
             abort_unless($this->player($q->clone()->lockForUpdate()->firstOrFail())['canManage'], 403);
@@ -91,6 +95,7 @@ final class PlayerController extends Controller
      */
     public function stats(string $id, PlayerStats $stats): array
     {
+        abort_if(Bots::is($id), 404);
         $p = DB::table('players')->where('id', $id)->whereNull('merged_into_id')->firstOrFail();
         if ($p->user_id && $p->user_id !== Auth::id()) {
             abort_if(User::findOrFail($p->user_id)->settings['statsVisibility'] === 'private', 404);
@@ -194,6 +199,8 @@ final class PlayerController extends Controller
      */
     public function claim(string $id): array
     {
+        abort_if(Bots::is($id), 404);
+
         return DB::transaction(function () use ($id) {
             DB::table('players')->where('id', $id)->whereNull('user_id')->whereNull('merged_into_id')->lockForUpdate()->firstOrFail();
             $key = ['guest_id' => $id, 'user_id' => Auth::id(), 'status' => 'pending'];

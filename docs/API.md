@@ -44,7 +44,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte. `userId` ist bei Gästen `null` |
+| GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte und ohne Dart Bots. `userId` ist bei Gästen `null` |
 | POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id`. Wurde der Gast inzwischen zusammengeführt, kommt das neue Profil zurück |
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
 | GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID). `programs` enthält je Spielmodus und Einstellung Bestwert, Durchschnitt und die letzten 30 Ergebnisse, für alle Modi außer X01 und Cricket. `opponents` zählt je Gegner Siege, dessen Siege (`lost`) und die Legs beider; hält ein Gegner seine Statistik privat, sind `lost` und `legsLost` für Dritte `null` |
@@ -83,6 +83,8 @@ In einer Transaktion mit Zeilensperre auf das Match, in dieser Reihenfolge:
 6. Alle Ereignisse mit der Engine nachspielen. Ein Fehler verwirft den ganzen Stapel mit 422.
    `stop` beendet ein Match, in dem Plätze ausgespielt werden, sobald der erste vergeben ist.
 7. Speichern, `version` und `revision` erhöhen, bei Statuswechsel Statistik-Projektion neu aufbauen oder entfernen.
+
+Dart Bots haben feste Player-IDs `b0700000-0000-4000-8000-0000000000NN`, NN = Stärke 01 bis 10, und als Teilnehmer `type: 'bot'`. Der Server legt ihr Profil mit dem ersten Match an. Ein Match mit Bot braucht `context: 'training'` und mindestens eine andere Person, sonst 422. Alle Endpunkte unter `/players/{id}` antworten für Bots mit 404.
 
 Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt. Wurde ein Gast inzwischen zusammengeführt, wird das neue Profil eingetragen.
 

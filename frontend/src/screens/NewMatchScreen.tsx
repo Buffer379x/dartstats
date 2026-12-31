@@ -5,8 +5,9 @@ import type { Player } from '../api/types'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { EngineError, validateSetup } from '../engine'
+import { BOT_AVERAGES, BOT_LEVELS, botLevel, botPlayer, knownBot } from '../match/bots'
 import { drawn, startMatch } from '../match/startMatch'
-import { errorText } from '../ui/format'
+import { errorText, fmtInt } from '../ui/format'
 import { IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { PageHeader } from '../ui/PageHeader'
@@ -28,6 +29,9 @@ import { useToast } from '../ui/Toast'
 import { loadLastSetup, saveLastSetup } from './setupStorage'
 import { GameFields } from './setup/GameFields'
 import { useGameSetup } from './setup/useGameSetup'
+
+/** Somewhat below the average of a pub player, so that the first match is not lost at once. */
+const FIRST_BOT = 4
 
 interface TeamDraft {
   name: string
@@ -70,7 +74,10 @@ export function NewMatchScreen() {
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   const players = useMemo(() => (playersQuery.data ?? []).filter((p) => !p.archived), [playersQuery.data])
-  const playerMap = useMemo(() => new Map<string, Player>(players.map((p) => [p.id, p])), [players])
+  const playerMap = useMemo(
+    () => new Map<string, Player>([...players, ...BOT_AVERAGES.map((_, i) => botPlayer(i + 1))].map((p) => [p.id, p])),
+    [players],
+  )
 
   // Keep only existing non-archived players
   const validSoloIds = useMemo(
@@ -92,6 +99,9 @@ export function NewMatchScreen() {
     return new Set(validTeams.flatMap((td) => td.playerIds))
   }, [teamsEnabled, validSoloIds, validTeams])
 
+  const chosenBot = [...selectedSet].find((id) => botLevel(id) !== null)
+  const [level, setLevel] = useState(() => botLevel(chosenBot ?? '') ?? FIRST_BOT)
+
   const sideCount = teamsEnabled ? validTeams.length : validSoloIds.length
 
   const { game, config, change } = useGameSetup(saved?.config, sideCount)
@@ -103,7 +113,7 @@ export function NewMatchScreen() {
       if (firstLen < 1 || validTeams.some((td) => td.playerIds.length !== firstLen)) {
         return t('newMatch.equalTeamsHint')
       }
-    } else if (validSoloIds.length < 1) {
+    } else if (validSoloIds.every((id) => knownBot(id))) {
       return t('newMatch.noPlayersSelected')
     }
     const sides = teamsEnabled
@@ -143,6 +153,15 @@ export function NewMatchScreen() {
     } else {
       setSoloIds((prev) => prev.filter((p) => p !== id))
     }
+  }
+
+  /** Another strength is another player, in the same place. */
+  const changeLevel = (direction: -1 | 1) => {
+    const next = level + direction
+    setLevel(next)
+    const swap = (ids: string[]) => ids.map((id) => (knownBot(id) ? botPlayer(next).id : id))
+    if (teamsEnabled) setTeamDrafts((prev) => prev.map((td) => ({ ...td, playerIds: swap(td.playerIds) })))
+    else setSoloIds(swap)
   }
 
   const moveUp = (idx: number) => {
@@ -355,6 +374,13 @@ export function NewMatchScreen() {
                     ))
                   : null}
 
+                {chosenBot ? (
+                  <Block>
+                    <Stepper label={t('bot.strength')} value={level} min={1} max={BOT_LEVELS} onStep={changeLevel} />
+                    <p className="small muted">{t('bot.hint', { average: fmtInt(BOT_AVERAGES[level - 1]) })}</p>
+                  </Block>
+                ) : null}
+
                 <Field label={teamsEnabled ? t('newMatch.addToTeam', { team: teamName(activeTeam) }) : t('newMatch.addPlayer')}>
                   <div className="player-pool">
                     {free.map((p) => (
@@ -364,6 +390,13 @@ export function NewMatchScreen() {
                         <IconPlus size={16} />
                       </button>
                     ))}
+                    {chosenBot ? null : (
+                      <button type="button" className="chip" onClick={() => addPlayer(botPlayer(level).id)}>
+                        <span className="grow truncate">Dart Bot</span>
+                        <span className="small muted">{t('bot.computer')}</span>
+                        <IconPlus size={16} />
+                      </button>
+                    )}
                   </div>
                 </Field>
 

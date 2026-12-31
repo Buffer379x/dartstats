@@ -27,6 +27,7 @@ export function VisitSheet({
   visits,
   fromStart = false,
   onSelectVisit,
+  fixed,
 }: {
   meta: Pick<MatchMeta, 'config' | 'sides'>
   visits: VisitRecord[]
@@ -34,6 +35,8 @@ export function VisitSheet({
   fromStart?: boolean
   /** Only where a visit may be corrected. */
   onSelectVisit?: (visit: VisitRecord) => void
+  /** Participants whose visits nobody corrects, because nobody entered them. */
+  fixed?: { has: (participant: string) => boolean }
 }) {
   const { t } = useTranslation()
   const names = new Map(meta.sides.flatMap((s) => s.members.map((m) => [m.id, m.name])))
@@ -52,7 +55,7 @@ export function VisitSheet({
         <span className="visit-rest fig">{visitBalance(config, v)}</span>
       </>
     )
-    return onSelectVisit ? (
+    return onSelectVisit && !fixed?.has(v.participant) ? (
       <button
         key={v.eventId}
         type="button"

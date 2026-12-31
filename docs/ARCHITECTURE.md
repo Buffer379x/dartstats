@@ -79,7 +79,7 @@ player_claims, invitations, settings                  ├──n match_results  
 | Tabelle | Inhalt |
 |---|---|
 | `users` | Zugang: `username` (eindeutig), Passwort-Hash, `role`, `is_active`, `settings` (JSON) |
-| `players` | Profil: UUID, `name`, `user_id` (leer = Gast), `created_by`, `archived_at`, `merged_into_id` |
+| `players` | Profil: UUID, `name`, `user_id` (leer = Gast oder Dart Bot, erkennbar an der festen ID), `created_by`, `archived_at`, `merged_into_id` |
 | `matches` | UUID, `mode`, `context`, `config` (JSON), `status`, `version`, `revision`, `lease_epoch`, `controller_device_id`, `controller_user_id`, `created_by`, `winner_side`, `summary` (JSON für Listen), Zeiten |
 | `match_participants` | UUID, `match_id`, `player_id`, `side`, `position`, `consent` |
 | `match_events` | `match_id`, `seq`, `event_id` (UUID), `type`, `payload` (JSON), `user_id`, `device_id`, Zeiten; `unique(match_id, seq)`, `unique(match_id, event_id)` |

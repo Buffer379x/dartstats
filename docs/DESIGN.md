@@ -67,6 +67,7 @@ Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt a
 - Während einer Aufnahme lässt sich die Eingabeart nicht wechseln, damit keine Darts verloren gehen.
 - Cricket: Jedes Feld hat eigene Tasten für Triple, Double und Single.
 - Spiele mit Ziel (Shanghai, Halve-It, Bob's 27 und andere): Es gibt nur Tasten für Felder, die gerade zählen, und eine große für „Daneben“. Das Ziel steht auf der Tafel im selben Streifen wie sonst der Checkout-Weg. Punktabzug für eine Aufnahme ohne Treffer erscheint erst, wenn sie vorbei ist, und färbt die Fläche rot wie ein Bust.
+- Wirft der Dart Bot, liegt sein Board über den Tasten, die darunter ihre Größe behalten. Die Darts erscheinen einzeln an der Stelle, an der sie stecken. „Überspringen“ trägt die Aufnahme sofort ein.
 - Tastatur: Die Kürzel stehen am Desktop unter der Tafel.
 
 ## Was am ersten Entwurf nicht stimmte

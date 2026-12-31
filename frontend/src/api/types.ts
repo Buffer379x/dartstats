@@ -46,7 +46,8 @@ export interface Player {
   name: string
   /** Account behind the player, null for guests. Used to pick scorekeepers. */
   userId: number | null
-  type: 'user' | 'guest'
+  /** 'bot' only on this device: the server does not list them. */
+  type: 'user' | 'guest' | 'bot'
   isMe: boolean
   /** Guest created by me, or I am an administrator. */
   canManage: boolean
@@ -57,7 +58,8 @@ export interface MatchParticipant {
   id: string
   playerId: string
   name: string
-  type: 'user' | 'guest'
+  /** 'bot': the scoring device throws for it, how strong it is follows from the player id. */
+  type: 'user' | 'guest' | 'bot'
   consent: Consent
 }
 

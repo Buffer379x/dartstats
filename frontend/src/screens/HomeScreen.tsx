@@ -8,6 +8,7 @@ import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { uploadPending } from '../match/background'
 import { loadAllLocal, toListItem, unsyncedIds as unsyncedIdsOf } from '../match/localMatch'
+import { knownBot } from '../match/bots'
 import { startMatch } from '../match/startMatch'
 import { TrendLineChart } from '../ui/Charts'
 import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
@@ -133,7 +134,7 @@ export function HomeScreen() {
     const byId = new Map<string, Player>(playersQuery.data.map((p) => [p.id, p]))
     const sides = lastSetup.sides.map((s) => ({
       name: s.name,
-      players: s.playerIds.map((id) => byId.get(id)).filter((p): p is Player => p !== undefined && !p.archived),
+      players: s.playerIds.map((id) => knownBot(id) ?? byId.get(id)).filter((p): p is Player => p !== undefined && !p.archived),
     }))
     if (sides.length === 0 || sides.some((s) => s.players.length === 0)) return null
     return { config: lastSetup.config, sides }

@@ -1,11 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DartCode } from '../engine'
+import { BOARD_ORDER, BOARD_RADII, type BoardPoint } from './board'
 import { fmtInt, formatDartLabel } from './format'
 import './Dartboard.css'
-
-/** Clockwise segment order starting at 12 o'clock. */
-const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5] as const
 
 const CX = 200
 const CY = 200
@@ -37,6 +35,19 @@ function arcSector(rInner: number, rOuter: number, startDeg: number, endDeg: num
   ].join(' ')
 }
 
+/** The rings are drawn wider than they are, so that they can be touched. A dart has to stay inside its ring. */
+const DRAWN = [R_INNER_BULL, R_OUTER_BULL, R_INNER_T, R_OUTER_T, R_INNER_D, R_OUTER_D]
+
+function drawnAt([x, y]: BoardPoint): [number, number] {
+  const radius = Math.hypot(x, y)
+  const ring = BOARD_RADII.findIndex((r) => radius <= r)
+  const [from, to] = [BOARD_RADII[ring - 1] ?? 0, BOARD_RADII[ring]]
+  const [drawnFrom, drawnTo] = [DRAWN[ring - 1] ?? 0, DRAWN[ring]]
+  // Next to the board everything is close enough.
+  const drawn = ring < 0 ? Math.min(R_MISS - 4, R_OUTER_D + radius - BOARD_RADII[5]) : drawnFrom + ((radius - from) / (to - from)) * (drawnTo - drawnFrom)
+  return [CX + (x / radius || 0) * drawn, CY - (y / radius || 0) * drawn]
+}
+
 export interface DartboardProps {
   /** Scoring mode: clicking a segment calls onSelect with the dart code. */
   onSelect?: (code: DartCode) => void
@@ -44,6 +55,8 @@ export interface DartboardProps {
   highlightSegments?: readonly number[]
   /** Heatmap mode: map of DartCode -> hit count. */
   heatmap?: Record<string, number>
+  /** Darts sticking in the board. */
+  darts?: readonly BoardPoint[]
   /** Max width of the SVG in px. */
   maxWidth?: number
   disabled?: boolean
@@ -53,6 +66,7 @@ export function Dartboard({
   onSelect,
   highlightSegments,
   heatmap,
+  darts,
   maxWidth = 340,
   disabled = false,
 }: DartboardProps) {
@@ -106,7 +120,7 @@ export function Dartboard({
           <title>{heatmap ? `Miss: ${fmtInt(heatmap.M ?? 0)}` : 'Miss'}</title>
         </circle>
 
-        {ORDER.map((seg, i) => {
+        {BOARD_ORDER.map((seg, i) => {
           const start = i * 18 - 9
           const end = i * 18 + 9
           const even = i % 2 === 0
@@ -193,6 +207,11 @@ export function Dartboard({
             <circle cx={CX} cy={CY} r={R_INNER_BULL} fill="var(--chart-1)" fillOpacity={heatOpacity('DB')} pointerEvents="none" />
           ) : null}
         </g>
+
+        {darts?.map((point, i) => {
+          const [x, y] = drawnAt(point)
+          return <circle key={i} cx={x} cy={y} r={9} className="dartboard-dart" />
+        })}
       </svg>
 
       {heatmap && top ? (

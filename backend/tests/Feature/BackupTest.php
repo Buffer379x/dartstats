@@ -86,7 +86,7 @@ class BackupTest extends TestCase
                 $zip = new ZipArchive;
                 $zip->open($bad);
                 $manifest = ['appVersion' => $version] + $b->manifest($zip);
-                foreach (['tournaments', 'tournament_players'] as $table) {
+                foreach (['tournaments', 'tournament_players', 'equipment'] as $table) {
                     $zip->deleteName("tables/$table.jsonl");
                     unset($manifest['tables'][$table], $manifest['sha256']["tables/$table.jsonl"]);
                 }

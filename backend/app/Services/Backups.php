@@ -32,6 +32,7 @@ final class Backups
         'match_results',
         'match_visits',
         'match_darts',
+        'equipment',
     ];
 
     /** Belong to a running installation. Copies of sign-in sessions have no place in a backup. */

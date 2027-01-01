@@ -80,6 +80,8 @@ Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Roll
 
 **16. Ansagen kommen nur aus dem Gerät.** Die Sprachausgabe des Browsers bietet auch Stimmen an, die jeden Namen und jede Zahl an den Hersteller senden. Benutzt werden nur Stimmen mit `localService`. Gibt es keine in der Sprache der App, bleibt der Schalter gesperrt. Die Einstellung gehört zum Gerät und nicht zum Konto, damit nicht jedes Handy im Raum spricht.
 
+**17. Ausrüstung hängt an der Zeit, nicht am Match.** Ein Dart-Set weiß, von wann bis wann es in Gebrauch war. Welches zu einem Match gehört, folgt aus dessen Beginn. So zählen auch offline gespielte und ältere Matches richtig, ein falsches Datum lässt sich nachträglich berichtigen, und am Match muss niemand etwas auswählen. Sehen und ändern kann die Ausrüstung nur die Person selbst, auch Admins nicht.
+
 ## Datenmodell
 
 ```
@@ -102,9 +104,10 @@ player_claims, invitations, settings                  ├──n match_results  
 | `match_results` | eine Zeile je Teilnehmer: gewonnen, Legs, Sätze, Punkte, Darts |
 | `tournaments` | UUID, `name`, `kind`, `config` (JSON), `data` (JSON: Teamnamen, Hin- und Rückspiel, Spiel um Platz 3, kampflose Siege), `league_id` und `season` (nur Liga), `created_by` |
 | `tournament_players` | `tournament_id`, `player_id`, `entrant` (Platz in der Setzliste), `position` im Team. Verknüpft sind Matches über `matches.tournament_id` und `matches.fixture` |
+| `equipment` | UUID, `player_id`, `name`, `data` (JSON: Barrel, Shaft, Flight, Gewicht und `uses`, die Zeiträume in Gebrauch) |
 | `invitations` | nur Hash des Tokens, Art, Rolle, Gastbezug, Ablauf, Nutzung |
 
-Teams, Training und spätere Modi passen ohne Schemaänderung hinein: Seiten haben beliebig viele Mitglieder, `mode` und `config` sind offen, Projektionen enthalten nur, was erfasst wurde. Equipment und Achievements bekommen eigene Tabellen, die auf `matches` und `players` verweisen.
+Teams, Training und spätere Modi passen ohne Schemaänderung hinein: Seiten haben beliebig viele Mitglieder, `mode` und `config` sind offen, Projektionen enthalten nur, was erfasst wurde. Achievements werden wie die Statistik aus den gespielten Matches berechnet.
 
 Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Release, nachdem kein Code sie mehr liest. Damit bleibt ein Code-Rollback um eine Version möglich.
 

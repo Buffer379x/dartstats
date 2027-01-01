@@ -304,6 +304,35 @@ export interface StatRecord {
   date: string
 }
 
+/** What somebody throws with. Only the owner sees it. */
+export interface Equipment extends EquipmentInput {
+  id: string
+  /** In use right now. */
+  active: boolean
+  /** When it was in use, oldest first. Matches that began in between were played with it. to = null: still is. */
+  uses: { from: string; to: string | null }[]
+  /** X01 only, except for the number of matches. */
+  figures: {
+    matches: number
+    darts: number
+    average: number | null
+    first9: number | null
+    count180: number
+    /** Only from visits whose attempts were recorded. */
+    checkoutHits: number
+    checkoutAttempts: number
+  }
+}
+
+export interface EquipmentInput {
+  name: string
+  barrel: string | null
+  shaft: string | null
+  flight: string | null
+  /** Grams, one decimal place. */
+  weight: number | null
+}
+
 export interface PlayerClaim {
   id: number
   guest: { id: string; name: string }

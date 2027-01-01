@@ -6,6 +6,7 @@ import { ApiError } from '../api/client'
 import { api, type StatsFilter } from '../api/endpoints'
 import type { PlayerStats, StatRecord } from '../api/types'
 import type { ModeName } from '../engine'
+import { useEquipment } from '../app/equipment'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { dayEnd, dayOf, dayStart } from '../ui/dates'
@@ -77,13 +78,17 @@ export function StatsScreen() {
   const [playerId, setPlayerId] = useState<string>(() => searchParams.get('player') || me.playerId)
   const [scope, setScope] = useState<'all' | 'match' | 'ranking'>('all')
   const [compareId, setCompareId] = useState<string>('')
-  const [preset, setPreset] = useState<DatePreset>('30d')
+  const [preset, setPreset] = useState<DatePreset>(() => (searchParams.has('equipment') ? 'all' : '30d'))
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [mode, setMode] = useState<string>('')
   const [context, setContext] = useState<string>('')
   const [opponent, setOpponent] = useState<string>('')
+  const [equipment, setEquipment] = useState<string>(() => searchParams.get('equipment') ?? '')
   const [filterOpen, setFilterOpen] = useState(false)
+
+  const equipmentQuery = useEquipment(!offline)
+  const ownEquipment = playerId === me.playerId ? (equipmentQuery.data ?? []) : []
 
   /** Against somebody the figures of both belong next to each other, unless another comparison was chosen. */
   const chooseOpponent = (id: string) => {
@@ -96,6 +101,8 @@ export function StatsScreen() {
     setPlayerId(id)
     if (id === compareId) setCompareId('')
     if (id === opponent) setOpponent('')
+    // Nobody is told what somebody else plays with.
+    if (id !== me.playerId) setEquipment('')
   }
 
   const filter = useMemo<StatsFilter>(() => {
@@ -108,10 +115,11 @@ export function StatsScreen() {
     if (opponent) f.opponent = opponent
     return f
   }, [preset, customFrom, customTo, mode, context, opponent])
+  const ownFilter = useMemo<StatsFilter>(() => (equipment ? { ...filter, equipment } : filter), [filter, equipment])
 
   const primaryQuery = useQuery({
-    queryKey: ['stats', playerId, filter],
-    queryFn: ({ signal }) => api.stats(playerId, filter, signal),
+    queryKey: ['stats', playerId, ownFilter],
+    queryFn: ({ signal }) => api.stats(playerId, ownFilter, signal),
     enabled: scope === 'all' && !offline && Boolean(playerId),
   })
 
@@ -185,6 +193,10 @@ export function StatsScreen() {
         { value: '', label: t('stats.allOpponents') },
         ...namesOf(others),
       ])}
+      {ownEquipment.length > 0 ? select('stats-equipment', t('equipment.set'), equipment, setEquipment, [
+        { value: '', label: t('equipment.allSets') },
+        ...ownEquipment.map((e) => ({ value: e.id, label: e.name })),
+      ]) : null}
     </>
   )
   // What the sheet is set to, so that nobody wonders about the figures below it.
@@ -194,6 +206,7 @@ export function StatsScreen() {
     mode ? modeName(mode as ModeName) : '',
     context ? t(context === 'match' ? 'stats.contextMatch' : 'stats.contextTraining') : '',
     opponent ? t('stats.against', { name: players.find((p) => p.id === opponent)?.name ?? '' }) : '',
+    ownEquipment.find((e) => e.id === equipment)?.name ?? '',
   ].filter(Boolean)
 
   const customRange =

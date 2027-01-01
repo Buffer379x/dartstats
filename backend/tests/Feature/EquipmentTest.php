@@ -1,0 +1,101 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class EquipmentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const DARTS = ['name' => 'Steel', 'barrel' => 'Wolfram 90 %', 'shaft' => null, 'flight' => 'Standard', 'weight' => 22.5];
+
+    /** One leg of 101, won with these visits. */
+    private function play(User $u, string $at, int ...$totals): void
+    {
+        $id = (string) Str::uuid();
+        $member = (string) Str::uuid();
+        $this->postJson('/api/v1/matches', [
+            'id' => $id,
+            'context' => 'training',
+            'config' => ['mode' => 'x01', 'start' => 101, 'in' => 'straight', 'out' => 'double', 'format' => ['type' => 'first_to', 'legs' => 1, 'sets' => 1]],
+            'sides' => [['name' => null, 'members' => [['id' => $member, 'playerId' => $u->profile()->id]]]],
+            'startedAt' => $at,
+            'deviceId' => 'one',
+        ])->assertOk();
+        $events = array_map(fn ($total) => [
+            'id' => (string) Str::uuid(), 'type' => 'visit', 'createdAt' => $at,
+            'payload' => ['participant' => $member, 'kind' => 'total', 'total' => $total] + ($total === 40 ? ['dartsUsed' => 1, 'doubleAttempts' => 1] : []),
+        ], $totals);
+        $this->postJson("/api/v1/matches/$id/events", ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => 0, 'events' => $events])->assertOk()->assertJsonPath('status', 'finished');
+    }
+
+    public function test_matches_belong_to_the_darts_in_use_when_they_began(): void
+    {
+        [$a, $b] = User::factory(2)->create();
+        $this->actingAs($a);
+        [$old, $new] = [(string) Str::uuid(), (string) Str::uuid()];
+        $this->play($a, '2026-01-01T10:00:00Z', 61, 40);
+        $this->play($a, '2026-02-01T10:00:00Z', 21, 20, 20, 40);
+        $this->play($a, '2026-03-01T10:00:00Z', 30, 31, 40);
+
+        $this->getJson('/api/v1/equipment')->assertOk()->assertExactJson([]);
+        $this->putJson("/api/v1/equipment/$old", self::DARTS)->assertOk()->assertJsonPath('0.active', false)->assertJsonPath('0.figures.matches', 0);
+        $this->putJson("/api/v1/equipment/$old", ['name' => 'Alt', 'shaft' => 'Kurz'] + self::DARTS)->assertOk();
+        $this->putJson("/api/v1/equipment/$new", ['name' => 'Neu', 'weight' => 24] + self::DARTS)->assertOk();
+        $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2026-01-15T00:00:00Z'])->assertOk();
+        // The darts of today were there before the app knew of them.
+        $list = $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-02-15T00:00:00Z'])->assertOk()->json();
+        $this->assertSame(['Alt', 'Kurz', 22.5, false], [$list[0]['name'], $list[0]['shaft'], $list[0]['weight'], $list[0]['active']]);
+        $this->assertSame([['from' => '2026-01-15T00:00:00.000000Z', 'to' => '2026-02-15T00:00:00.000000Z']], $list[0]['uses']);
+        $this->assertSame([['from' => '2026-02-15T00:00:00.000000Z', 'to' => null]], $list[1]['uses']);
+        $this->assertSame([1, 1, 1, 1], [$list[0]['figures']['matches'], $list[1]['figures']['matches'], $list[1]['figures']['checkoutHits'], $list[1]['figures']['checkoutAttempts']]);
+        $this->assertLessThan($list[1]['figures']['average'], $list[0]['figures']['average']);
+
+        $stats = '/api/v1/players/'.$a->profile()->id.'/stats';
+        $this->getJson("$stats?equipment=$new")->assertOk()->assertJsonPath('training.sessions', 1)->assertJsonPath('x01.visits', 3);
+        $this->getJson($stats)->assertJsonPath('training.sessions', 3);
+
+        // Since when can be corrected in both directions. The others were in use until then.
+        $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-03-02T00:00:00Z'])
+            ->assertJsonCount(1, '1.uses')
+            ->assertJsonPath('1.figures.matches', 0)
+            ->assertJsonPath('0.uses.0.to', '2026-03-02T00:00:00.000000Z')
+            ->assertJsonPath('0.figures.matches', 2);
+        $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-02-15T00:00:00Z'])->assertJsonPath('0.figures.matches', 1)->assertJsonPath('1.figures.matches', 1);
+        // An earlier date takes back what came after it.
+        $list = $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2025-12-01T00:00:00Z'])->json();
+        $this->assertSame([3, 0, true, []], [$list[0]['figures']['matches'], $list[1]['figures']['matches'], $list[0]['active'], $list[1]['uses']]);
+        $this->getJson("$stats?equipment=$new")->assertJsonPath('training.sessions', 0);
+        $this->putJson('/api/v1/equipment/active', ['id' => null, 'from' => '2026-02-15T00:00:00Z'])->assertJsonPath('0.active', false)->assertJsonPath('0.figures.matches', 2);
+
+        $this->assertStringContainsString('"equipment":[{"id":"'.$old.'"', $this->get('/api/v1/me/export?format=json')->streamedContent());
+
+        // Nobody else sees or changes any of it.
+        $this->flushSession()->actingAs($b)->getJson('/api/v1/equipment')->assertExactJson([]);
+        $this->getJson("$stats?equipment=$old")->assertNotFound();
+        $this->getJson('/api/v1/players/'.$b->profile()->id."/stats?equipment=$old")->assertNotFound();
+        $this->getJson("/api/v1/rankings?equipment=$old")->assertUnprocessable();
+        $this->putJson("/api/v1/equipment/$old", self::DARTS)->assertConflict();
+        $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2026-01-01T00:00:00Z'])->assertNotFound();
+        $this->deleteJson("/api/v1/equipment/$old")->assertNotFound();
+
+        $this->flushSession()->actingAs($a)->deleteJson("/api/v1/equipment/$old")->assertOk()->assertJsonCount(1);
+        $this->assertSame(3, DB::table('matches')->count());
+    }
+
+    public function test_only_sensible_darts_are_accepted(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $url = '/api/v1/equipment/'.Str::uuid();
+        foreach ([['name' => null], ['weight' => 0.5], ['weight' => 22.55], ['weight' => '22'], ['barrel' => str_repeat('x', 101)], ['other' => 1]] as $change) {
+            $this->putJson($url, $change + self::DARTS)->assertUnprocessable();
+        }
+        $this->putJson($url, ['weight' => null] + self::DARTS)->assertOk()->assertJsonPath('0.weight', null);
+        $this->putJson('/api/v1/equipment/active', ['id' => null, 'from' => 'yesterday'])->assertUnprocessable();
+    }
+}

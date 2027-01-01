@@ -8,6 +8,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 - Ergebnisse ansagen: Das Gerät spricht jede Aufnahme, den Rest, sobald er mit drei Darts zu schaffen ist, und gewonnene Legs und Matches, auf Deutsch oder Englisch. Einschalten im Menü des Matches, im Profil oder mit dem Lautsprecher auf der Anzeige für den Fernseher. Es gilt für das jeweilige Gerät und nutzt nur Stimmen, die ohne Internet auskommen
 - Trainingsempfehlungen: *Training* zeigt, woran es gerade fehlt, und schlägt das passende Programm vor. Grundlage sind die eigenen X01-Werte der letzten 90 Tage: Checkout-Quote, einzelne Doubles, Triple 20 und das Ende des Legs. Bei jeder Empfehlung stehen die Zahlen dahinter
+- Ausrüstung: Im Profil lassen sich Dart-Sets mit Barrel, Shaft, Flight und Gewicht anlegen. Wer angibt, seit wann welches in Gebrauch ist, sieht Average, First 9, Checkout-Quote und 180er je Dart-Set im Vergleich, auch für schon gespielte Matches. Die ganze Statistik lässt sich auf ein Dart-Set eingrenzen. Andere sehen davon nichts
 
 ## [0.7.0] - 2027-01-01
 

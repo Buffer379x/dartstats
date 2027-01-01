@@ -89,6 +89,7 @@ final class AdminController extends Controller
             if ($delete) {
                 // Before the matches, like everywhere.
                 DB::table('tournaments')->where('created_by', $id)->update(['created_by' => null]);
+                DB::table('equipment')->where('player_id', $user->profile()->id)->delete();
                 Accounts::changed($user->profile()->id);
                 DB::table('matches')
                     ->where('controller_user_id', $id)

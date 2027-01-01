@@ -1,6 +1,6 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
-  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
+  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
   Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
@@ -11,6 +11,8 @@ export interface StatsFilter {
   mode?: string
   context?: string
   opponent?: string
+  /** Own statistics only. */
+  equipment?: string
 }
 
 export interface MatchFilter extends StatsFilter {
@@ -44,6 +46,10 @@ export const api = {
   resetPlayer: (id: string) => post<void>(`/players/${id}/reset`),
   stats: (id: string, filter: StatsFilter, signal?: AbortSignal) =>
     get<PlayerStats>(`/players/${id}/stats${query({ ...filter, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`, signal),
+  equipment: (signal?: AbortSignal) => get<Equipment[]>('/equipment', signal),
+  saveEquipment: (id: string, body: EquipmentInput) => put<Equipment[]>(`/equipment/${id}`, body),
+  useEquipment: (id: string | null, from: string) => put<Equipment[]>('/equipment/active', { id, from }),
+  deleteEquipment: (id: string) => del<Equipment[]>(`/equipment/${id}`),
   rankings: (filter: Pick<StatsFilter, 'from' | 'to' | 'context'>, signal?: AbortSignal) =>
     get<RankingEntry[]>(`/rankings${query({ ...filter })}`, signal),
   health: () => get<{ status: string; version: string }>('/health'),

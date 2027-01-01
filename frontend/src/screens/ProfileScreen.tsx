@@ -322,6 +322,15 @@ export function ProfileScreen() {
             ) : null}
           </Section>
 
+          <Section title={t('equipment.title')}>
+            <Block className="block-rows">
+              <Link to="/equipment" className="nav-row">
+                <span className="grow">{t('equipment.manage')}</span>
+                <IconChevronRight size={18} />
+              </Link>
+            </Block>
+          </Section>
+
           <Section title={t('profile.export')}>
             <Block className="block-rows">
               {(['json', 'csv'] as const).map((format) => (

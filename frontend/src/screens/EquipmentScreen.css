@@ -1,0 +1,6 @@
+.equipment-row > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--sp-2) 0;
+}

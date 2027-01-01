@@ -14,7 +14,7 @@ Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
 | 404 | `not_found` |
-| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `season_exists`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `season_exists`, `equipment_full`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
 | 419 | `csrf_mismatch` |
 | 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …), `update_download_failed`, `update_invalid`, `update_failed` |
 | 429 | `too_many_requests` |
@@ -51,7 +51,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte und ohne Dart Bots und Ghost. `userId` ist bei Gästen `null` |
 | POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id`. Wurde der Gast inzwischen zusammengeführt, kommt das neue Profil zurück |
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
-| GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID). `tz` (IANA-Name, sonst UTC) bestimmt die Tage in `trend` und `training.days`. Für alle Tage und Bestwerte zählt der Beginn des Matches. `programs` enthält je Spielmodus und Einstellung Bestwert, Durchschnitt und die letzten 30 Ergebnisse, für alle Modi außer X01 und Cricket. `opponents` zählt je Gegner Siege, dessen Siege (`lost`) und die Legs beider; hält ein Gegner seine Statistik privat, sind `lost` und `legsLost` für Dritte `null`. `trend` enthält je Tag neben jeder Quote ihre Grundlage (`darts`, `first9Darts`, `checkoutAttempts`), damit sich Tage zu Wochen und Monaten addieren lassen. `checkout.doubles[].darts` zählt, wo die Darts auf dieses Doppel landeten, nur bei Double Out, weil sonst offen ist, worauf gezielt wurde. `offTarget` sind Darts neben ein vorgegebenes Ziel, deren Feld niemand kennt; sie fehlen in `darts`. `records` nennt, wann Bestwerte erstmals erreicht wurden, `matchId` nur in der eigenen Statistik |
+| GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID), im eigenen Profil auch `equipment`, sonst 404. `tz` (IANA-Name, sonst UTC) bestimmt die Tage in `trend` und `training.days`. Für alle Tage und Bestwerte zählt der Beginn des Matches. `programs` enthält je Spielmodus und Einstellung Bestwert, Durchschnitt und die letzten 30 Ergebnisse, für alle Modi außer X01 und Cricket. `opponents` zählt je Gegner Siege, dessen Siege (`lost`) und die Legs beider; hält ein Gegner seine Statistik privat, sind `lost` und `legsLost` für Dritte `null`. `trend` enthält je Tag neben jeder Quote ihre Grundlage (`darts`, `first9Darts`, `checkoutAttempts`), damit sich Tage zu Wochen und Monaten addieren lassen. `checkout.doubles[].darts` zählt, wo die Darts auf dieses Doppel landeten, nur bei Double Out, weil sonst offen ist, worauf gezielt wurde. `offTarget` sind Darts neben ein vorgegebenes Ziel, deren Feld niemand kennt; sie fehlen in `darts`. `records` nennt, wann Bestwerte erstmals erreicht wurden, `matchId` nur in der eigenen Statistik |
 | GET | `/rankings` | `RankingEntry[]`: die Kennzahlen aller Spieler mit Ergebnissen, berechnet wie in `PlayerStats`. Filter: `from`, `to`, `context`, `mode`. Ohne Plätze, die vergibt der Client je Kennzahl. Es fehlen archivierte Gäste und wer die eigene Statistik nur selbst sehen will; sich selbst sieht man immer |
 | POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten. Will der Besitzer von `into` Matches bestätigen, warten die Teilnahmen auf seine Zustimmung |
 | POST | `/players/{id}/reset` | 204. Allein oder nur gegen Dart Bot oder Ghost gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
@@ -125,6 +125,19 @@ Das Match zur Runde entsteht mit `POST /matches` und dem Feld `lobby`. Damit ist
 Das Match zu einer Begegnung entsteht mit `POST /matches` und dem Feld `tournament: { id, fixture }`. Beginnen darf es, wer in diesem Turnier oder dieser Saison mitspielt oder es angelegt hat, dazu Admins. Wer nur in einer anderen Saison dabei war, sieht zu. Regeln und Spieler müssen übereinstimmen, die Reihenfolge der Seiten ist frei. Passt es nicht mehr, weil ein anderes Gerät schneller war oder sich ein Ergebnis geändert hat, entsteht trotzdem ein gewöhnliches Match, mit `tournament: null` in der Antwort. So geht kein offline gespieltes Match verloren. Ein abgebrochenes Match gibt die Begegnung wieder frei.
 
 Ergebnisse sehen alle im Turnier. `match.id` ist `null`, wenn die fragende Person das Match selbst nicht sehen darf. Umgekehrt ist `tournament` in einem Match `null` für alle, die das Turnier nicht sehen.
+
+## Ausrüstung
+
+Nur die eigene. Jede Antwort ist die ganze Liste `Equipment[]`, weil eine Änderung die Zeiträume der anderen verschieben kann.
+
+| Methode | Pfad | Inhalt |
+|---|---|---|
+| GET | `/equipment` | Dart-Sets mit Zeiträumen und Vergleichswerten |
+| PUT | `/equipment/{id}` | `EquipmentInput`; legt an oder ändert, `id` vergibt das Gerät. 409 `equipment_full` ab 50, `id_conflict` bei fremder `id` |
+| PUT | `/equipment/active` | `{ id, from }`. Ab `from` ist dieses Dart-Set in Gebrauch, mit `id: null` keines. Spätere Angaben entfallen. Ist es schon in Gebrauch, wird der Beginn berichtigt, und das vorige galt bis dahin |
+| DELETE | `/equipment/{id}` | Die Matches bleiben |
+
+Zu einem Dart-Set gehört ein Match, das in einem seiner Zeiträume begonnen hat.
 
 ## Verwaltung (nur `admin`)
 

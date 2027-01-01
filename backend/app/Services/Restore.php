@@ -11,8 +11,8 @@ use ZipArchive;
 
 final class Restore
 {
-    /** Newer than the first version. An older one that runs after a rollback does not save them. */
-    private const ADDED = ['tournaments', 'tournament_players'];
+    /** Newer than the first version, by version. An older one that runs after a rollback does not save them. */
+    private const ADDED = [['tournaments', 'tournament_players'], ['equipment']];
 
     public function __construct(private Backups $backups) {}
 
@@ -29,7 +29,9 @@ final class Restore
         Backups::check(! array_diff(array_keys($tables), Backups::stored()) && isset($tables['migrations'],$tables['users']));
         if ($m['lastMigration'] === array_key_last($migrations)) {
             $missing = array_values(array_diff(Backups::stored(), array_keys($tables)));
-            Backups::check(! $missing || ($missing === self::ADDED && $m['appVersion'] !== UpdateStatus::installed()['version']));
+            // Each version knows all that came before it, so only the newest ones can be missing.
+            $unknown = array_map(fn ($i) => array_merge(...array_slice(self::ADDED, $i)), array_keys(self::ADDED));
+            Backups::check(! $missing || (in_array($missing, $unknown, true) && $m['appVersion'] !== UpdateStatus::installed()['version']));
         }
         $files = $m['sha256'];
         Backups::check(count($files) + 1 === $zip->numFiles);

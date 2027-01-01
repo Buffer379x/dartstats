@@ -16,6 +16,7 @@ import { StatsScreen } from '../screens/StatsScreen'
 import { TournamentScreen } from '../screens/TournamentScreen'
 import { TournamentSetupScreen } from '../screens/TournamentSetupScreen'
 import { TournamentsScreen } from '../screens/TournamentsScreen'
+import { EquipmentScreen } from '../screens/EquipmentScreen'
 import { TrainingScreen } from '../screens/TrainingScreen'
 import { TvScreen } from '../screens/TvScreen'
 import { PasswordConfirmProvider } from '../ui/PasswordConfirm'
@@ -80,6 +81,7 @@ function AppRoutes() {
                 <Route path="/stats" element={<StatsScreen />} />
                 <Route path="/history" element={<HistoryScreen />} />
                 <Route path="/players" element={<PlayersScreen />} />
+                <Route path="/equipment" element={<EquipmentScreen />} />
                 <Route path="/profile" element={<ProfileScreen />} />
                 <Route path="/admin" element={<AdminScreen />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

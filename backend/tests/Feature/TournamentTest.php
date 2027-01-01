@@ -177,6 +177,11 @@ class TournamentTest extends TestCase
             'id' => $first['id'], 'name' => 'x', 'kind' => 'league', 'config' => self::CONFIG,
             'entrants' => array_map(fn ($u) => ['name' => null, 'playerIds' => [$u->profile()->id]], [$b, $d]),
         ])->assertConflict()->assertJsonPath('code', 'id_conflict');
+        $other = $this->tournament([$b, $d], ['kind' => 'league']);
+        $this->postJson('/api/v1/tournaments', [
+            'id' => $first['id'], 'name' => 'x', 'kind' => 'league', 'config' => self::CONFIG, 'previous' => $other['id'],
+            'entrants' => array_map(fn ($u) => ['name' => null, 'playerIds' => [$u->profile()->id]], [$b, $d]),
+        ])->assertConflict()->assertJsonPath('code', 'id_conflict');
     }
 
     public function test_a_walkover_counts_only_for_the_pair_it_was_decided_for(): void

@@ -117,10 +117,9 @@ final class TournamentController extends Controller
      */
     private function season(User $u, array $d): array
     {
+        // Without its first season a league still has the id of it.
+        ApiError::ensure(! DB::table('tournaments')->where('league_id', $d['id'])->exists(), 'id_conflict', 409);
         if (! isset($d['previous'])) {
-            // Without its first season a league still has the id of it.
-            ApiError::ensure(! DB::table('tournaments')->where('league_id', $d['id'])->exists(), 'id_conflict', 409);
-
             return $d['kind'] === 'league' ? ['league_id' => $d['id'], 'season' => 1] : ['league_id' => null, 'season' => null];
         }
         $t = Tournaments::visible($u)->where('id', $d['previous'])->lockForUpdate()->firstOrFail();

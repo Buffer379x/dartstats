@@ -96,9 +96,6 @@ final class MatchWriter
             'started_at' => $started,
         ] + $link);
         DB::table('match_participants')->insert($rows);
-        if ($remote) {
-            DB::table('match_scorekeepers')->insert($accounts->keys()->reject($u->id)->map(fn ($user) => ['match_id' => $id, 'user_id' => $user])->values()->all());
-        }
 
         return DB::table('matches')->where('id', $id)->firstOrFail();
     }

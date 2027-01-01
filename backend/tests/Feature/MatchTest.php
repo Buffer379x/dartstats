@@ -92,7 +92,7 @@ class MatchTest extends TestCase
         DB::table('players')->insert(['id' => $guest, 'name' => 'Kim', 'created_by' => $a->id]);
         $game = ['remote' => true] + $this->setupGame($a, $b);
         $url = '/api/v1/matches/'.$game['id'];
-        $this->actingAs($a)->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('remote', true)->assertJsonPath('scorekeepers', [$b->id]);
+        $this->actingAs($a)->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('remote', true)->assertJsonPath('scorekeepers', []);
         // A server that did not know the field is asked again without it.
         $this->postJson('/api/v1/matches', ['remote' => false] + $game)->assertOk()->assertJsonPath('remote', true);
         $this->flushSession()->actingAs($b)->postJson($url.'/claim', ['deviceId' => 'two'])->assertOk()->assertJsonPath('leaseEpoch', 2);
@@ -104,6 +104,10 @@ class MatchTest extends TestCase
         $this->postJson($url.'/abort', ['deviceId' => 'two', 'leaseEpoch' => 2])->assertForbidden();
         $this->postJson('/api/v1/me/board', ['matchId' => $game['id']])->assertForbidden();
         $this->flushSession()->actingAs($a)->postJson('/api/v1/me/board', ['matchId' => $game['id']])->assertOk();
+
+        $this->putJson($url.'/scorekeepers', ['userIds' => [$b->id]])->assertOk();
+        $this->flushSession()->actingAs($b)->postJson('/api/v1/me/board', ['matchId' => $game['id']])->assertOk();
+        $this->flushSession()->actingAs($a);
 
         // Taking over what one has seen fails once it has changed, and then changes nothing.
         $this->postJson($url.'/claim', ['deviceId' => 'one', 'version' => 0])->assertConflict()->assertJsonPath('code', 'version_conflict')->assertJsonPath('match.version', 1);

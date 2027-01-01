@@ -38,7 +38,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs` |
 | GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |
-| POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`, im Remote-Spiel `manage`. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
+| POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`, im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
 | DELETE | `/me/board` | 204, der Code gilt sofort nicht mehr |
 | GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme |
 
@@ -65,13 +65,13 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`, `counted=1` (mit `opponent`: nur Matches, denen beide zugestimmt haben). `revision` zeigt, welche von zwei Kopien neuer ist. `sides[].place` gibt es nur, wenn Plätze ausgespielt werden |
-| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen. Mit `remote: true` und mindestens zwei Konten in der Aufstellung bekommen alle mitspielenden Konten das Eingaberecht. `lobby`, `tournament` und `remote` gehören nicht zum Inhalt im Sinn von `id_conflict` |
+| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen. Mit `remote: true` und mindestens zwei Konten in der Aufstellung bekommen alle mitspielenden Konten das Eingaberecht, ohne in `scorekeepers` zu stehen. `lobby`, `tournament` und `remote` gehören nicht zum Inhalt im Sinn von `id_conflict` |
 | POST | `/matches/known` | `{ ids }` (höchstens 500) → die davon noch vorhandenen und sichtbaren IDs. Damit räumt ein Gerät Kopien gelöschter Matches weg |
 | GET | `/matches/{id}` | `MatchDetail` |
 | GET | `/matches/{id}/changes?revision=R&version=V` | 204, wenn sich nichts geändert hat, sonst `MatchChanges` |
 | POST | `/matches/{id}/events` | `AppendEventsRequest` → `MatchMeta` |
 | POST | `/matches/{id}/claim` | `{ deviceId, version?, leaseEpoch? }` → `MatchDetail`; übernimmt die Eingabe und erhöht `leaseEpoch`. Mit `version` oder `leaseEpoch` nur, wenn das Match noch diesen Stand hat, sonst 409 `version_conflict` oder `lease_lost` mit `match`, und die Eingabe bleibt, wo sie ist |
-| POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta`. Im Remote-Spiel nur mit `manage` |
+| POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta`. Im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins |
 | DELETE | `/matches/{id}` | nur `manage` |
 | PUT | `/matches/{id}/scorekeepers` | `{ userIds }` → `MatchMeta`, nur `manage` |
 | PUT | `/matches/{id}/participation` | `{ consent: 'accepted'\|'declined' }` für das eigene Profil |

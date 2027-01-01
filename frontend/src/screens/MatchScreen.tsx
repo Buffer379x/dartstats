@@ -273,10 +273,14 @@ function MatchScreenInner({ id }: { id: string }) {
     queryFn: async ({ signal }) => {
       const meta = view.match!.meta
       // Another game between the same players is not the rematch.
-      const same = ({ sides, config }: Pick<MatchMeta, 'sides' | 'config'> | MatchListItem) =>
-        JSON.stringify([programKey(config), config.format, sides.map((s) => s.members.map((m) => m.playerId).sort().join()).sort()])
+      const same = ({ sides, config, context }: MatchMeta | MatchListItem) =>
+        JSON.stringify([context, programKey(config), config.format, sides.map((s) => s.members.map((m) => m.playerId).sort().join()).sort()])
       const { data } = await api.matches({ status: 'live' }, signal)
-      return data.find((m) => m.startedAt > meta.startedAt && same(m) === same(meta))?.id ?? null
+      for (const m of data.filter((m) => m.startedAt > meta.startedAt && same(m) === same(meta))) {
+        const { remote, tournament } = await api.match(m.id)
+        if (remote && !tournament) return m.id
+      }
+      return null
     },
     enabled: view.match?.meta.remote === true && !view.match.meta.tournament && view.state?.status === 'finished' && view.match.create === null,
     refetchInterval: 5_000,
@@ -459,7 +463,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const conflict = match.conflict
   const offline = sessionState.status === 'ready' && sessionState.offline
   // Who only enters their own visits neither ends the match for everybody nor shows it to strangers.
-  const mayHost = meta.remote ? meta.permissions.manage : meta.permissions.score
+  const mayHost = meta.permissions.manage || meta.scorekeepers.includes(me.id)
 
   // While a bot throws, the keys stay where they are without doing anything. So nothing moves.
   const locked = thrownForIt !== null

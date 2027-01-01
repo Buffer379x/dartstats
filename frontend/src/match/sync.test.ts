@@ -544,6 +544,67 @@ describe('match sync', () => {
       await vi.waitFor(() => expect(session.getView()).toMatchObject({ turn: 'own', canScore: true }))
     })
 
+    it('goes on as an ordinary match on a server that was set back', async () => {
+      const { id, session } = await start()
+      server.current.beforeRemote = true
+      delete (stored(id) as { remote?: boolean }).remote
+      expect(await session.enterForOthers()).toBe(false)
+      expect(session.getView()).toMatchObject({ turn: null, canScore: true })
+      total(session, 26)
+      await synced(session)
+      expect(stored(id)!.version).toBe(2)
+    })
+
+    it('does not go back behind what came while taking over', async () => {
+      const { id, session } = await start()
+      let answer = () => {}
+      server.current.delay = new Promise((resolve) => { answer = resolve })
+      const asked = server.current.requests
+      const late = session.enterForOthers()
+      await vi.waitFor(() => expect(server.current.requests).toBeGreaterThan(asked))
+      server.current.delay = null
+      await friendClaims(id)
+      await friendThrows(id, 45)
+      session.retry()
+      await vi.waitFor(() => expect(session.getView().match!.meta.version).toBe(2))
+      answer()
+      expect(await late).toBe(false)
+      expect(session.getView().match!.meta.version).toBe(2)
+    })
+
+    it('does not take anything for a tab that may not enter', async () => {
+      const { id, session } = await start()
+      await friendClaims(id)
+      const second = new MatchSession(id, me)
+      open.push(second)
+      await second.start()
+      await vi.waitFor(() => expect(second.getView().otherTab).toBe(true))
+      expect(await second.takeBack(1)).toBe(false)
+      expect(stored(id)!.controllerDeviceId).toBe(friend)
+      expect(session.getView().otherTab).toBe(false)
+    })
+
+    it('keeps the turns when the end is taken back offline', async () => {
+      const match = newLocalMatch({
+        me, deviceId: deviceId(), context: 'match', remote: true, newGuests: [],
+        config: { mode: 'x01', start: 101, in: 'straight', out: 'straight', format: { type: 'first_to', legs: 1, sets: 1 } },
+        sides: [{ name: null, players: [player('ada')] }, { name: null, players: [player('ben')] }],
+      })
+      await saveLocal(match)
+      const session = new MatchSession(match.id, me)
+      open.push(session)
+      await session.start()
+      await vi.waitFor(() => expect(session.getView().canScore).toBe(true))
+      session.score({ participant: session.getView().state?.thrower as string, kind: 'darts', darts: ['T20', 'S1', 'D20'] })
+      await synced(session)
+      expect(stored(match.id)!.status).toBe('finished')
+      server.current.online = false
+      session.undo()
+      expect(session.getView()).toMatchObject({ turn: 'own', canScore: true })
+      total(session, 60)
+      expect(session.getView()).toMatchObject({ turn: 'other', canScore: false })
+    })
+
     it('does not take the turn in the background', async () => {
       const { id, session } = await start()
       await friendClaims(id)

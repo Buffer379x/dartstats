@@ -168,13 +168,25 @@ export class MatchSession {
     try {
       detail = await api.claimMatch(this.id, deviceId(), expected)
     } catch (error) {
-      if (!expected || !(error instanceof ApiError) || !['version_conflict', 'lease_lost'].includes(error.code)) throw error
-      const server = error.body?.match
+      if (!expected || !(error instanceof ApiError)) throw error
+      let server = error.body?.match
+      if (error.code === 'validation_failed') {
+        // A server that was set back to an older version knows nothing of taking turns. Here it ends as well.
+        server = await api.match(this.id)
+        if (server.remote) throw error
+      } else if (!['version_conflict', 'lease_lost'].includes(error.code)) {
+        throw error
+      }
       const match = this.match
       if (server && match && !isUnsynced(match) && !match.conflict && server.revision >= match.meta.revision) {
         this.apply(fromDetail(server))
         await this.persist()
       }
+      this.schedule(0)
+      return false
+    }
+    // Somebody else has taken over again while this answer was on its way.
+    if (this.match && detail.revision < this.match.meta.revision) {
       this.schedule(0)
       return false
     }
@@ -204,13 +216,14 @@ export class MatchSession {
   async enterForOthers(): Promise<boolean> {
     const turn = this.count()
     await this.flush()
+    // Another tab enters for this device, and what could not be sent is for the user to decide about.
+    if (!this.hasTabLock || this.require().conflict) return false
     // The other device may have taken its turn already, which this one learns only from the server.
     try {
       if (!this.require().create && !(await this.claim({ version: turn }))) return false
     } catch (error) {
       if (!(error instanceof ApiError && error.isTransient && this.holdsLease())) throw error
     }
-    // A server that was set back to an older version does not compare.
     if (this.count() !== turn) return false
     this.forOthers = turn
     this.emit()
@@ -231,7 +244,8 @@ export class MatchSession {
   private turn(): MatchView['turn'] {
     const { match, me } = this
     const thrower = this.view.state?.status === 'live' ? this.view.state.thrower : null
-    if (!match?.meta.remote || !me || thrower === null || match.meta.status !== 'live') return null
+    // Not what the server says about the end: it may have been taken back here just now.
+    if (!match?.meta.remote || !me || thrower === null || match.meta.status === 'aborted') return null
     const member = match.meta.sides.flatMap((s) => s.members).find((m) => m.id === thrower)!
     // Bots throw on the device that has just been used, and whoever set up the match enters for the guests.
     const own = member.type === 'bot' ? this.holdsLease() : member.type === 'guest' ? match.meta.createdBy === me.id : member.playerId === me.playerId
@@ -249,12 +263,18 @@ export class MatchSession {
     try {
       const taken = await this.claim({ version: count, leaseEpoch: match.meta.leaseEpoch })
       // Somebody else has this turn on purpose, or another device of the same account was faster.
-      if (!taken && this.count() === count) this.claimed = count
+      if (!taken && this.count() === count) {
+        this.claimed = count
+        await this.persist()
+      }
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       // Another request is worth it only if it can turn out differently.
       if (error.isTransient) this.offline = true
-      else this.claimed = count
+      else {
+        this.claimed = count
+        await this.persist()
+      }
       this.emit()
     }
   }
@@ -359,7 +379,7 @@ export class MatchSession {
       turn,
       canScore: allowed && mine && this.hasTabLock && match.conflict === null && (turn !== 'other' || this.forOthers === this.count()),
       canClaim: allowed && !mine && match.create === null,
-      otherTab: allowed && mine && !this.hasTabLock,
+      otherTab: allowed && (mine || turn !== null) && !this.hasTabLock,
       sync: !match ? 'synced'
         : match.conflict ? 'conflict'
           : this.offline ? 'offline'

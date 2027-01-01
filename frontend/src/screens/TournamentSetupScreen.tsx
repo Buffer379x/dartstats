@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/endpoints'
-import type { Player, Tournament, TournamentKind } from '../api/types'
+import type { Tournament, TournamentKind } from '../api/types'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { EngineError, validateSetup } from '../engine'
@@ -33,19 +33,16 @@ export function TournamentSetupScreen() {
     queryFn: ({ signal }) => api.tournament(previous!, signal),
     enabled: previous !== null,
   })
-  const players = usePlayers()
-  if (previous === null) return <TournamentSetup key={null} />
-  if (query.data && players.data) return <TournamentSetup key={previous} previous={query.data} available={players.data} />
-  const failed = query.isError ? query : players.isError ? players : null
+  if (previous === null || query.data) return <TournamentSetup key={previous} previous={query.data} />
   return (
     <div className="page">
       <PageHeader title={i18n.t('tournament.nextSeason')} back={`/tournaments/${previous}`} />
-      {failed ? <ErrorState message={errorText(failed.error)} onRetry={() => void failed.refetch()} /> : <LoadingState />}
+      {query.isError ? <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} /> : <LoadingState />}
     </div>
   )
 }
 
-function TournamentSetup({ previous, available = [] }: { previous?: Tournament; available?: Player[] }) {
+function TournamentSetup({ previous }: { previous?: Tournament }) {
   const { t } = useTranslation()
   const me = useMe()
   const { state } = useSession()
@@ -62,10 +59,7 @@ function TournamentSetup({ previous, available = [] }: { previous?: Tournament; 
   const [third, setThird] = useState(false)
   const [twice, setTwice] = useState(previous ? matchesOf(previous) > matchCount('league', previous.entrants.length, { twice: false, third: false }) : false)
   const [pairs, setPairs] = useState(previous?.entrants[0].members.length === 2)
-  const [gone] = useState(() => previous?.entrants.flatMap((e) => e.members).filter((m) => !available.some((p) => p.id === m.playerId && !p.archived)) ?? [])
-  // A pair that has lost somebody is left out as a whole. Otherwise all the following ones would be mixed up.
-  const [chosen, setChosen] = useState<string[]>(() =>
-    previous?.entrants.filter((e) => !e.members.some((m) => gone.includes(m))).flatMap((e) => e.members.map((m) => m.playerId)) ?? [me.playerId])
+  const [chosen, setChosen] = useState<string[]>(() => previous?.entrants.flatMap((e) => e.members.map((m) => m.playerId)) ?? [me.playerId])
   const [guestName, setGuestName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,9 +68,14 @@ function TournamentSetup({ previous, available = [] }: { previous?: Tournament; 
   const open = previous ? openFixtures(previous) : 0
 
   const players = useMemo(() => (playersQuery.data ?? []).filter((p) => !p.archived), [playersQuery.data])
-  const line = chosen.flatMap((playerId) => players.find((p) => p.id === playerId) ?? [])
-  const free = players.filter((p) => !chosen.includes(p.id))
   const size = pairs ? 2 : 1
+  // A pair that has lost somebody is left out as a whole. Otherwise all the following ones would be mixed up.
+  const line = Array.from({ length: Math.ceil(chosen.length / size) }, (_, i) => chosen.slice(i * size, (i + 1) * size))
+    .map((ids) => ids.map((playerId) => players.find((p) => p.id === playerId)))
+    .flatMap((found) => (found.every((p) => p !== undefined) ? found : []))
+  const ids = line.map((p) => p.id)
+  const free = players.filter((p) => !ids.includes(p.id))
+  const gone = playersQuery.data ? (previous?.entrants.flatMap((e) => e.members) ?? []).filter((m) => !players.some((p) => p.id === m.playerId)) : []
   const entrants = line.length / size
 
   const invalid = useMemo<string | null>(() => {
@@ -131,7 +130,7 @@ function TournamentSetup({ previous, available = [] }: { previous?: Tournament; 
   }
 
   const moveUp = (i: number) => setChosen(() => {
-    const next = line.map((p) => p.id)
+    const next = [...ids]
     ;[next[i - 1], next[i]] = [next[i], next[i - 1]]
     return next
   })
@@ -185,7 +184,7 @@ function TournamentSetup({ previous, available = [] }: { previous?: Tournament; 
             title={t('newMatch.participants')}
             aside={
               line.length > 1 ? (
-                <Button variant="ghost" size="sm" className="aside-btn" onClick={() => setChosen(shuffled(line.map((p) => p.id)))}>
+                <Button variant="ghost" size="sm" className="aside-btn" onClick={() => setChosen(shuffled(ids))}>
                   <IconShuffle size={18} />
                   {t('tournament.draw')}
                 </Button>
@@ -215,7 +214,7 @@ function TournamentSetup({ previous, available = [] }: { previous?: Tournament; 
                         variant="ghost"
                         iconOnly
                         aria-label={t('newMatch.remove', { name: p.name })}
-                        onClick={() => setChosen((prev) => prev.filter((x) => x !== p.id))}
+                        onClick={() => setChosen(ids.filter((x) => x !== p.id))}
                       >
                         <IconClose size={20} />
                       </Button>
@@ -230,7 +229,7 @@ function TournamentSetup({ previous, available = [] }: { previous?: Tournament; 
                   <Field label={t('newMatch.addPlayer')}>
                     <div className="player-pool">
                       {free.map((p) => (
-                        <button key={p.id} type="button" className="chip" onClick={() => setChosen((prev) => [...prev, p.id])}>
+                        <button key={p.id} type="button" className="chip" onClick={() => setChosen([...ids, p.id])}>
                           <span className="grow truncate">{p.name}</span>
                           {p.type === 'guest' ? <span className="small muted">{t('common.guest')}</span> : null}
                           <IconPlus size={16} />

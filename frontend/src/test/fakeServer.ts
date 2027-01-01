@@ -97,8 +97,9 @@ export class FakeServer {
     claimMatch: (id, device, expected = {}) =>
       this.respond(() => {
         const match = this.find(id)
-        if (!this.older && (expected.version ?? match.version) !== match.version) throw new ApiError(409, 'version_conflict', { match } as never)
-        if (!this.older && (expected.leaseEpoch ?? match.leaseEpoch) !== match.leaseEpoch) throw new ApiError(409, 'lease_lost', { match } as never)
+        if (this.beforeRemote && Object.keys(expected).length > 0) throw new ApiError(422, 'validation_failed')
+        if ((expected.version ?? match.version) !== match.version) this.fail(409, 'version_conflict', match)
+        if ((expected.leaseEpoch ?? match.leaseEpoch) !== match.leaseEpoch) this.fail(409, 'lease_lost', match)
         match.leaseEpoch++
         match.revision++
         match.controllerDeviceId = device

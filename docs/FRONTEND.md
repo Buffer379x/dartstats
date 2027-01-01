@@ -20,14 +20,15 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Anmeldestatus | `useSession()`: `state`, `accept`, `signOut`, `unsyncedMatches`, `setMe` |
 | eigenes Konto | `useMe()` hinter der Anmeldung |
 | Spieler, Gäste | `usePlayers()`, `useCreateGuest()`: beide funktionieren offline |
-| Match beginnen | `startMatch({ me, config, context, sides, ghost?, tournament? })` → ID, danach zur Match-Ansicht |
+| Match beginnen | `startMatch({ me, config, context, sides, ghost?, tournament?, remote? })` → ID, danach zur Match-Ansicht |
 | Auslosen (Killer, zufällige Reste) | macht `startMatch()`, zum Prüfen einer Aufstellung vorher `drawn(config, sideCount)` |
-| Match anzeigen | `useMatch(id)` → `view` und `session`; Ansicht mit `key={id}` einbinden |
+| Match anzeigen | `useMatch(id, me)` → `view` und `session`; Ansicht mit `key={id}` einbinden |
 | Dart Bot | `botPlayer(stärke)`, `botLevel(playerId)`, `botsIn(match)`, `botVisit(meta, events, state, stärke)`; nicht in `usePlayers()` |
 | Ghost | `useGhosts()` (offline der zuletzt geladene Stand), `ghostRules(alle, config)`, `ghostOf(regeln, kind)`, `ghostVisit(match.ghost, state)` |
 | Zurücknehmen | `session.undo(undoSteps(match))`, damit die Aufnahme des Bots mitgeht |
 | Aufnahme eintragen | `session.score(visit)`, `undo()`, `amend(eventId, visit)`, `endPlaces()`; werfen `EngineError` mit `code` |
 | Eingabe übernehmen | `session.claim()`, wenn `view.canClaim` |
+| Remote-Spiel | `view.turn` sagt, wer dran ist (`own`, `other`). Die Übernahme geschieht von selbst, dazu `session.takeBack(schritte)` und `session.enterForOthers()` |
 | Konflikt lösen | `view.match.conflict`: `session.claim()` oder `session.discardLocal()` |
 | Checkout-Weg | `suggestCheckouts(rest, darts, out, { preferredDoubles })` |
 | Braucht der Checkout die Dartzahl? | `minDartsToFinish(rest, out, opened, in) < 3` |

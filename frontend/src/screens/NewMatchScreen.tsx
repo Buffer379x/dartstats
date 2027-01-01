@@ -72,6 +72,7 @@ export function NewMatchScreen() {
   const [guestName, setGuestName] = useState('')
   const [addingGuest, setAddingGuest] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [remoteWanted, setRemoteWanted] = useState(saved?.remote ?? false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   const players = useMemo(() => (playersQuery.data ?? []).filter((p) => !p.archived), [playersQuery.data])
@@ -99,6 +100,10 @@ export function NewMatchScreen() {
     if (!teamsEnabled) return new Set(validSoloIds)
     return new Set(validTeams.flatMap((td) => td.playerIds))
   }, [teamsEnabled, validSoloIds, validTeams])
+
+  // Takes two people who can sign in, and a connection.
+  const canBeRemote = !offline && [...selectedSet].filter((id) => playerMap.get(id)?.type === 'user').length > 1
+  const remote = canBeRemote && remoteWanted
 
   const chosenBot = [...selectedSet].find((id) => botLevel(id) !== null)
   const [lastLevel, setLastLevel] = useState(() => botLevel(chosenBot ?? '') ?? FIRST_BOT)
@@ -247,9 +252,10 @@ export function NewMatchScreen() {
         teams: teamsEnabled,
         sides: sides.map((s) => ({ name: s.name, playerIds: s.players.map((p) => p.id) })),
         ...(ghost ? { ghost: ghost.kind } : {}),
+        remote,
       })
 
-      const id = await startMatch({ me, config, context: 'match', sides, ghost, lobby: lobby.code })
+      const id = await startMatch({ me, config, context: 'match', sides, ghost, lobby: lobby.code, remote })
       lobby.forget()
       navigate(`/match/${id}`)
     } catch (err) {
@@ -452,6 +458,13 @@ export function NewMatchScreen() {
                     {t('newMatch.addGuest')}
                   </Button>
                 </form>
+
+                {canBeRemote ? (
+                  <Block>
+                    <Toggle id="remote-toggle" label={t('newMatch.remote')} checked={remoteWanted} onChange={setRemoteWanted} />
+                    <p className="small muted">{t('newMatch.remoteHint')}</p>
+                  </Block>
+                ) : null}
 
                 {offline ? null : (
                   <Button

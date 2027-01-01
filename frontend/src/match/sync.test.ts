@@ -437,6 +437,81 @@ describe('match sync', () => {
     expect(session.getView().match?.meta).toMatchObject({ version: 1, tournament: null })
   })
 
+  describe('when everybody enters their own visits', () => {
+    /** The friend's device. Of other accounts the server does not tell the device. */
+    const friend = null as unknown as string
+    const friendClaims = (id: string) => server.current.api.claimMatch!(id, friend)
+    const friendThrows = async (id: string, value: number) => {
+      const { leaseEpoch, version, sides } = stored(id)!
+      await server.current.api.appendEvents!(id, {
+        deviceId: friend, leaseEpoch, baseVersion: version,
+        events: [{
+          id: crypto.randomUUID(), createdAt: new Date().toISOString(), type: 'visit',
+          payload: { participant: sides[1].members[0].id, kind: 'total', total: value },
+        }],
+      })
+    }
+    const start = async () => {
+      const match = newLocalMatch({
+        me, deviceId: deviceId(), context: 'match', remote: true,
+        config: { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } },
+        sides: [{ name: null, players: [player('ada')] }, { name: null, players: [player('ben')] }],
+        newGuests: [],
+      })
+      await saveLocal(match)
+      const session = new MatchSession(match.id, me)
+      open.push(session)
+      await session.start()
+      await vi.waitFor(() => expect(session.getView().canScore).toBe(true))
+      total(session, 60)
+      await synced(session)
+      return { id: match.id, session }
+    }
+
+    it('passes the input on and gets it back with the next turn', async () => {
+      const { id, session } = await start()
+      expect(session.getView()).toMatchObject({ turn: 'other', canScore: false })
+      await friendClaims(id)
+      await friendThrows(id, 45)
+      session.retry()
+      await vi.waitFor(() => expect(session.getView()).toMatchObject({ turn: 'own', canScore: true }))
+      expect(stored(id)!.controllerDeviceId).toBe(deviceId())
+      // Once per turn: whoever takes it away on purpose keeps it.
+      await friendClaims(id)
+      session.retry()
+      await vi.waitFor(() => expect(session.getView().canScore).toBe(false))
+      session.retry()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(stored(id)!.controllerDeviceId).toBe(friend)
+      await session.enterForOthers()
+      expect(session.getView().canScore).toBe(true)
+    })
+
+    it('takes the own visit back while the friend is to throw', async () => {
+      const { id, session } = await start()
+      await friendClaims(id)
+      expect(await session.takeBack(1)).toBe(true)
+      expect(session.getView()).toMatchObject({ turn: 'own', canScore: true, state: { visits: [] } })
+      total(session, 100)
+      await synced(session)
+      expect(stored(id)!.version).toBe(3)
+      // Unless the friend has thrown already.
+      await friendClaims(id)
+      await friendThrows(id, 45)
+      expect(await session.takeBack(1)).toBe(false)
+      expect(stored(id)!.version).toBe(4)
+    })
+
+    it('enters for somebody whose device is switched off', async () => {
+      const { id, session } = await start()
+      await session.enterForOthers()
+      total(session, 26)
+      await synced(session)
+      expect(session.getView()).toMatchObject({ turn: 'own', canScore: true })
+      expect(stored(id)!.version).toBe(2)
+    })
+  })
+
   it('can discard a match the server refuses to create', async () => {
     const id = await startMatch()
     server.current.refuse = true

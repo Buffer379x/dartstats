@@ -31,6 +31,8 @@ export async function startMatch(input: {
   /** Code of the lobby in which the players gathered. */
   lobby?: string
   tournament?: TournamentFixtureRef
+  /** Everybody enters their own visits. */
+  remote?: boolean
 }): Promise<string> {
   const config = drawn(input.config, input.sides.length)
   validateSetup(config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))

@@ -76,6 +76,8 @@ Eine Liga ist keine eigene Tabelle. Jede Saison ist ein Turnier mit derselben `l
 
 Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Rollback kennt die ältere Version sie nicht, und ihre Wiederherstellung könnte sonst `players` nicht ersetzen.
 
+**15. Remote-Spiel ist ein wanderndes Eingaberecht.** Es bleibt bei genau einem Gerät, das eingibt. In einem Match mit `remote` übernimmt das Gerät des Werfers die Eingabe von selbst, sobald es an der Reihe ist, mit derselben Übernahme wie von Hand. So gelten alle Regeln für Versionen, Konflikte und Korrekturen weiter, und ohne WebSockets genügt das Abfragen alle 2 Sekunden. Jedes Gerät übernimmt einen Zug nur einmal. Deshalb kann die andere Seite ihre Aufnahme zurücknehmen oder für jemanden eingeben, dessen Gerät aus ist. Für Gäste gibt ein, wer das Match angelegt hat. Der Dart Bot wirft auf dem Gerät, das zuletzt eingegeben hat.
+
 ## Datenmodell
 
 ```
@@ -90,7 +92,7 @@ player_claims, invitations, settings                  ├──n match_results  
 |---|---|
 | `users` | Zugang: `username` (eindeutig), Passwort-Hash, `role`, `is_active`, `settings` (JSON) |
 | `players` | Profil: UUID, `name`, `user_id` (leer = Gast, Dart Bot oder Ghost, die beiden letzten erkennbar an der festen ID), `created_by`, `archived_at`, `merged_into_id` |
-| `matches` | UUID, `mode`, `context`, `config` (JSON), `status`, `version`, `revision`, `lease_epoch`, `controller_device_id`, `controller_user_id`, `created_by`, `winner_side`, `summary` (JSON für Listen), `ghost` (JSON, Legs des Ghosts, damit auch ein anderes Gerät die Eingabe übernehmen kann), Zeiten |
+| `matches` | UUID, `mode`, `context`, `config` (JSON), `status`, `version`, `revision`, `lease_epoch`, `controller_device_id`, `controller_user_id`, `created_by`, `winner_side`, `summary` (JSON für Listen), `remote`, `ghost` (JSON, Legs des Ghosts, damit auch ein anderes Gerät die Eingabe übernehmen kann), Zeiten |
 | `match_participants` | UUID, `match_id`, `player_id`, `side`, `position`, `consent` |
 | `match_events` | `match_id`, `seq`, `event_id` (UUID), `type`, `payload` (JSON), `user_id`, `device_id`, Zeiten; `unique(match_id, seq)`, `unique(match_id, event_id)` |
 | `match_visits` | eine Zeile je gültiger Aufnahme mit den Feldern von `VisitRecord` |
@@ -111,7 +113,7 @@ Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Relea
 | nicht angemeldet | Anmeldung, Einladung einlösen, Health-Check, mit Code die freigegebene Anzeige |
 | Mitglied | Spielerliste, Statistiken und Rangliste der Profile mit `statsVisibility = members`, Matches mit eigener Beteiligung, Turniere mit eigener Teilnahme und alle Ergebnisse darin |
 | Ersteller eines Matches | verwalten, Scorekeeper bestimmen |
-| Ersteller und bestimmte Scorekeeper | Punkte eingeben (jeweils ein Gerät) |
+| Ersteller und bestimmte Scorekeeper, im Remote-Spiel alle mitspielenden Konten | Punkte eingeben (jeweils ein Gerät) |
 | Ersteller eines Turniers | Begegnungen ohne Spiel entscheiden, Turnier löschen |
 | Admin | Verwaltung, alle Matches und Turniere |
 

@@ -20,7 +20,7 @@ final class MatchWriter
         $id = $d['id'];
         $started = Input::date($d['startedAt']);
         // What the match belongs to is not part of it: an older version refuses these, and the client repeats without them.
-        $hash = hash('sha256', Input::canonical(Arr::except($d, ['lobby', 'tournament'])));
+        $hash = hash('sha256', Input::canonical(Arr::except($d, ['lobby', 'tournament', 'remote'])));
         // Before any match, like everywhere. Devices that start the same fixture wait here for each other.
         if (isset($d['tournament'])) {
             DB::table('tournaments')->where('id', $d['tournament']['id'])->lockForUpdate()->value('id');
@@ -71,6 +71,8 @@ final class MatchWriter
                 ];
             }
         }
+        // Everybody enters what they throw themselves. That takes at least two accounts.
+        $remote = ($d['remote'] ?? false) && $accounts->count() > 1;
         $state = MatchEngine::replay($d['config'], $sides, []);
         $link = Tournaments::link($u, $d, array_map(fn ($side) => array_map(fn ($m) => $target[$m['playerId']], $side['members']), $d['sides']));
         DB::table('matches')->insert([
@@ -82,6 +84,7 @@ final class MatchWriter
             'side_names' => json_encode(array_column($d['sides'], 'name')),
             'side_count' => count($sides),
             'ghost' => isset($d['ghost']) ? json_encode($d['ghost']) : null,
+            'remote' => $remote,
             'status' => 'live',
             'version' => 0,
             'revision' => 1,
@@ -93,6 +96,9 @@ final class MatchWriter
             'started_at' => $started,
         ] + $link);
         DB::table('match_participants')->insert($rows);
+        if ($remote) {
+            DB::table('match_scorekeepers')->insert($accounts->keys()->reject($u->id)->map(fn ($user) => ['match_id' => $id, 'user_id' => $user])->values()->all());
+        }
 
         return DB::table('matches')->where('id', $id)->firstOrFail();
     }

@@ -11,6 +11,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Rangliste: *Statistik* zeigt alle Spieler nach Average, First 9, Checkout-Quote, höchstem Checkout, 180ern, Siegquote, Siegen oder Marks pro Runde, für jeden Zeitraum und auf Wunsch mit Training. Einen Platz gibt es erst ab genügend Darts, Versuchen oder Matches. Wer seine Statistik auf „Nur mich“ stellt, fehlt in der Liste der anderen
 - Turniere: K.-o. mit bis zu 32 Teilnehmern und auf Wunsch Spiel um Platz 3 oder als Liga, in der alle gegeneinander spielen, auch mit Hin- und Rückspiel. Gespielt wird X01 oder Cricket, einzeln oder in Zweierteams. Eine Begegnung antippen startet das Match, danach geht es zurück zum Turnier. Wird ein Ergebnis korrigiert, ziehen Turnierbaum und Tabelle nach. Tritt jemand nicht an, lässt sich die Begegnung ohne Spiel entscheiden. Ein Turnier sehen alle, die mitspielen
 - Saisons: Eine Liga geht mit „Neue Saison“ weiter, mit denselben oder geänderten Regeln und Teilnehmern. „Alle Saisons“ zeigt die Gesamttabelle mit Titeln und den Weg zu jeder früheren Saison
+- Remote-Spiel: Mit „Jeder gibt selbst ein“ spielen zwei oder mehr Personen mit eigenem Konto an verschiedenen Orten gegeneinander. Die Eingabe wechselt mit dem Werfer auf sein Gerät, die anderen sehen zu. Die eigene letzte Aufnahme lässt sich auch dann noch zurücknehmen. Geht auch im Turnier und in der Liga
 
 ### Behoben
 

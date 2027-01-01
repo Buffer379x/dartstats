@@ -100,7 +100,7 @@ function TournamentView({ id }: { id: string }) {
     }
   }
 
-  const start = (f: Fixture, starter: 0 | 1) => attempt(async () => {
+  const start = (f: Fixture, starter: 0 | 1, remote: boolean) => attempt(async () => {
     const sides = [starter, 1 - starter].map((side) => {
       const entrant = tournament.entrants[f.entrants[side]!]
       return {
@@ -110,7 +110,7 @@ function TournamentView({ id }: { id: string }) {
           ?? { id: playerId, name, type: 'guest', userId: null, isMe: playerId === me.playerId, canManage: false, archived: false }),
       }
     })
-    const match = await startMatch({ me, config: tournament.config, context: 'match', sides, tournament: { id: tournament.id, fixture: f.id } })
+    const match = await startMatch({ me, config: tournament.config, context: 'match', sides, tournament: { id: tournament.id, fixture: f.id }, remote })
     navigate(`/match/${match}`)
   })
 
@@ -204,7 +204,8 @@ function TournamentView({ id }: { id: string }) {
           fixture={fixture}
           offline={offline}
           busy={busy}
-          onStart={(starter) => void start(fixture, starter)}
+          canBeRemote={fixture.entrants.every((e) => e !== null && tournament.entrants[e].members.some((m) => players.data?.find((p) => p.id === m.playerId)?.type === 'user'))}
+          onStart={(starter, remote) => void start(fixture, starter, remote)}
           onWalkover={(winner) => void decide(fixture, winner)}
           onClose={() => setSelected(null)}
         />

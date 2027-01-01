@@ -85,6 +85,28 @@ class MatchTest extends TestCase
         DB::table('match_events')->insert($row);
     }
 
+    public function test_in_a_remote_match_everybody_enters_their_own_visits(): void
+    {
+        [$a, $b, $stranger] = User::factory(3)->create();
+        $guest = (string) Str::uuid();
+        DB::table('players')->insert(['id' => $guest, 'name' => 'Kim', 'created_by' => $a->id]);
+        $game = ['remote' => true] + $this->setupGame($a, $b);
+        $url = '/api/v1/matches/'.$game['id'];
+        $this->actingAs($a)->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('remote', true)->assertJsonPath('scorekeepers', [$b->id]);
+        // A server that did not know the field is asked again without it.
+        $this->postJson('/api/v1/matches', ['remote' => false] + $game)->assertOk()->assertJsonPath('remote', true);
+        $this->flushSession()->actingAs($b)->postJson($url.'/claim', ['deviceId' => 'two'])->assertOk()->assertJsonPath('leaseEpoch', 2);
+        $visit = $this->event($game['sides'][0]['members'][0]['id'], ['total' => 26]);
+        $this->postJson($url.'/events', ['deviceId' => 'two', 'leaseEpoch' => 2, 'baseVersion' => 0, 'events' => [$visit]])->assertOk();
+        $this->deleteJson($url)->assertForbidden();
+        $this->flushSession()->actingAs($stranger)->postJson($url.'/claim', ['deviceId' => 'x'])->assertNotFound();
+
+        // With one account there is nobody to take turns with.
+        $alone = ['remote' => true] + $this->setupGame($a);
+        $alone['sides'][] = ['name' => null, 'members' => [['id' => (string) Str::uuid(), 'playerId' => $guest]]];
+        $this->flushSession()->actingAs($a)->postJson('/api/v1/matches', $alone)->assertOk()->assertJsonPath('remote', false)->assertJsonPath('scorekeepers', []);
+    }
+
     public function test_atomic_finish_consent_stats_and_reopen(): void
     {
         [$a,$b] = User::factory(2)->create();

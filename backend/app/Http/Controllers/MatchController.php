@@ -109,6 +109,7 @@ final class MatchController extends Controller
             'startedAt' => 'required|string',
             'deviceId' => self::DEVICE,
             'lobby' => 'sometimes|required|string|max:32',
+            'remote' => 'sometimes|required|boolean:strict',
             'tournament' => 'sometimes|required|array:id,fixture',
             'tournament.id' => 'required_with:tournament|string|uuid|lowercase',
             'tournament.fixture' => 'required_with:tournament|string|max:16',

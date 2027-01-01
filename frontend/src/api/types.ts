@@ -90,6 +90,8 @@ export interface MatchMeta {
   /** null once the account has been deleted. */
   createdBy: number | null
   scorekeepers: number[]
+  /** Everybody enters what they throw on their own device. */
+  remote: boolean
   permissions: MatchPermissions
   /** The fixture of a tournament that is decided by it. */
   tournament: TournamentFixtureRef | null
@@ -178,6 +180,8 @@ export interface CreateMatchRequest {
   ghost?: Ghost
   /** Code of the own lobby it grew out of. Whoever joined there has agreed to this match. */
   lobby?: string
+  /** Everybody enters their own visits. Needs two accounts, otherwise it is ignored. */
+  remote?: boolean
   /** Counts there if the fixture is open and the players are those of it. Otherwise it is an ordinary match. */
   tournament?: TournamentFixtureRef
 }

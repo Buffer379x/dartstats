@@ -174,7 +174,9 @@
     "start": "Match starten",
     "starting": "Starte …",
     "game": "Spiel",
-    "addToTeam": "Hinzufügen zu {{team}}"
+    "addToTeam": "Hinzufügen zu {{team}}",
+    "remote": "Jeder gibt selbst ein",
+    "remoteHint": "Für Matches an verschiedenen Orten. Die Eingabe wechselt mit dem Werfer auf sein Gerät."
   },
   "bot": {
     "strength": "Stärke des Dart Bots",
@@ -315,7 +317,14 @@
     "stopPlaces": "Beenden, ohne die übrigen Plätze",
     "turn": "ist dran",
     "alone": "Allein",
-    "finishVisitFirst": "Erst die Aufnahme abschließen oder zurücknehmen."
+    "finishVisitFirst": "Erst die Aufnahme abschließen oder zurücknehmen.",
+    "othersTurn": "{{name}} ist dran",
+    "ownTurn": "Du bist dran",
+    "enterFor": "Für {{name}} eingeben",
+    "enterHere": "Hier eingeben",
+    "takeBack": "Letzte Aufnahme zurücknehmen",
+    "playedOn": "Inzwischen wurde weitergespielt.",
+    "toRematch": "Zur Revanche"
   },
   "training": {
     "title": "Training",

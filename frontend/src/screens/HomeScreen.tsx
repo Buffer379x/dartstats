@@ -188,6 +188,7 @@ export function HomeScreen() {
         context: 'match',
         sides,
         ghost,
+        remote: !offline && lastSetup?.remote === true,
       })
       navigate(`/match/${id}`)
     } catch (err) {

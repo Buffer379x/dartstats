@@ -61,6 +61,7 @@ export function newLocalMatch(input: {
   ghost?: Ghost | null
   lobby?: string
   tournament?: TournamentFixtureRef
+  remote?: boolean
 }): LocalMatch {
   const id = crypto.randomUUID()
   const startedAt = new Date().toISOString()
@@ -76,7 +77,8 @@ export function newLocalMatch(input: {
     meta: {
       id, config: input.config, context: input.context, sides, status: 'live', version: 0, revision: 0,
       leaseEpoch: 1, controllerDeviceId: input.deviceId, controllerName: input.me.name, createdBy: input.me.id,
-      scorekeepers: [], permissions: { score: true, manage: true }, tournament: input.tournament ?? null, startedAt, finishedAt: null, winner: null,
+      scorekeepers: [], permissions: { score: true, manage: true }, tournament: input.tournament ?? null,
+      remote: input.remote ?? false, startedAt, finishedAt: null, winner: null,
     },
     acked: [],
     outbox: [],
@@ -86,6 +88,7 @@ export function newLocalMatch(input: {
       ...(input.ghost ? { ghost: input.ghost } : {}),
       ...(input.lobby ? { lobby: input.lobby } : {}),
       ...(input.tournament ? { tournament: input.tournament } : {}),
+      ...(input.remote ? { remote: true } : {}),
     },
     guests: input.newGuests.filter((g) => used.has(g.id)),
     ghost: input.ghost ?? null,

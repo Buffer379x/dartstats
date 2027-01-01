@@ -19,6 +19,7 @@ export function MatchSummary({
   onBackHome,
   onTournament,
   rematchBusy,
+  rematchBegun,
 }: {
   meta: MatchMeta
   state: MatchState
@@ -29,6 +30,8 @@ export function MatchSummary({
   /** Only for a match of a tournament: the next one is chosen there. */
   onTournament?: () => void
   rematchBusy: boolean
+  /** On the device of somebody else. */
+  rematchBegun: boolean
 }) {
   const { t } = useTranslation()
   const queries = useQueryClient()
@@ -104,7 +107,7 @@ export function MatchSummary({
           </Button>
         ) : (
           <Button variant="primary" size="lg" disabled={rematchBusy} onClick={again}>
-            {alone ? t('match.again') : t('match.rematch')}
+            {alone ? t('match.again') : t(rematchBegun ? 'match.toRematch' : 'match.rematch')}
           </Button>
         )}
         <Button size="lg" onClick={onBackHome}>

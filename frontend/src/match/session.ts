@@ -1,6 +1,6 @@
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
-import type { MatchChanges, MatchMeta } from '../api/types'
+import type { MatchChanges, MatchMeta, Me } from '../api/types'
 import type { MatchState, VisitInput } from '../engine'
 import { movesGhost } from './ghost'
 import { botsIn } from './bots'
@@ -22,6 +22,8 @@ export interface MatchView {
   sync: SyncStatus
   /** This device may enter scores right now. */
   canScore: boolean
+  /** Who is to throw in a match where everybody enters their own visits. null in all others and when nobody is. */
+  turn: 'own' | 'other' | null
   /** The user may take over scoring from another device. */
   canClaim: boolean
   /** Same match is being scored in another tab of this browser. */
@@ -50,7 +52,7 @@ export class MatchSession {
   readonly id: string
   private match: LocalMatch | null = null
   private view: MatchView = {
-    phase: 'loading', match: null, state: null, sync: 'synced', canScore: false, canClaim: false, otherTab: false,
+    phase: 'loading', match: null, state: null, sync: 'synced', canScore: false, turn: null, canClaim: false, otherTab: false,
     storageFailed: false,
   }
   private readonly listeners = new Set<() => void>()
@@ -68,8 +70,15 @@ export class MatchSession {
   /** Set here and possibly newer than what an answer still under way knows. */
   private scorekeepers: { ids: number[]; revision: number } | null = null
 
-  constructor(id: string) {
+  /** Own turns this device has taken over, by the number of events. Once each, so that it can be taken back. */
+  private claimed = -1
+  /** The turn of somebody else that is entered here on request, by the number of events. */
+  private forOthers = -1
+  private readonly me: Pick<Me, 'id' | 'playerId'> | null
+
+  constructor(id: string, me: Pick<Me, 'id' | 'playerId'> | null = null) {
     this.id = id
+    this.me = me
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -158,6 +167,64 @@ export class MatchSession {
     }
     await this.persist()
     this.schedule(0)
+  }
+
+  /** Enters this turn here although somebody else is to throw: their device may be switched off. */
+  async enterForOthers(): Promise<void> {
+    await this.flush()
+    // The other device may have taken its turn already, which this one learns only from the server.
+    try {
+      if (!this.require().create) await this.claim()
+    } catch (error) {
+      if (!(error instanceof ApiError && error.isTransient && this.holdsLease())) throw error
+    }
+    this.forOthers = this.count()
+    this.emit()
+  }
+
+  /** Takes the last visits back while somebody else is to throw. false if they have thrown in the meantime. */
+  async takeBack(steps: number): Promise<boolean> {
+    const last = this.view.state?.visits.at(-1)?.eventId
+    await this.enterForOthers()
+    if (this.view.state?.visits.at(-1)?.eventId === last && this.view.canScore) {
+      this.undo(steps)
+      return true
+    }
+    this.forOthers = -1
+    this.emit()
+    return false
+  }
+
+  private count = (): number => (this.match ? this.match.acked.length + this.match.outbox.length : 0)
+
+  private holdsLease = (): boolean => this.match?.meta.controllerDeviceId === deviceId()
+
+  private turn(): MatchView['turn'] {
+    const { match, me } = this
+    const thrower = this.view.state?.status === 'live' ? this.view.state.thrower : null
+    if (!match?.meta.remote || !me || thrower === null || match.meta.status !== 'live') return null
+    const member = match.meta.sides.flatMap((s) => s.members).find((m) => m.id === thrower)!
+    // Bots throw on the device that has just been used, and whoever set up the match enters for the guests.
+    const own = member.type === 'bot' ? this.holdsLease() : member.type === 'guest' ? match.meta.createdBy === me.id : member.playerId === me.playerId
+    return own ? 'own' : 'other'
+  }
+
+  /** The own turn comes without asking, unless it is entered on another device of the same account. */
+  private async takeTurn(): Promise<void> {
+    const match = this.match
+    if (!match || !this.view.canClaim || !this.hasTabLock || this.view.turn !== 'own' || match.conflict || isUnsynced(match)) return
+    if (match.meta.controllerDeviceId !== null || this.claimed === this.count()) return
+    const count = this.count()
+    try {
+      await this.claim()
+      this.claimed = count
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      // Another request is worth it only if it can turn out differently.
+      if (error.isTransient) this.offline = true
+      else this.claimed = count
+      this.emit()
+    }
   }
 
   /** Conflict resolution: drop local input and continue with the server's version. */
@@ -251,11 +318,13 @@ export class MatchSession {
   private emit(change: Partial<MatchView> = {}): void {
     const match = this.match
     const mine = match?.meta.controllerDeviceId === deviceId()
+    this.view = { ...this.view, ...change }
+    const turn = this.turn()
     const allowed = match !== null && match.meta.permissions.score && match.meta.status !== 'aborted'
     this.view = {
       ...this.view,
-      ...change,
-      canScore: allowed && mine && this.hasTabLock && match.conflict === null,
+      turn,
+      canScore: allowed && mine && this.hasTabLock && match.conflict === null && (turn !== 'other' || this.forOthers === this.count()),
       canClaim: allowed && !mine && match.create === null,
       otherTab: allowed && mine && !this.hasTabLock,
       sync: !match ? 'synced'
@@ -335,6 +404,7 @@ export class MatchSession {
       await this.flush()
     } else if (document.visibilityState === 'visible') {
       await this.refresh()
+      await this.takeTurn()
     } else {
       return // wake() continues
     }
@@ -347,7 +417,7 @@ export class MatchSession {
     } else if (now.meta.status === 'finished') {
       // The end can be taken back on the scoring device. Those who watch have to see that.
       if (now.meta.controllerDeviceId !== deviceId() || this.view.otherTab) this.schedule(POLL_SLOW)
-    } else if (now.meta.controllerDeviceId === deviceId() && !this.view.otherTab) {
+    } else if (this.holdsLease() && !this.view.otherTab && (!now.meta.remote || isUnsynced(now))) {
       // The scoring device only has to notice a takeover.
       this.schedule(isUnsynced(now) ? 0 : 15_000)
     } else {

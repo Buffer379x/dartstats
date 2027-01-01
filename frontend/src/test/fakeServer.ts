@@ -62,7 +62,7 @@ export class FakeServer {
         if (known) return known
         const match: MatchDetail = {
           id: body.id, config: body.config, context: body.context, status: 'live', version: 0, revision: 1,
-          leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [],
+          leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [], remote: body.remote ?? false,
           permissions: { score: true, manage: true }, startedAt: body.startedAt, finishedAt: null, winner: null, events: [],
           ghost: body.ghost ?? null, tournament: body.tournament ?? null,
           sides: body.sides.map((s) => ({

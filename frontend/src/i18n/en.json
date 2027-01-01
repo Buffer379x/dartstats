@@ -174,7 +174,9 @@
     "start": "Start match",
     "starting": "Starting…",
     "game": "Game",
-    "addToTeam": "Add to {{team}}"
+    "addToTeam": "Add to {{team}}",
+    "remote": "Everybody enters their own darts",
+    "remoteHint": "For matches in different places. The input moves to the device of whoever throws."
   },
   "bot": {
     "strength": "Dart Bot strength",
@@ -318,7 +320,14 @@
     "stopPlaces": "End without the remaining places",
     "turn": "to throw",
     "alone": "Solo",
-    "finishVisitFirst": "Finish or take back this visit first."
+    "finishVisitFirst": "Finish or take back this visit first.",
+    "othersTurn": "{{name}} throws",
+    "ownTurn": "Your turn",
+    "enterFor": "Enter for {{name}}",
+    "enterHere": "Enter here",
+    "takeBack": "Take back the last visit",
+    "playedOn": "The match has gone on in the meantime.",
+    "toRematch": "To the rematch"
   },
   "training": {
     "title": "Training",

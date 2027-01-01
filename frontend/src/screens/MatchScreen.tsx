@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/endpoints'
@@ -16,7 +16,7 @@ import { eventsOf } from '../match/localMatch'
 import { rematchSides, startMatch } from '../match/startMatch'
 import { useMatch } from '../match/useMatch'
 import { errorText, fmtDate } from '../ui/format'
-import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore } from '../ui/icons'
+import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore, IconUndo } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, formatRules, latestVisits, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
 import { formatPlace, isDecidedByPoints, matchProgress, pointsLabel, targetLabel } from '../ui/modes'
@@ -60,7 +60,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const { t } = useTranslation()
   const me = useMe()
   const { state: sessionState } = useSession()
-  const { view, session } = useMatch(id)
+  const { view, session } = useMatch(id, me)
   const { setVisitInProgress, registerMatchSession } = usePwaUpdate()
   const layout = useLayout()
   const navigate = useNavigate()
@@ -209,6 +209,22 @@ function MatchScreenInner({ id }: { id: string }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [view.canScore, view.state?.status, undoable, twoInputs, handleUndo, entering])
 
+  /** In a match where everybody enters their own visits. */
+  const act = async (action: () => Promise<unknown>) => {
+    setBusyAction(true)
+    try {
+      await action()
+    } catch (err) {
+      toast.show(errorText(err), 'danger')
+    } finally {
+      setBusyAction(false)
+    }
+  }
+  const handleTakeBack = () => act(async () => {
+    setEvent(null)
+    if (!(await session.takeBack(undoable))) toast.show(t('match.playedOn'))
+  })
+
   const handleClaim = async () => {
     setBusyAction(true)
     try {
@@ -248,10 +264,26 @@ function MatchScreenInner({ id }: { id: string }) {
 
   const bots = useMemo(() => (view.match ? botsIn(view.match) : new Map<string, number | 'ghost'>()), [view.match])
 
+  // Somebody else may have begun the rematch on their device. Two of them would be one too many.
+  const nextQuery = useQuery({
+    queryKey: ['matches', 'live', 'rematch', id],
+    queryFn: async ({ signal }) => {
+      const meta = view.match!.meta
+      const same = (sides: { members: { playerId: string }[] }[]) => sides.flatMap((s) => s.members.map((m) => m.playerId)).sort().join()
+      const { data } = await api.matches({ status: 'live' }, signal)
+      return data.find((m) => m.startedAt > meta.startedAt && same(m.sides) === same(meta.sides))?.id ?? null
+    },
+    enabled: view.match?.meta.remote === true && view.state?.status === 'finished' && view.match.create === null,
+    refetchInterval: 5_000,
+    staleTime: 0,
+  })
+
   const handleRematch = async () => {
     if (!view.match) return
     setBusyAction(true)
     try {
+      const begun = view.match.meta.remote ? (await nextQuery.refetch()).data : null
+      if (begun) return navigate(`/match/${begun}`)
       let ghost: Ghost | null = null
       if ([...bots.values()].includes('ghost')) {
         // Always the legs of whoever starts the match, as they are now: the others may belong to somebody
@@ -286,6 +318,7 @@ function MatchScreenInner({ id }: { id: string }) {
         context: view.match.meta.context,
         sides,
         ghost,
+        remote: view.match.meta.remote,
       })
       navigate(`/match/${nextId}`)
     } catch (err) {
@@ -423,16 +456,18 @@ function MatchScreenInner({ id }: { id: string }) {
 
   // While a bot throws, the keys stay where they are without doing anything. So nothing moves.
   const locked = thrownForIt !== null
+  // The same while somebody else enters on another device.
+  const waiting = isLive && view.turn !== null && !view.canScore && !view.otherTab && conflict === null
   const entry = {
     canUndo,
-    disabled: locked,
+    disabled: locked || waiting,
     onCommit: handleScore,
     onUndo: handleUndo,
-    onBusyChange: locked ? undefined : setEntering,
+    onBusyChange: locked || waiting ? undefined : setEntering,
   }
-  const forDarts = { ...entry, meta, events: eventsOf(match), onPreviewChange: locked ? undefined : handleDartsPreview }
+  const forDarts = { ...entry, meta, events: eventsOf(match), onPreviewChange: locked || waiting ? undefined : handleDartsPreview }
   const input =
-    isLive && view.canScore && state.thrower ? (
+    isLive && (view.canScore || waiting) && state.thrower ? (
       scoring ? (
         inputMode === 'quick' ? (
           <QuickKeypad
@@ -453,7 +488,7 @@ function MatchScreenInner({ id }: { id: string }) {
             config={scoring.rules}
             {...entry}
             route={route}
-            onPreviewChange={locked ? undefined : handlePreview}
+            onPreviewChange={locked || waiting ? undefined : handlePreview}
           />
         )
       ) : isCricket ? (
@@ -462,6 +497,11 @@ function MatchScreenInner({ id }: { id: string }) {
         <TargetInput key={turn} participant={state.thrower} state={state} {...forDarts} />
       )
     ) : null
+  const throwerName = participantNames.get(state.thrower ?? '') ?? ''
+  // What bots have thrown since goes with it, see undoSteps.
+  const lastVisit = undoable > 0 ? state.visits.at(-undoable)?.participant : undefined
+  const ownLast = meta.sides.some((s) => s.members.some((m) =>
+    m.id === lastVisit && (m.type === 'guest' ? meta.createdBy === me.id : m.playerId === me.playerId)))
   const showBotDarts = (darts: DartCode[]) => {
     if (!scoring) return handleDartsPreview(darts)
     const { points, opened } = previewX01Darts(scoring.before, scoring.opened, darts, scoring.rules)
@@ -539,7 +579,7 @@ function MatchScreenInner({ id }: { id: string }) {
         </div>
       </header>
 
-      {view.storageFailed || view.otherTab || (!view.canScore && isLive) ? (
+      {view.storageFailed || view.otherTab || (!view.canScore && isLive && !waiting) ? (
         <div className="match-notices">
           {view.storageFailed ? (
             <Notice tone="danger" role="alert">
@@ -551,7 +591,7 @@ function MatchScreenInner({ id }: { id: string }) {
             <Notice tone="warning">
               <span>{t('match.otherTabNotice')}</span>
             </Notice>
-          ) : !view.canScore && isLive ? (
+          ) : !view.canScore && isLive && !waiting ? (
             <Notice>
               <span>
                 <span className="strong">{t('match.readOnlyBanner')}</span>{' '}
@@ -588,6 +628,7 @@ function MatchScreenInner({ id }: { id: string }) {
           onBackHome={() => navigate('/')}
           onTournament={meta.tournament ? () => navigate(`/tournaments/${meta.tournament!.id}`) : undefined}
           rematchBusy={busyAction}
+          rematchBegun={Boolean(nextQuery.data)}
         />
       ) : (
         <>
@@ -631,6 +672,26 @@ function MatchScreenInner({ id }: { id: string }) {
                 onUndo={handleUndo}
               />
             </div>
+          ) : input && waiting ? (
+            <div className="stage-input stage-bot">
+              <div className="bot-keys" inert>
+                {input}
+              </div>
+              <div className={`turn-wait ${view.turn === 'own' ? 'turn-wait-own' : ''}`}>
+                <p className="turn-wait-title" role="status">
+                  {view.turn === 'own' ? t('match.ownTurn') : t('match.othersTurn', { name: throwerName })}
+                </p>
+                {view.turn === 'other' && ownLast ? (
+                  <Button disabled={busyAction} onClick={() => void handleTakeBack()}>
+                    <IconUndo size={20} />
+                    {t('match.takeBack')}
+                  </Button>
+                ) : null}
+                <Button variant="ghost" disabled={busyAction} onClick={() => void act(() => session.enterForOthers())}>
+                  {view.turn === 'own' ? t('match.enterHere') : t('match.enterFor', { name: throwerName })}
+                </Button>
+              </div>
+            </div>
           ) : input ? (
             <div className="stage-input">{input}</div>
           ) : null}
@@ -639,7 +700,7 @@ function MatchScreenInner({ id }: { id: string }) {
       )}
 
       {input && layout === 'desktop' ? (
-        <p className="match-keys">
+        <p className="match-keys" style={waiting ? { visibility: 'hidden' } : undefined}>
           {t(isCricket ? 'match.shortcutsCricket' : !twoInputs ? 'modes.shortcuts' : inputMode === 'quick' ? 'match.shortcutsQuick' : 'match.shortcutsDetailed')}
         </p>
       ) : null}

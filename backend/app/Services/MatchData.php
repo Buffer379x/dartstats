@@ -120,6 +120,7 @@ final class MatchData
             'controllerName' => $m->controller_user_id ? DB::table('players')->where('user_id', $m->controller_user_id)->value('name') : null,
             'createdBy' => $m->created_by,
             'tournament' => $m->tournament_id === null || ! Tournaments::visible($u)->where('id', $m->tournament_id)->exists() ? null : ['id' => $m->tournament_id, 'fixture' => $m->fixture],
+            'remote' => (bool) $m->remote,
             'scorekeepers' => DB::table('match_scorekeepers')->where('match_id', $m->id)->orderBy('id')->pluck('user_id')->all(),
             'permissions' => MatchPolicy::permissions($u, $m),
         ];

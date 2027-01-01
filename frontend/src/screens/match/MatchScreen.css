@@ -1334,3 +1334,33 @@
 .match:not(.match-phone) .cricket-target {
   font-size: 2rem;
 }
+
+/* ---- Somebody else enters on another device ------------------------------------- */
+
+.turn-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+}
+
+.turn-wait-title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The input comes by itself. Only if it does not, there has to be a way to ask for it. */
+.turn-wait-own .btn {
+  animation: turn-wait-late 0s 2s both;
+}
+
+@keyframes turn-wait-late {
+  from {
+    visibility: hidden;
+  }
+}

@@ -6,6 +6,8 @@ export interface SavedMatchSetup {
   config: GameConfig
   teams: boolean
   sides: { name: string | null; playerIds: string[] }[]
+  /** Everybody entered their own visits. */
+  remote?: boolean
   /** Which ghost was played against last. */
   ghost?: GhostKind
 }

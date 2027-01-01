@@ -452,7 +452,7 @@
     "checkoutAverage": "Average checkout",
     "checkoutOver100": "Checkouts above 100",
     "doublesTitle": "Hits per double",
-    "doublesEmpty": "Rates per double need single darts as input.",
+    "doublesEmpty": "Hit rates for each double appear with double out when single darts are entered.",
     "heatmapTitle": "Fields hit",
     "heatmapEmpty": "The fields appear once single darts are entered in a match.",
     "heatmapTotal": "{{count}} recorded darts",

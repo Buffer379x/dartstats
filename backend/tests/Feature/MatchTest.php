@@ -472,10 +472,10 @@ class MatchTest extends TestCase
 
     public function test_only_double_out_tells_which_double_was_aimed_at(): void
     {
-        $user = User::factory()->create();
+        [$user, $waiting] = User::factory(2)->create();
         $this->actingAs($user);
         foreach (['double', 'straight'] as $out) {
-            $game = $this->setupGame($user);
+            $game = $this->setupGame($user, $waiting);
             $game['config']['out'] = $out;
             $this->postJson('/api/v1/matches', $game)->assertOk();
             $visit = $this->event($game['sides'][0]['members'][0]['id'], ['darts' => ['T20', 'M', 'D20']]);
@@ -483,6 +483,11 @@ class MatchTest extends TestCase
         }
         $url = '/api/v1/players/'.$user->profile()->id.'/stats';
         $this->getJson($url)->assertJsonPath('checkout.doubles.0.attempts', 2);
+        // Both legs were over before the other one could throw.
+        $this->getJson('/api/v1/players/'.$waiting->profile()->id.'/stats')
+            ->assertJsonPath('trend.0.matches', 2)
+            ->assertJsonPath('trend.0.average', null)
+            ->assertJsonPath('trend.0.checkoutAttempts', null);
         // As an earlier version stored it.
         DB::table('match_darts')->where('attempt', true)->update(['double_segment' => 20]);
         $this->getJson($url)->assertJsonPath('checkout.doubles.0.attempts', 4);

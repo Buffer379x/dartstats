@@ -108,6 +108,7 @@ final class PlayerStats
         foreach ($details->whereNotNull('d.double_segment')
             ->groupBy('d.double_segment', 'd.code')
             ->orderBy('d.double_segment')
+            ->orderBy('d.code')
             ->selectRaw('double_segment,code,count(*) as n,sum(hit) as hits')
             ->get() as $d) {
             $doubles[$d->double_segment] ??= ['segment' => $d->double_segment, 'hits' => 0, 'attempts' => 0, 'darts' => []];
@@ -136,7 +137,7 @@ final class PlayerStats
         }
         ksort($days);
         $training = ['sessions' => $sessions, 'minutes' => (int) round($seconds / 60), 'days' => array_values($days)];
-        $trend = $this->trend($visits->clone()->where('mode', 'x01'), $dayOf);
+        $trend = $this->trend($results->clone()->where('mode', 'x01')->leftJoin('match_visits as v', 'v.participant_id', 'p.id'), $dayOf);
 
         $programs = $this->programs($results->clone());
 
@@ -157,7 +158,7 @@ final class PlayerStats
     }
 
     /**
-     * X01 by day. Added up here, because every database has its own way to deal with time zones.
+     * X01 by day, also of somebody who never got to throw. Added up here, because every database has its own way to deal with time zones.
      *
      * @param  \Closure(string): string  $dayOf
      * @return list<array<string, mixed>>
@@ -231,7 +232,7 @@ final class PlayerStats
     {
         $programs = $results = [];
         foreach ($query->whereNotIn('matches.mode', ['x01', 'cricket'])
-            ->orderBy('matches.finished_at')
+            ->orderBy('matches.started_at')
             ->orderBy('matches.id')
             ->select('config', 'started_at', 'finished_at', 'result', 'hits', 'darts')
             ->lazy(500) as $r) {
@@ -256,11 +257,11 @@ final class PlayerStats
             $best = $programs[$key]['best'];
             if ($best === null || ($config['mode'] === 'clock' ? $r->result < $best : $r->result > $best)) {
                 $programs[$key]['best'] = $r->result;
-                $programs[$key]['bestAt'] = Input::iso($r->finished_at);
+                $programs[$key]['bestAt'] = Input::iso($r->started_at);
             }
             $results[$key]['sum'] += $r->result;
             $results[$key]['count']++;
-            $programs[$key]['history'][] = ['date' => Input::iso($r->finished_at), 'result' => $r->result];
+            $programs[$key]['history'][] = ['date' => Input::iso($r->started_at), 'result' => $r->result];
             if (count($programs[$key]['history']) > 30) {
                 array_shift($programs[$key]['history']);
             }

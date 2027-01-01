@@ -129,13 +129,11 @@ export function StatsScreen() {
   // An earlier answer is not shown any longer once the statistics have become private.
   const other = compareId && compareId !== playerId && !compareQuery.isError ? compareQuery.data : undefined
 
-  const hasData =
-    stats &&
-    (stats.matches.played > 0 ||
-      stats.x01.visits > 0 ||
-      stats.cricket.visits > 0 ||
-      stats.programs.length > 0 ||
-      stats.training.sessions > 0)
+  const hasData = [stats, other].some(
+    (s) =>
+      s &&
+      (s.matches.played > 0 || s.x01.visits > 0 || s.cricket.visits > 0 || s.programs.length > 0 || s.training.sessions > 0),
+  )
 
   const periods: { value: DatePreset; label: string }[] = [
     { value: 'today', label: t('stats.rangeToday') },
@@ -386,7 +384,7 @@ function Report({
             highestOn={reached(stats.records.checkout)}
           />
         ) : null}
-        {x01 || cricket || stats.matches.played > 0 ? (
+        {x01 || cricket || players.some((p) => p.stats.matches.played > 0) ? (
           <Section title={t('stats.results')}>
             <StatLines
               names={[name, otherName]}
@@ -460,36 +458,38 @@ function Report({
         }))}
       />
 
-      {stats.opponents.length > 0 && !opponent ? (
+      {!opponent && (stats.opponents.length > 0 || modes.length > 1) ? (
         <div className="stats-rivals">
-          <Section title={t('stats.opponentsTitle')}>
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>{t('stats.opponentName')}</th>
-                    <th className="num">{t('stats.opponentPlayed')}</th>
-                    <th className="num">{t('stats.opponentRecord')}</th>
-                    <th className="num">{t('stats.opponentRate')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stats.opponents.map((opp) => (
-                    <tr key={opp.playerId}>
-                      <td>
-                        <button type="button" className="link" onClick={() => onOpponent(opp.playerId)}>
-                          {opp.name}
-                        </button>
-                      </td>
-                      <td className="num">{fmtInt(opp.played)}</td>
-                      <td className="num">{`${opp.won} : ${fmtInt(opp.lost)}`}</td>
-                      <td className="num">{fmtPct(opp.played > 0 ? opp.won / opp.played : null, 0)}</td>
+          {stats.opponents.length > 0 ? (
+            <Section title={t('stats.opponentsTitle')}>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{t('stats.opponentName')}</th>
+                      <th className="num">{t('stats.opponentPlayed')}</th>
+                      <th className="num">{t('stats.opponentRecord')}</th>
+                      <th className="num">{t('stats.opponentRate')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Section>
+                  </thead>
+                  <tbody>
+                    {stats.opponents.map((opp) => (
+                      <tr key={opp.playerId}>
+                        <td>
+                          <button type="button" className="link" onClick={() => onOpponent(opp.playerId)}>
+                            {opp.name}
+                          </button>
+                        </td>
+                        <td className="num">{fmtInt(opp.played)}</td>
+                        <td className="num">{`${opp.won} : ${fmtInt(opp.lost)}`}</td>
+                        <td className="num">{fmtPct(opp.played > 0 ? opp.won / opp.played : null, 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
+          ) : null}
           {modes.length > 1 ? (
             <Section title={t('stats.modesTitle')}>
               <StatLines

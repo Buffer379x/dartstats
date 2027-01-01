@@ -207,7 +207,7 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
                 <td>{hit === 'M' ? t('match.miss') : formatDartLabel(hit)}</td>
                 <td>{fmtInt(count)}</td>
                 <td>{share(count, total)}</td>
-                <td>{numberOf(hit) === null ? NULL_DISPLAY : fmtInt(onNumber(darts, numberOf(hit)!))}</td>
+                <td>{numberOf(hit) === null ? NULL_DISPLAY : `${fmtInt(onNumber(darts, numberOf(hit)!))}, ${share(onNumber(darts, numberOf(hit)!), total)}`}</td>
               </tr>
             ))}
           </tbody>

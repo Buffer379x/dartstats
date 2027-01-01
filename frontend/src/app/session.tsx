@@ -70,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState({ status: 'ready', me: session.user, offline: false })
     void uploadPending().then(({ sent }) => {
       // What was played offline can be the next ghost, and it counts from now on.
-      for (const key of ['ghosts', ...(sent > 0 ? ['stats', 'equipment', 'matches'] : [])]) void queries.invalidateQueries({ queryKey: [key] })
+      for (const key of ['ghosts', ...(sent > 0 ? ['stats', 'equipment', 'matches', 'local-matches'] : [])]) void queries.invalidateQueries({ queryKey: [key] })
     })
   }, [queries])
 

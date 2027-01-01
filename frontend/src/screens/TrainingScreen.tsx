@@ -39,7 +39,12 @@ export function TrainingScreen() {
   })
 
   // Training alone or a whole match: every dart in X01 tells something about what is missing.
-  const [since] = useState(() => dayStart(dayOf(new Date(Date.now() - ADVICE_DAYS * 86_400_000))))
+  const [since] = useState(() => {
+    const day = new Date()
+    // Today is the last one of them. By the calendar, because not every day has 24 hours.
+    day.setDate(day.getDate() - ADVICE_DAYS + 1)
+    return dayStart(dayOf(day))
+  })
   const adviceQuery = useQuery({
     queryKey: ['stats', me.playerId, 'advice', since],
     queryFn: ({ signal }) => api.stats(me.playerId, { mode: 'x01', from: since }, signal),

@@ -291,8 +291,10 @@ final class Tournaments
         }
         $titles = [];
         foreach ($own as $id => $matches) {
-            if (array_filter($matches, fn ($match) => ($consents[$match] ?? null) !== 'accepted') === []) {
-                $titles[] = max(array_map(fn ($match) => $times[$match], $played[$id]));
+            // A match can have been deleted since the tournament was read.
+            $at = array_intersect_key($times, array_flip($played[$id]));
+            if ($at !== [] && array_filter($matches, fn ($match) => ($consents[$match] ?? null) !== 'accepted') === []) {
+                $titles[] = max($at);
             }
         }
         sort($titles);

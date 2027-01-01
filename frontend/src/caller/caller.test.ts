@@ -42,6 +42,9 @@ describe('the caller', () => {
     const state = replay(game.config, game.sides.map((s) => ({ members: s.members.map((p) => p.id) })), [{ id: '1', type: 'visit', payload: sum('Ada', 60) }])
     expect(callsFor(game, state, { ...state, status: 'finished' })).toEqual(['Match beendet'])
     expect(callsFor(game, state, state)).toEqual([])
+    // Taken back and entered anew between two looks at the match.
+    const other = replay(game.config, game.sides.map((s) => ({ members: s.members.map((p) => p.id) })), [{ id: '2', type: 'visit', payload: sum('Ada', 45) }])
+    expect(callsFor(game, state, other)).toEqual(['45'])
   })
 
   it('counts marks in cricket', () => {

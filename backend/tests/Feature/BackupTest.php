@@ -122,6 +122,26 @@ class BackupTest extends TestCase
             $this->artisan('migrate', ['--force' => true])->assertSuccessful();
             $this->assertTrue(Schema::hasIndex('tournament_players', ['player_id']));
             $this->assertCount(1, Schema::getForeignKeys('tournament_players'));
+            // A version that knew them has to have saved them.
+            config(['dartstats.version' => '0.9.0']);
+            foreach (['0.6.0' => 'assertSuccessful', '0.7.0' => 'assertFailed'] as $version => $expected) {
+                copy($path, $bad);
+                $zip = new ZipArchive;
+                $zip->open($bad);
+                $manifest = ['appVersion' => $version] + $b->manifest($zip);
+                foreach (['tournaments', 'tournament_players', 'equipment'] as $table) {
+                    $zip->deleteName("tables/$table.jsonl");
+                    unset($manifest['tables'][$table], $manifest['sha256']["tables/$table.jsonl"]);
+                }
+                $zip->addFromString('manifest.json', json_encode($manifest));
+                $zip->close();
+                $this->artisan('dartstats:restore', ['file' => $bad, '--force' => true])->$expected();
+            }
+            config(['dartstats.version' => '0.1.0']);
+            // Left over from before a rollback that has also taken back the record: not part of the data.
+            DB::table('migrations')->where('migration', 'like', '%add_equipment')->delete();
+            $this->assertArrayNotHasKey('equipment', $b->manifest($b->open($b->path($b->create('manual')['name'])))['tables']);
+            $this->artisan('migrate', ['--force' => true])->assertSuccessful();
             // Rows that cannot be loaded: the app must not come back with half its data.
             copy($path, $bad);
             $zip = new ZipArchive;
@@ -137,7 +157,7 @@ class BackupTest extends TestCase
             $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
             $this->assertDatabaseHas('users', ['username' => 'alice']);
 
-            $this->assertCount(6, $b->all());
+            $this->assertCount(8, $b->all());
             $this->travel(31)->days();
             $this->artisan('dartstats:prune')->assertSuccessful();
             $this->assertCount(3, $b->all());

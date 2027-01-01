@@ -186,6 +186,10 @@ final class MatchData
             $own = Auth::user()->profile()->id;
             abort_unless($player === $own || ($d['opponent'] ?? null) === $own, 404);
             Equipment::filter($query, Auth::user(), $d['equipment']);
+            if ($list) {
+                // The list also holds matches of others that were only written down.
+                $query->whereExists(fn ($q) => $q->from('match_participants as thrower')->whereColumn('thrower.match_id', 'matches.id')->where('thrower.player_id', $own));
+            }
         }
         if (isset($d['opponent'])) {
             // Statistics are visible to others, so a declined participation must not show up there.

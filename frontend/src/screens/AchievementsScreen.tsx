@@ -31,7 +31,7 @@ export function AchievementsScreen() {
     enabled: !offline,
     staleTime: 0,
   })
-  const hidden = query.error instanceof ApiError && query.error.status === 404
+  const hidden = !own && query.isError
   const tiers = (query.data ?? []).flatMap((a) => a.tiers)
   const name = players.data?.find((p) => p.id === playerId)?.name
 
@@ -46,8 +46,8 @@ export function AchievementsScreen() {
       {offline ? null : query.isLoading ? (
         <LoadingState />
       ) : query.isError && (!query.data || hidden) ? (
-        // An earlier answer is not shown any longer once the statistics have become private.
-        <ErrorState message={hidden && !own ? t('stats.privateError') : errorText(query.error)} onRetry={() => void query.refetch()} />
+        // The statistics may have become private. An earlier answer is not shown any longer then.
+        <ErrorState message={hidden && query.error instanceof ApiError && query.error.status === 404 ? t('stats.privateError') : errorText(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <Section
           title={t('achievements.title')}

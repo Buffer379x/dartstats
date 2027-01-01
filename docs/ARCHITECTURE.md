@@ -106,7 +106,7 @@ player_claims, invitations, settings                  ├──n match_results  
 | `match_results` | eine Zeile je Teilnehmer: gewonnen, Legs, Sätze, Punkte, Darts |
 | `tournaments` | UUID, `name`, `kind`, `config` (JSON), `data` (JSON: Teamnamen, Hin- und Rückspiel, Spiel um Platz 3, kampflose Siege), `league_id` und `season` (nur Liga), `created_by` |
 | `tournament_players` | `tournament_id`, `player_id`, `entrant` (Platz in der Setzliste), `position` im Team. Verknüpft sind Matches über `matches.tournament_id` und `matches.fixture` |
-| `equipment` | UUID, `user_id`, `name`, `data` (JSON: Barrel, Shaft, Flight, Gewicht und `uses`, die Zeiträume in Gebrauch) |
+| `equipment` | UUID, `user_id` und `player_id` (nur beide zusammen zeigen sie), `name`, `data` (JSON: Barrel, Shaft, Flight, Gewicht und `uses`, die Zeiträume in Gebrauch) |
 | `invitations` | nur Hash des Tokens, Art, Rolle, Gastbezug, Ablauf, Nutzung |
 
 Teams, Training und spätere Modi passen ohne Schemaänderung hinein: Seiten haben beliebig viele Mitglieder, `mode` und `config` sind offen, Projektionen enthalten nur, was erfasst wurde. Achievements werden wie die Statistik aus den gespielten Matches berechnet.

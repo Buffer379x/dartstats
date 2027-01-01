@@ -84,6 +84,14 @@ final class EquipmentTest extends TestCase
         $this->getJson("$other?equipment=$old&opponent=".$a->profile()->id)->assertOk()->assertJsonPath('matches.played', 0);
         $this->getJson("$other?equipment=$old")->assertNotFound();
         $this->getJson("/api/v1/matches?equipment=$old")->assertOk()->assertJsonCount(2, 'data');
+        // Written down for somebody else in the meantime: not played with them.
+        DB::table('match_participants')->where('match_id', DB::table('matches')->orderBy('started_at')->value('id'))->update(['player_id' => $b->profile()->id]);
+        $this->getJson("/api/v1/matches?equipment=$old")->assertJsonCount(1, 'data');
+
+        // The number of the account alone shows nothing, it may have been given anew after a backup was restored.
+        DB::table('equipment')->where('id', $new)->update(['player_id' => (string) Str::uuid()]);
+        $this->getJson('/api/v1/equipment')->assertJsonCount(1);
+        DB::table('equipment')->where('id', $new)->update(['player_id' => $a->profile()->id]);
 
         // Nobody else sees or changes any of it.
         $this->flushSession()->actingAs($b)->getJson('/api/v1/equipment')->assertExactJson([]);

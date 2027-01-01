@@ -38,18 +38,19 @@ final class EquipmentController extends Controller
         ApiError::ensure(! is_string($d['weight']));
 
         return $this->change(function (User $user) use ($id, $d) {
-            $known = DB::table('equipment')->where('id', $id)->first();
-            ApiError::ensure($known === null || (int) $known->user_id === $user->id, 'id_conflict', 409);
+            $known = Equipment::owned($user)->where('id', $id)->first();
+            ApiError::ensure($known !== null || ! DB::table('equipment')->where('id', $id)->exists(), 'id_conflict', 409);
             $data = array_intersect_key($d, array_flip(Equipment::PARTS));
             if ($known !== null) {
                 DB::table('equipment')->where('id', $id)->update(['name' => $d['name'], 'data' => json_encode($data + json_decode($known->data, true))]);
 
                 return;
             }
-            ApiError::ensure(DB::table('equipment')->where('user_id', $user->id)->count() < self::MOST, 'equipment_full', 409);
+            ApiError::ensure(Equipment::owned($user)->count() < self::MOST, 'equipment_full', 409);
             DB::table('equipment')->insert([
                 'id' => $id,
                 'user_id' => $user->id,
+                'player_id' => $user->profile()->id,
                 'name' => $d['name'],
                 'data' => json_encode($data + ['uses' => []]),
                 'created_at' => Input::now(),
@@ -73,7 +74,7 @@ final class EquipmentController extends Controller
     public function destroy(string $id): array
     {
         return $this->change(fn (User $user) => abort_unless(
-            DB::table('equipment')->where('id', $id)->where('user_id', $user->id)->delete() === 1, 404));
+            Equipment::owned($user)->where('id', $id)->delete() === 1, 404));
     }
 
     /**

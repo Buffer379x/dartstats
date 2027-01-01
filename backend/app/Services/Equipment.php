@@ -21,11 +21,16 @@ final class Equipment
     /** How often the same darts can be taken up again. Every time is a condition of its own in the queries. */
     private const MOST_USES = 200;
 
+    /** Both have to fit, see the migration. */
+    public static function owned(User $user): Builder
+    {
+        return DB::table('equipment')->where('user_id', $user->id)->where('player_id', $user->profile()->id);
+    }
+
     /** @return Collection<int, \stdClass> */
     private static function of(User $user, bool $lock = false): Collection
     {
-        return DB::table('equipment')
-            ->where('user_id', $user->id)
+        return self::owned($user)
             ->orderBy('created_at')
             ->orderBy('id')
             ->when($lock, fn ($q) => $q->lockForUpdate())

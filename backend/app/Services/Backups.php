@@ -35,6 +35,15 @@ final class Backups
         'equipment',
     ];
 
+    /**
+     * Newer than the first version: since which one, and the migration they came with. An older version that runs
+     * after a rollback leaves them in place and does not save them.
+     */
+    private const ADDED = [
+        ['since' => '0.7.0', 'migration' => '2027_01_04_000000_add_tournaments', 'tables' => ['tournaments', 'tournament_players']],
+        ['since' => '0.8.0', 'migration' => '2027_01_06_000000_add_equipment', 'tables' => ['equipment']],
+    ];
+
     /** Belong to a running installation. Copies of sign-in sessions have no place in a backup. */
     private const TRANSIENT = ['sessions', 'cache', 'cache_locks'];
 
@@ -48,6 +57,28 @@ final class Backups
     public static function stored(): array
     {
         return array_values(array_diff(self::TABLES, self::TRANSIENT));
+    }
+
+    /**
+     * The tables there are up to this migration. Others can be left over from before a rollback.
+     *
+     * @return list<string>
+     */
+    public static function storedAt(string $migration): array
+    {
+        $later = array_filter(self::ADDED, fn ($added) => $added['migration'] > $migration);
+
+        return array_values(array_diff(self::stored(), ...array_column($later, 'tables')));
+    }
+
+    /**
+     * What this version did not know yet.
+     *
+     * @return list<string>
+     */
+    public static function unknownTo(string $version): array
+    {
+        return array_merge([], ...array_column(array_filter(self::ADDED, fn ($added) => version_compare(ltrim($version, 'v'), $added['since'], '<')), 'tables'));
     }
 
     public function path(string $name): string
@@ -163,7 +194,7 @@ final class Backups
             ];
             DB::transaction(function () use (&$m, $zip, $tmp) {
                 $m['lastMigration'] = DB::table('migrations')->max('migration');
-                foreach (self::stored() as $table) {
+                foreach (self::storedAt($m['lastMigration']) as $table) {
                     if (! Schema::hasTable($table)) {
                         continue;
                     }

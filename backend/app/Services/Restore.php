@@ -11,12 +11,6 @@ use ZipArchive;
 
 final class Restore
 {
-    /** Newer than the first version, by the migration they came with. An older version that runs after a rollback does not save them. */
-    private const ADDED = [
-        '2027_01_04_000000_add_tournaments' => ['tournaments', 'tournament_players'],
-        '2027_01_06_000000_add_equipment' => ['equipment'],
-    ];
-
     public function __construct(private Backups $backups) {}
 
     /**
@@ -30,12 +24,8 @@ final class Restore
             && version_compare(ltrim($m['appVersion'], 'v'), ltrim(UpdateStatus::installed()['version'], 'v'), '<='));
         $tables = $m['tables'];
         Backups::check(! array_diff(array_keys($tables), Backups::stored()) && isset($tables['migrations'],$tables['users']));
-        $there = array_values(array_filter(self::ADDED, fn ($migration) => $migration <= $m['lastMigration'], ARRAY_FILTER_USE_KEY));
-        $later = array_diff(array_merge(...array_values(self::ADDED)), array_merge([], ...$there));
-        $missing = array_values(array_diff(Backups::stored(), $later, array_keys($tables)));
-        // Each version knows all that came before it, so only the newest ones can be missing.
-        $unknown = array_map(fn ($i) => array_merge(...array_slice($there, $i)), array_keys($there));
-        Backups::check(! $missing || (in_array($missing, $unknown, true) && $m['appVersion'] !== UpdateStatus::installed()['version']));
+        $missing = array_diff(Backups::storedAt($m['lastMigration']), array_keys($tables));
+        Backups::check(! array_diff($missing, Backups::unknownTo($m['appVersion'])) && (! $missing || $m['appVersion'] !== UpdateStatus::installed()['version']));
         $files = $m['sha256'];
         Backups::check(count($files) + 1 === $zip->numFiles);
         foreach ($tables as $table => $count) {
@@ -136,7 +126,8 @@ final class Restore
             $migrator->getRepository()->createRepository();
             $migrator->run(array_slice($files, 0, array_search($m['lastMigration'], array_keys($files), true) + 1));
             DB::transaction(function () use ($zip, $m) {
-                foreach (Backups::stored() as $table) {
+                // Not what an older version had left over from before a rollback.
+                foreach (Backups::storedAt($m['lastMigration']) as $table) {
                     if ($table !== 'migrations' && isset($m['tables'][$table])) {
                         $this->load($zip, $table);
                     }

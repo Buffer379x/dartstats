@@ -154,12 +154,29 @@ class TournamentTest extends TestCase
         }
         $this->as($d)->getJson($url.'/seasons')->assertNotFound();
 
+        // Who only played in another season watches this one.
+        $third = $this->as($a)->postJson('/api/v1/tournaments', [
+            'id' => (string) Str::uuid(), 'name' => 'Liga', 'kind' => 'league', 'config' => self::CONFIG, 'previous' => $second['id'],
+            'entrants' => array_map(fn ($u) => ['name' => null, 'playerIds' => [$u->profile()->id]], [$a, $c]),
+        ])->assertOk()->json();
+        $this->as($b)->getJson('/api/v1/tournaments/'.$third['id'])->assertOk();
+        $this->assertNull($this->create($third, 'r1-1', $a, $c)['tournament']);
+        $this->as($a)->deleteJson('/api/v1/tournaments/'.$third['id'])->assertNoContent();
+
         // Without the second season the first one is open again.
         $this->as($a)->deleteJson('/api/v1/tournaments/'.$second['id'])->assertNoContent();
         $this->getJson($url)->assertJsonPath('latest', true);
         $cup = $this->tournament([$a, $b]);
         $this->assertSame([null, false], [$cup['season'], $cup['latest']]);
         $this->getJson('/api/v1/tournaments/'.$cup['id'].'/seasons')->assertNotFound();
+
+        // A league goes on without its first season, and nobody gets into it with the id of that one.
+        $next($first, [$a, $c])->assertOk();
+        $this->deleteJson($url)->assertNoContent();
+        $this->as($b)->postJson('/api/v1/tournaments', [
+            'id' => $first['id'], 'name' => 'x', 'kind' => 'league', 'config' => self::CONFIG,
+            'entrants' => array_map(fn ($u) => ['name' => null, 'playerIds' => [$u->profile()->id]], [$b, $d]),
+        ])->assertConflict()->assertJsonPath('code', 'id_conflict');
     }
 
     public function test_a_walkover_counts_only_for_the_pair_it_was_decided_for(): void

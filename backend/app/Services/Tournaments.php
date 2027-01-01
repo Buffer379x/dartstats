@@ -26,17 +26,20 @@ final class Tournaments
     /** Whoever takes part or created it, in a league in any of its seasons. */
     public static function visible(User $u): Builder
     {
-        $q = DB::table('tournaments');
-        $own = fn ($q) => $q
+        return $u->role === 'admin' ? DB::table('tournaments') : DB::table('tournaments')->where(fn ($q) => $q
+            ->whereIn('id', self::own($u)->select('id'))
+            ->orWhereIn('league_id', self::own($u)->whereNotNull('league_id')->select('league_id')));
+    }
+
+    /** Whoever takes part in this very one or created it. Only they start its matches. */
+    private static function own(User $u): Builder
+    {
+        return $u->role === 'admin' ? DB::table('tournaments') : DB::table('tournaments')->where(fn ($q) => $q
             ->where('created_by', $u->id)
             ->orWhereIn('id', DB::table('tournament_players as t')
                 ->join('players as a', 'a.id', 't.player_id')
                 ->where('a.user_id', $u->id)
-                ->select('t.tournament_id'));
-
-        return $u->role === 'admin' ? $q : $q->where(fn ($q) => $q
-            ->where($own)
-            ->orWhereIn('league_id', DB::table('tournaments')->whereNotNull('league_id')->where($own)->select('league_id')));
+                ->select('t.tournament_id')));
     }
 
     /**
@@ -325,7 +328,7 @@ final class Tournaments
     public static function link(User $u, array $d, array $sides): array
     {
         $none = ['tournament_id' => null, 'fixture' => null];
-        $t = isset($d['tournament']) ? self::visible($u)->where('id', $d['tournament']['id'])->lockForUpdate()->first() : null;
+        $t = isset($d['tournament']) ? self::own($u)->where('id', $d['tournament']['id'])->lockForUpdate()->first() : null;
         if ($t === null || $d['context'] !== 'match' || Input::canonical($d['config']) !== Input::canonical(json_decode($t->config, true))) {
             return $none;
         }

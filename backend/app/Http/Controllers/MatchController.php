@@ -182,8 +182,13 @@ final class MatchController extends Controller
     public function claim(string $id): array
     {
         return $this->change($id, 'score', function ($m, $u) {
-            $d = Input::read(['deviceId' => self::DEVICE]);
+            $d = Input::read([
+                'deviceId' => self::DEVICE,
+                'version' => 'sometimes|required|integer:strict|min:0',
+                'leaseEpoch' => 'sometimes|required|integer:strict|min:1',
+            ]);
             ApiError::ensure($m->status !== 'aborted', 'match_closed', 409);
+            $this->writer->unchanged($m, $u, $d);
             DB::table('matches')->where('id', $m->id)->update([
                 'lease_epoch' => $m->lease_epoch + 1,
                 'controller_device_id' => $d['deviceId'],
@@ -199,6 +204,7 @@ final class MatchController extends Controller
     public function abort(string $id): array
     {
         return $this->change($id, 'score', function ($m, $u) {
+            abort_unless(MatchPolicy::hosts($u, $m), 403);
             $this->writer->lease($m, $u, Input::read(['deviceId' => self::DEVICE, 'leaseEpoch' => 'required|integer:strict|min:1']));
             ApiError::ensure($m->status === 'live', 'match_closed', 409);
             DB::table('matches')->where('id', $m->id)->update(['status' => 'aborted', 'revision' => $m->revision + 1]);

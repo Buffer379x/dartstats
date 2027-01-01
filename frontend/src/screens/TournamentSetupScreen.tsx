@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/endpoints'
-import type { Tournament, TournamentKind } from '../api/types'
+import type { Player, Tournament, TournamentKind } from '../api/types'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { EngineError, validateSetup } from '../engine'
@@ -33,16 +33,19 @@ export function TournamentSetupScreen() {
     queryFn: ({ signal }) => api.tournament(previous!, signal),
     enabled: previous !== null,
   })
-  if (previous === null || query.data) return <TournamentSetup key={previous} previous={query.data} />
+  const players = usePlayers()
+  if (previous === null) return <TournamentSetup key={null} />
+  if (query.data && players.data) return <TournamentSetup key={previous} previous={query.data} available={players.data} />
+  const failed = query.isError ? query : players.isError ? players : null
   return (
     <div className="page">
       <PageHeader title={i18n.t('tournament.nextSeason')} back={`/tournaments/${previous}`} />
-      {query.isError ? <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} /> : <LoadingState />}
+      {failed ? <ErrorState message={errorText(failed.error)} onRetry={() => void failed.refetch()} /> : <LoadingState />}
     </div>
   )
 }
 
-function TournamentSetup({ previous }: { previous?: Tournament }) {
+function TournamentSetup({ previous, available = [] }: { previous?: Tournament; available?: Player[] }) {
   const { t } = useTranslation()
   const me = useMe()
   const { state } = useSession()
@@ -59,7 +62,10 @@ function TournamentSetup({ previous }: { previous?: Tournament }) {
   const [third, setThird] = useState(false)
   const [twice, setTwice] = useState(previous ? matchesOf(previous) > matchCount('league', previous.entrants.length, { twice: false, third: false }) : false)
   const [pairs, setPairs] = useState(previous?.entrants[0].members.length === 2)
-  const [chosen, setChosen] = useState<string[]>(() => previous?.entrants.flatMap((e) => e.members.map((m) => m.playerId)) ?? [me.playerId])
+  const [gone] = useState(() => previous?.entrants.flatMap((e) => e.members).filter((m) => !available.some((p) => p.id === m.playerId && !p.archived)) ?? [])
+  // A pair that has lost somebody is left out as a whole. Otherwise all the following ones would be mixed up.
+  const [chosen, setChosen] = useState<string[]>(() =>
+    previous?.entrants.filter((e) => !e.members.some((m) => gone.includes(m))).flatMap((e) => e.members.map((m) => m.playerId)) ?? [me.playerId])
   const [guestName, setGuestName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -216,6 +222,7 @@ function TournamentSetup({ previous }: { previous?: Tournament }) {
                     </div>
                   ))}
                 </Block>
+                {gone.length > 0 ? <p className="small muted">{t('tournament.gone', { names: gone.map((m) => m.name).join(', ') })}</p> : null}
                 {line.length > 1 && (pairs || kind === 'knockout') ? (
                   <p className="small muted">{t(pairs ? 'tournament.pairsHint' : 'tournament.seeds')}</p>
                 ) : null}

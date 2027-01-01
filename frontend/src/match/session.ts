@@ -1,6 +1,6 @@
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
-import type { MatchChanges, MatchMeta, Me } from '../api/types'
+import type { ClaimExpectation, MatchChanges, MatchDetail, MatchMeta, Me } from '../api/types'
 import type { MatchState, VisitInput } from '../engine'
 import { movesGhost } from './ghost'
 import { botsIn } from './bots'
@@ -70,8 +70,9 @@ export class MatchSession {
   /** Set here and possibly newer than what an answer still under way knows. */
   private scorekeepers: { ids: number[]; revision: number } | null = null
 
-  /** Own turns this device has taken over, by the number of events. Once each, so that it can be taken back. */
+  /** The last own turn that was entered here, by the number of events. Whoever takes it over on purpose keeps it. */
   private claimed = -1
+  private claiming: Promise<unknown> = Promise.resolve()
   /** The turn of somebody else that is entered here on request, by the number of events. */
   private forOthers = -1
   private readonly me: Pick<Me, 'id' | 'playerId'> | null
@@ -96,7 +97,10 @@ export class MatchSession {
     this.lockTab()
     const local = await loadLocal(this.id)
     if (this.stopped) return
-    if (local) this.apply(local)
+    if (local) {
+      this.claimed = local.claimed ?? -1
+      this.apply(local)
+    }
     await this.refresh()
     this.schedule(0)
   }
@@ -148,9 +152,32 @@ export class MatchSession {
     return this.match ? [...botsIn(this.match)].find(([, bot]) => bot === 'ghost')?.[0] : undefined
   }
 
-  /** Takes over scoring on this device. Needs a connection. */
-  async claim(): Promise<void> {
-    const detail = await api.claimMatch(this.id, deviceId())
+  /**
+   * Takes over scoring on this device. Needs a connection. With `expected` only if nothing has
+   * happened since then: false if it has, and then the match is as it was.
+   */
+  claim(expected?: ClaimExpectation): Promise<boolean> {
+    // One after the other, so that an answer never brings back an older lease.
+    const claim = this.claiming.then(() => this.claimNow(expected))
+    this.claiming = claim.catch(() => undefined)
+    return claim
+  }
+
+  private async claimNow(expected?: ClaimExpectation): Promise<boolean> {
+    let detail: MatchDetail
+    try {
+      detail = await api.claimMatch(this.id, deviceId(), expected)
+    } catch (error) {
+      if (!expected || !(error instanceof ApiError) || !['version_conflict', 'lease_lost'].includes(error.code)) throw error
+      const server = error.body?.match
+      const match = this.match
+      if (server && match && !isUnsynced(match) && !match.conflict && server.revision >= match.meta.revision) {
+        this.apply(fromDetail(server))
+        await this.persist()
+      }
+      this.schedule(0)
+      return false
+    }
     const acked = this.match?.acked.length ?? 0
     const unsent = this.match?.outbox ?? []
     // The server may have stored some of it without the answer getting here.
@@ -167,32 +194,34 @@ export class MatchSession {
     }
     await this.persist()
     this.schedule(0)
+    return true
   }
 
-  /** Enters this turn here although somebody else is to throw: their device may be switched off. */
-  async enterForOthers(): Promise<void> {
+  /**
+   * Enters this turn here although somebody else is to throw: their device may be switched off.
+   * false if the match has gone on in the meantime. Then everything stays as it is.
+   */
+  async enterForOthers(): Promise<boolean> {
+    const turn = this.count()
     await this.flush()
     // The other device may have taken its turn already, which this one learns only from the server.
     try {
-      if (!this.require().create) await this.claim()
+      if (!this.require().create && !(await this.claim({ version: turn }))) return false
     } catch (error) {
       if (!(error instanceof ApiError && error.isTransient && this.holdsLease())) throw error
     }
-    this.forOthers = this.count()
+    // A server that was set back to an older version does not compare.
+    if (this.count() !== turn) return false
+    this.forOthers = turn
     this.emit()
+    return true
   }
 
   /** Takes the last visits back while somebody else is to throw. false if they have thrown in the meantime. */
   async takeBack(steps: number): Promise<boolean> {
-    const last = this.view.state?.visits.at(-1)?.eventId
-    await this.enterForOthers()
-    if (this.view.state?.visits.at(-1)?.eventId === last && this.view.canScore) {
-      this.undo(steps)
-      return true
-    }
-    this.forOthers = -1
-    this.emit()
-    return false
+    if (!(await this.enterForOthers()) || !this.view.canScore) return false
+    this.undo(steps)
+    return true
   }
 
   private count = (): number => (this.match ? this.match.acked.length + this.match.outbox.length : 0)
@@ -214,10 +243,13 @@ export class MatchSession {
     const match = this.match
     if (!match || !this.view.canClaim || !this.hasTabLock || this.view.turn !== 'own' || match.conflict || isUnsynced(match)) return
     if (match.meta.controllerDeviceId !== null || this.claimed === this.count()) return
+    // The tab may have gone to the background while the answer was on its way.
+    if (this.stopped || document.visibilityState !== 'visible') return
     const count = this.count()
     try {
-      await this.claim()
-      this.claimed = count
+      const taken = await this.claim({ version: count, leaseEpoch: match.meta.leaseEpoch })
+      // Somebody else has this turn on purpose, or another device of the same account was faster.
+      if (!taken && this.count() === count) this.claimed = count
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       // Another request is worth it only if it can turn out differently.
@@ -320,6 +352,7 @@ export class MatchSession {
     const mine = match?.meta.controllerDeviceId === deviceId()
     this.view = { ...this.view, ...change }
     const turn = this.turn()
+    if (mine && turn === 'own') this.claimed = this.count()
     const allowed = match !== null && match.meta.permissions.score && match.meta.status !== 'aborted'
     this.view = {
       ...this.view,
@@ -341,7 +374,8 @@ export class MatchSession {
     this.writing = this.writing
       .then(async () => {
         if (!this.match || !this.hasTabLock || vault.takenOver(this.owner)) return
-        await saveLocal(this.match)
+        // After a reload the turn is still the one it was.
+        await saveLocal({ ...this.match, claimed: this.claimed })
         if (this.view.storageFailed) this.emit({ storageFailed: false })
       })
       .catch((error) => {
@@ -359,6 +393,7 @@ export class MatchSession {
       const local = await loadLocal(this.id).catch(() => null)
       if (this.stopped) return
       this.hasTabLock = true
+      if (local) this.claimed = Math.max(this.claimed, local.claimed ?? -1)
       const released = new Promise<void>((resolve) => {
         this.releaseTab = resolve
       })

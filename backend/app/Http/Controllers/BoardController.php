@@ -46,7 +46,7 @@ final class BoardController extends Controller
     {
         $u = Auth::user();
         $m = MatchPolicy::visible($u)->where('id', Input::read(['matchId' => Input::UUID])['matchId'])->firstOrFail();
-        abort_unless(MatchPolicy::permissions($u, $m)['score'], 403);
+        abort_unless(MatchPolicy::hosts($u, $m), 403);
 
         return $this->resource(Boards::share($u, $m));
     }

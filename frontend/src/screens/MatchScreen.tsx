@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/endpoints'
-import type { Ghost, MatchMeta, Player } from '../api/types'
+import type { Ghost, MatchListItem, MatchMeta, Player } from '../api/types'
 import { ghostsQuery } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { usePwaUpdate } from '../app/pwaContext'
@@ -19,7 +19,7 @@ import { errorText, fmtDate } from '../ui/format'
 import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore, IconUndo } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, formatRules, latestVisits, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
-import { formatPlace, isDecidedByPoints, matchProgress, pointsLabel, targetLabel } from '../ui/modes'
+import { formatPlace, isDecidedByPoints, matchProgress, pointsLabel, programKey, targetLabel } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import {
   Block,
@@ -220,6 +220,9 @@ function MatchScreenInner({ id }: { id: string }) {
       setBusyAction(false)
     }
   }
+  const handleEnterForOthers = () => act(async () => {
+    if (!(await session.enterForOthers())) toast.show(t('match.playedOn'))
+  })
   const handleTakeBack = () => act(async () => {
     setEvent(null)
     if (!(await session.takeBack(undoable))) toast.show(t('match.playedOn'))
@@ -269,11 +272,13 @@ function MatchScreenInner({ id }: { id: string }) {
     queryKey: ['matches', 'live', 'rematch', id],
     queryFn: async ({ signal }) => {
       const meta = view.match!.meta
-      const same = (sides: { members: { playerId: string }[] }[]) => sides.flatMap((s) => s.members.map((m) => m.playerId)).sort().join()
+      // Another game between the same players is not the rematch.
+      const same = ({ sides, config }: Pick<MatchMeta, 'sides' | 'config'> | MatchListItem) =>
+        JSON.stringify([programKey(config), config.format, sides.map((s) => s.members.map((m) => m.playerId).sort().join()).sort()])
       const { data } = await api.matches({ status: 'live' }, signal)
-      return data.find((m) => m.startedAt > meta.startedAt && same(m.sides) === same(meta.sides))?.id ?? null
+      return data.find((m) => m.startedAt > meta.startedAt && same(m) === same(meta))?.id ?? null
     },
-    enabled: view.match?.meta.remote === true && view.state?.status === 'finished' && view.match.create === null,
+    enabled: view.match?.meta.remote === true && !view.match.meta.tournament && view.state?.status === 'finished' && view.match.create === null,
     refetchInterval: 5_000,
     staleTime: 0,
   })
@@ -453,6 +458,8 @@ function MatchScreenInner({ id }: { id: string }) {
   const canUndo = view.canScore && undoable > 0
   const conflict = match.conflict
   const offline = sessionState.status === 'ready' && sessionState.offline
+  // Who only enters their own visits neither ends the match for everybody nor shows it to strangers.
+  const mayHost = meta.remote ? meta.permissions.manage : meta.permissions.score
 
   // While a bot throws, the keys stay where they are without doing anything. So nothing moves.
   const locked = thrownForIt !== null
@@ -687,7 +694,7 @@ function MatchScreenInner({ id }: { id: string }) {
                     {t('match.takeBack')}
                   </Button>
                 ) : null}
-                <Button variant="ghost" disabled={busyAction} onClick={() => void act(() => session.enterForOthers())}>
+                <Button variant="ghost" disabled={busyAction} onClick={() => void handleEnterForOthers()}>
                   {view.turn === 'own' ? t('match.enterHere') : t('match.enterFor', { name: throwerName })}
                 </Button>
               </div>
@@ -762,7 +769,7 @@ function MatchScreenInner({ id }: { id: string }) {
               <IconChevronRight size={18} />
             </button>
           ) : null}
-          {meta.permissions.score && !offline && match.create === null ? (
+          {mayHost && !offline && match.create === null ? (
             <button
               type="button"
               className="menu-row"
@@ -793,7 +800,7 @@ function MatchScreenInner({ id }: { id: string }) {
               {t('match.stopPlaces')}
             </button>
           ) : null}
-          {view.canScore ? (
+          {view.canScore && mayHost ? (
             <button
               type="button"
               className="menu-row menu-row-danger"

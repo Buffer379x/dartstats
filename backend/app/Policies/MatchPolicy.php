@@ -35,4 +35,13 @@ final class MatchPolicy
 
         return compact('manage', 'score');
     }
+
+    /**
+     * Ending a match for everybody and showing it to strangers. Where everybody enters their own
+     * visits, the players may score without anybody having chosen them for more than that.
+     */
+    public static function hosts(User $u, \stdClass $m): bool
+    {
+        return self::permissions($u, $m)[$m->remote ? 'manage' : 'score'];
+    }
 }

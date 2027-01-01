@@ -59,7 +59,10 @@ export async function uploadStep(match: LocalMatch): Promise<UploadStep> {
         type: 'progress',
         change: (m) => {
           if (!m.create) return m
-          const { tournament: _tournament, lobby: _lobby, remote: _remote, ...create } = m.create
+          // The newest first: it may know the others.
+          const { remote, ...known } = m.create
+          if (remote) return { ...m, create: known }
+          const { tournament: _tournament, lobby: _lobby, ...create } = known
           return { ...m, create }
         },
       }

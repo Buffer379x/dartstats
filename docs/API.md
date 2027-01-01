@@ -38,7 +38,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs` |
 | GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |
-| POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
+| POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`, im Remote-Spiel `manage`. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
 | DELETE | `/me/board` | 204, der Code gilt sofort nicht mehr |
 | GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme |
 
@@ -70,8 +70,8 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | GET | `/matches/{id}` | `MatchDetail` |
 | GET | `/matches/{id}/changes?revision=R&version=V` | 204, wenn sich nichts geändert hat, sonst `MatchChanges` |
 | POST | `/matches/{id}/events` | `AppendEventsRequest` → `MatchMeta` |
-| POST | `/matches/{id}/claim` | `{ deviceId }` → `MatchDetail`; übernimmt die Eingabe und erhöht `leaseEpoch` |
-| POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta` |
+| POST | `/matches/{id}/claim` | `{ deviceId, version?, leaseEpoch? }` → `MatchDetail`; übernimmt die Eingabe und erhöht `leaseEpoch`. Mit `version` oder `leaseEpoch` nur, wenn das Match noch diesen Stand hat, sonst 409 `version_conflict` oder `lease_lost` mit `match`, und die Eingabe bleibt, wo sie ist |
+| POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta`. Im Remote-Spiel nur mit `manage` |
 | DELETE | `/matches/{id}` | nur `manage` |
 | PUT | `/matches/{id}/scorekeepers` | `{ userIds }` → `MatchMeta`, nur `manage` |
 | PUT | `/matches/{id}/participation` | `{ consent: 'accepted'\|'declined' }` für das eigene Profil |
@@ -122,7 +122,7 @@ Das Match zur Runde entsteht mit `POST /matches` und dem Feld `lobby`. Damit ist
 | PUT | `/tournaments/{id}/walkovers/{fixture}` | `{ winner: 0\|1\|null, entrants }` → `Tournament`, nur `canManage`. Entscheidet eine Begegnung ohne Match, `null` nimmt das zurück. `entrants` ist die Paarung, die auf dem Bildschirm stand, und nur für sie gilt die Entscheidung. 409 `fixture_closed`, sobald es ein Match gibt, eine andere Paarung feststeht oder noch keine |
 | DELETE | `/tournaments/{id}` | nur `canManage`. Die Matches bleiben und gehören danach zu keinem Turnier |
 
-Das Match zu einer Begegnung entsteht mit `POST /matches` und dem Feld `tournament: { id, fixture }`. Beginnen darf es jede Person, die das Turnier sieht. Regeln und Spieler müssen übereinstimmen, die Reihenfolge der Seiten ist frei. Passt es nicht mehr, weil ein anderes Gerät schneller war oder sich ein Ergebnis geändert hat, entsteht trotzdem ein gewöhnliches Match, mit `tournament: null` in der Antwort. So geht kein offline gespieltes Match verloren. Ein abgebrochenes Match gibt die Begegnung wieder frei.
+Das Match zu einer Begegnung entsteht mit `POST /matches` und dem Feld `tournament: { id, fixture }`. Beginnen darf es, wer in diesem Turnier oder dieser Saison mitspielt oder es angelegt hat, dazu Admins. Wer nur in einer anderen Saison dabei war, sieht zu. Regeln und Spieler müssen übereinstimmen, die Reihenfolge der Seiten ist frei. Passt es nicht mehr, weil ein anderes Gerät schneller war oder sich ein Ergebnis geändert hat, entsteht trotzdem ein gewöhnliches Match, mit `tournament: null` in der Antwort. So geht kein offline gespieltes Match verloren. Ein abgebrochenes Match gibt die Begegnung wieder frei.
 
 Ergebnisse sehen alle im Turnier. `match.id` ist `null`, wenn die fragende Person das Match selbst nicht sehen darf. Umgekehrt ist `tournament` in einem Match `null` für alle, die das Turnier nicht sehen.
 

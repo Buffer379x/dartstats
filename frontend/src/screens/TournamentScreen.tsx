@@ -127,6 +127,9 @@ function TournamentView({ id }: { id: string }) {
     void queries.invalidateQueries({ queryKey: ['tournaments', me.id], exact: true })
   })
 
+  // Whoever played in another season of the league only watches this one.
+  const mayPlay = tournament.canManage || tournament.entrants.some((e) => e.members.some((m) => m.playerId === me.playerId))
+
   const unsent = (f: Fixture) => local.data?.find((m) =>
     m.create && m.meta.status !== 'aborted' && m.meta.tournament?.id === tournament.id && m.meta.tournament.fixture === f.id
     && isMatchOf(tournament, f, m.meta.sides))
@@ -139,7 +142,7 @@ function TournamentView({ id }: { id: string }) {
     if (match) return match.id === null ? undefined : () => navigate(match.status === 'live' ? `/match/${match.id}` : `/history?match=${match.id}`)
     // A season that another one has followed is over, played or not.
     if (tournament.finished && !(tournament.latest || tournament.season === null)) return undefined
-    return isReady(f) || (f.walkover && tournament.canManage) ? () => setSelected(f) : undefined
+    return (isReady(f) && mayPlay) || (f.walkover && tournament.canManage) ? () => setSelected(f) : undefined
   }
   const box = (f: Fixture) => <FixtureBox tournament={tournament} fixture={f} onSelect={action(f)} />
 
@@ -363,6 +366,8 @@ function Seasons({ id }: { id: string }) {
     queryKey: ['tournaments', me.id, id, 'seasons'],
     queryFn: ({ signal }) => api.seasons(id, signal),
     staleTime: 0,
+    // Late results count for their season.
+    refetchInterval: FINISHED,
   })
   if (!query.data) return query.isError ? <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} /> : <LoadingState />
   return (

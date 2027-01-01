@@ -193,6 +193,12 @@ export interface AppendEventsRequest {
   events: (MatchEvent & { createdAt: string })[]
 }
 
+/** What a device has seen of a match. The server lets it take over only if that is still so. */
+export interface ClaimExpectation {
+  version?: number
+  leaseEpoch?: number
+}
+
 /** null always means: not recorded or no data. Never shown as 0. */
 export interface ProgramStats {
   /** Without format, numbers drawn (Killer) and targets drawn (random checkouts). */

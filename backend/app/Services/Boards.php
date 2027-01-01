@@ -76,7 +76,7 @@ final class Boards
     }
 
     /**
-     * The match on the board, as long as its owner may score it.
+     * The match on the board, as long as its owner may show it.
      *
      * @param  array<string, mixed>  $board
      */
@@ -85,6 +85,6 @@ final class Boards
         $u = User::find($board['userId']);
         $m = $u ? MatchPolicy::visible($u)->where('id', $board['matchId'])->where('status', '!=', 'aborted')->first() : null;
 
-        return $m && MatchPolicy::permissions($u, $m)['score'] ? $m : null;
+        return $m && MatchPolicy::hosts($u, $m) ? $m : null;
     }
 }

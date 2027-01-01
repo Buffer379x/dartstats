@@ -27,6 +27,8 @@ export interface LocalMatch {
   guests: { id: string; name: string }[]
   /** What the ghost throws. Copies from before 0.6.0 know nothing of it. */
   ghost?: Ghost | null
+  /** In a match where everybody enters their own visits: see MatchSession.claimed. */
+  claimed?: number
   conflict: { reason: ConflictReason; code: string; server: MatchDetail | null } | null
 }
 

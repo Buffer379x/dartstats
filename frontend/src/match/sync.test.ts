@@ -437,6 +437,19 @@ describe('match sync', () => {
     expect(session.getView().match?.meta).toMatchObject({ version: 1, tournament: null })
   })
 
+  it('keeps the tournament on a server that only does not know who enters', async () => {
+    server.current.beforeRemote = true
+    const match = newLocalMatch({
+      me, deviceId: deviceId(), context: 'match', remote: true, tournament: { id: 'cup', fixture: 'r1-1' }, newGuests: [],
+      config: { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } },
+      sides: [{ name: null, players: [player('ada')] }, { name: null, players: [player('ben')] }],
+    })
+    await saveLocal(match)
+    const session = await openSession(match.id)
+    await synced(session)
+    expect(session.getView().match?.meta).toMatchObject({ remote: false, tournament: { id: 'cup' } })
+  })
+
   describe('when everybody enters their own visits', () => {
     /** The friend's device. Of other accounts the server does not tell the device. */
     const friend = null as unknown as string
@@ -500,6 +513,56 @@ describe('match sync', () => {
       await friendThrows(id, 45)
       expect(await session.takeBack(1)).toBe(false)
       expect(stored(id)!.version).toBe(4)
+    })
+
+    it('leaves the turn to whoever has it on purpose, even after a reload', async () => {
+      const { id, session } = await start()
+      await friendClaims(id)
+      await friendThrows(id, 45)
+      session.retry()
+      await vi.waitFor(() => expect(session.getView().canScore).toBe(true))
+      await session.settled()
+      session.stop()
+      await session.settled()
+      await friendClaims(id)
+      const again = new MatchSession(id, me)
+      open.push(again)
+      await again.start()
+      await vi.waitFor(() => expect(again.getView().turn).toBe('own'))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(stored(id)!.controllerDeviceId).toBe(friend)
+    })
+
+    it('does not take over what has changed in the meantime', async () => {
+      const { id, session } = await start()
+      await friendClaims(id)
+      await friendThrows(id, 45)
+      const { leaseEpoch } = stored(id)!
+      // This device has not heard of the visit yet: it must not enter the next one for the friend.
+      expect(await session.enterForOthers()).toBe(false)
+      expect(stored(id)!.leaseEpoch).toBe(leaseEpoch)
+      await vi.waitFor(() => expect(session.getView()).toMatchObject({ turn: 'own', canScore: true }))
+    })
+
+    it('does not take the turn in the background', async () => {
+      const { id, session } = await start()
+      await friendClaims(id)
+      await friendThrows(id, 45)
+      const { leaseEpoch } = stored(id)!
+      let answer = () => {}
+      server.current.delay = new Promise((resolve) => { answer = resolve })
+      const asked = server.current.requests
+      session.retry()
+      await vi.waitFor(() => expect(server.current.requests).toBeGreaterThan(asked))
+      const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      answer()
+      server.current.delay = null
+      await vi.waitFor(() => expect(session.getView().turn).toBe('own'))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(stored(id)!.leaseEpoch).toBe(leaseEpoch)
+      visible.mockRestore()
+      session.retry()
+      await vi.waitFor(() => expect(session.getView().canScore).toBe(true))
     })
 
     it('enters for somebody whose device is switched off', async () => {

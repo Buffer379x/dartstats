@@ -1,6 +1,6 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
-  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, Consent, CreatedLink, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
+  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
   Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
@@ -63,7 +63,8 @@ export const api = {
     get<MatchChanges | undefined>(`/matches/${id}/changes${query({ revision, version })}`, signal),
   createMatch: (body: CreateMatchRequest) => post<MatchDetail>('/matches', body),
   appendEvents: (id: string, body: AppendEventsRequest) => post<MatchMeta>(`/matches/${id}/events`, body),
-  claimMatch: (id: string, deviceId: string) => post<MatchDetail>(`/matches/${id}/claim`, { deviceId }),
+  claimMatch: (id: string, deviceId: string, expected: ClaimExpectation = {}) =>
+    post<MatchDetail>(`/matches/${id}/claim`, { deviceId, ...expected }),
   abortMatch: (id: string, body: { deviceId: string; leaseEpoch: number }) => post<MatchMeta>(`/matches/${id}/abort`, body),
   deleteMatch: (id: string) => del(`/matches/${id}`),
   setScorekeepers: (id: string, userIds: number[]) => put<MatchMeta>(`/matches/${id}/scorekeepers`, { userIds }),

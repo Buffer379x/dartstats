@@ -852,6 +852,7 @@
     "allSeasons": "All seasons",
     "seasons": "Seasons",
     "nextSeason": "New season",
+    "gone": "No longer available: {{names}}.",
     "nextSeasonOpen_one": "This ends season {{season}}. {{count}} match has not been played yet.",
     "nextSeasonOpen_other": "This ends season {{season}}. {{count}} matches have not been played yet.",
     "titles": "Titles",

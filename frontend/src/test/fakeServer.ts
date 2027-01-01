@@ -14,6 +14,8 @@ export class FakeServer {
   refuse = false
   /** As before there were tournaments. */
   older = false
+  /** As before everybody could enter their own visits. */
+  beforeRemote = false
   matches = new Map<string, MatchDetail>()
   guests = new Map<string, string>()
   requests = 0
@@ -57,7 +59,7 @@ export class FakeServer {
     createMatch: (body: CreateMatchRequest) =>
       this.respond(() => {
         if (this.refuse) throw new ApiError(422, 'invalid')
-        if (this.older && body.tournament) throw new ApiError(422, 'validation_failed')
+        if ((this.older && body.tournament) || (this.beforeRemote && body.remote)) throw new ApiError(422, 'validation_failed')
         const known = this.matches.get(body.id)
         if (known) return known
         const match: MatchDetail = {
@@ -92,9 +94,11 @@ export class FakeServer {
         const { events: _events, ghost: _ghost, ...meta } = match
         return meta
       }),
-    claimMatch: (id, device) =>
+    claimMatch: (id, device, expected = {}) =>
       this.respond(() => {
         const match = this.find(id)
+        if (!this.older && (expected.version ?? match.version) !== match.version) throw new ApiError(409, 'version_conflict', { match } as never)
+        if (!this.older && (expected.leaseEpoch ?? match.leaseEpoch) !== match.leaseEpoch) throw new ApiError(409, 'lease_lost', { match } as never)
         match.leaseEpoch++
         match.revision++
         match.controllerDeviceId = device

@@ -113,6 +113,21 @@ final class MatchWriter
         }
     }
 
+    /**
+     * For a device that takes over only what it has seen: nothing was entered and nobody else has taken over since.
+     *
+     * @param  array<mixed>  $d
+     */
+    public function unchanged(\stdClass $m, User $u, array $d): void
+    {
+        if (($d['version'] ?? $m->version) !== $m->version) {
+            $this->conflict('version_conflict', $m, $u);
+        }
+        if (($d['leaseEpoch'] ?? $m->lease_epoch) !== $m->lease_epoch) {
+            $this->conflict('lease_lost', $m, $u);
+        }
+    }
+
     private function conflict(string $code, \stdClass $m, User $u): never
     {
         throw new ApiError($code, 409, ['match' => MatchData::resource($m, $u, 'detail')]);

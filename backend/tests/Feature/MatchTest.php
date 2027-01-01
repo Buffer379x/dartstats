@@ -99,6 +99,17 @@ class MatchTest extends TestCase
         $visit = $this->event($game['sides'][0]['members'][0]['id'], ['total' => 26]);
         $this->postJson($url.'/events', ['deviceId' => 'two', 'leaseEpoch' => 2, 'baseVersion' => 0, 'events' => [$visit]])->assertOk();
         $this->deleteJson($url)->assertForbidden();
+
+        // Taking part is no permission to end it for everybody or to show it to strangers.
+        $this->postJson($url.'/abort', ['deviceId' => 'two', 'leaseEpoch' => 2])->assertForbidden();
+        $this->postJson('/api/v1/me/board', ['matchId' => $game['id']])->assertForbidden();
+        $this->flushSession()->actingAs($a)->postJson('/api/v1/me/board', ['matchId' => $game['id']])->assertOk();
+
+        // Taking over what one has seen fails once it has changed, and then changes nothing.
+        $this->postJson($url.'/claim', ['deviceId' => 'one', 'version' => 0])->assertConflict()->assertJsonPath('code', 'version_conflict')->assertJsonPath('match.version', 1);
+        $this->postJson($url.'/claim', ['deviceId' => 'one', 'version' => 1, 'leaseEpoch' => 1])->assertConflict()->assertJsonPath('code', 'lease_lost');
+        $this->assertDatabaseHas('matches', ['id' => $game['id'], 'lease_epoch' => 2, 'controller_device_id' => 'two']);
+        $this->postJson($url.'/claim', ['deviceId' => 'one', 'version' => 1, 'leaseEpoch' => 2])->assertOk()->assertJsonPath('leaseEpoch', 3);
         $this->flushSession()->actingAs($stranger)->postJson($url.'/claim', ['deviceId' => 'x'])->assertNotFound();
 
         // With one account there is nobody to take turns with.

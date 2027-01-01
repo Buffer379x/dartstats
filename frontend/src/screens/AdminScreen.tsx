@@ -33,6 +33,7 @@ import {
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { ResetAllSection, ResetPlayerDialog } from './PlayerData'
+import { takenAt } from '../app/restore'
 import { RestoreDialog } from './RestoreDialog'
 import './AdminScreen.css'
 
@@ -564,7 +565,7 @@ function BackupsTab() {
 
       {last ? (
         <p className={last.result === 'restored' ? 'small muted' : 'small'}>
-          {t(`restore.${last.result}`, { name: last.name, date: fmtDateTime(last.at) })}
+          {t(`restore.${last.result}`, { backup: takenAt(last.name), date: fmtDateTime(last.at) })}
         </p>
       ) : null}
 

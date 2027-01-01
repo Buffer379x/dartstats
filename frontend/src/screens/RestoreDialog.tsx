@@ -32,7 +32,7 @@ export function RestoreDialog({ backup, file, onClose }: { backup: BackupInfo; f
   }
 
   return (
-    <Modal open title={t('restore.title')} onClose={() => (stage === 'busy' ? undefined : onClose())}>
+    <Modal open title={t('restore.title')} onClose={onClose} dismissible={stage !== 'busy'}>
       {stage === 'busy' ? (
         <div className="stack">
           <LoadingState label={t('restore.busy')} />

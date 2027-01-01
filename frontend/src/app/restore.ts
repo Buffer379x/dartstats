@@ -1,5 +1,6 @@
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
+import { fmtDateTime } from '../ui/format'
 
 const PAUSE = 1_000
 const PATIENCE = 15 * 60_000
@@ -26,4 +27,10 @@ export async function restoreBackup(start: () => Promise<unknown>, pause = PAUSE
     await new Promise((resolve) => setTimeout(resolve, pause))
   }
   return false
+}
+
+/** When a backup was made, from its name: the file itself may be gone by now. */
+export function takenAt(name: string): string {
+  const [, y, m, d, h, min, s] = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-/.exec(name) ?? []
+  return y ? fmtDateTime(`${y}-${m}-${d}T${h}:${min}:${s}Z`) : name
 }

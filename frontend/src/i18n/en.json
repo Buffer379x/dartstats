@@ -1038,8 +1038,8 @@
     "busy": "Restoring …",
     "busyHint": "With many matches this takes a few minutes. Keep this page open. If not, it goes on with the next visit.",
     "slow": "This is taking longer than expected. Reload the page to go on.",
-    "restored": "Last restored on {{date}}: {{name}}",
-    "returned": "{{name}} could not be restored on {{date}}. The data from before is back.",
-    "failed": "{{name}} could not be restored on {{date}}. Nothing was changed."
+    "restored": "The backup from {{backup}} was restored on {{date}}.",
+    "returned": "The backup from {{backup}} could not be restored on {{date}}. The data from before is back.",
+    "failed": "The backup from {{backup}} could not be restored on {{date}}. Nothing was changed."
   }
 }

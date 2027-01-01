@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import { restoreBackup } from './restore'
+import { fmtDateTime } from '../ui/format'
+import { restoreBackup, takenAt } from './restore'
 
 const api = vi.hoisted(() => ({ health: vi.fn() }))
 vi.mock('../api/endpoints', () => ({ api }))
@@ -21,4 +22,9 @@ it('passes on a refusal and does not wait for ever', async () => {
   expect(api.health).not.toHaveBeenCalled()
   api.health.mockRejectedValue(new ApiError(503, 'maintenance'))
   await expect(restoreBackup(() => Promise.resolve(), 1, 20)).resolves.toBe(false)
+})
+
+it('tells when a backup was made by its name', () => {
+  expect(takenAt('20270101-173609-443316-manual-svtsbv.zip')).toBe(fmtDateTime('2027-01-01T17:36:09Z'))
+  expect(takenAt('copied.zip')).toBe('copied.zip')
 })

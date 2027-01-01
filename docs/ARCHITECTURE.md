@@ -129,3 +129,21 @@ Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Relea
 ## Live-Stand
 
 `GET /matches/{id}/changes` antwortet ohne Änderung mit 204 und liest dafür eine Zeile. Zuschauende Geräte fragen alle 2 Sekunden, nach einer Minute ohne Änderung alle 5, im Hintergrund gar nicht. Das eingebende Gerät fragt nicht ab, sondern sendet.
+
+## Große Datenmengen
+
+Gemessen im Januar 2027 mit 5108 Matches, 186.000 Aufnahmen und 283.000 Darts, das sind bei zwei Matches am Tag rund sieben Jahre. MariaDB 10.11 mit einem Prozessorkern, PHP mit 128 MB Speicher. Auf dem Webhosting selbst ist nicht gemessen worden. Die Daten erzeugt `LOAD_MATCHES=5000 php artisan db:seed --class=LoadSeeder` nach dem DemoSeeder.
+
+| Vorgang | Dauer | Speicher |
+|---|---|---|
+| Statistik eines Spielers, alle Zeiträume | 2 bis 3 s | 30 MB |
+| Erfolge, Rangliste, Ghost-Auswahl | je unter 1 s | 36 MB |
+| Matchliste, Spieler, Anmeldung | unter 0,1 s | 26 MB |
+| Export als JSON (36 MB) oder CSV (16 MB) | 2,6 s, 1,6 s | 32 MB |
+| Backup (18 MB) | 11 s | unter 128 MB |
+| Backup wiederherstellen, in der App | 80 s in Schritten von höchstens 8 s | unter 128 MB |
+| Spieler zurücksetzen | 3,5 s | 28 MB |
+| Alles zurücksetzen, ohne das Backup davor | 22 s | 30 MB |
+| `dartstats:rebuild-stats` | 1:50 min | unter 128 MB |
+
+Der Export sortierte vorher für jede Seite alle Aufnahmen neu und brauchte fast drei Minuten. Die Aufnahmen und Darts eines Matches werden gesammelt geschrieben, nicht mehr einzeln. Zusätzliche Indizes für die Statistik brachten höchstens ein Viertel und blieben deshalb weg.

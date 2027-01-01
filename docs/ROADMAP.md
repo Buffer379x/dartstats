@@ -32,7 +32,7 @@ Was ein Abgleich mit dem Projektauftrag und die offenen Punkte der früheren Pha
 | Paket | Stand |
 |---|---|
 | Backup ohne SSH wiederherstellen | umgesetzt |
-| Messung mit großen Datenmengen auf MariaDB, 128 MB Speicher | offen |
+| Messung mit großen Datenmengen auf MariaDB, 128 MB Speicher | umgesetzt, Werte in ARCHITECTURE.md |
 | Eigene Trainingsprogramme: eigene Liste von Zielen, speichern und benennen | umgesetzt |
 | Bedienung ohne Maus und mit Screenreader: Board, Diagramme | umgesetzt |
 

@@ -1035,8 +1035,8 @@
     "busy": "Wird wiederhergestellt …",
     "busyHint": "Bei vielen Matches dauert das einige Minuten. Lass diese Seite offen. Falls nicht, geht es beim nächsten Besuch weiter.",
     "slow": "Es dauert länger als erwartet. Lade die Seite neu, dann geht es weiter.",
-    "restored": "Zuletzt wiederhergestellt am {{date}}: {{name}}",
-    "returned": "{{name}} ließ sich am {{date}} nicht wiederherstellen. Die Daten von vorher sind wieder da.",
-    "failed": "{{name}} ließ sich am {{date}} nicht wiederherstellen. Es wurde nichts verändert."
+    "restored": "Am {{date}} wurde der Stand vom {{backup}} wiederhergestellt.",
+    "returned": "Der Stand vom {{backup}} ließ sich am {{date}} nicht wiederherstellen. Die Daten von vorher sind wieder da.",
+    "failed": "Der Stand vom {{backup}} ließ sich am {{date}} nicht wiederherstellen. Es wurde nichts verändert."
   }
 }

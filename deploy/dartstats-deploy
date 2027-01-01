@@ -65,6 +65,7 @@ version_in() {
 installed_version() { [ -e "$CURRENT" ] && version_in "$CURRENT" || true; }
 
 lock() {
+  [ ! -e "$SHARED/storage/app/private/restore.json" ] || die "In der App wird gerade ein Backup wiederhergestellt."
   mkdir "$LOCK" 2>/dev/null || die "Es läuft bereits ein Deployment. Falls nicht: Ordner $LOCK löschen."
   trap 'rm -f -- "$BASE/.package.tar.gz"; rmdir "$LOCK" 2>/dev/null || true' EXIT
   recover_switch

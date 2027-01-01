@@ -284,6 +284,7 @@ class AuthTest extends TestCase
         // Nothing is kept that could not be played alone.
         $save($own, ['name' => 'warm UP'] + $random)->assertStatus(422);
         $save(['name' => ''] + $own)->assertStatus(422);
+        $save(['name' => 'Warm up '] + $own)->assertStatus(422);
         $save(array_replace_recursive($own, ['config' => ['visits' => 101]]))->assertStatus(422);
         $save(array_replace_recursive($own, ['config' => ['targets' => ['M']]]))->assertStatus(422);
         $save(array_replace_recursive($own, ['config' => ['other' => 1]]))->assertStatus(422);

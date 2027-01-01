@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\ApiError;
 use App\Models\User;
 use App\Services\Backups;
 use App\Services\Restore;
@@ -101,10 +102,10 @@ final class RestoreTest extends TestCase
         // Nobody gets in meanwhile, whatever they ask for.
         $this->getJson('/api/v1/session')->assertStatus(503)->assertJsonPath('code', 'maintenance')->assertHeader('Retry-After');
         $this->get('/')->assertStatus(503);
-        // Two visits: saved and emptied. What follows are the pieces.
+        // Two visits: saved and checked. What follows are the pieces.
         $state = file_get_contents($this->shared.'/storage/app/private/restore.json');
         $this->assertGreaterThan(5, $this->visits());
-        $this->assertStringContainsString('"step":"load"', $state);
+        $this->assertStringContainsString('"step":"schema"', $state);
 
         $this->assertSame(1101, DB::table('players')->count());
         $this->assertSame(0, DB::table('players')->where('name', 'changed')->count());
@@ -163,7 +164,7 @@ final class RestoreTest extends TestCase
                 file_put_contents($file, $before);
             }
         }
-        $this->assertSame(['schema', 'load', 'finish'], array_keys($seen));
+        $this->assertSame(['check', 'schema', 'load', 'finish'], array_keys($seen));
         $this->assertSame(1101, DB::table('players')->count());
         $this->assertSame('restored', $this->last()['result']);
 
@@ -173,5 +174,89 @@ final class RestoreTest extends TestCase
         file_put_contents($file, json_encode(['attempts' => 3] + json_decode(file_get_contents($file), true)));
         $this->assertSame(1, $this->visits());
         $this->assertSame('failed', $this->last()['result']);
+
+        // Killed in the middle of the last migrations: once more from empty tables.
+        $this->confirm();
+        $this->postJson("/api/v1/admin/backups/$name/restore", ['code' => $this->code()])->assertStatus(202);
+        $state = $this->until('finish');
+        file_put_contents($file, json_encode(['attempts' => 1] + $state));
+        $this->getJson('/api/v1/health')->assertStatus(503);
+        $this->assertSame(['schema', 1], [json_decode(file_get_contents($file), true)['step'], json_decode(file_get_contents($file), true)['rounds']]);
+        $this->visits();
+        $this->assertSame('restored', $this->last()['result']);
+        $this->assertSame(1101, DB::table('players')->count());
+    }
+
+    /** @return array<string, mixed> */
+    private function until(string $step): array
+    {
+        $file = $this->shared.'/storage/app/private/restore.json';
+        for ($i = 0; $i < 60; $i++) {
+            $state = json_decode(file_get_contents($file), true);
+            if ($state['step'] === $step) {
+                return $state;
+            }
+            $this->getJson('/api/v1/health')->assertStatus(503);
+        }
+        $this->fail("Never came to $step.");
+    }
+
+    public function test_it_finds_its_way_back_without_anybody(): void
+    {
+        $b = app(Backups::class);
+        $name = $b->create('manual')['name'];
+        $file = $this->shared.'/storage/app/private/restore.json';
+        DB::table('players')->where('user_id', 1)->update(['name' => 'Alicia']);
+        $this->confirm();
+        $this->postJson("/api/v1/admin/backups/$name/restore", ['code' => $this->code()])->assertStatus(202);
+        // Only one at a time, from wherever it is begun.
+        try {
+            app(Restore::class)->begin($name);
+            $this->fail('Begun twice.');
+        } catch (ApiError) {
+        }
+        $this->until('load');
+        // Replaced by another file after it was checked.
+        file_put_contents($b->path($name), 'x', FILE_APPEND);
+        $safety = json_decode(file_get_contents($file), true)['safety']['file'];
+        $hidden = $b->path($safety).'.away';
+        rename($b->path($safety), $hidden);
+        for ($i = 0; $i < 10; $i++) {
+            $this->getJson('/api/v1/health')->assertStatus(503);
+        }
+        // Three attempts to come back have failed. The next one waits for a moment.
+        $state = json_decode(file_get_contents($file), true);
+        $this->assertSame([true, 3, $safety], [$state['returning'], $state['attempts'], $state['file']]);
+        rename($hidden, substr($hidden, 0, -5));
+        $this->getJson('/api/v1/health')->assertStatus(503);
+        $this->assertSame($state, json_decode(file_get_contents($file), true));
+        file_put_contents($file, json_encode(['tried' => time() - 61] + $state));
+        $this->visits();
+        $this->assertSame('Alicia', DB::table('players')->where('user_id', 1)->value('name'));
+        $this->assertSame([$name, 'returned'], [$this->last()['name'], $this->last()['result']]);
+    }
+
+    public function test_the_command_takes_over(): void
+    {
+        $b = app(Backups::class);
+        $name = $b->create('manual')['name'];
+        $this->confirm();
+        $this->postJson("/api/v1/admin/backups/$name/restore", ['code' => $this->code()])->assertStatus(202);
+        $this->until('load');
+        $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
+        $this->getJson('/api/v1/health')->assertOk();
+        $this->assertSame('restored', $this->last()['result']);
+        // What was there in between is no state to come back to.
+        $this->assertSame(['manual', 'pre-restore'], collect($b->all())->pluck('reason')->sort()->values()->all());
+
+        // Nobody could sign in with that one.
+        DB::table('users')->update(['role' => 'user']);
+        $without = $b->create('manual')['name'];
+        DB::table('users')->update(['role' => 'admin']);
+        $this->actingAs(User::first())->confirm();
+        $this->postJson("/api/v1/admin/backups/$without/restore", ['code' => $this->code()])->assertUnprocessable()->assertJsonPath('code', 'backup_invalid');
+        // A part of a code opens nothing.
+        file_put_contents($this->shared.'/restore-code.txt', 'A');
+        $this->postJson("/api/v1/admin/backups/$name/restore", ['code' => 'A'])->assertUnprocessable()->assertJsonPath('code', 'restore_code_wrong');
     }
 }

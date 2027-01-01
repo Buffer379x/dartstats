@@ -108,7 +108,7 @@ export function TrendLineChart({
           height={height}
           role="img"
           aria-label={title}
-          {...(compact ? {} : keys)}
+          {...keys}
           onPointerMove={follow}
           onPointerDown={follow}
           onPointerLeave={() => setHover(null)}

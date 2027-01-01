@@ -58,13 +58,16 @@ final class ReleaseSwitch
     {
         $base = dirname($release);
         $private = $base.'/shared/storage/app/private';
-        if (! is_file($base.'/shared/.env') || ! is_dir($private)) {
-            return;
-        }
+        $here = is_file($base.'/shared/.env') && is_dir($private);
         // Held until the end of the request. First the lock, then the check: drain() relies on that.
-        self::$request = @fopen($private.'/requests.lock', 'c') ?: null;
+        // Where "current" is a link, the folder above is not the installation, but storage leads to the same file.
+        self::$request = @fopen(($here ? $private : $release.'/storage/app/private').'/requests.lock', 'c') ?: null;
         if (self::$request) {
             flock(self::$request, LOCK_SH | LOCK_NB);
+        }
+        // Restoring a backup comes first. It goes on with whatever version is there.
+        if (! $here || is_file($private.'/restore.json')) {
+            return;
         }
         if (! is_file($private.'/update.json') && ! (is_file($release.'/public/install.php') && is_writable($release.'/public'))) {
             return;

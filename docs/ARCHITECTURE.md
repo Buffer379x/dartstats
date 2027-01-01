@@ -84,7 +84,7 @@ Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Roll
 
 **18. Erfolge werden nicht gespeichert.** Sie folgen bei jedem Aufruf aus den Statistiktabellen, in der Reihenfolge, in der die Matches endeten. So gelten sie sofort auch für Früheres, und eine Korrektur, ein gelöschtes oder zusammengeführtes Match nimmt zurück, was darauf beruhte. Ziele sind Einstellungen des Kontos, ihr Stand ist die Statistik seit Montag oder Monatsbeginn in der Zeitzone des Geräts.
 
-**19. Wiederherstellen in der App, in Schritten.** Ein Admin braucht dafür sein Passwort und einen Code aus einer Datei auf dem Webspace, wie beim Installer. Während die Daten ersetzt werden, ist niemand angemeldet, und eine Anfrage darf nicht beliebig lange dauern. Deshalb steht der Stand in `restore.json`, jeder Aufruf erledigt ein Stück (`App\Http\Restoring`), und wie weit eine Tabelle geladen ist, wird in derselben Transaktion wie ihre Zeilen vermerkt. So fehlt nach einem Abbruch keine Zeile, und keine ist doppelt.
+**19. Wiederherstellen in der App, in Schritten.** Ein Admin braucht dafür sein Passwort und einen Code aus einer Datei auf dem Webspace, wie beim Installer. Während die Daten ersetzt werden, ist niemand angemeldet, und eine Anfrage darf nicht beliebig lange dauern. Deshalb steht der Stand in `restore.json`, jeder Aufruf erledigt ein Stück (`App\Http\Restoring`), und wie weit eine Tabelle geladen ist, wird in derselben Transaktion wie ihre Zeilen vermerkt. So fehlt nach einem Abbruch keine Zeile, und keine ist doppelt. Vor jedem Schritt wird geprüft, dass es noch dieselbe Datei und dieselbe Datenbank ist wie am Anfang. Gelingt es nicht, lädt die App das Backup von vorher und gibt dabei nie auf, denn ohne SSH könnte sonst niemand mehr helfen. Updates und `dartstats-deploy` warten so lange.
 
 ## Datenmodell
 
@@ -141,7 +141,7 @@ Gemessen im Januar 2027 mit 5108 Matches, 186.000 Aufnahmen und 283.000 Darts, d
 | Matchliste, Spieler, Anmeldung | unter 0,1 s | 26 MB |
 | Export als JSON (36 MB) oder CSV (16 MB) | 2,6 s, 1,6 s | 32 MB |
 | Backup (18 MB) | 11 s | unter 128 MB |
-| Backup wiederherstellen, in der App | 80 s in Schritten von höchstens 8 s | unter 128 MB |
+| Backup wiederherstellen, in der App | 80 s, das Laden in Schritten von 8 s. Prüfen und Sichern am Anfang dauern je einige Sekunden am Stück | unter 128 MB |
 | Spieler zurücksetzen | 3,5 s | 28 MB |
 | Alles zurücksetzen, ohne das Backup davor | 22 s | 30 MB |
 | `dartstats:rebuild-stats` | 1:50 min | unter 128 MB |

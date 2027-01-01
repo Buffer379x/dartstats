@@ -127,6 +127,8 @@ export function Dartboard({
     if (!next) return
     e.preventDefault()
     number.current = next.number
+    // A mouse that rests on the board must not hide what the keys have chosen.
+    onPoint?.(null)
     if (next.code !== marked) select(next.code)
   }
 

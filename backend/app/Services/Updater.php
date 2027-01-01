@@ -30,7 +30,7 @@ final class Updater
     {
         $switch = ReleaseSwitch::of(base_path());
         ApiError::ensure($switch !== null, 'update_unsupported', 409);
-        ApiError::ensure($switch->lock() && ! $switch->pending(), 'update_running', 409);
+        ApiError::ensure($switch->lock() && ! $switch->pending() && ! Restore::pending(), 'update_running', 409);
         // Read under the lock: another update may have ended just now.
         $installed = (string) ReleaseSwitch::versionIn($switch->current);
         ApiError::ensure(version_compare($version, $installed, '>'), 'update_not_newer', 409);

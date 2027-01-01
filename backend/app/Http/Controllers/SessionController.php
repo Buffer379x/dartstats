@@ -147,7 +147,7 @@ final class SessionController extends Controller
             'settings.goals.*.target' => 'required|integer:strict|between:1,9999',
             'settings.programs' => 'sometimes|array|list|max:20',
             'settings.programs.*' => 'array:name,config',
-            'settings.programs.*.name' => 'required|string|max:40|distinct:ignore_case',
+            'settings.programs.*.name' => ['required', 'string', 'max:40', 'distinct:ignore_case', 'regex:/^\S(.*\S)?$/Du'],
             'settings.programs.*.config' => 'required|array:mode,format,start,in,out,variant,rounds,hit,targets,visits,program,attempts',
         ]);
         $goals = array_map(fn ($g) => $g['period'].$g['kind'], $d['settings']['goals'] ?? []);

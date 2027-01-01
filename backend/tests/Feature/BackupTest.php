@@ -157,7 +157,8 @@ class BackupTest extends TestCase
             $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
             $this->assertDatabaseHas('users', ['username' => 'alice']);
 
-            $this->assertCount(8, $b->all());
+            // The half of the data from the failed attempt was not worth a backup.
+            $this->assertCount(7, $b->all());
             $this->travel(31)->days();
             $this->artisan('dartstats:prune')->assertSuccessful();
             $this->assertCount(3, $b->all());

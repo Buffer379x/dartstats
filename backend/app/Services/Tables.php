@@ -29,7 +29,7 @@ final class Tables
         return array_values(array_filter(Backups::TABLES, fn ($table) => Schema::hasTable($table)));
     }
 
-    private static function complete(): bool
+    public static function complete(): bool
     {
         // Any other database error has to surface: it must never look like an unfinished installation.
         return Schema::hasColumn('migrations', 'migration')
@@ -41,15 +41,22 @@ final class Tables
         return storage_path('app/private/tables-in-progress');
     }
 
+    /** Of the database and the prefix. */
+    private static function id(): string
+    {
+        $c = DB::connection();
+
+        return hash('sha256', json_encode([$c->getConfig('host'), $c->getConfig('port'), $c->getDatabaseName(), $c->getTablePrefix()], JSON_THROW_ON_ERROR));
+    }
+
     /** Throws if one of our names belongs to somebody else. Call release() when the tables are complete. */
     public static function claim(): void
     {
         $note = self::note();
-        $c = DB::connection();
-        $id = hash('sha256', json_encode([$c->getConfig('host'), $c->getConfig('port'), $c->getDatabaseName(), $c->getTablePrefix()], JSON_THROW_ON_ERROR));
+        $id = self::id();
         $existing = self::existing();
         if ($existing && ! self::complete() && (! is_file($note) || trim((string) file_get_contents($note)) !== $id)) {
-            throw new RuntimeException('Foreign tables use this prefix: '.implode(', ', array_map(fn ($t) => $c->getTablePrefix().$t, $existing)).'. Choose another DB_PREFIX. Nothing was changed.');
+            throw new RuntimeException('Foreign tables use this prefix: '.implode(', ', array_map(fn ($t) => DB::connection()->getTablePrefix().$t, $existing)).'. Choose another DB_PREFIX. Nothing was changed.');
         }
         File::ensureDirectoryExists(dirname($note), 0700);
         Backups::check(file_put_contents($note, $id) === strlen($id));
@@ -60,9 +67,10 @@ final class Tables
         File::delete(self::note());
     }
 
-    /** Only after claim(). */
+    /** Only after claim(), and only where that was: the .env may have changed between two requests. */
     public static function drop(): void
     {
+        Backups::check(is_file(self::note()) && hash_equals(self::id(), trim((string) file_get_contents(self::note()))));
         foreach (array_reverse(Backups::TABLES) as $table) {
             Schema::dropIfExists($table);
         }

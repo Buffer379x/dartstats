@@ -63,8 +63,14 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (before.current === pathname) return
     before.current = pathname
-    const timer = setTimeout(() => setArrived(document.querySelector('main h1')?.textContent ?? ''), 400)
-    return () => clearTimeout(timer)
+    // The heading comes with the data on some screens, in a match for example.
+    let tries = 0
+    const timer = setInterval(() => {
+      const heading = document.querySelector('main h1')?.textContent
+      if (heading) setArrived(heading)
+      if (heading || ++tries === 25) clearInterval(timer)
+    }, 400)
+    return () => clearInterval(timer)
   }, [pathname])
 
   const main = [

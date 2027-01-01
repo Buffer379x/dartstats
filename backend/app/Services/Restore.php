@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 use Throwable;
 use ZipArchive;
 
@@ -34,6 +33,7 @@ final class Restore
         foreach ($tables as $table => $count) {
             Backups::check(isset($files["tables/$table.jsonl"]) && is_int($count));
         }
+        $admins = 0;
         foreach ($files as $key => $digest) {
             $isTable = preg_match('#^tables/([a-z_]+)\.jsonl$#D', $key, $match);
             $upload = str_starts_with($key, 'files/')
@@ -54,6 +54,7 @@ final class Restore
                         Backups::check(isset($migrations[$row['migration']]));
                         $lastMigration = max($lastMigration, $row['migration']);
                     }
+                    $admins += (int) ($match[1] === 'users' && ($row['role'] ?? null) === 'admin' && ($row['is_active'] ?? false));
                     $n++;
                 }
                 Backups::check($match[1] !== 'migrations' || $lastMigration === $m['lastMigration']);
@@ -64,10 +65,15 @@ final class Restore
             fclose($fp);
             Backups::check(hash_equals($digest, hash_final($hash)));
         }
+        // Nobody could sign in after that, and nobody could restore another one.
+        Backups::check($admins > 0);
     }
 
     /** Rows of one transaction. What was loaded is noted in the same one, so that no row is missing or there twice. */
     private const ROWS = 512;
+
+    /** Fewer rows if they are long: matches contain the darts of a ghost. */
+    private const BYTES = 2_000_000;
 
     /** In the settings as long as the data is incomplete. */
     private const PROGRESS = 'restore';
@@ -88,17 +94,27 @@ final class Restore
     /** @return bool Whether it contains a copy of the .env. */
     public function run(string $file): bool
     {
+        $lock = self::alone();
+        Backups::check($lock !== null);
         $path = is_file($file) ? $file : $this->backups->path($file);
         $zip = $this->backups->open($path);
         $m = $this->verified($zip);
         Tables::claim();
-        $this->backups->create('pre-restore');
+        // What an interrupted restore has left is no state to come back to. The one from before it is still there.
+        if (Tables::complete() && DB::table('users')->exists() && DB::table('settings')->where('key', self::PROGRESS)->doesntExist()) {
+            $this->backups->create('pre-restore');
+        }
         Backups::check(Artisan::call('down') === 0);
         // Not in a finally block: after a failure the data is incomplete and the app must stay closed.
         $this->schema($m);
         while (! $this->load($zip, $m, INF));
         $this->finish($zip, $m);
         $zip->close();
+        if (self::pending()) {
+            // It was begun in the app and did not get to its end there.
+            $this->end(['file' => basename($path)], 'restored');
+        }
+        fclose($lock);
 
         return isset($m['sha256']['config/env']);
     }
@@ -140,12 +156,13 @@ final class Restore
                 fgets($stream);
             }
             do {
-                $rows = [];
-                while (count($rows) < self::ROWS && ($line = fgets($stream)) !== false) {
+                [$rows, $bytes, $line] = [[], 0, ''];
+                while (count($rows) < self::ROWS && $bytes < self::BYTES && ($line = fgets($stream)) !== false) {
                     $rows[] = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
+                    $bytes += strlen($line);
                 }
-                $more = count($rows) === self::ROWS;
-                $progress[$step] = $more ? ($progress[$step] ?? 0) + self::ROWS : self::DONE;
+                $more = $line !== false;
+                $progress[$step] = $more ? ($progress[$step] ?? 0) + count($rows) : self::DONE;
                 DB::transaction(function () use ($step, $table, $rows, $progress) {
                     $this->store($step, $table, $rows);
                     DB::table('settings')->where('key', self::PROGRESS)->update(['value' => json_encode($progress)]);
@@ -238,7 +255,21 @@ final class Restore
     // tables are empty. So the steps are noted in a file, and every request that comes in meanwhile does
     // a part of the work (App\Http\Restoring). If it does not work out, the data from before comes back.
 
+    // Coming back is tried again and again: what stands in the way, like a database that cannot be reached,
+    // passes at some time, and nobody should need more than the browser then.
+
     private const ATTEMPTS = 3;
+
+    /** Seconds between attempts to come back once the first ones have failed. */
+    private const PAUSE = 60;
+
+    /** @return resource|null Nobody else works on a restore as long as this is open. */
+    private static function alone()
+    {
+        $lock = fopen(self::file('restore.lock'), 'c');
+
+        return $lock && flock($lock, LOCK_EX | LOCK_NB) ? $lock : null;
+    }
 
     private static function file(string $name): string
     {
@@ -268,12 +299,16 @@ final class Restore
     /** Checks the backup completely. Nothing has changed if this throws. */
     public function begin(string $name): void
     {
-        ApiError::ensure(! self::pending(), 'update_running', 409);
+        $lock = self::alone();
+        clearstatcache();
+        ApiError::ensure($lock !== null && ! self::pending(), 'update_running', 409);
         $path = $this->backups->path($name);
         $switch = ReleaseSwitch::of(base_path());
         // Neither an update nor dartstats-deploy in the meantime.
         ApiError::ensure($switch === null || ($switch->lock() && ! $switch->pending() && $switch->claim()), 'update_running', 409);
         try {
+            // First this, then the check: whatever happens to the file later is noticed.
+            $hash = hash_file('sha256', $path);
             $zip = $this->backups->open($path);
             $this->verified($zip);
             $zip->close();
@@ -283,30 +318,33 @@ final class Restore
             $switch?->unlock();
             throw new ApiError('backup_invalid');
         }
-        self::note(['file' => $name, 'safety' => null, 'step' => 'save', 'attempts' => 0, 'returning' => false, 'failed' => false]);
+        self::note(['file' => $name, 'hash' => $hash, 'safety' => null, 'step' => 'save', 'attempts' => 0, 'rounds' => 0, 'tried' => 0, 'returning' => false]);
+        fclose($lock);
     }
 
     /** One part of the work. Only one request at a time does it, the others have nothing to do. */
     public function proceed(): void
     {
-        $lock = fopen(self::file('restore.lock'), 'c');
-        if (! $lock || ! flock($lock, LOCK_EX | LOCK_NB)) {
+        $lock = self::alone();
+        if (! $lock) {
             return;
         }
         clearstatcache();
         $state = self::pending() ? json_decode((string) file_get_contents(self::file('restore.json')), true) : null;
-        if (is_array($state) && ! $state['failed']) {
+        if (is_array($state)) {
             ignore_user_abort(true);
             @set_time_limit(300);
             try {
-                if ($state['attempts'] >= self::ATTEMPTS) {
-                    throw new RuntimeException('Restoring has been interrupted too often.');
+                $often = $state['attempts'] >= self::ATTEMPTS || ($state['attempts'] > 0 && $state['rounds'] > 0 && $state['step'] === 'finish');
+                if ($often && ! $state['returning']) {
+                    $this->giveUp($state);
+                } elseif (! $often || $state['tried'] <= time() - self::PAUSE) {
+                    self::note(['attempts' => $state['attempts'] + 1, 'tried' => time()] + $state);
+                    $this->step($state);
                 }
-                self::note(['attempts' => $state['attempts'] + 1] + $state);
-                $this->step($state);
             } catch (Throwable $e) {
+                // The next visit tries it again.
                 report($e);
-                $this->giveUp($state);
             }
         }
         fclose($lock);
@@ -322,11 +360,27 @@ final class Restore
             // Requests that began before would still write into the old data.
             ReleaseSwitch::drain();
             Backups::check(Artisan::call('down', ['--retry' => 5]) === 0);
-            $next('schema', ['safety' => $this->backups->create('pre-restore')['name']]);
+            $safety = $this->backups->create('pre-restore')['name'];
+            $next('check', ['safety' => ['file' => $safety, 'hash' => hash_file('sha256', $this->backups->path($safety))]]);
 
             return;
         }
-        $zip = $this->backups->open($this->backups->path($state['file']));
+        if ($state['step'] === 'check') {
+            // The last moment to find out that there would be no way back.
+            $zip = $this->open($state['safety']);
+            $this->verified($zip);
+            $zip->close();
+            $next('schema');
+
+            return;
+        }
+        if ($state['step'] === 'finish' && $state['attempts'] > 0) {
+            // MySQL keeps the finished parts of a migration that was interrupted, and it cannot run twice.
+            $next('schema', ['rounds' => $state['rounds'] + 1]);
+
+            return;
+        }
+        $zip = $this->open($state);
         $m = $this->backups->manifest($zip);
         if ($state['step'] === 'schema') {
             $this->schema($m);
@@ -341,20 +395,30 @@ final class Restore
     }
 
     /**
+     * Only the file that was checked.
+     *
+     * @param  array<string, mixed>  $of
+     */
+    private function open(array $of): ZipArchive
+    {
+        $path = $this->backups->path($of['file']);
+        Backups::check(hash_equals($of['hash'], (string) hash_file('sha256', $path)));
+
+        return $this->backups->open($path);
+    }
+
+    /**
      * @param  array<string, mixed>  $state
      */
     private function giveUp(array $state): void
     {
-        if ($state['step'] === 'save') {
+        if (in_array($state['step'], ['save', 'check'], true)) {
             // Nothing has changed yet.
-            Artisan::call('up');
+            Backups::check(Artisan::call('up') === 0);
             Tables::release();
             $this->end($state, 'failed');
-        } elseif (! $state['returning']) {
-            self::note(['file' => $state['safety'], 'wanted' => $state['file'], 'step' => 'schema', 'attempts' => 0, 'returning' => true] + $state);
         } else {
-            // Both backups are still there. The app stays closed, because its data is incomplete.
-            self::note(['failed' => true] + $state);
+            self::note($state['safety'] + ['wanted' => $state['file'], 'step' => 'schema', 'attempts' => 0, 'rounds' => 0, 'returning' => true] + $state);
         }
     }
 
@@ -402,11 +466,11 @@ final class Restore
         if (! is_file($file) || filemtime($file) < time() - 3600) {
             $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
             $code = implode('-', str_split(implode('', array_map(fn () => $alphabet[random_int(0, 31)], range(1, 16))), 4));
-            @unlink($file);
             $mask = umask(077);
-            $written = @file_put_contents($file, $code."\n");
+            $written = @file_put_contents($file.'.new', $code."\n");
             umask($mask);
-            ApiError::ensure($written === strlen($code) + 1, 'restore_code_failed', 422);
+            // All of it or nothing: a part of the code would be easy to guess.
+            ApiError::ensure($written === strlen($code) + 1 && @rename($file.'.new', $file), 'restore_code_failed', 422);
         }
 
         return implode('/', array_slice(explode('/', $file), -3));
@@ -416,7 +480,7 @@ final class Restore
     {
         $file = self::codeFile();
         $known = is_file($file) && filemtime($file) >= time() - 3600 ? trim((string) file_get_contents($file)) : '';
-        ApiError::ensure($known !== '' && hash_equals($known, strtoupper(trim($code))), 'restore_code_wrong');
+        ApiError::ensure(preg_match('/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/D', $known) === 1 && hash_equals($known, strtoupper(trim($code))), 'restore_code_wrong');
     }
 
     public static function dropCode(): void

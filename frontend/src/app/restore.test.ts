@@ -17,6 +17,16 @@ it('comes back until the server lets people in again', async () => {
   expect(api.health).toHaveBeenCalledTimes(3)
 })
 
+it('does not take the time before the start for the end', async () => {
+  const ok = { status: 'ok', version: '1.0.0' }
+  const lost = () => Promise.reject(new ApiError(0, 'offline'))
+  api.health.mockResolvedValueOnce(ok).mockResolvedValueOnce(ok).mockRejectedValueOnce(new ApiError(503, 'maintenance')).mockResolvedValue(ok)
+  await expect(restoreBackup(lost, 1)).resolves.toBe(true)
+  expect(api.health).toHaveBeenCalledTimes(4)
+  // It never began.
+  await expect(restoreBackup(lost, 1, 5_000, 20)).rejects.toThrow('offline')
+})
+
 it('passes on a refusal and does not wait for ever', async () => {
   await expect(restoreBackup(() => Promise.reject(new ApiError(422, 'restore_code_wrong')), 1)).rejects.toThrow('restore_code_wrong')
   expect(api.health).not.toHaveBeenCalled()

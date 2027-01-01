@@ -367,7 +367,7 @@ export interface RankingEntry {
   playerId: string
   name: string
   x01: Pick<PlayerStats['x01'], 'darts' | 'average' | 'first9' | 'count180'> & { first9Darts: number }
-  checkout: Pick<PlayerStats['checkout'], 'highest' | 'rate' | 'recordedHits' | 'recordedAttempts'>
+  checkout: Pick<PlayerStats['checkout'], 'highest' | 'rate' | 'recordedHits' | 'recordedAttempts' | 'relevantVisits' | 'recordedVisits'>
   cricket: Pick<PlayerStats['cricket'], 'darts' | 'marksPerRound'>
   matches: Pick<PlayerStats['matches'], 'played' | 'won' | 'winRate'>
 }

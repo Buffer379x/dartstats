@@ -42,7 +42,9 @@ final class Rankings
              sum(case when score=180 then 1 else 0 end) as maximums,
              max(checkout) as high_out,
              sum(double_attempts) as attempts,
-             count(case when double_attempts is not null then checkout end) as hits')->get()->keyBy('player_id');
+             count(case when double_attempts is not null then checkout end) as hits,
+             sum(relevant) as relevant_count,
+             count(case when relevant=1 then double_attempts end) as recorded')->get()->keyBy('player_id');
         $cricket = $visits->where('matches.mode', 'cricket')
             ->selectRaw('sum(marks) as marks,sum(darts_thrown) as thrown')->get()->keyBy('player_id');
         $matches = $base->join('match_results as r', 'r.participant_id', 'p.id')
@@ -71,6 +73,8 @@ final class Rankings
                     'rate' => $s?->attempts ? $s->hits / $s->attempts : null,
                     'recordedHits' => (int) $s?->hits,
                     'recordedAttempts' => (int) $s?->attempts,
+                    'relevantVisits' => (int) $s?->relevant_count,
+                    'recordedVisits' => (int) $s?->recorded,
                 ],
                 'cricket' => [
                     'darts' => (int) $c?->thrown,

@@ -543,7 +543,9 @@
     "leastAttempts": "Einen Platz gibt es ab {{count}} erfassten Versuchen aufs Doppel.",
     "leastMatches": "Einen Platz gibt es ab {{count}} Matches.",
     "emptyTitle": "Noch keine Rangliste",
-    "private": "Deine Statistik ist privat. In dieser Liste siehst nur du dich."
+    "private": "Deine Statistik ist privat. In dieser Liste siehst nur du dich.",
+    "coverage": "{{recorded}} von {{relevant}} Chancen erfasst",
+    "emptyDesc": "Für diese Kennzahl und diesen Zeitraum gibt es noch keine Werte."
   },
   "history": {
     "title": "Verlauf",

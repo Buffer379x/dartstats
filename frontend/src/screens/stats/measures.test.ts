@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest'
 import type { RankingEntry } from '../../api/types'
-import { MEASURES, rank } from './ranking'
+import { MEASURES, rank } from './measures'
 
 const entry = (name: string, average: number | null, darts: number, count180 = 0): RankingEntry => ({
   playerId: name, name,
   x01: { darts, average, first9: null, first9Darts: 0, count180 },
-  checkout: { highest: null, rate: null, recordedHits: 0, recordedAttempts: 0 },
+  checkout: { highest: null, rate: null, recordedHits: 0, recordedAttempts: 0, relevantVisits: 0, recordedVisits: 0 },
   cricket: { darts: 0, marksPerRound: null },
   matches: { played: 0, won: 0, winRate: null },
 })

@@ -6,7 +6,7 @@ import { useMe } from '../../app/session'
 import { errorText } from '../../ui/format'
 import { formatPlace } from '../../ui/modes'
 import { EmptyState, ErrorState, Field, LoadingState, SelectInput, Toggle } from '../../ui/primitives'
-import { MEASURES, rank } from './ranking'
+import { MEASURES, rank } from './measures'
 import './Ranking.css'
 
 /** Everybody by one figure. A tap leads to the statistics behind it. */
@@ -25,6 +25,9 @@ export function Ranking({ period, periodFilter, onPlayer }: {
   const query = useQuery({
     queryKey: ['stats', 'rankings', filter],
     queryFn: ({ signal }) => api.rankings(filter, signal),
+    // Nobody is shown from memory who has withdrawn since.
+    staleTime: 0,
+    gcTime: 0,
   })
   const list = rank(query.data ?? [], measure)
 
@@ -51,7 +54,7 @@ export function Ranking({ period, periodFilter, onPlayer }: {
       ) : query.isError ? (
         <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} />
       ) : list.length === 0 ? (
-        <EmptyState title={t('ranking.emptyTitle')} description={t('stats.emptyDesc')} />
+        <EmptyState title={t('ranking.emptyTitle')} description={t('ranking.emptyDesc')} />
       ) : (
         <section>
           {measure.leastText ? <p className="small muted">{t(measure.leastText, { count: measure.least })}</p> : null}

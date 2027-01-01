@@ -546,7 +546,9 @@
     "leastAttempts": "It takes {{count}} recorded attempts at a double to get a place.",
     "leastMatches": "It takes {{count}} matches to get a place.",
     "emptyTitle": "No ranking yet",
-    "private": "Your statistics are private. Only you can see yourself in this list."
+    "private": "Your statistics are private. Only you can see yourself in this list.",
+    "coverage": "{{recorded}} of {{relevant}} chances recorded",
+    "emptyDesc": "There are no figures for this measure and period yet."
   },
   "history": {
     "title": "History",

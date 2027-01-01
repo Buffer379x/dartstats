@@ -20,6 +20,11 @@ const darts = (count: number) => t('ranking.darts', { count, darts: fmtInt(count
 const some = (count: number) => (count > 0 ? count : null)
 const record = ({ matches: { played, won } }: RankingEntry) => t('stats.matchesRecord', { won, lost: played - won })
 
+/** With gaps in what was recorded the rate may flatter, so they are named. */
+const attempts = ({ checkout: c }: RankingEntry) =>
+  t('stats.checkoutHits', { hits: c.recordedHits, attempts: c.recordedAttempts })
+  + (c.recordedVisits < c.relevantVisits ? `, ${t('ranking.coverage', { recorded: c.recordedVisits, relevant: c.relevantVisits })}` : '')
+
 export const MEASURES = {
   average: {
     label: 'stats.average', value: (e) => e.x01.average, format: (v) => fmtDec(v, 2),
@@ -32,7 +37,7 @@ export const MEASURES = {
   checkoutRate: {
     label: 'stats.checkoutRate', value: (e) => e.checkout.rate, format: (v) => fmtPct(v),
     basis: (e) => e.checkout.recordedAttempts, least: 10, leastText: 'ranking.leastAttempts',
-    note: (e) => t('stats.checkoutHits', { hits: e.checkout.recordedHits, attempts: e.checkout.recordedAttempts }),
+    note: attempts,
   },
   checkoutHighest: {
     label: 'stats.checkoutHighest', value: (e) => e.checkout.highest, format: fmtInt, note: (e) => darts(e.x01.darts),

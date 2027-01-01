@@ -27,8 +27,8 @@ describe('own training programs', () => {
   })
 
   it('names a few targets and counts many', () => {
-    expect(targetsLabel(['D16', 'D8', 'T20'])).toBe('D16, D8, T20')
-    expect(targetsLabel(['D1', 'D2', 'D3', 'D4', 'D5'])).toMatch(/5/)
+    expect(targetsLabel(['D16', 'D8', 'T20'])).toMatch(/^\S+ D16, D8, T20$/)
+    expect(targetsLabel(['D1', 'D2', 'D3', 'D4', 'D5'])).toMatch(/^5 \S+$/)
   })
 
   it('tells programs apart by their legs', () => {

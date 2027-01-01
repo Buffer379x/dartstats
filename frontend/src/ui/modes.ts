@@ -39,11 +39,12 @@ export function targetLabel(target: Target): string {
 
 export function targetsLabel(targets: readonly Target[]): string {
   const ring = targets[0][0]
-  if (targets.length !== 20 || !targets.every((target, i) => target === `${ring}${i + 1}`)) {
-    // More names than these do not fit into a line.
-    return targets.length > 4 ? i18n.t('modes.targetCount', { count: targets.length }) : targets.map(targetLabel).join(', ')
-  }
-  return i18n.t(`modes.all${ring as 'S' | 'D' | 'T'}`)
+  const inTurn = targets.length === 20 && targets.every((target, i) => target === `${ring}${i + 1}`)
+  // More names than these do not fit into a line.
+  if (!inTurn && targets.length > 4) return i18n.t('modes.targetCount', { count: targets.length })
+  return i18n.t('modes.targetsOn', {
+    target: inTurn ? i18n.t(`modes.all${ring as 'S' | 'D' | 'T'}`) : targets.map(targetLabel).join(', '),
+  })
 }
 
 export function formatModeShort(config: GameConfig): string {
@@ -57,7 +58,7 @@ export function formatModeShort(config: GameConfig): string {
         ? i18n.t('modes.checkoutOf', { target: config.targets[0] })
         : i18n.t(`modes.${config.program}`)
     case 'targets':
-      return i18n.t('modes.targetsOn', { target: targetsLabel(config.targets) })
+      return targetsLabel(config.targets)
     default:
       return modeName(config.mode)
   }

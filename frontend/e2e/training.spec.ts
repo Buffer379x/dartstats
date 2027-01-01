@@ -37,7 +37,7 @@ test('a recommendation fills in the training', async ({ page }) => {
 test('a training of one’s own is saved, changed and removed', async ({ page }) => {
   await signIn(page)
   await page.goto('/training')
-  await page.getByRole('radio', { name: 'Zielübung' }).click()
+  await page.getByRole('button', { name: 'Zielübung', exact: true }).click()
   await page.getByLabel('Ziel', { exact: true }).selectOption('own')
   // It begins with the target from before.
   await expect(page.getByRole('button', { name: '20 entfernen' })).toBeVisible()

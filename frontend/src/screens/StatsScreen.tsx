@@ -506,7 +506,7 @@ function Report({
         <div className="stats-rivals">
           {stats.opponents.length > 0 ? (
             <Section title={t('stats.opponentsTitle')}>
-              <div className="table-wrap">
+              <div className="table-wrap" role="region" aria-label={t('stats.opponentsTitle')} tabIndex={0}>
                 <table className="data-table">
                   <thead>
                     <tr>

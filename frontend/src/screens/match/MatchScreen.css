@@ -40,6 +40,11 @@
   white-space: nowrap;
 }
 
+.match-name {
+  font-size: inherit;
+  line-height: inherit;
+}
+
 .match-rules {
   margin-left: var(--sp-2);
   font-size: var(--text-md);

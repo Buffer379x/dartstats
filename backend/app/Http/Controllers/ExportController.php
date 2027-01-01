@@ -26,7 +26,7 @@ final class ExportController extends Controller
                 echo '{"user":'.json_encode($me).',"equipment":'.json_encode(Equipment::list(Auth::user())).',"matches":[';
                 $first = true;
                 foreach ($q->clone()
-                    ->orderBy('m.id')
+                    ->orderBy('m.started_at')->orderBy('m.id')
                     ->select('m.id', 'm.context', 'm.mode', 'm.status', 'p.side', 'p.consent', 'm.started_at', 'm.finished_at')
                     ->lazy(250) as $r) {
                     echo ($first ? '' : ',').json_encode([
@@ -67,10 +67,10 @@ final class ExportController extends Controller
             if ($csv) {
                 fputcsv($out, $fields, escape: '');
             }
-            foreach ($q->join('match_visits as v', 'v.participant_id', 'p.id')
-                ->select(array_map(fn ($k) => 'v.'.$k, $fields))
-                ->orderBy('v.id')
-                ->lazy(250) as $row) {
+            // A few matches at a time: a page in the middle of all visits would mean sorting them all again.
+            $visits = $q->orderBy('m.started_at')->orderBy('m.id')->pluck('p.id')->chunk(50)->lazy()
+                ->flatMap(fn ($some) => DB::table('match_visits')->whereIn('participant_id', $some)->orderBy('id')->get($fields));
+            foreach ($visits as $row) {
                 if ($csv) {
                     fputcsv($out, (array) $row, escape: '');
                 } else {

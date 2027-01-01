@@ -43,7 +43,7 @@ function Entry({ ended = false }: { ended?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   return (
-    <div className="auth-page tv-entry">
+    <main className="auth-page tv-entry">
       <div className="auth-card">
         <div className="auth-brand">
           <BrandMark size={44} />
@@ -60,7 +60,7 @@ function Entry({ ended = false }: { ended?: boolean }) {
           {t('auth.backToSignIn')}
         </Link>
       </div>
-    </div>
+    </main>
   )
 }
 

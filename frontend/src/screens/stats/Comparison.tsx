@@ -110,7 +110,7 @@ export function Comparison({
 
   if (columns.length > 2) {
     return (
-      <div className="table-wrap">
+      <div className="table-wrap" role="region" aria-label={t('match.summary')} tabIndex={0}>
         <table className="data-table">
           <thead>
             <tr>

@@ -546,7 +546,7 @@ function MatchScreenInner({ id }: { id: string }) {
           </div>
         ) : (
           <div className="match-title">
-            <span className="strong">{formatModeShort(meta.config)}</span>
+            <h1 className="match-name">{formatModeShort(meta.config)}</h1>
             <span className="muted truncate">
               {isLive ? matchProgress(meta.config, state) : null}
             </span>

@@ -84,7 +84,7 @@ function Row({ achievement: { kind, value, tiers } }: { achievement: Achievement
           return (
             <li key={goal}>
               {reached?.matchId ? (
-                <Link className="tier tier-link" to={`/history?match=${reached.matchId}`} aria-label={t('achievements.reachedOn', { goal, date: fmtDate(reached.date) })}>
+                <Link className="tier tier-link" to={`/history?match=${reached.matchId}`} title={t('achievements.reachedOn', { goal, date: fmtDate(reached.date) })}>
                   {inside}
                 </Link>
               ) : (

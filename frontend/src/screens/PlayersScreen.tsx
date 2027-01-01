@@ -166,8 +166,11 @@ export function PlayersScreen() {
           <Section title={t('players.members')}>
             <Block className="block-rows">
               {members.map((p) => (
-                <Link key={p.id} to={`/stats?player=${p.id}`} className="nav-row" aria-label={`${p.name}, ${t('nav.stats')}`}>
-                  <span className="grow truncate">{p.name}</span>
+                <Link key={p.id} to={`/stats?player=${p.id}`} className="nav-row">
+                  <span className="grow truncate">
+                    {p.name}
+                    <span className="sr-only">, {t('nav.stats')}</span>
+                  </span>
                   {p.isMe ? <Tag>{t('common.you')}</Tag> : null}
                   <IconChevronRight size={18} />
                 </Link>

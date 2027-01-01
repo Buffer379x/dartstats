@@ -568,7 +568,7 @@ button.list-row:hover + .list-row::before {
   max-width: 46ch;
 }
 
-.state-box h3 {
+.state-box h2 {
   color: var(--text);
   font-size: var(--text-base);
 }

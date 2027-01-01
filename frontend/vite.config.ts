@@ -44,7 +44,7 @@ export default defineConfig({
       },
     }),
   ],
-  server: { proxy: { '/api': 'http://127.0.0.1:8000' } },
+  server: { proxy: { '/api': `http://127.0.0.1:${process.env.API_PORT ?? 8000}` } },
   // Same policy as App\Http\Headers, so the browser tests notice what production would block.
   preview: { headers: { 'Content-Security-Policy': contentSecurityPolicy } },
   test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], setupFiles: ['src/test/setup.ts'] },

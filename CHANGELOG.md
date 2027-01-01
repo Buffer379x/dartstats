@@ -4,6 +4,19 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Backup wiederherstellen ohne SSH: Unter *Verwaltung → Backups* genügen das Admin-Passwort und ein Code aus einer Datei auf dem Webspace. Vorher sichert die App den jetzigen Stand und holt ihn von selbst zurück, falls etwas nicht klappt. Wird die Seite geschlossen, geht es beim nächsten Besuch weiter
+- Eigene Trainingsprogramme: Jede Einstellung im Training lässt sich unter einem Namen speichern und später mit einem Tipp wieder laden. Die Zielübung kennt jetzt auch eine eigene Liste aus bis zu 21 Feldern, auf die der Reihe nach geworfen wird
+
+### Geändert
+
+- Diagramme und Heatmap lassen sich mit den Pfeiltasten ablesen. Screenreader nennen beim Wechsel die neue Seite, jede Ansicht hat eine Überschrift
+
+### Behoben
+
+- Der Export der eigenen Daten dauerte bei sehr vielen Matches mehrere Minuten und konnte abbrechen. Jetzt sind es Sekunden
+
 ## [0.8.0] - 2027-01-01
 
 ### Neu

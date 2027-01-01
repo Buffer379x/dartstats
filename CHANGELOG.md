@@ -2,7 +2,7 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/). Der Abschnitt einer Version wird zum Text des GitHub-Releases.
 
-## [Unveröffentlicht]
+## [0.6.0] - 2027-01-01
 
 Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor gegen den Dart Bot oder den Ghost gespielt wird. Geräte mit einer älteren Version werfen nicht für sie.
 

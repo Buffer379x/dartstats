@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.8.0] - 2027-01-01
+
 ### Neu
 
 - Ergebnisse ansagen: Das Gerät spricht jede Aufnahme, den Rest, sobald er mit drei Darts zu schaffen ist, und gewonnene Legs und Matches, auf Deutsch oder Englisch. Einschalten im Menü des Matches, im Profil oder mit dem Lautsprecher auf der Anzeige für den Fernseher. Es gilt für das jeweilige Gerät und nutzt nur Stimmen, die ohne Internet auskommen

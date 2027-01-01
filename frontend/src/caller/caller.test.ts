@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ScoreMeta } from '../api/types'
 import { replay, type GameConfig, type VisitInput } from '../engine'
 import i18n from '../i18n'
-import { callsFor } from './calls'
+import { callsFor, type Call } from './calls'
 import { speak, voiceFor } from './voice'
 
 const meta = (config: GameConfig, names = ['Ada', 'Ben']) => ({
@@ -11,9 +11,12 @@ const meta = (config: GameConfig, names = ['Ada', 'Ben']) => ({
 }) as ScoreMeta
 const x01 = (start: number, legs = 2): GameConfig => ({ mode: 'x01', start, in: 'straight', out: 'double', format: { type: 'first_to', legs, sets: 1 } })
 
-/** What is called after the last of these visits. */
+/** What is called after the last of these visits, for a voice that can say anything. */
 const last = (m: ScoreMeta, ...visits: VisitInput[]) => lastOf(m, true, visits)
 function lastOf(m: ScoreMeta, names: boolean, visits: VisitInput[]): string[] {
+  return callsOf(m, names, visits).map((call) => call.text)
+}
+function callsOf(m: ScoreMeta, names: boolean, visits: VisitInput[]): Call[] {
   const events = visits.map((payload, i) => ({ id: String(i), type: 'visit' as const, payload }))
   const sides = m.sides.map((s) => ({ members: s.members.map((p) => p.id) }))
   return callsFor(m, replay(m.config, sides, events.slice(0, -1)), replay(m.config, sides, events), names)
@@ -50,14 +53,23 @@ describe('the caller', () => {
     expect(placed.join()).not.toMatch(/Ada|Ben|Cem/)
   })
 
+  it('keeps the name apart from what a recorded voice can say', () => {
+    const game = meta(x01(101))
+    expect(callsOf(game, true, [sum('Ada', 61), sum('Ben', 1), darts('Ada', 'D20')])).toEqual([
+      { text: 'Game Shot. Leg 1 geht an Ada', plain: 'Game Shot. Leg 1', name: 'Ada' },
+      { text: 'Ben braucht 101', plain: 'Noch 101', name: 'Ben', nameFirst: true },
+    ])
+    expect(callsOf(game, false, [sum('Ada', 61), sum('Ben', 1)])).toEqual([{ text: '1', plain: '1' }, { text: 'Noch 40', plain: 'Noch 40' }])
+  })
+
   it('says when a match is ended by hand', () => {
     const game = meta(x01(301))
     const state = replay(game.config, game.sides.map((s) => ({ members: s.members.map((p) => p.id) })), [{ id: '1', type: 'visit', payload: sum('Ada', 60) }])
-    expect(callsFor(game, state, { ...state, status: 'finished' })).toEqual(['Match beendet'])
+    expect(callsFor(game, state, { ...state, status: 'finished' })).toMatchObject([{ text: 'Match beendet' }])
     expect(callsFor(game, state, state)).toEqual([])
     // Taken back and entered anew between two looks at the match.
     const other = replay(game.config, game.sides.map((s) => ({ members: s.members.map((p) => p.id) })), [{ id: '2', type: 'visit', payload: sum('Ada', 45) }])
-    expect(callsFor(game, state, other)).toEqual(['45'])
+    expect(callsFor(game, state, other)).toMatchObject([{ text: '45' }])
   })
 
   it('counts marks in cricket', () => {

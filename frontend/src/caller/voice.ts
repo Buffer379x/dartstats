@@ -1,8 +1,9 @@
 import type { Locale } from '../api/types'
 
 /**
- * The voice of the device. Only voices that work on the device itself are used: the others send
- * every name and score to the maker of the browser.
+ * The voice of the device, for everything the recorded ones do not know, names above all. Only
+ * voices that work on the device itself are used: the others send every name and score to the maker
+ * of the browser.
  */
 const synth = (): SpeechSynthesis | null => (typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null)
 
@@ -35,7 +36,30 @@ export function speak(texts: string[], locale: Locale): void {
   }
 }
 
-export const silence = (): void => synth()?.cancel()
+/** One text, and when it is over. A browser that never says so is not waited for. */
+export function speakOut(text: string, locale: Locale): Promise<void> {
+  const s = synth()
+  const voice = voiceFor(locale)
+  if (!s || !voice) return Promise.resolve()
+  return new Promise((resolve) => {
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.voice = voice
+    utterance.lang = voice.lang
+    utterance.onend = () => resolve()
+    utterance.onerror = () => resolve()
+    setTimeout(resolve, 1_500 + text.length * 120)
+    s.speak(utterance)
+  })
+}
+
+/** Only if there is something to stop: some browsers swallow what is said right after it. */
+export function silence(): void {
+  const s = synth()
+  if (s?.speaking || s?.pending) s.cancel()
+}
+
+/** Whether the list of voices is there at all, whatever it holds. */
+export const voicesKnown = (): boolean => !synth() || synth()!.getVoices().length > 0
 
 /** Until the first touch of a page a phone stays silent. An empty text is enough to open its mouth. */
 export function unlockOnTouch(): () => void {

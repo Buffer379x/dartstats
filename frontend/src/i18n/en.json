@@ -1003,6 +1003,7 @@
     },
     "names": "Call the names",
     "requiresPlain": "You require {{points}}",
+    "gameShot": "Game shot",
     "legPlain": "Game shot, leg {{leg}}",
     "matchPlain": "Game shot, and the match",
     "placedPlain": "{{place}} place",

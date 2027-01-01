@@ -8,7 +8,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | `src/api` | Vertrag (`types.ts`), HTTP-Client, Endpunkte |
 | `src/offline` | verschlüsselter Speicher (`vault.ts`), Gerätekennung |
 | `src/match` | laufendes Match: lokaler Stand, Upload, Live-Abfrage |
-| `src/caller` | Ansagen: `calls.ts` sagt, was zu hören ist, `voice.ts` spricht |
+| `src/caller` | Ansagen: `calls.ts` sagt, was zu hören ist, `recorded.ts` spielt die Aufnahmen aus `packs`, `voice.ts` spricht mit der Stimme des Geräts |
 | `src/training` | Trainingsempfehlungen aus der Statistik |
 | `src/app` | Sitzung, Spielerliste, PWA-Update, Shell und Routen |
 | `src/i18n` | `de.json`, `en.json`, gleiche Schlüssel in beiden |

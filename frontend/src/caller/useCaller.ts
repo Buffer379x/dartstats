@@ -3,30 +3,32 @@ import { useTranslation } from 'react-i18next'
 import type { Locale, ScoreMeta } from '../api/types'
 import type { MatchState } from '../engine'
 import i18n from '../i18n'
-import { callsFor } from './calls'
-import { onVoices, silence, speak, unlockOnTouch, voiceFor } from './voice'
+import { callsFor, type Call } from './calls'
+import { hasAudio, onPacks, openMouth, packOf, packState, playClip, prepare, RECORDED, stopClip, type PackState, type RecordedVoice } from './recorded'
+import { onVoices, silence, speak, speakOut, unlockOnTouch, voiceFor, voicesKnown } from './voice'
+
+export type CallerVoice = RecordedVoice | 'device'
 
 /** It belongs to the device, not to the account: usually one in the room speaks. */
 const listeners = new Set<() => void>()
 
-/** Remembered on the device, or until the page is closed where that is not allowed. */
-function flag(key: string, initial: boolean): { read: () => boolean; write: (next: boolean) => void } {
-  let value: boolean | null = null
+/** Remembered on the device, or until the page is closed where that is not allowed. Null: never chosen. */
+function kept(key: string): { read: () => string | null; write: (next: string) => void } {
+  let value: string | null | undefined
   return {
     read: () => {
+      if (value !== undefined) return value
       try {
-        const stored = localStorage.getItem(key)
-        value ??= stored === null ? initial : stored === '1'
+        value = localStorage.getItem(key)
       } catch {
-        value ??= initial
+        value = null
       }
       return value
     },
     write: (next) => {
       value = next
       try {
-        if (next === initial) localStorage.removeItem(key)
-        else localStorage.setItem(key, next ? '1' : '0')
+        localStorage.setItem(key, next)
       } catch {
         // See above.
       }
@@ -35,59 +37,145 @@ function flag(key: string, initial: boolean): { read: () => boolean; write: (nex
   }
 }
 
-const caller = flag('dartstats.caller', false)
-const names = flag('dartstats.caller.names', true)
+const caller = kept('dartstats.caller')
+const names = kept('dartstats.caller.names')
+const voice = kept('dartstats.caller.voice')
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
-  const stop = onVoices(listener)
+  const stops = [onVoices(listener), onPacks(listener)]
   return () => {
     listeners.delete(listener)
-    stop()
+    stops.forEach((stop) => stop())
   }
 }
 
 const language = (): Locale => (i18n.language === 'de' ? 'de' : 'en')
 
-export function setCaller(next: boolean): void {
-  // Heard at once, so that the volume can be set before it matters.
-  if (next) speak([i18n.t('caller.hello')], language())
-  else silence()
-  caller.write(next)
+/** What was chosen, as far as this device can do it. */
+function currentVoice(): CallerVoice {
+  const chosen = voice.read()
+  // While the browser still collects its voices, nothing is fetched in place of the chosen one.
+  if (!hasAudio() || (chosen === 'device' && (voiceFor(language()) || !voicesKnown()))) return 'device'
+  return RECORDED.find((v) => v === chosen) ?? RECORDED[0]
 }
 
-export const setCallerNames = names.write
+/** The voice of the device says names as well as anything else. Next to a recorded one it is a second voice, so only on request. */
+const withNames = (): boolean => (names.read() === null ? currentVoice() === 'device' : names.read() === '1' && voiceFor(language()) !== null)
 
-/** available: the device has a voice for the language of the app that needs no connection. */
-export function useCallerSetting(): { enabled: boolean; available: boolean; withNames: boolean } {
+let turn = 0
+function hush(): void {
+  turn++
+  silence()
+  stopClip()
+}
+
+/** Says it now. What is still being said is old news by then. */
+export async function announce(calls: Call[]): Promise<void> {
+  if (calls.length === 0) return
+  const locale = language()
+  const by = currentVoice()
+  const pack = by === 'device' ? null : packOf(by, locale)
+  hush()
+  if (!pack) {
+    // Still on its way, or there is no connection. Better another voice than none.
+    speak(calls.map((call) => call.text), locale)
+    return
+  }
+  const mine = turn
+  const current = () => mine === turn
+  for (const { text, plain, name, nameFirst } of calls) {
+    if (name && nameFirst) await speakOut(name, locale)
+    if (!current()) return
+    if (plain === null || !(await playClip(pack, plain, current).catch(() => false))) {
+      if (current()) await speakOut(plain ?? text, locale)
+    }
+    if (name && !nameFirst && current()) await speakOut(name, locale)
+    if (!current()) return
+  }
+}
+
+/** Heard at once, so that the volume can be set before it matters. */
+async function sample(texts: string[]): Promise<void> {
+  const by = currentVoice()
+  openMouth()
+  if (by !== 'device') await prepare(by, language())
+  // Switched off or to another one while it was fetched.
+  if (caller.read() === '1' && currentVoice() === by) await announce(texts.map((text) => ({ text, plain: text })))
+}
+
+export function setCaller(next: boolean): void {
+  caller.write(next ? '1' : '0')
+  if (next) void sample([i18n.t('caller.hello')])
+  else hush()
+}
+
+export function setCallerVoice(next: CallerVoice): void {
+  hush()
+  voice.write(next)
+  void sample([i18n.t('caller.hello'), '180'])
+}
+
+export const setCallerNames = (next: boolean): void => names.write(next ? '1' : '0')
+
+export interface CallerSetting {
+  enabled: boolean
+  /** The device can speak at all. */
+  available: boolean
+  voice: CallerVoice
+  /** It has a voice for the language of the app that needs no connection. */
+  deviceVoice: boolean
+  withNames: boolean
+  /** Of the recorded voice that is chosen. */
+  pack: PackState | null
+}
+
+export function useCallerSetting(): CallerSetting {
   useTranslation()
-  const enabled = useSyncExternalStore(subscribe, caller.read)
-  const available = useSyncExternalStore(subscribe, () => voiceFor(language()) !== null)
-  const withNames = useSyncExternalStore(subscribe, names.read)
-  return { enabled: enabled && available, available, withNames }
+  const on = useSyncExternalStore(subscribe, caller.read) === '1'
+  const deviceVoice = useSyncExternalStore(subscribe, () => voiceFor(language()) !== null)
+  const chosen = useSyncExternalStore(subscribe, currentVoice)
+  const named = useSyncExternalStore(subscribe, withNames)
+  const pack = useSyncExternalStore(subscribe, () => (chosen === 'device' ? null : packState(chosen, language())))
+  const available = chosen !== 'device' || deviceVoice
+  return { enabled: on && available, available, voice: chosen, deviceVoice, withNames: named, pack }
 }
 
 /** Calls the scores of a match, whoever enters them. What was there when it was opened stays unsaid. */
 export function useCaller(meta: ScoreMeta | undefined, state: MatchState | null): void {
-  const { enabled } = useCallerSetting()
+  const { enabled, voice: by } = useCallerSetting()
+  const { i18n: { language: locale } } = useTranslation()
   const before = useRef<{ id: string; state: MatchState } | null>(null)
   const id = meta?.sides[0]?.members[0]?.id
 
   useEffect(() => {
     if (!enabled) return
     const lock = unlockOnTouch()
+    // Not only the first one: after a call or a locked screen a phone is silent again.
+    document.addEventListener('pointerup', openMouth)
+    document.addEventListener('keydown', openMouth)
     return () => {
       lock()
-      silence()
+      document.removeEventListener('pointerup', openMouth)
+      document.removeEventListener('keydown', openMouth)
+      hush()
     }
   }, [enabled])
+
+  useEffect(() => {
+    if (!enabled || by === 'device') return
+    const fetchIt = () => void prepare(by, language())
+    fetchIt()
+    window.addEventListener('online', fetchIt)
+    return () => window.removeEventListener('online', fetchIt)
+  }, [enabled, by, locale])
 
   useEffect(() => {
     const last = before.current
     before.current = id && state ? { id, state } : null
     if (!enabled || !meta || !state || last?.id !== id || !last) return
     // Taken back while it is still being said.
-    if (state.visits.length < last.state.visits.length || (last.state.status === 'finished' && state.status !== 'finished')) silence()
-    else speak(callsFor(meta, last.state, state, names.read()), language())
+    if (state.visits.length < last.state.visits.length || (last.state.status === 'finished' && state.status !== 'finished')) hush()
+    else void announce(callsFor(meta, last.state, state, withNames()))
   }, [enabled, meta, state, id])
 }

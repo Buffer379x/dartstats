@@ -1000,6 +1000,7 @@
     },
     "names": "Spielernamen ansagen",
     "requiresPlain": "Noch {{points}}",
+    "gameShot": "Game Shot",
     "legPlain": "Game Shot. Leg {{leg}}",
     "matchPlain": "Game Shot und das Match",
     "placedPlain": "{{place}} Platz",

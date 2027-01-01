@@ -17,6 +17,7 @@ const said = (page: Page) => page.evaluate(() => (window as unknown as { said: s
 
 test('the device calls the scores once it is switched on', async ({ page }) => {
   await giveVoice(page, true)
+  await page.addInitScript(() => localStorage.setItem('dartstats.caller.voice', 'device'))
   await signIn(page)
   await startMatch(page, '301')
   await enter(page, 60)
@@ -40,10 +41,28 @@ test('the device calls the scores once it is switched on', async ({ page }) => {
   await expect(page.getByRole('switch', { name: 'Spielernamen ansagen' })).not.toBeChecked()
 })
 
-test('a voice that needs the internet is not offered', async ({ page }) => {
+test('a recorded voice is fetched once it is wanted, a voice that needs the internet is not offered', async ({ page }) => {
   await giveVoice(page, false)
+  const fetched: string[] = []
+  page.on('response', (r) => { if (r.url().endsWith('.mp3')) fetched.push(`${r.status()} ${new URL(r.url()).pathname.replace(/-[^-]+\.mp3$/, '')}`) })
   await signIn(page)
   await page.goto('/profile')
-  await expect(page.getByRole('switch', { name: 'Ergebnisse ansagen' })).toBeDisabled()
-  await expect(page.getByText('Dieses Gerät hat keine Stimme, die ohne Internet spricht.')).toBeVisible()
+  const voice = page.getByLabel('Stimme', { exact: true })
+  await expect(voice).toBeHidden()
+  expect(fetched).toEqual([])
+  await page.getByRole('switch', { name: 'Ergebnisse ansagen' }).click()
+  await expect(voice.getByRole('option')).toHaveText(['Caller', 'Ruhig', 'Klar'])
+  await expect(page.getByRole('switch', { name: 'Spielernamen ansagen' })).toBeDisabled()
+  await expect.poll(() => fetched).toEqual(['200 /assets/caller-de'])
+  await voice.selectOption('klar')
+  await expect.poll(() => fetched).toEqual(['200 /assets/caller-de', '200 /assets/klar-de'])
+  await expectNoSidewaysScroll(page)
+  // From now on it comes from this device.
+  await page.reload()
+  await expect(voice).toHaveValue('klar')
+  await startMatch(page, '301')
+  await enter(page, 60)
+  await expect(page.getByTestId('score-0')).toHaveText('241')
+  expect(fetched).toHaveLength(2)
+  expect(await said(page)).toEqual([])
 })

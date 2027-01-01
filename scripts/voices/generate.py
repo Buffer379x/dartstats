@@ -1,0 +1,139 @@
+"""Speaks the vocabulary with the voices of the app, listens to every clip again and keeps the best.
+
+    generate.py <references> <clips> [voice-language ...]
+
+<references> holds `<voice>-<language>.wav` and the words spoken in it as `<language>.txt`. Clips
+that are there already are kept, so a run can be stopped and continued. See README.md.
+"""
+
+import difflib
+import re
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+import torch
+from faster_whisper import WhisperModel
+from num2words import num2words
+from qwen_tts import Qwen3TTSModel
+from torchaudio.functional import resample
+
+from vocabulary import VOCABULARY, VOICES
+
+MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+LANGUAGES = {"de": "German", "en": "English"}
+BATCH = 24
+TRIES = 5
+RATE = 24000
+# Right numbers and nearly the right letters: the listener spells "Marks" and "Bust" in its own way.
+GOOD = 0.8
+
+NUMBERS = {
+    lang: {re.sub(r"[^a-zäöüß]", "", num2words(n, lang=code).lower()): str(n) for n in range(181)}
+    for lang, code in (("de", "de"), ("en", "en_GB"))
+}
+NUMBERS["de"] |= {word.removeprefix("ein"): n for word, n in NUMBERS["de"].items() if word.startswith("einhundert")}
+
+
+def heard_as(text: str, lang: str) -> str:
+    """Digits and words for the same number are the same here, and so are upper and lower case."""
+    text = re.sub(r"[^0-9a-zäöüß ]", " ", text.lower().replace("-", " "))
+    numbers = NUMBERS[lang]
+    parts, out, i = text.split(), [], 0
+    while i < len(parts):
+        for j in range(min(len(parts), i + 7), i, -1):
+            if (joined := "".join(parts[i:j])) in numbers:
+                out.append(numbers[joined])
+                i = j
+                break
+        else:
+            out.append(parts[i])
+            i += 1
+    return " ".join(out)
+
+
+def score(spoken: str, transcript: str, lang: str) -> float:
+    """1 is exactly what was asked for. A wrong number is worth nothing, however close it sounds."""
+    want, got = heard_as(spoken, lang), heard_as(transcript, lang)
+    if re.findall(r"\d+", want) != re.findall(r"\d+", got):
+        return 0.0
+    return difflib.SequenceMatcher(None, want, got).ratio()
+
+
+def trimmed(wave: np.ndarray, rate: int) -> np.ndarray:
+    """Without the silence around it, all equally loud, with soft edges."""
+    step = rate // 100
+    frames = wave[: len(wave) // step * step].reshape(-1, step)
+    level = np.sqrt((frames**2).mean(axis=1))
+    loud = np.flatnonzero(level > max(level.max() * 0.02, 1e-4))
+    if len(loud) == 0:
+        return wave[:0]
+    wave = wave[max(0, loud[0] - 3) * step : (loud[-1] + 9) * step].copy()
+    speech = level[loud[0] : loud[-1] + 1]
+    wave *= 0.11 / np.sqrt((speech[speech > level.max() * 0.1] ** 2).mean())
+    peak = np.abs(wave).max()
+    if peak > 0.95:
+        wave = np.tanh(wave / 0.95 * 1.1) * 0.95 / np.tanh(max(peak / 0.95 * 1.1, 1.1))
+    fade = np.linspace(0, 1, step)
+    wave[:step] *= fade
+    wave[-3 * step :] *= np.linspace(1, 0, 3 * step)
+    return wave
+
+
+def main(references: Path, clips: Path, wanted: list[str]) -> None:
+    torch.set_num_threads(7)
+    torch.manual_seed(180)
+    ears = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
+    model = Qwen3TTSModel.from_pretrained(MODEL, device_map="cpu", dtype=torch.float32)
+
+    for voice in VOICES:
+        for lang, language in LANGUAGES.items():
+            if wanted and f"{voice}-{lang}" not in wanted:
+                continue
+            folder = clips / f"{voice}-{lang}"
+            folder.mkdir(parents=True, exist_ok=True)
+            prompt = model.create_voice_clone_prompt(
+                ref_audio=str(references / f"{voice}-{lang}.wav"),
+                ref_text=(references / f"{lang}.txt").read_text().strip(),
+            )
+            entries = list(VOCABULARY[lang]().items())
+            best: dict[int, tuple[float, np.ndarray, str]] = {}
+            for attempt in range(TRIES):
+                open_ = [i for i in range(len(entries)) if not (folder / f"{i:03}.wav").exists() and best.get(i, (0,))[0] < GOOD]
+                # Equally long texts together: a batch takes as long as its longest one.
+                open_.sort(key=lambda i: len(entries[i][1]))
+                for start in range(0, len(open_), BATCH):
+                    batch = open_[start : start + BATCH]
+                    texts = [entries[i][1] for i in batch]
+                    began = time.time()
+                    waves, rate = model.generate_voice_clone(
+                        text=texts, language=[language] * len(batch), voice_clone_prompt=prompt,
+                        max_new_tokens=24 + 2 * max(map(len, texts)),
+                    )
+                    assert rate == RATE
+                    for i, text, wave in zip(batch, texts, waves):
+                        wave = trimmed(np.asarray(wave, dtype=np.float32), rate)
+                        if len(wave) < rate // 5:
+                            continue
+                        heard = resample(torch.from_numpy(wave), rate, 16000).numpy()
+                        said = " ".join(s.text for s in ears.transcribe(heard, language=lang, beam_size=3)[0]).strip()
+                        points = score(text, said, lang)
+                        # Far too long for its words: something was said twice or dragged out.
+                        if len(wave) / rate > 0.9 + 0.095 * len(text):
+                            points *= 0.5
+                        if points > best.get(i, (-1,))[0]:
+                            best[i] = (points, wave, said)
+                            if points >= GOOD:
+                                sf.write(folder / f"{i:03}.wav", wave, rate)
+                    print(f"{voice}-{lang} try {attempt + 1}: {start + len(batch)}/{len(open_)}, {time.time() - began:.0f} s", flush=True)
+            for i, (points, wave, said) in sorted(best.items()):
+                if points < GOOD:
+                    sf.write(folder / f"{i:03}.wav", wave, RATE)
+                    print(f"CHECK {voice}-{lang} {i:03} wanted {entries[i][1]!r}, heard {said!r}, {points:.2f}", flush=True)
+            print(f"DONE {voice}-{lang}", flush=True)
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:])

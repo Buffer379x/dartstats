@@ -202,7 +202,20 @@ export interface ProgramStats {
 
 export interface PlayerStats {
   playerId: string
-  matches: { played: number; won: number; lost: number; winRate: number | null; currentStreak: number; bestStreak: number }
+  /** Against others, without training. */
+  matches: {
+    played: number
+    won: number
+    lost: number
+    winRate: number | null
+    currentStreak: number
+    bestStreak: number
+    legsWon: number
+    legsLost: number
+    setsWon: number
+    setsLost: number
+  }
+  /** Training included. */
   legs: { won: number; lost: number; bestDarts: number | null; worstDarts: number | null; averageDarts: number | null }
   sets: { won: number; lost: number }
   x01: {
@@ -230,13 +243,26 @@ export interface PlayerStats {
     /** Visits where attempts mattered / were recorded. */
     relevantVisits: number
     recordedVisits: number
-    /** Detailed scoring only. */
-    doubles: { segment: number; hits: number; attempts: number }[]
+    /** Detailed scoring only. `darts`: where the darts aimed at this double landed. */
+    doubles: { segment: number; hits: number; attempts: number; darts: Record<string, number> }[]
   }
   cricket: { visits: number; darts: number; marksPerRound: number | null }
   /** Every mode except X01 and Cricket, one entry for each set of rules. */
   programs: ProgramStats[]
-  trend: { date: string; average: number | null; darts: number; matches: number }[]
+  /** X01 by day. Every rate comes with what it is based on, so that days can be added up. */
+  trend: {
+    date: string
+    average: number | null
+    darts: number
+    matches: number
+    first9: number | null
+    first9Darts: number
+    /** Only from visits whose attempts were recorded. */
+    checkoutHits: number
+    checkoutAttempts: number
+  }[]
+  /** When the best values were reached first. */
+  records: Record<'average' | 'visit' | 'checkout' | 'leg', StatRecord | null>
   opponents: {
     playerId: string
     name: string
@@ -251,7 +277,15 @@ export interface PlayerStats {
   modes: { mode: string; played: number; won: number }[]
   /** Detailed scoring only. key: dart code (T20, DB, M, ...). */
   darts: Record<string, number>
-  training: { sessions: number; minutes: number }
+  /** Darts that missed a given target. Where they landed is not known, so they are not part of `darts`. */
+  offTarget: number
+  training: { sessions: number; minutes: number; days: { date: string; sessions: number; minutes: number }[] }
+}
+
+export interface StatRecord {
+  /** null in the statistics of somebody else. */
+  matchId: string | null
+  date: string
 }
 
 export interface PlayerClaim {

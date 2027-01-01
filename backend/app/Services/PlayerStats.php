@@ -25,22 +25,26 @@ final class PlayerStats
         $results = $base->clone()->join('match_results as r', 'r.participant_id', 'p.id');
         $visits = $base->clone()->join('match_visits as v', 'v.participant_id', 'p.id');
         $competitive = $results->clone()->where('matches.context', 'match')->where('matches.side_count', '>=', 2);
-        $played = $won = $currentStreak = $bestStreak = 0;
+        $played = $won = $currentStreak = $bestStreak = $legsWon = $legsLost = $setsWon = $setsLost = 0;
         $modes = [];
         foreach ($competitive->clone()
             ->orderBy('matches.finished_at')
             ->orderBy('matches.id')
-            ->select('r.won', 'matches.mode')
+            ->select('r.won', 'r.legs_won', 'r.legs_lost', 'r.sets_won', 'r.sets_lost', 'matches.mode')
             ->lazy(500) as $r) {
             $played++;
             $won += $r->won;
+            $legsWon += $r->legs_won;
+            $legsLost += $r->legs_lost;
+            $setsWon += $r->sets_won;
+            $setsLost += $r->sets_lost;
             $currentStreak = $r->won ? $currentStreak + 1 : 0;
             $bestStreak = max($currentStreak, $bestStreak);
             $modes[$r->mode] ??= ['mode' => $r->mode, 'played' => 0, 'won' => 0];
             $modes[$r->mode]['played']++;
             $modes[$r->mode]['won'] += $r->won;
         }
-        $matches = compact('played', 'won', 'currentStreak', 'bestStreak') + ['lost' => $played - $won, 'winRate' => $played ? $won / $played : null];
+        $matches = compact('played', 'won', 'currentStreak', 'bestStreak', 'legsWon', 'legsLost', 'setsWon', 'setsLost') + ['lost' => $played - $won, 'winRate' => $played ? $won / $played : null];
         // Names of their own, so that raw SQL can tell them from the columns of the player.
         $rivals = DB::table('match_participants as o')
             ->join('players as a', 'a.id', 'o.player_id')
@@ -98,23 +102,51 @@ final class PlayerStats
             ->pluck('n', 'code')
             ->map(fn ($n) => (int) $n)
             ->all();
-        $doubles = $details->whereNotNull('d.double_segment')
-            ->groupBy('d.double_segment')
+        $offTarget = $details->clone()->where('d.code', 'M')->whereIn('matches.mode', Target::MODES)->count();
+        $doubles = [];
+        foreach ($details->whereNotNull('d.double_segment')
+            ->groupBy('d.double_segment', 'd.code')
             ->orderBy('d.double_segment')
-            ->selectRaw('double_segment,count(*) as n,sum(hit) as hits')
-            ->get()
-            ->map(fn ($r) => ['segment' => $r->double_segment, 'hits' => (int) $r->hits, 'attempts' => (int) $r->n])
-            ->all();
+            ->selectRaw('double_segment,code,count(*) as n,sum(hit) as hits')
+            ->get() as $d) {
+            $doubles[$d->double_segment] ??= ['segment' => $d->double_segment, 'hits' => 0, 'attempts' => 0, 'darts' => []];
+            $doubles[$d->double_segment]['hits'] += (int) $d->hits;
+            $doubles[$d->double_segment]['attempts'] += (int) $d->n;
+            $doubles[$d->double_segment]['darts'][$d->code] = (int) $d->n;
+        }
+        $doubles = array_values($doubles);
         $sessions = $seconds = 0;
+        $days = [];
         foreach ($results->clone()
             ->where('context', 'training')
             ->orderBy('matches.id')
             ->select('started_at', 'finished_at')
             ->lazy(500) as $s) {
+            $day = substr($s->finished_at, 0, 10);
+            $duration = max(0, strtotime($s->finished_at) - strtotime($s->started_at));
+            $days[$day] ??= ['date' => $day, 'sessions' => 0, 'minutes' => 0];
             $sessions++;
-            $seconds += max(0, strtotime($s->finished_at) - strtotime($s->started_at));
+            $seconds += $duration;
+            $days[$day]['sessions']++;
+            $days[$day]['minutes'] += $duration / 60;
         }
-        $training = ['sessions' => $sessions, 'minutes' => (int) round($seconds / 60)];
+        ksort($days);
+        $training = [
+            'sessions' => $sessions,
+            'minutes' => (int) round($seconds / 60),
+            'days' => array_map(fn ($d) => ['minutes' => round($d['minutes'], 1)] + $d, array_values($days)),
+        ];
+        $daily = $visits->clone()
+            ->where('mode', 'x01')
+            ->selectRaw(
+                'date(finished_at) as day_key,
+                 sum(case when round_no<=3 then score end) as early_points,
+                 sum(case when round_no<=3 then darts_thrown end) as early_darts,
+                 sum(double_attempts) as attempts,
+                 count(case when double_attempts is not null then checkout end) as hits')
+            ->groupByRaw('date(finished_at)')
+            ->get()
+            ->keyBy('day_key');
         $trend = $results->clone()
             ->where('mode', 'x01')
             ->selectRaw('date(finished_at) as day_key,sum(points) as points,sum(darts) as thrown,count(*) as n')
@@ -126,11 +158,40 @@ final class PlayerStats
                 'average' => $t->thrown ? 3 * $t->points / $t->thrown : null,
                 'darts' => (int) $t->thrown,
                 'matches' => (int) $t->n,
+                'first9' => ($daily[$t->day_key]->early_darts ?? 0) ? 3 * $daily[$t->day_key]->early_points / $daily[$t->day_key]->early_darts : null,
+                'first9Darts' => (int) ($daily[$t->day_key]->early_darts ?? 0),
+                'checkoutHits' => (int) ($daily[$t->day_key]->hits ?? 0),
+                'checkoutAttempts' => (int) ($daily[$t->day_key]->attempts ?? 0),
             ])->all();
 
         $programs = $this->programs($results->clone());
 
-        return compact('playerId', 'matches', 'opponents', 'modes', 'legs', 'sets', 'cricket', 'programs', 'darts', 'training', 'trend') + $this->scoring($visits->where('mode', 'x01'), $results->where('mode', 'x01'), $doubles);
+        $scoring = $this->scoring($visits->clone()->where('mode', 'x01'), $results->where('mode', 'x01'), $doubles);
+        $scoring['records']['leg'] = $this->firstTime($visits, 'won_leg_darts', $legs['bestDarts']);
+
+        return compact('playerId', 'matches', 'opponents', 'modes', 'legs', 'sets', 'cricket', 'programs', 'darts', 'offTarget', 'training', 'trend') + $scoring;
+    }
+
+    /**
+     * The match in which a best value was reached first.
+     *
+     * @return array{matchId: string, date: string}|null
+     */
+    private function firstTime(Builder $visits, string $column, ?int $value): ?array
+    {
+        return $value === null ? null : $this->moment($visits->clone()
+            ->where('v.'.$column, $value)
+            ->orderBy('matches.finished_at')
+            ->orderBy('matches.id')
+            ->first(['matches.id', 'matches.finished_at']));
+    }
+
+    /**
+     * @return array{matchId: string, date: string}|null
+     */
+    private function moment(?\stdClass $match): ?array
+    {
+        return $match ? ['matchId' => $match->id, 'date' => Input::iso($match->finished_at)] : null;
     }
 
     /**
@@ -201,8 +262,12 @@ final class PlayerStats
              count(case when double_attempts is not null then checkout end) as hits,
              sum(relevant) as relevant_count,
              count(case when relevant=1 then double_attempts end) as recorded')->firstOrFail();
-        $best = $results->where('r.darts', '>', 0)->orderByRaw('3.0*points/darts desc')->first(['r.points', 'r.darts']);
-        $counts = $q->selectRaw('score,count(*) as n')->groupBy('score')->pluck('n', 'score');
+        $best = $results->where('r.darts', '>', 0)
+            ->orderByRaw('3.0*points/darts desc')
+            ->orderBy('matches.finished_at')
+            ->orderBy('matches.id')
+            ->first(['r.points', 'r.darts', 'matches.id', 'matches.finished_at']);
+        $counts = $q->clone()->selectRaw('score,count(*) as n')->groupBy('score')->pluck('n', 'score');
         $ranges = [];
         foreach ([[0, 39], [40, 59], [60, 99], [100, 139], [140, 179], [180, 180]] as [$from,$to]) {
             $count = 0;
@@ -236,6 +301,12 @@ final class PlayerStats
             'doubles' => $doubles,
         ];
 
-        return compact('x01', 'checkout');
+        $records = [
+            'average' => $this->moment($best),
+            'visit' => $this->firstTime($q, 'score', $s->highest),
+            'checkout' => $this->firstTime($q, 'checkout', $s->high_out),
+        ];
+
+        return compact('x01', 'checkout', 'records');
     }
 }

@@ -10,6 +10,8 @@ Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor gegen den D
 
 - Dart Bot: Computergegner in zehn Stärken, vom Einsteiger mit einem Average um 25 bis zum Profi um 95. Er spielt alle Spiele mit, auch mit mehreren Spielern, im Team und offline. Seine Darts erscheinen einzeln auf dem Board und streuen wie echte Würfe. Matches gegen ihn zählen als Training, nicht für die Siegquote
 - Ghost: Gegner aus den eigenen früheren Legs, Aufnahme für Aufnahme wie damals geworfen. Zur Wahl stehen die Bestleistung, die letzten Legs und der Stand vor 1, 3, 6 und 12 Monaten. Möglich bei X01, Shanghai, Around the Clock, High Score, Halve-It und Baseball, auch mit weiteren Mitspielern. Offline geht es, wenn „Neues Match“ auf dem Gerät vorher einmal mit Verbindung geöffnet war
+- Heatmap: Ein Feld antippen zeigt, wie oft es getroffen wurde und welchen Anteil die ganze Zahl hat. Daneben steht die Verteilung auf Triple, Double, Single, Bull und Fehlwürfe. „Wurf aufs Doppel“ zeigt, wo die Darts landen, wenn es auf ein Doppel geht, auch für ein einzelnes. Beim Vergleich lässt sich zwischen beiden Spielern umschalten. Das alles gibt es auch für ein einzelnes Match
+- Statistik: Der Verlauf zeigt wahlweise 3-Dart-Average, First 9 oder die Checkout-Quote, über längere Zeit je Woche oder Monat zusammengefasst. Neu sind außerdem die Trainingszeit im Verlauf, gewonnene Legs und Sets, Siegesserien, die Bilanz je Spiel und die geworfenen Darts. Bei Bestwerten steht, wann sie erreicht wurden, mit dem Weg zum Match
 
 ### Behoben
 

@@ -54,6 +54,10 @@ export function fmtDay(iso: string): string {
   }).format(date)
 }
 
+export function fmtMonth(iso: string): string {
+  return new Intl.DateTimeFormat(localeTag(), { month: 'short', year: 'numeric' }).format(parse(iso))
+}
+
 export function fmtShortDate(iso: string | null | undefined): string {
   if (!iso) return NULL_DISPLAY
   const date = parse(iso)

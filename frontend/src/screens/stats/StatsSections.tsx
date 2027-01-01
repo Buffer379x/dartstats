@@ -1,6 +1,6 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MatchStats } from '../../engine'
-import { Dartboard } from '../../ui/Dartboard'
 import { fmtDec, fmtInt, fmtPct, formatDoubleLabel } from '../../ui/format'
 import { Section } from '../../ui/primitives'
 import '../StatsScreen.css'
@@ -12,7 +12,7 @@ export interface StatLine {
   value: string
   /** The same figure of the player compared with. */
   other?: string
-  sub?: string
+  sub?: ReactNode
 }
 
 export function StatLines({
@@ -49,14 +49,17 @@ export function CheckoutSection({
   checkout,
   other,
   names,
+  highestOn,
 }: {
   checkout: Checkout
   other?: Checkout
+  /** When the highest one was. */
+  highestOn?: ReactNode
   /** Of both, needed only with `other`. */
   names?: [string, string]
 }) {
   const { t } = useTranslation()
-  const line = (label: string, format: (c: Checkout) => string, sub?: string): StatLine => ({
+  const line = (label: string, format: (c: Checkout) => string, sub?: ReactNode): StatLine => ({
     label,
     value: format(checkout),
     other: other && format(other),
@@ -75,7 +78,7 @@ export function CheckoutSection({
               ? t('stats.checkoutHits', { hits: checkout.recordedHits, attempts: checkout.recordedAttempts })
               : undefined,
           ),
-          line(t('stats.checkoutHighest'), (c) => fmtInt(c.highest)),
+          line(t('stats.checkoutHighest'), (c) => fmtInt(c.highest), highestOn),
           line(t('stats.checkoutAverage'), (c) => fmtDec(c.average, 1)),
           line(t('stats.checkoutCount'), (c) => fmtInt(c.count)),
           line(t('stats.checkoutOver100'), (c) => fmtInt(c.over100)),
@@ -115,25 +118,6 @@ export function DoublesSection({ checkout }: { checkout: Checkout }) {
         </ul>
       ) : (
         <p className="small muted">{t('stats.doublesEmpty')}</p>
-      )}
-    </Section>
-  )
-}
-
-export function HeatmapSection({ darts }: { darts: Record<string, number> }) {
-  const { t } = useTranslation()
-  const total = Object.values(darts).reduce((a, b) => a + b, 0)
-  return (
-    <Section
-      title={t('stats.heatmapTitle')}
-      aside={total > 0 ? <span className="small muted">{t('stats.heatmapTotal', { count: total })}</span> : null}
-    >
-      {total > 0 ? (
-        <div className="heatmap">
-          <Dartboard heatmap={darts} maxWidth={360} />
-        </div>
-      ) : (
-        <p className="small muted">{t('stats.heatmapEmpty')}</p>
       )}
     </Section>
   )

@@ -17,13 +17,10 @@ function byDay(p: ProgramStats): TrendPoint[] {
   const days = new Map<string, TrendPoint>()
   for (const { date, result } of p.history) {
     const day = dayOf(new Date(date))
-    const known = days.get(day)
-    const best = known?.average ?? null
+    const best = days.get(day)?.value ?? null
     days.set(day, {
       date: day,
-      average: best === null || isBetter(configOf(p), result, best) ? result : best,
-      darts: 0,
-      matches: (known?.matches ?? 0) + 1,
+      value: best === null || isBetter(configOf(p), result, best) ? result : best,
     })
   }
   return [...days.values()]

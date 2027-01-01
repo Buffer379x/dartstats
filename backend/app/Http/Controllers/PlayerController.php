@@ -113,8 +113,15 @@ final class PlayerController extends Controller
         }
 
         $data = $stats->get($id);
+        if ($p->user_id === Auth::id()) {
+            return $data;
+        }
 
-        return $p->user_id === Auth::id() ? $data : ['opponents' => $this->withoutPrivate($data['opponents'])] + $data;
+        return [
+            'opponents' => $this->withoutPrivate($data['opponents']),
+            // Whoever may see the figures may not necessarily see the matches behind them.
+            'records' => array_map(fn ($r) => $r ? ['matchId' => null] + $r : null, $data['records']),
+        ] + $data;
     }
 
     /**

@@ -1,14 +1,14 @@
 import { useState, type PointerEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fmtDate, fmtDec, fmtInt, fmtShortDate, NULL_DISPLAY } from './format'
+import { fmtDate, fmtDec, fmtInt, fmtMonth, fmtPct, fmtShortDate, NULL_DISPLAY } from './format'
 import { useWidth } from './useWidth'
 import './Charts.css'
 
 export interface TrendPoint {
   date: string
-  average: number | null
-  darts: number
-  matches: number
+  value: number | null
+  /** What the value is based on, shown next to it. */
+  note?: string
 }
 
 /** The first series is always the player looked at, the second the one compared with. */
@@ -42,10 +42,16 @@ export function TrendLineChart({
   series,
   compact = false,
   digits = 2,
+  percent = false,
+  dateLabel = fmtDate,
 }: {
   title: string
   series: { name: string; points: TrendPoint[] }[]
   digits?: number
+  /** Values are shares from 0 to 1. */
+  percent?: boolean
+  /** Where a point stands for more than one day. */
+  dateLabel?: (date: string) => string
   /** Only the line, for a place where the exact course does not matter. */
   compact?: boolean
 }) {
@@ -53,12 +59,14 @@ export function TrendLineChart({
   const [ref, width] = useWidth(560)
   const [hover, setHover] = useState<number | null>(null)
 
+  const scale = percent ? 100 : 1
+  const format = (value: number | null) => (percent ? fmtPct(value === null ? null : value / 100) : fmtDec(value, digits))
   const lines = series.map((s) => ({
     ...s,
-    valid: s.points.filter((p): p is TrendPoint & { average: number } => p.average !== null),
+    valid: s.points.flatMap((p) => (p.value === null ? [] : [{ ...p, value: p.value * scale }])),
   }))
   const dates = [...new Set(lines.flatMap((s) => s.valid.map((p) => p.date)))].sort()
-  const values = lines.flatMap((s) => s.valid.map((p) => p.average))
+  const values = lines.flatMap((s) => s.valid.map((p) => p.value))
 
   if (dates.length === 0) return <p className="muted small">{t('stats.trendEmpty')}</p>
 
@@ -69,7 +77,8 @@ export function TrendLineChart({
   const range = Math.max(...values) - Math.min(...values)
   const step = [10, 20, 50, 100, 200, 500].find((size) => range / size <= 4) ?? 1000
   const yMin = compact ? Math.min(...values) - 1 : Math.max(0, Math.floor((Math.min(...values) - 2) / step) * step)
-  const yMax = compact ? Math.max(...values) + 1 : Math.max(yMin + step, Math.ceil((Math.max(...values) + 2) / step) * step)
+  const yTop = compact ? Math.max(...values) + 1 : Math.max(yMin + step, Math.ceil((Math.max(...values) + 2) / step) * step)
+  const yMax = percent && !compact ? Math.min(100, yTop) : yTop
   // As far apart as the days are, so that a break looks like one.
   const days = dates.map((date) => Date.parse(date) / 86_400_000)
   const span = days[days.length - 1] - days[0]
@@ -77,7 +86,7 @@ export function TrendLineChart({
   const xAt = (i: number) => xOf(days[i])
   const yOf = (value: number) => pad.top + innerH - ((value - yMin) / (yMax - yMin)) * innerH
 
-  const yTicks = compact ? [] : Array.from({ length: Math.round((yMax - yMin) / step) + 1 }, (_, i) => yMin + i * step)
+  const yTicks = compact ? [] : Array.from({ length: Math.floor((yMax - yMin) / step) + 1 }, (_, i) => yMin + i * step)
   const parts = Math.min(span, innerW > 420 ? 4 : 2)
   const xTicks = compact ? [] : Array.from({ length: parts + 1 }, (_, i) => Math.round(days[0] + (parts && (i / parts) * span)))
 
@@ -104,7 +113,7 @@ export function TrendLineChart({
             <g key={tick}>
               <line x1={pad.left} x2={width - pad.right} y1={yOf(tick)} y2={yOf(tick)} className="chart-grid" />
               <text x={pad.left - 8} y={yOf(tick) + 4} textAnchor="end" className="chart-text">
-                {fmtDec(tick, 0)}
+                {percent ? fmtPct(tick / 100, 0) : fmtDec(tick, 0)}
               </text>
             </g>
           ))}
@@ -116,7 +125,7 @@ export function TrendLineChart({
               textAnchor={parts > 0 && i === parts ? 'end' : parts > 0 && i === 0 ? 'start' : 'middle'}
               className="chart-text"
             >
-              {fmtShortDate(new Date(day * 86_400_000).toISOString().slice(0, 10))}
+              {(span > 366 ? fmtMonth : fmtShortDate)(new Date(day * 86_400_000).toISOString().slice(0, 10))}
             </text>
           ))}
           {hover !== null ? (
@@ -125,7 +134,7 @@ export function TrendLineChart({
           {lines.map((s, n) => (
             <g key={n}>
               <path
-                d={s.valid.map((p, i) => `${i ? 'L' : 'M'}${xAt(dates.indexOf(p.date)).toFixed(1)} ${yOf(p.average).toFixed(1)}`).join('')}
+                d={s.valid.map((p, i) => `${i ? 'L' : 'M'}${xAt(dates.indexOf(p.date)).toFixed(1)} ${yOf(p.value).toFixed(1)}`).join('')}
                 fill="none"
                 stroke={COLORS[n]}
                 strokeWidth={2}
@@ -136,48 +145,57 @@ export function TrendLineChart({
                 const at = dates.indexOf(p.date)
                 // With many days only the last one and the one looked at are marked.
                 if (hover !== at && i !== s.valid.length - 1 && (compact || dates.length > 14)) return null
-                return <circle key={p.date} cx={xAt(at)} cy={yOf(p.average)} r={5} fill={COLORS[n]} className="chart-point" />
+                return <circle key={p.date} cx={xAt(at)} cy={yOf(p.value)} r={5} fill={COLORS[n]} className="chart-point" />
               })}
             </g>
           ))}
         </svg>
         {hover !== null ? (
           <Tip x={xAt(hover)} width={width}>
-            <div>{fmtDate(dates[hover])}</div>
+            <div>{dateLabel(dates[hover])}</div>
             {lines.map((s, n) => {
               const point = s.valid.find((p) => p.date === dates[hover])
               if (!point) return null
               return (
                 <div key={n}>
                   {lines.length > 1 ? `${s.name}: ` : ''}
-                  <b>{fmtDec(point.average, digits)}</b>
+                  <b>{format(point.value)}</b>
+                  {point.note ? ` (${point.note})` : ''}
                 </div>
               )
             })}
           </Tip>
         ) : null}
       </div>
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th>{t('stats.date')}</th>
-            {series.map((s, n) => (
-              <th key={n}>{s.name}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {dates.map((date) => (
-            <tr key={date}>
-              <td>{fmtShortDate(date)}</td>
-              {lines.map((s, n) => (
-                <td key={n}>{fmtDec(s.valid.find((p) => p.date === date)?.average ?? null, digits)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th>{t('stats.date')}</th>
+              {series.map((s, n) => (
+                <th key={n}>{s.name}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {dates.map((date) => (
+              <tr key={date}>
+                <td>{dateLabel(date)}</td>
+                {lines.map((s, n) => {
+                  const point = s.valid.find((p) => p.date === date)
+                  return (
+                    <td key={n}>
+                      {format(point?.value ?? null)}
+                      {point?.note ? ` (${point.note})` : ''}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -194,6 +212,102 @@ const rangeLabel = (r: RangeBucket) => (r.from === r.to ? String(r.from) : `${r.
 function barPath(x: number, y: number, w: number, h: number): string {
   const r = Math.min(4, h, w / 2)
   return `M${x} ${y + h}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h}Z`
+}
+
+/** An amount for each of several periods in a row, empty ones included. */
+export function PeriodBarChart({
+  title,
+  amountTitle,
+  periods,
+  dateLabel,
+  axisLabel,
+}: {
+  title: string
+  /** Heading of the amounts in the table for screen readers. */
+  amountTitle: string
+  periods: { date: string; amount: number; note: string }[]
+  dateLabel: (date: string) => string
+  /** Shorter, below the bars. */
+  axisLabel: (date: string) => string
+}) {
+  const { t } = useTranslation()
+  const [ref, width] = useWidth(560)
+  const [hover, setHover] = useState<number | null>(null)
+
+  const height = 148
+  const pad = { top: 10, right: 0, bottom: 26, left: 34 }
+  const innerW = width - pad.left - pad.right
+  const innerH = height - pad.top - pad.bottom
+  const top = Math.max(...periods.map((p) => p.amount), 1)
+  const step = [5, 10, 15, 30, 60, 120, 300, 600, 1200].find((size) => top / size <= 3) ?? 3000
+  const yMax = Math.ceil(top / step) * step
+  const yOf = (amount: number) => pad.top + innerH - (amount / yMax) * innerH
+  const groupW = innerW / periods.length
+  const barW = Math.max(1, Math.min(28, groupW - 2))
+  const middle = (i: number) => pad.left + groupW * (i + 0.5)
+  const edges = [...new Set([0, periods.length - 1])]
+
+  return (
+    <div>
+      <div className="chart" ref={ref}>
+        <svg className="chart-svg" height={height} role="img" aria-label={title} onPointerLeave={() => setHover(null)}>
+          {Array.from({ length: yMax / step + 1 }, (_, i) => i * step).map((tick) => (
+            <g key={tick}>
+              <line x1={pad.left} x2={width} y1={yOf(tick)} y2={yOf(tick)} className={tick ? 'chart-grid' : 'chart-cross'} />
+              <text x={pad.left - 8} y={yOf(tick) + 4} textAnchor="end" className="chart-text">
+                {fmtInt(tick)}
+              </text>
+            </g>
+          ))}
+          {periods.map((p, i) => {
+            const h = p.amount > 0 ? Math.max(2, pad.top + innerH - yOf(p.amount)) : 0
+            return (
+              <g key={p.date} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
+                <rect x={pad.left + groupW * i} width={groupW} height={height} fill="transparent" />
+                {h > 0 ? <path d={barPath(middle(i) - barW / 2, pad.top + innerH - h, barW, h)} fill={COLORS[0]} /> : null}
+              </g>
+            )
+          })}
+          {edges.map((i) => (
+            <text
+              key={i}
+              x={edges.length === 1 ? middle(i) : i === 0 ? pad.left : width}
+              y={height - 6}
+              textAnchor={edges.length === 1 ? 'middle' : i === 0 ? 'start' : 'end'}
+              className="chart-text"
+            >
+              {axisLabel(periods[i].date)}
+            </text>
+          ))}
+        </svg>
+        {hover !== null ? (
+          <Tip x={middle(hover)} width={width}>
+            <div>{dateLabel(periods[hover].date)}</div>
+            <b>{periods[hover].note}</b>
+          </Tip>
+        ) : null}
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th>{t('stats.date')}</th>
+              <th>{amountTitle}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {periods.map((p) => (
+              <tr key={p.date}>
+                <td>{dateLabel(p.date)}</td>
+                <td>{p.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
 }
 
 /** Shares of all visits, so that two players with a different number of games can be compared. */
@@ -264,27 +378,29 @@ export function RangeBarChart({ title, series }: { title: string; series: { name
           </Tip>
         ) : null}
       </div>
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th>{t('stats.points')}</th>
-            {series.map((s, n) => (
-              <th key={n}>{s.name}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {buckets.map((b, i) => (
-            <tr key={b.from}>
-              <td>{rangeLabel(b)}</td>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th>{t('stats.points')}</th>
               {series.map((s, n) => (
-                <td key={n}>{totals[n] > 0 ? fmtInt(s.ranges[i]?.count ?? 0) : NULL_DISPLAY}</td>
+                <th key={n}>{s.name}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {buckets.map((b, i) => (
+              <tr key={b.from}>
+                <td>{rangeLabel(b)}</td>
+                {series.map((s, n) => (
+                  <td key={n}>{totals[n] > 0 ? fmtInt(s.ranges[i]?.count ?? 0) : NULL_DISPLAY}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

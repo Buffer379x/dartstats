@@ -13,6 +13,7 @@ import { GHOST_ID, knownBot } from '../match/bots'
 import { ghostOf, ghostRules } from '../match/ghost'
 import { startMatch } from '../match/startMatch'
 import { TrendLineChart } from '../ui/Charts'
+import { trendPoints } from './stats/periods'
 import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
 import { IconPlay } from '../ui/icons'
 import { useLayout } from '../ui/layout'
@@ -294,7 +295,7 @@ export function HomeScreen() {
             >
               {stats.x01.visits > 0 ? <div className="home-average">
                 <Figure size="lg" label={t('stats.average')} value={fmtDec(stats.x01.average, 2)} />
-                <TrendLineChart compact title={t('stats.trendTitle')} series={[{ name: me.name, points: stats.trend }]} />
+                <TrendLineChart compact title={t('stats.trendTitle')} series={[{ name: me.name, points: trendPoints(stats.trend, 'average', 'day') }]} />
               </div> : null}
               <div className="home-figures">
                 {stats.x01.visits > 0 ? (

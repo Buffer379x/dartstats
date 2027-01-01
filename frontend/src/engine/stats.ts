@@ -32,7 +32,8 @@ export interface MatchStats {
     recordedAttempts: number
     relevantVisits: number
     recordedVisits: number
-    doubles: { segment: number; hits: number; attempts: number }[]
+    /** `darts`: where the darts aimed at this double landed. */
+    doubles: { segment: number; hits: number; attempts: number; darts: Record<string, number> }[]
   }
   cricket: { visits: number; darts: number; marksPerRound: number | null }
   /** Every mode except X01 and Cricket. */
@@ -44,6 +45,8 @@ export interface MatchStats {
     darts: number
   } | null
   darts: Record<string, number>
+  /** Darts that missed a given target. Where they landed is not known, so they are not part of `darts`. */
+  offTarget: number
 }
 
 const RANGES = [[0, 39], [40, 59], [60, 99], [100, 139], [140, 179], [180, 180]] as const
@@ -101,9 +104,11 @@ export function matchStats(config: GameConfig, sides: readonly Side[], state: Ma
   const legDarts = sides[side]?.members.length === 1 && (config.mode === 'x01' || config.mode === 'cricket') ? wonLegDarts(state, side) : []
 
   const darts: Record<string, number> = {}
+  let offTarget = 0
   for (const code of visits.flatMap((v) => v.darts ?? [])) {
     // "Not the target" says nothing about where the dart went.
-    if (code !== 'M' || !hasTargets(config)) darts[code] = (darts[code] ?? 0) + 1
+    if (code === 'M' && hasTargets(config)) offTarget++
+    else darts[code] = (darts[code] ?? 0) + 1
   }
 
   const x01Visits = config.mode === 'x01' ? visits : []
@@ -113,7 +118,7 @@ export function matchStats(config: GameConfig, sides: readonly Side[], state: Ma
   const opening = x01Visits.filter((v) => v.round <= 3)
   const mean = scores.length > 0 ? sum(scores) / scores.length : 0
 
-  const doubles = new Map<number, { segment: number; hits: number; attempts: number }>()
+  const doubles = new Map<number, MatchStats['checkout']['doubles'][number]>()
   let relevantVisits = 0
   let recordedVisits = 0
   if (config.mode === 'x01') {
@@ -126,8 +131,9 @@ export function matchStats(config: GameConfig, sides: readonly Side[], state: Ma
       for (const d of dartDetails(v.before, isOpen(v), v.darts ?? [], config)) {
         if (!d.attempt || !isOneDartFinish(d.before, 'double') || (d.hit && !d.code.startsWith('D'))) continue
         const segment = d.before / 2
-        const entry = doubles.get(segment) ?? { segment, hits: 0, attempts: 0 }
+        const entry = doubles.get(segment) ?? { segment, hits: 0, attempts: 0, darts: {} }
         entry.attempts++
+        entry.darts[d.code] = (entry.darts[d.code] ?? 0) + 1
         if (d.hit) entry.hits++
         doubles.set(segment, entry)
       }
@@ -179,5 +185,6 @@ export function matchStats(config: GameConfig, sides: readonly Side[], state: Ma
             darts: sum(visits.map((v) => v.dartsThrown)),
           },
     darts,
+    offTarget,
   }
 }

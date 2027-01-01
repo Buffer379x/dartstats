@@ -119,11 +119,22 @@ class MatchTest extends TestCase
             ->assertJsonPath('checkout.relevantVisits', 2)
             ->assertJsonPath('checkout.recordedVisits', 1)
             ->assertJsonPath('checkout.doubles.0.segment', 20)
+            ->assertJsonPath('checkout.doubles.0.darts', ['D20' => 1, 'M' => 1])
+            ->assertJsonPath('trend.0.first9', 60)
+            ->assertJsonPath('trend.0.first9Darts', 5)
+            ->assertJsonPath('trend.0.checkoutHits', 1)
+            ->assertJsonPath('trend.0.checkoutAttempts', 2)
+            ->assertJsonPath('records.leg.matchId', $game['id'])
+            ->assertJsonPath('records.checkout.matchId', $game['id'])
             ->assertJsonPath('darts.M', 1);
         $this->getJson($stats.'?context=training')->assertJsonPath('x01.average', null);
         $other = '/api/v1/players/'.$b->profile()->id.'/stats';
         $this->getJson($other)->assertJsonPath('matches.played', 0);
-        $this->flushSession()->actingAs($b)->putJson($url.'/participation', ['consent' => 'accepted'])->assertNoContent();
+        // Others see when something was reached, but not in which match.
+        $this->flushSession()->actingAs($b)->getJson($stats)
+            ->assertJsonPath('records.average.matchId', null)
+            ->assertJsonPath('records.average.date', $three['createdAt']);
+        $this->putJson($url.'/participation', ['consent' => 'accepted'])->assertNoContent();
         $this->getJson($other)->assertJsonPath('matches.lost', 1);
         $this->putJson($url.'/participation', ['consent' => 'declined'])->assertNoContent();
         $this->getJson($other)->assertJsonPath('matches.lost', 0);
@@ -216,6 +227,10 @@ class MatchTest extends TestCase
             ->assertOk()
             ->assertJsonPath('cricket.marksPerRound', 7.875)
             ->assertJsonPath('training.minutes', 6)
+            ->assertJsonCount(1, 'training.days')
+            ->assertJsonPath('training.days.0.sessions', 1)
+            ->assertJsonPath('training.days.0.minutes', 6)
+            ->assertJsonPath('records', ['average' => null, 'visit' => null, 'checkout' => null, 'leg' => ['matchId' => $game['id'], 'date' => $events[2]['createdAt']]])
             ->assertJsonPath('matches.played', 0)
             ->assertJsonPath('x01.visits', 0);
         $this->getJson($stats.'?mode=x01')->assertJsonPath('cricket.marksPerRound', null);
@@ -408,7 +423,7 @@ class MatchTest extends TestCase
                     $compared++;
                 }
                 foreach ($m['stats'][$participant] as $group => $expected) {
-                    $actual = array_intersect_key($server[$group], $expected);
+                    $actual = is_array($expected) ? array_intersect_key($server[$group], $expected) : $server[$group];
                     $this->assertEqualsWithDelta($expected, $actual, 1e-9, "{$m['name']} $p $group");
                     $compared++;
                 }

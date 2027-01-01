@@ -67,6 +67,19 @@
   }
 }
 
+.lead-trend {
+  min-width: 0;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.lead-measure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+
 /* ---- One against the other ------------------------------------------------------------ */
 
 .duel {
@@ -134,7 +147,18 @@
   }
 }
 
+.stats-rivals {
+  display: grid;
+  gap: var(--sp-8);
+  align-items: start;
+}
+
 @media (min-width: 1180px) {
+  .stats-rivals:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--sp-12);
+  }
+
   .stats-parts {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -166,6 +190,11 @@
   display: block;
   font-size: var(--text-sm);
   color: var(--text-secondary);
+}
+
+/* The line is small, the finger is not. */
+.stat-sub a {
+  padding-block: 14px;
 }
 
 .stat-other {
@@ -247,10 +276,96 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Where the darts landed: the board, next to it what it says in figures ------------------ */
+
+.heatmap-section {
+  container-type: inline-size;
+}
+
+.heatmap-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.heatmap-controls:empty {
+  display: none;
+}
+
+.heatmap-controls > .select {
+  width: auto;
+}
+
 .heatmap {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.heatmap-board {
   width: 100%;
-  max-width: 380px;
+  max-width: 420px;
   margin: 0 auto;
+}
+
+/* As high as with all lines, so that nothing moves from field to field. */
+.heatmap-field {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: start;
+  min-height: 84px;
+}
+
+.heatmap-field .fig {
+  line-height: 1;
+}
+
+.heatmap-subtitle {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.ring {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 40px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-md);
+}
+
+.ring-tracks {
+  display: grid;
+  gap: 3px;
+}
+
+.heatmap-note {
+  margin-top: var(--sp-2);
+}
+
+.ring-rate {
+  display: block;
+}
+
+.double-track > .track-other {
+  background: var(--chart-2);
+}
+
+@container (min-width: 620px) {
+  .heatmap {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--sp-8);
+  }
+}
+
+@container (min-width: 900px) {
+  .heatmap {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: var(--sp-12);
+  }
 }
 
 /* ---- One match: shown in pages, panes and dialogs, so its own width decides --------------- */

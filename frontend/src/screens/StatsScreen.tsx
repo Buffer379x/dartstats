@@ -1,17 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { api, type StatsFilter } from '../api/endpoints'
-import type { PlayerStats } from '../api/types'
+import type { PlayerStats, StatRecord } from '../api/types'
 import type { ModeName } from '../engine'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { dayEnd, dayOf, dayStart } from '../ui/dates'
-import { RangeBarChart, TrendLineChart } from '../ui/Charts'
+import { RangeBarChart } from '../ui/Charts'
 import i18n from '../i18n'
-import { errorText, fmtDec, fmtInt, fmtPct } from '../ui/format'
+import { errorText, fmtDate, fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from '../ui/format'
 import { IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { modeName, modeOptions } from '../ui/modes'
@@ -29,10 +29,13 @@ import {
   SelectInput,
   TextInput,
 } from '../ui/primitives'
-import { CheckoutSection, DoublesSection, HeatmapSection, StatLines, type StatLine } from './stats/StatsSections'
+import { CheckoutSection, DoublesSection, StatLines, type StatLine } from './stats/StatsSections'
+import { HeatmapSection } from './stats/HeatmapSection'
 import { HeadToHead } from './stats/HeadToHead'
+import { LeadSection } from './stats/LeadSection'
 import { ProgramsSection } from './stats/ProgramsSection'
 import { SingleMatchStats } from './stats/SingleMatchStats'
+import { TrainingSection } from './stats/TrainingSection'
 import './StatsScreen.css'
 
 type DatePreset = 'today' | '7d' | '30d' | 'month' | 'year' | 'all' | 'custom'
@@ -311,6 +314,8 @@ function failure(error: unknown): string {
   return error instanceof ApiError && error.status === 404 ? i18n.t('stats.privateError') : errorText(error)
 }
 
+const rate = (won: number, lost: number) => fmtPct(won + lost > 0 ? won / (won + lost) : null)
+
 function Report({
   stats,
   name,
@@ -330,46 +335,27 @@ function Report({
   versus: ReactNode
 }) {
   const { t } = useTranslation()
-  const line = (label: string, format: (s: PlayerStats) => string, sub?: string): StatLine => ({
+  const line = (label: string, format: (s: PlayerStats) => string, sub?: ReactNode): StatLine => ({
     label,
     value: format(stats),
     other: other && format(other),
     sub,
   })
-  const both = <T,>(of: (s: PlayerStats) => T) => [
-    { name, ...of(stats) },
-    ...(other ? [{ name: otherName, ...of(other) }] : []),
-  ]
-  // Without X01 in the selection the marks take the place of the average.
+  const players = [{ name, stats }, ...(other ? [{ name: otherName, stats: other }] : [])]
+  /** The day a best value is from, with the way to the match. Next to another player it would say too little. */
+  const reached = (record: StatRecord | null) => {
+    if (!record || other) return undefined
+    const day = fmtDate(record.date)
+    return record.matchId ? <Link to={`/history?match=${record.matchId}`}>{day}</Link> : day
+  }
+  const { matches } = stats
   const x01 = stats.x01.visits > 0 || (other?.x01.visits ?? 0) > 0
   const cricket = stats.cricket.visits > 0 || (other?.cricket.visits ?? 0) > 0
 
   return (
     <>
       {versus}
-      {x01 || cricket ? (
-        <section className={x01 ? 'lead' : ''}>
-          <div className={`lead-figures ${other ? 'lead-pair' : ''}`}>
-            {(other ? [stats, other] : [stats]).map((s, i) => (
-              <div key={i}>
-                <span className={`lead-value fig ${i ? 'stat-other' : ''}`}>
-                  {x01 ? fmtDec(s.x01.average, 2) : fmtDec(s.cricket.marksPerRound, 2)}
-                </span>
-                <span className="muted">
-                  {other ? `${i ? otherName : name}, ` : ''}
-                  {x01 ? t('stats.average') : t('stats.cricketMpr')}
-                </span>
-                {x01 ? null : (
-                  <span className="small muted">
-                    {t('stats.cricketVisits', { visits: s.cricket.visits, darts: s.cricket.darts })}
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-          {x01 ? <TrendLineChart title={t('stats.trendTitle')} series={both((s) => ({ points: s.trend }))} /> : null}
-        </section>
-      ) : null}
+      {x01 || cricket ? <LeadSection players={players} /> : null}
 
       <div className="stats-parts">
         {x01 ? (
@@ -378,16 +364,24 @@ function Report({
               names={[name, otherName]}
               lines={[
                 line(t('stats.first9'), (s) => fmtDec(s.x01.first9, 2)),
-                line(t('stats.bestMatchAvg'), (s) => fmtDec(s.x01.bestMatchAverage, 2)),
-                line(t('stats.highestVisit'), (s) => fmtInt(s.x01.highestVisit)),
+                line(t('stats.bestMatchAvg'), (s) => fmtDec(s.x01.bestMatchAverage, 2), reached(stats.records.average)),
+                line(t('stats.highestVisit'), (s) => fmtInt(s.x01.highestVisit), reached(stats.records.visit)),
                 line(t('stats.count180'), (s) => fmtInt(s.x01.count180)),
                 line(t('stats.highestOpening'), (s) => fmtInt(s.x01.highestOpening)),
                 line(t('stats.deviation'), (s) => fmtDec(s.x01.deviation, 1), t('stats.deviationHint')),
+                line(t('stats.dartsThrown'), (s) => fmtInt(s.x01.darts)),
               ]}
             />
           </Section>
         ) : null}
-        {x01 ? <CheckoutSection checkout={stats.checkout} other={other?.checkout} names={[name, otherName]} /> : null}
+        {x01 ? (
+          <CheckoutSection
+            checkout={stats.checkout}
+            other={other?.checkout}
+            names={[name, otherName]}
+            highestOn={reached(stats.records.checkout)}
+          />
+        ) : null}
         {x01 || cricket || stats.matches.played > 0 ? (
           <Section title={t('stats.results')}>
             <StatLines
@@ -396,9 +390,36 @@ function Report({
                 line(
                   t('stats.winRate'),
                   (s) => fmtPct(s.matches.winRate),
-                  t('stats.matchesRecord', { won: stats.matches.won, lost: stats.matches.lost }),
+                  t('stats.matchesRecord', { won: matches.won, lost: matches.lost }),
                 ),
-                line(t('stats.bestLeg'), (s) => fmtInt(s.legs.bestDarts), t('stats.inDarts')),
+                line(
+                  t('stats.legRate'),
+                  (s) => rate(s.matches.legsWon, s.matches.legsLost),
+                  t('stats.matchesRecord', { won: matches.legsWon, lost: matches.legsLost }),
+                ),
+                // With one set per match they say the same as the matches.
+                ...(matches.setsWon + matches.setsLost > matches.played
+                  ? [
+                      line(
+                        t('stats.setRate'),
+                        (s) => rate(s.matches.setsWon, s.matches.setsLost),
+                        t('stats.matchesRecord', { won: matches.setsWon, lost: matches.setsLost }),
+                      ),
+                    ]
+                  : []),
+                line(
+                  t('stats.streak'),
+                  (s) => (s.matches.played > 0 ? fmtInt(s.matches.bestStreak) : NULL_DISPLAY),
+                  matches.currentStreak > 0 ? t('stats.streakNow', { count: matches.currentStreak }) : undefined,
+                ),
+                line(
+                  t('stats.bestLeg'),
+                  (s) => fmtInt(s.legs.bestDarts),
+                  <>
+                    {t('stats.inDarts')}
+                    {stats.records.leg && !other ? <>, {reached(stats.records.leg)}</> : null}
+                  </>,
+                ),
                 line(t('stats.avgLeg'), (s) => fmtDec(s.legs.averageDarts, 1)),
                 line(t('stats.worstLeg'), (s) => fmtInt(s.legs.worstDarts)),
                 ...(cricket && x01
@@ -414,45 +435,76 @@ function Report({
             />
           </Section>
         ) : null}
-        {stats.programs.length > 0 ? <ProgramsSection programs={stats.programs} other={other?.programs} /> : null}
         {x01 ? <DoublesSection checkout={stats.checkout} /> : null}
         {x01 ? (
           <Section title={t('stats.rangesTitle')}>
-            <RangeBarChart title={t('stats.rangesTitle')} series={both((s) => ({ ranges: s.x01.ranges }))} />
+            <RangeBarChart title={t('stats.rangesTitle')} series={players.map((p) => ({ name: p.name, ranges: p.stats.x01.ranges }))} />
           </Section>
         ) : null}
-        <HeatmapSection darts={stats.darts} />
+        {stats.training.sessions > 0 ? (
+          <TrainingSection training={stats.training} other={other?.training} names={[name, otherName]} />
+        ) : null}
+        {stats.programs.length > 0 ? <ProgramsSection programs={stats.programs} other={other?.programs} /> : null}
       </div>
 
+      <HeatmapSection
+        players={players.map((p) => ({
+          name: p.name,
+          darts: p.stats.darts,
+          offTarget: p.stats.offTarget,
+          doubles: p.stats.checkout.doubles,
+        }))}
+      />
+
       {stats.opponents.length > 0 && !opponent ? (
-        <Section title={t('stats.opponentsTitle')}>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('stats.opponentName')}</th>
-                  <th className="num">{t('stats.opponentPlayed')}</th>
-                  <th className="num">{t('stats.opponentRecord')}</th>
-                  <th className="num">{t('stats.opponentRate')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.opponents.map((opp) => (
-                  <tr key={opp.playerId}>
-                    <td>
-                      <button type="button" className="link" onClick={() => onOpponent(opp.playerId)}>
-                        {opp.name}
-                      </button>
-                    </td>
-                    <td className="num">{fmtInt(opp.played)}</td>
-                    <td className="num">{`${opp.won} : ${fmtInt(opp.lost)}`}</td>
-                    <td className="num">{fmtPct(opp.played > 0 ? opp.won / opp.played : null, 0)}</td>
+        <div className="stats-rivals">
+          <Section title={t('stats.opponentsTitle')}>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('stats.opponentName')}</th>
+                    <th className="num">{t('stats.opponentPlayed')}</th>
+                    <th className="num">{t('stats.opponentRecord')}</th>
+                    <th className="num">{t('stats.opponentRate')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
+                </thead>
+                <tbody>
+                  {stats.opponents.map((opp) => (
+                    <tr key={opp.playerId}>
+                      <td>
+                        <button type="button" className="link" onClick={() => onOpponent(opp.playerId)}>
+                          {opp.name}
+                        </button>
+                      </td>
+                      <td className="num">{fmtInt(opp.played)}</td>
+                      <td className="num">{`${opp.won} : ${fmtInt(opp.lost)}`}</td>
+                      <td className="num">{fmtPct(opp.played > 0 ? opp.won / opp.played : null, 0)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+          {stats.modes.length > 1 ? (
+            <Section title={t('stats.modesTitle')}>
+              <StatLines
+                names={[name, otherName]}
+                lines={stats.modes
+                  .toSorted((a, b) => b.played - a.played)
+                  .map((m) => {
+                    const theirs = other?.modes.find((o) => o.mode === m.mode)
+                    return {
+                      label: modeName(m.mode as ModeName),
+                      sub: t('stats.matchesRecord', { won: m.won, lost: m.played - m.won }),
+                      value: fmtPct(m.won / m.played, 0),
+                      other: other && fmtPct(theirs ? theirs.won / theirs.played : null, 0),
+                    }
+                  })}
+              />
+            </Section>
+          ) : null}
+        </div>
       ) : null}
     </>
   )

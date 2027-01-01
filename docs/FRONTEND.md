@@ -34,6 +34,8 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Nach Doppelversuchen fragen? | `attemptsPossible(before, after, bust, out, opened, in)` |
 | Kennzahlen im Match | `summarize(state, participantIds)` |
 | Statistik eines Matches | `<MatchStatsView meta state />`, Berechnung `matchStats()` |
+| Heatmap mit Trefferverteilung | `<HeatmapSection players>`, ein oder zwei Spieler. Zählen in `src/screens/stats/heat.ts` |
+| Werte über die Zeit | `trendPoints()`, `trainingPeriods()` in `src/screens/stats/periods.ts`, Diagramme in `src/ui/Charts.tsx` |
 | Match laden, auch offline | `useMatchDetail(id, offline)` |
 | lokale Matches in Listen | `loadAllLocal()`, `toListItem()` |
 | neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()`, nur wenn das `true` ergibt |

@@ -30,7 +30,9 @@ DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch
 
 Hell und Dunkel sind getrennt festgelegt. Im Dunkeln heben sich bedienbare Flächen heller vom Grund ab, im Hellen sind sie weiß auf hellem Grau. Das Grün hat in beiden dieselbe Aufgabe, aber eigene Werte, damit weiße Schrift darauf überall mindestens 4,5:1 erreicht.
 
-Diagramme haben höchstens zwei Reihen: Grün für den betrachteten Spieler, Blau für den Vergleich. Beide sind auch bei Farbfehlsichtigkeit unterscheidbar. Die Heatmap verwendet einen Farbton in Stufen. Jedes Diagramm zeigt genaue Werte beim Berühren und enthält für Screenreader eine Tabelle.
+Diagramme haben höchstens zwei Reihen: Grün für den betrachteten Spieler, Blau für den Vergleich. Beide sind auch bei Farbfehlsichtigkeit unterscheidbar. Die Heatmap verwendet einen Farbton in Stufen. Verglichen wird auf dem Board ein Spieler nach dem anderen, in der Trefferverteilung stehen beide untereinander. Jedes Diagramm zeigt genaue Werte beim Berühren und enthält für Screenreader eine Tabelle.
+
+Über längere Zeit werden Tage zu Wochen und Monaten zusammengefasst, die Checkout-Quote früher als der Average, weil ein Tag nur wenige Versuche hat. Zusammengefasst wird aus den Summen, nie aus Mittelwerten, und was gilt, steht neben dem Diagramm. Hinter jeder Quote steht beim Berühren, woraus sie entstand (`2/10`).
 
 ## Aufteilung nach Gerät
 

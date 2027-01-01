@@ -20,7 +20,7 @@ it('gives heatmap, double rates and checkout rate while the match is still runni
   const a = matchStats(config, sides, state, 'a')
   expect(a.darts).toMatchObject({ T20: 1, D20: 1 })
   expect(a.legs).toEqual({ won: 1, bestDarts: 2 })
-  expect(a.checkout).toMatchObject({ count: 1, highest: 100, rate: 1, doubles: [{ segment: 20, hits: 1, attempts: 1 }] })
+  expect(a.checkout).toMatchObject({ count: 1, highest: 100, rate: 1, doubles: [{ segment: 20, hits: 1, attempts: 1, darts: { D20: 1 } }] })
 
   // Entered as a sum: no single darts, so nothing is made up.
   const b = matchStats(config, sides, state, 'b')

@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DartCode } from '../engine'
 import { BOARD_ORDER, BOARD_RADII, type BoardPoint } from './board'
-import { fmtInt, formatDartLabel } from './format'
 import './Dartboard.css'
 
 const CX = 200
@@ -35,6 +34,17 @@ function arcSector(rInner: number, rOuter: number, startDeg: number, endDeg: num
   ].join(' ')
 }
 
+/** The four fields of a number, from the outside in. */
+function fieldsOf(seg: number, i: number): { code: DartCode; path: string }[] {
+  const [start, end] = [i * 18 - 9, i * 18 + 9]
+  return [
+    { code: `D${seg}`, path: arcSector(R_INNER_D, R_OUTER_D, start, end) },
+    { code: `S${seg}`, path: arcSector(R_OUTER_T, R_INNER_D, start, end) },
+    { code: `T${seg}`, path: arcSector(R_INNER_T, R_OUTER_T, start, end) },
+    { code: `S${seg}`, path: arcSector(R_OUTER_BULL, R_INNER_T, start, end) },
+  ]
+}
+
 /** The rings are drawn wider than they are, so that they can be touched. A dart has to stay inside its ring. */
 const DRAWN = [R_INNER_BULL, R_OUTER_BULL, R_INNER_T, R_OUTER_T, R_INNER_D, R_OUTER_D]
 
@@ -49,12 +59,18 @@ function drawnAt([x, y]: BoardPoint): [number, number] {
 }
 
 export interface DartboardProps {
-  /** Scoring mode: clicking a segment calls onSelect with the dart code. */
+  /** Touching a field, to score with it or to look at it in the heatmap. */
   onSelect?: (code: DartCode) => void
   /** Optional highlight filter (e.g. cricket targets 15..20, 25). Others stay dim. */
   highlightSegments?: readonly number[]
   /** Heatmap mode: map of DartCode -> hit count. */
   heatmap?: Record<string, number>
+  /** Colour of the heatmap: of the player looked at or of the one compared with. */
+  tone?: 1 | 2
+  /** Field with an outline. */
+  marked?: string | null
+  /** The field below the mouse, null when it leaves. */
+  onPoint?: (code: DartCode | null) => void
   /** Darts sticking in the board. */
   darts?: readonly BoardPoint[]
   /** Fields that were hit, where nobody knows at which point. */
@@ -68,13 +84,15 @@ export function Dartboard({
   onSelect,
   highlightSegments,
   heatmap,
+  tone = 1,
+  marked,
+  onPoint,
   darts,
   lit,
   maxWidth = 340,
   disabled = false,
 }: DartboardProps) {
   const { t } = useTranslation()
-  const [focused, setFocused] = useState<string | null>(null)
   const interactive = Boolean(onSelect) && !disabled
 
   const maxHeat = useMemo(() => {
@@ -97,11 +115,15 @@ export function Dartboard({
 
   const select = (code: DartCode) => {
     if (interactive && onSelect) onSelect(code)
-    else setFocused(code)
   }
 
-  const top = heatmap ? Object.entries(heatmap).sort((a, b) => b[1] - a[1])[0] : undefined
-  const focusedCount = focused && heatmap ? (heatmap[focused] ?? 0) : null
+  // A finger also leaves with a mouse event. What it touched stays chosen through onSelect.
+  const pointing = (code: DartCode) =>
+    onPoint && {
+      onPointerEnter: (e: PointerEvent) => e.pointerType === 'mouse' && onPoint(code),
+      onPointerLeave: (e: PointerEvent) => e.pointerType === 'mouse' && onPoint(null),
+    }
+  const heat = `var(--chart-${tone})`
 
   return (
     <div className="dartboard-wrap">
@@ -120,51 +142,38 @@ export function Dartboard({
           fill={heatmap ? 'transparent' : 'var(--board-surround)'}
           className={heatmap ? 'dartboard-ground' : 'dartboard-seg'}
           onClick={() => select('M')}
-          onMouseEnter={() => setFocused('M')}
-          onMouseLeave={() => setFocused(null)}
+          {...pointing('M')}
         >
-          <title>{heatmap ? `Miss: ${fmtInt(heatmap.M ?? 0)}` : 'Miss'}</title>
+          {heatmap ? null : <title>Miss</title>}
         </circle>
 
         {BOARD_ORDER.map((seg, i) => {
-          const start = i * 18 - 9
-          const end = i * 18 + 9
           const even = i % 2 === 0
+          const single = even ? 'var(--board-dark)' : 'var(--board-light)'
+          const ring = even ? 'var(--board-red)' : 'var(--board-green)'
           const dim = !isHighlighted(seg)
-          const singleFill = even ? 'var(--board-dark)' : 'var(--board-light)'
-          const ringFill = even ? 'var(--board-red)' : 'var(--board-green)'
           const [nx, ny] = polar(R_NUM, i * 18)
-
-          const parts: { code: DartCode; path: string; fill: string }[] = [
-            { code: `D${seg}`, path: arcSector(R_INNER_D, R_OUTER_D, start, end), fill: ringFill },
-            { code: `S${seg}`, path: arcSector(R_OUTER_T, R_INNER_D, start, end), fill: singleFill },
-            { code: `T${seg}`, path: arcSector(R_INNER_T, R_OUTER_T, start, end), fill: ringFill },
-            { code: `S${seg}`, path: arcSector(R_OUTER_BULL, R_INNER_T, start, end), fill: singleFill },
-          ]
 
           return (
             <g key={seg} className={dim ? 'dartboard-seg-dim' : undefined}>
-              {parts.map((part, idx) => {
-                const heat = heatOpacity(part.code)
+              {fieldsOf(seg, i).map((part, idx) => {
+                const opacity = heatOpacity(part.code)
                 return (
                   <g key={`${part.code}-${idx}`}>
                     <path
                       d={part.path}
-                      fill={heatmap ? 'var(--chart-empty)' : part.fill}
+                      fill={heatmap ? 'var(--chart-empty)' : part.code.startsWith('S') ? single : ring}
                       className="dartboard-seg"
                       onClick={() => select(part.code)}
-                      onMouseEnter={() => setFocused(part.code)}
-                      onMouseLeave={() => setFocused(null)}
+                      {...pointing(part.code)}
                     >
-                      <title>
-                        {heatmap ? `${formatDartLabel(part.code)}: ${fmtInt(heatmap[part.code] ?? 0)}` : part.code}
-                      </title>
+                      {heatmap ? null : <title>{part.code}</title>}
                     </path>
-                    {heat > 0 ? (
+                    {opacity > 0 ? (
                       <path
                         d={part.path}
-                        fill="var(--chart-1)"
-                        fillOpacity={heat}
+                        fill={heat}
+                        fillOpacity={opacity}
                         pointerEvents="none"
                       />
                     ) : null}
@@ -188,13 +197,12 @@ export function Dartboard({
             fill={heatmap ? 'var(--chart-empty)' : 'var(--board-green)'}
             className="dartboard-seg"
             onClick={() => select('SB')}
-            onMouseEnter={() => setFocused('SB')}
-            onMouseLeave={() => setFocused(null)}
+            {...pointing('SB')}
           >
-            <title>{heatmap ? `25: ${fmtInt(heatmap.SB ?? 0)}` : '25 (SB)'}</title>
+            {heatmap ? null : <title>25 (SB)</title>}
           </circle>
           {heatOpacity('SB') > 0 ? (
-            <circle cx={CX} cy={CY} r={R_OUTER_BULL} fill="var(--chart-1)" fillOpacity={heatOpacity('SB')} pointerEvents="none" />
+            <circle cx={CX} cy={CY} r={R_OUTER_BULL} fill={heat} fillOpacity={heatOpacity('SB')} pointerEvents="none" />
           ) : null}
 
           {litClass('SB') ? <circle cx={CX} cy={CY} r={R_OUTER_BULL} className={litClass('SB')!} /> : null}
@@ -207,33 +215,30 @@ export function Dartboard({
             fill={heatmap ? 'var(--chart-empty)' : 'var(--board-red)'}
             className="dartboard-seg"
             onClick={() => select('DB')}
-            onMouseEnter={() => setFocused('DB')}
-            onMouseLeave={() => setFocused(null)}
+            {...pointing('DB')}
           >
-            <title>{heatmap ? `Bull: ${fmtInt(heatmap.DB ?? 0)}` : 'Bull (DB)'}</title>
+            {heatmap ? null : <title>Bull (DB)</title>}
           </circle>
           {heatOpacity('DB') > 0 ? (
-            <circle cx={CX} cy={CY} r={R_INNER_BULL} fill="var(--chart-1)" fillOpacity={heatOpacity('DB')} pointerEvents="none" />
+            <circle cx={CX} cy={CY} r={R_INNER_BULL} fill={heat} fillOpacity={heatOpacity('DB')} pointerEvents="none" />
           ) : null}
           {litClass('DB') ? <circle cx={CX} cy={CY} r={R_INNER_BULL} className={litClass('DB')!} /> : null}
         </g>
+
+        {/* On top, so that no neighbour covers the outline */}
+        {BOARD_ORDER.flatMap(fieldsOf)
+          .filter((part) => part.code === marked)
+          .map((part) => (
+            <path key={part.path} d={part.path} className="dartboard-marked" />
+          ))}
+        {marked === 'SB' ? <circle cx={CX} cy={CY} r={R_OUTER_BULL} className="dartboard-marked" /> : null}
+        {marked === 'DB' ? <circle cx={CX} cy={CY} r={R_INNER_BULL} className="dartboard-marked" /> : null}
 
         {darts?.map((point, i) => {
           const [x, y] = drawnAt(point)
           return <circle key={i} cx={x} cy={y} r={9} className="dartboard-dart" />
         })}
       </svg>
-
-      {heatmap && top ? (
-        <div className="dartboard-legend">
-          <span>
-            {focused
-              ? `${formatDartLabel(focused)}: ${fmtInt(focusedCount)}`
-              : t('stats.heatmapTop', { code: formatDartLabel(top[0]), count: top[1] })}
-          </span>
-          {focused ? null : <span>{`${t('match.miss')}: ${fmtInt(heatmap.M ?? 0)}`}</span>}
-        </div>
-      ) : null}
     </div>
   )
 }

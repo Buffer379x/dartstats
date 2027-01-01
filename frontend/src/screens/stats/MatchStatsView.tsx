@@ -9,7 +9,8 @@ import { fmtDec, fmtInt } from '../../ui/format'
 import { isClassic } from '../../ui/modes'
 import { Section, SegmentedControl, SelectInput } from '../../ui/primitives'
 import { Comparison } from './Comparison'
-import { CheckoutSection, DoublesSection, HeatmapSection, StatLines } from './StatsSections'
+import { CheckoutSection, DoublesSection, StatLines } from './StatsSections'
+import { HeatmapSection } from './HeatmapSection'
 
 /** Everyone in one match side by side, then one of them in detail. Also while it is running and without a connection. */
 export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config' | 'sides'>; state: MatchState }) {
@@ -55,7 +56,6 @@ export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config'
       ) : null}
 
       <div className="match-stats-parts">
-        <HeatmapSection darts={stats.darts} />
         {isX01 ? (
           <>
             <CheckoutSection checkout={stats.checkout} />
@@ -79,6 +79,10 @@ export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config'
           </Section>
         ) : null}
       </div>
+      <HeatmapSection
+        key={current.id}
+        players={[{ name: current.name, darts: stats.darts, offTarget: stats.offTarget, doubles: stats.checkout.doubles }]}
+      />
     </div>
   )
 }

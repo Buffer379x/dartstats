@@ -87,7 +87,15 @@ describe('the caller', () => {
     // The same when all of them arrive at once.
     const sides = game.sides.map((s) => ({ members: s.members.map((p) => p.id) }))
     const events = visits.map((payload, i) => ({ id: String(i), type: 'visit' as const, payload }))
-    expect(callsFor(game, replay(game.config, sides, []), replay(game.config, sides, events))).toEqual(['1 Leben'])
+    expect(callsFor(game, replay(game.config, sides, []), replay(game.config, sides, events)).map((c) => c.text)).toEqual(['1 Leben'])
+  })
+
+  it('says the latest visit, not the leg that was won before it', () => {
+    const game = meta(x01(101))
+    const sides = game.sides.map((s) => ({ members: s.members.map((p) => p.id) }))
+    const events = [sum('Ada', 61), sum('Ben', 1), darts('Ada', 'D20'), sum('Ben', 45)].map((payload, i) => ({ id: String(i), type: 'visit' as const, payload }))
+    const calls = callsFor(game, replay(game.config, sides, events.slice(0, 2)), replay(game.config, sides, events))
+    expect(calls[0].text).toBe('45')
   })
 
   it('is silent about what is taken back', () => {

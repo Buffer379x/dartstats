@@ -40,6 +40,8 @@ NUMBERS = {
 NUMBERS["de"] |= {word.removeprefix("ein"): n for word, n in NUMBERS["de"].items() if word.startswith("einhundert")}
 NUMBERS["de"] |= {ordinal(n, "de") + "r": str(n) for n in range(1, SIDES + 1)}
 NUMBERS["en"] |= {ordinal(n, "en_GB"): str(n) for n in range(1, SIDES + 1)}
+# Turn the meaning around, however few letters they are.
+DECISIVE = {"kein", "no", "minus"}
 # Sound the same.
 SPELLED = {"max": "marks"}
 
@@ -47,6 +49,7 @@ SPELLED = {"max": "marks"}
 def heard_as(text: str, lang: str) -> str:
     """Digits and words for the same number are the same here, and so are upper and lower case."""
     text = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", text.lower())
+    text = re.sub(r"(?<!\S)-(?=\d)", "minus ", text)
     text = re.sub(r"[^0-9a-zäöüß ]", " ", text.replace("-", " "))
     numbers = NUMBERS[lang]
     parts, out, i = text.split(), [], 0
@@ -63,9 +66,11 @@ def heard_as(text: str, lang: str) -> str:
 
 
 def score(spoken: str, transcript: str, lang: str) -> float:
-    """1 is exactly what was asked for. A wrong number is worth nothing, however close it sounds."""
+    """1 is exactly what was asked for. A wrong number or the opposite is worth nothing, however close it sounds."""
     want, got = heard_as(spoken, lang), heard_as(transcript, lang)
     if re.findall(r"\d+", want) != re.findall(r"\d+", got):
+        return 0.0
+    if DECISIVE & set(want.split()) != DECISIVE & set(got.split()):
         return 0.0
     return difflib.SequenceMatcher(None, want, got).ratio()
 

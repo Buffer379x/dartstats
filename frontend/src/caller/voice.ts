@@ -15,11 +15,19 @@ export function voiceFor(locale: Locale): SpeechSynthesisVoice | null {
   return voices.find((v) => GOOD.test(v.name)) ?? voices.find((v) => v.default) ?? voices[0] ?? null
 }
 
+/** Some never have any. */
+const LONG_ENOUGH = 3_000
+const began = Date.now()
+
 /** Many browsers load their voices only after they were asked for them. */
 export function onVoices(listener: () => void): () => void {
   const s = synth()
   s?.addEventListener?.('voiceschanged', listener)
-  return () => s?.removeEventListener?.('voiceschanged', listener)
+  const timer = setTimeout(listener, Math.max(0, began + LONG_ENOUGH - Date.now()))
+  return () => {
+    clearTimeout(timer)
+    s?.removeEventListener?.('voiceschanged', listener)
+  }
 }
 
 /** What `speakOut` is waiting for. */
@@ -71,8 +79,8 @@ export function silence(): void {
   if (s?.speaking || s?.pending) s.cancel()
 }
 
-/** Whether the list of voices is there at all, whatever it holds. */
-export const voicesKnown = (): boolean => !synth() || synth()!.getVoices().length > 0
+/** Whether the list of voices is there, whatever it holds, or nobody has to wait for it any more. */
+export const voicesKnown = (): boolean => !synth() || synth()!.getVoices().length > 0 || Date.now() - began >= LONG_ENOUGH
 
 /** Until the first touch of a page a phone stays silent. An empty text is enough to open its mouth. */
 export function unlockOnTouch(): () => void {

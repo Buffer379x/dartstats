@@ -125,10 +125,11 @@ export async function playClip(pack: Pack, text: string, current: () => boolean)
     clip.connect(context!.destination)
     const done = () => {
       clearTimeout(timer)
+      clip.disconnect()
       if (source === clip) source = null
       resolve(true)
     }
-    // A phone call stops the clock of the sound, and then it never ends.
+    // A phone call stops the clock of the sound, and then it never ends. It must not go on afterwards either.
     const timer = setTimeout(done, buffer.duration * 1_000 + 1_000)
     clip.onended = done
     source = clip

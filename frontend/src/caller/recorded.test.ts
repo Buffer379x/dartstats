@@ -12,7 +12,7 @@ function vocabulary(): string[] {
   const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
   const impossible = [163, 166, 169, 172, 173, 175, 176, 178, 179]
   return [
-    ...['caller.hello', 'caller.gameShot', 'caller.nothing', 'caller.halved', 'caller.matchPlain', 'match.bust', 'match.matchFinished'].map((key) => i18n.t(key)),
+    ...['caller.hello', 'caller.gameShot', 'caller.nothing', 'caller.halved', 'caller.killer', 'caller.matchPlain', 'match.bust', 'match.matchFinished'].map((key) => i18n.t(key)),
     ...upTo(180).filter((n) => !impossible.includes(n)).map(String),
     ...upTo(180)
       .filter((n) => (['straight', 'double', 'master'] as const).some((out) => suggestCheckouts(n, 3, out, { limit: 1 }).length > 0))
@@ -84,6 +84,7 @@ it('knows whatever a game can lead to', () => {
     [{ mode: 'highscore', rounds: 50, format }, 2],
     [{ mode: 'halveit', format }, 2],
     [{ mode: 'bobs27', format }, 1],
+    [{ mode: 'killer', lives: 3, numbers: [20, 19, 18], format }, 3],
     [{ mode: 'jdc', format }, 1],
   ] as [GameConfig, number][]
   const known = new Set(vocabulary())

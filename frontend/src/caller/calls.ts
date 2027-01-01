@@ -80,8 +80,10 @@ export function callsFor(meta: ScoreMeta, before: MatchState, after: MatchState,
   }
   const next = required(meta, after, names)
   const rest = next ? [next] : []
-  if (after.legs.length > before.legs.length) {
-    const { winner, leg } = after.legs.at(-1)!
+  const won = after.legs.length > before.legs.length ? after.legs.at(-1)! : null
+  // Otherwise somebody has thrown in the next leg already.
+  if (won?.leg === visit.leg && won.set === visit.set) {
+    const { winner, leg } = won
     const numbered = i18n.t('caller.legPlain', { leg })
     const plain = leg > LEGS ? i18n.t('caller.gameShot') : numbered
     const name = side(winner)

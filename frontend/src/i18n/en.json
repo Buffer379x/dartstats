@@ -1014,6 +1014,7 @@
     "marks_other": "{{count}} marks",
     "lives_one": "{{count}} life",
     "lives_other": "{{count}} lives",
+    "killer": "Killer",
     "halved": "Halved",
     "minus": "Minus {{points}}",
     "requires": "{{name}}, you require {{points}}",

@@ -495,14 +495,14 @@ function Report({
               <StatLines
                 names={[name, otherName]}
                 lines={modes.map((m) => {
-                    const theirs = other?.modes.find((o) => o.mode === m.mode)
-                    return {
-                      label: modeName(m.mode as ModeName),
-                      sub: t('stats.matchesRecord', { won: m.won, lost: m.played - m.won }),
-                      value: fmtPct(m.played > 0 ? m.won / m.played : null, 0),
-                      other: other && fmtPct(theirs ? theirs.won / theirs.played : null, 0),
-                    }
-                  })}
+                  const theirs = other?.modes.find((o) => o.mode === m.mode)
+                  return {
+                    label: modeName(m.mode as ModeName),
+                    sub: t('stats.matchesRecord', { won: m.won, lost: m.played - m.won }),
+                    value: fmtPct(m.played > 0 ? m.won / m.played : null, 0),
+                    other: other && fmtPct(theirs ? theirs.won / theirs.played : null, 0),
+                  }
+                })}
               />
             </Section>
           ) : null}

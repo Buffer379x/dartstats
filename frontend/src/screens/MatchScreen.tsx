@@ -644,6 +644,7 @@ function MatchScreenInner({ id }: { id: string }) {
           onTournament={meta.tournament ? () => navigate(`/tournaments/${meta.tournament!.id}`) : undefined}
           rematchBusy={busyAction}
           rematchBegun={Boolean(nextQuery.data)}
+          saved={view.sync === 'synced'}
         />
       ) : (
         <>

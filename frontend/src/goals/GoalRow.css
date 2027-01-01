@@ -1,0 +1,33 @@
+.goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: var(--sp-2) 0;
+}
+
+.goal-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.goal svg {
+  color: var(--text);
+}
+
+.goal-bar {
+  flex-basis: 100%;
+  height: 4px;
+  border-radius: var(--r-full);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.goal-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text-secondary);
+}

@@ -22,6 +22,17 @@ export interface UserSettings {
   /** Best first, 1..20 and 25. */
   preferredDoubles: number[]
   inputMode: 'quick' | 'detailed'
+  /** One for each period and kind at most. */
+  goals: Goal[]
+}
+
+/** What somebody wants to get done in every week (from Monday) or month. Only the owner sees it. */
+export interface Goal {
+  period: 'week' | 'month'
+  /** matches: against others. sessions, minutes: training. count180: in both. */
+  kind: 'matches' | 'sessions' | 'minutes' | 'count180'
+  /** 1..9999 */
+  target: number
 }
 
 export interface Me {
@@ -302,6 +313,16 @@ export interface StatRecord {
   /** null in the statistics of somebody else. */
   matchId: string | null
   date: string
+}
+
+/** Follows from the matches, so a correction can take it back. */
+export interface Achievement {
+  /** In `leg` fewer is better. */
+  kind: 'wins' | 'streak' | 'titles' | 'count180' | 'checkout' | 'leg' | 'average' | 'nineMarks' | 'matches' | 'sessions' | 'bobs27'
+  /** Best value or how many so far. null: none yet. */
+  value: number | null
+  /** From easy to hard. `reached`: where it was reached first. `matchId` is null for titles and for somebody else. */
+  tiers: { goal: number; reached: StatRecord | null }[]
 }
 
 /** What somebody throws with. Only the owner sees it. */

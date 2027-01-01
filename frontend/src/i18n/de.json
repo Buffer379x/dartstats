@@ -376,6 +376,94 @@
     "deleteTitle": "Dart-Set löschen?",
     "deleteDesc": "Die Matches bleiben. Sie gehören danach zu keinem Dart-Set."
   },
+  "goals": {
+    "title": "Ziele",
+    "none": "Nimm dir etwas für die Woche oder den Monat vor. Wie weit du bist, steht dann auf der Startseite.",
+    "add": "Ziel setzen",
+    "edit": "Ziel ändern",
+    "change": "Ändern",
+    "remove": "Ziel entfernen",
+    "reached": "Geschafft",
+    "period": "Zeitraum",
+    "kind": "Was",
+    "target": "Wie viele",
+    "targetInvalid": "Eine ganze Zahl von 1 bis 9999",
+    "every": {
+      "week": "Jede Woche",
+      "month": "Jeden Monat"
+    },
+    "periods": {
+      "week": "Diese Woche",
+      "month": "Diesen Monat"
+    },
+    "kinds": {
+      "matches": "Matches",
+      "sessions": "Trainingseinheiten",
+      "minutes": "Trainingsminuten",
+      "count180": "180er"
+    }
+  },
+  "achievements": {
+    "title": "Erfolge",
+    "titleOwn": "Ziele und Erfolge",
+    "titleOf": "Erfolge von {{name}}",
+    "needsConnection": "Ziele und Erfolge brauchen eine Verbindung zum Server.",
+    "count": "{{reached}} von {{total}}",
+    "open": "offen",
+    "reachedOn": "{{goal}}, erreicht am {{date}}",
+    "new": "Neu erreicht:",
+    "all": "Alle Erfolge",
+    "kinds": {
+      "wins": "Siege",
+      "streak": "Siege in Folge",
+      "titles": "Turniersiege",
+      "count180": "180er",
+      "checkout": "Höchstes Checkout",
+      "leg": "Kürzestes Leg",
+      "average": "Bester Match-Average",
+      "nineMarks": "9 Marks",
+      "matches": "Matches",
+      "sessions": "Trainingseinheiten",
+      "bobs27": "Bob's 27"
+    },
+    "about": {
+      "wins": "Gegen andere gewonnene Matches",
+      "streak": "Längste Serie gegen andere",
+      "titles": "K.-o.-Turniere und Ligasaisons",
+      "count180": "X01, aus Matches und Training",
+      "checkout": "X01, aus Matches und Training",
+      "leg": "Darts für ein gewonnenes Leg ab 501",
+      "average": "X01 ab 501",
+      "nineMarks": "Cricket, drei Triples in einer Aufnahme",
+      "matches": "Gegen andere gespielt",
+      "sessions": "Beendete Trainings",
+      "bobs27": "Meiste Punkte, ohne auszuscheiden"
+    },
+    "said": {
+      "wins_one": "der erste Sieg",
+      "wins_other": "{{count}} Siege",
+      "streak_one": "{{count}} Sieg in Folge",
+      "streak_other": "{{count}} Siege in Folge",
+      "titles_one": "der erste Turniersieg",
+      "titles_other": "{{count}} Turniersiege",
+      "count180_one": "die erste 180",
+      "count180_other": "{{count}} Aufnahmen mit 180",
+      "checkout_one": "Checkout ab {{count}}",
+      "checkout_other": "Checkout ab {{count}}",
+      "leg_one": "Leg mit höchstens {{count}} Dart",
+      "leg_other": "Leg mit höchstens {{count}} Darts",
+      "average_one": "Average ab {{count}}",
+      "average_other": "Average ab {{count}}",
+      "nineMarks_one": "die ersten 9 Marks",
+      "nineMarks_other": "{{count}}-mal 9 Marks",
+      "matches_one": "das erste Match",
+      "matches_other": "{{count}} Matches",
+      "sessions_one": "das erste Training",
+      "sessions_other": "{{count}} Trainingseinheiten",
+      "bobs27_one": "Bob's 27 überstanden",
+      "bobs27_other": "Bob's 27 mit mindestens {{count}} Punkten"
+    }
+  },
   "modes": {
     "x01": "X01",
     "cricket": "Cricket",
@@ -693,7 +781,8 @@
     "signOutWarnDesc_one": "{{count}} Match wurde noch nicht an den Server übertragen und wird beim Abmelden von diesem Gerät gelöscht.",
     "signOutWarnDesc_other": "{{count}} Matches wurden noch nicht an den Server übertragen und werden beim Abmelden von diesem Gerät gelöscht.",
     "signOutConfirm": "Trotzdem abmelden",
-    "consentHint": "Gilt für Matches, die andere mit dir eintragen."
+    "consentHint": "Gilt für Matches, die andere mit dir eintragen.",
+    "own": "Training und Ausrüstung"
   },
   "admin": {
     "title": "Verwaltung",

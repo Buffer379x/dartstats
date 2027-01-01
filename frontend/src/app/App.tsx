@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import i18n from '../i18n'
+import { AchievementsScreen } from '../screens/AchievementsScreen'
 import { AdminScreen } from '../screens/AdminScreen'
 import { AuthScreen } from '../screens/AuthScreen'
 import { HistoryScreen } from '../screens/HistoryScreen'
@@ -82,6 +83,7 @@ function AppRoutes() {
                 <Route path="/history" element={<HistoryScreen />} />
                 <Route path="/players" element={<PlayersScreen />} />
                 <Route path="/equipment" element={<EquipmentScreen />} />
+                <Route path="/achievements" element={<AchievementsScreen />} />
                 <Route path="/profile" element={<ProfileScreen />} />
                 <Route path="/admin" element={<AdminScreen />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

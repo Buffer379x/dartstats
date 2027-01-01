@@ -243,11 +243,27 @@ class AuthTest extends TestCase
             ['locale' => ['de']],
             ['consentMode' => false],
             ['statsVisibility' => 'everyone'],
+            ['goals' => [['period' => 'week', 'kind' => 'matches']]],
+            ['goals' => [['period' => 'year', 'kind' => 'matches', 'target' => 3]]],
+            ['goals' => [['period' => 'week', 'kind' => 'matches', 'target' => 0]]],
+            ['goals' => [['period' => 'week', 'kind' => 'matches', 'target' => 3], ['period' => 'week', 'kind' => 'matches', 'target' => 5]]],
         ] as $settings) {
             $this->patchJson('/api/v1/me', ['settings' => $settings])
                 ->assertUnprocessable()
                 ->assertJsonPath('code', 'validation_failed');
         }
+    }
+
+    public function test_goals_are_kept_as_a_whole(): void
+    {
+        $user = User::factory()->create();
+        // An account from before there were goals.
+        $user->forceFill(['settings' => array_diff_key($user->settings, ['goals' => 0])])->save();
+        $this->actingAs($user)->getJson('/api/v1/session')->assertJsonPath('user.settings.goals', []);
+        $goals = [['period' => 'week', 'kind' => 'matches', 'target' => 3], ['period' => 'month', 'kind' => 'matches', 'target' => 20]];
+        $this->patchJson('/api/v1/me', ['settings' => ['goals' => $goals]])->assertOk()->assertJsonPath('settings.goals', $goals);
+        $this->patchJson('/api/v1/me', ['settings' => ['theme' => 'dark']])->assertJsonPath('settings.goals', $goals);
+        $this->patchJson('/api/v1/me', ['settings' => ['goals' => []]])->assertJsonPath('settings.goals', []);
     }
 
     public function test_csrf_and_production_headers(): void

@@ -82,6 +82,8 @@ Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Roll
 
 **17. Ausrüstung hängt an der Zeit, nicht am Match.** Ein Dart-Set weiß, von wann bis wann es in Gebrauch war. Welches zu einem Match gehört, folgt aus dessen Beginn. So zählen auch offline gespielte und ältere Matches richtig, ein falsches Datum lässt sich nachträglich berichtigen, und am Match muss niemand etwas auswählen. Sehen und ändern kann die Ausrüstung nur die Person selbst, auch Admins nicht.
 
+**18. Erfolge werden nicht gespeichert.** Sie folgen bei jedem Aufruf aus den Statistiktabellen, in der Reihenfolge, in der die Matches endeten. So gelten sie sofort auch für Früheres, und eine Korrektur, ein gelöschtes oder zusammengeführtes Match nimmt zurück, was darauf beruhte. Ziele sind Einstellungen des Kontos, ihr Stand ist die Statistik seit Montag oder Monatsbeginn in der Zeitzone des Geräts.
+
 ## Datenmodell
 
 ```

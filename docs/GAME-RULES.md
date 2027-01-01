@@ -168,3 +168,18 @@ Auslosung und Tabelle berechnet nur der Server (`App\Game\Draw`, `App\Services\T
 Die Statistik eines einzelnen Matches verwendet dieselben Berechnungen, zeigt aber immer alle Beteiligten, auch während des Spiels.
 
 Abgebrochene Matches zählen nirgends. Statistiken eines Profils enthalten nur Matches, deren Zuordnung angenommen ist.
+
+## Erfolge
+
+Stufen in `backend/app/Services/Achievements.php`. Es zählen beendete Matches mit bestätigter Teilnahme.
+
+| Erfolg | Grundlage | Stufen |
+|---|---|---|
+| Siege, Siege in Folge, Matches | Matches gegen andere, ohne Training | 1, 10, 50, 100, 250 / 3, 5, 10, 15, 20 / 10, 50, 100, 250, 500 |
+| Turniersiege | K.-o.-Turniere und abgeschlossene Ligasaisons. Ein geteilter erster Platz zählt nicht | 1, 3, 5, 10, 20 |
+| 180er, höchstes Checkout | X01 aus Matches und Training | 1, 10, 50, 100, 250 / 40, 80, 100, 130, 170 |
+| Kürzestes Leg | Darts für ein gewonnenes Leg X01 ab 501 | 30, 24, 18, 15, 9 |
+| Bester Match-Average | X01 ab 501, mindestens 9 Darts | 40, 50, 60, 75, 90 |
+| 9 Marks | Cricket, neun Marks in einer Aufnahme | 1, 5, 10, 25, 50 |
+| Trainingseinheiten | beendete Trainings | 10, 50, 100, 250, 500 |
+| Bob's 27 | Punkte am Ende, ohne auszuscheiden | 1, 100, 200, 400, 800 |

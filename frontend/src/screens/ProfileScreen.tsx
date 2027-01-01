@@ -322,8 +322,12 @@ export function ProfileScreen() {
             ) : null}
           </Section>
 
-          <Section title={t('equipment.title')}>
+          <Section title={t('profile.own')}>
             <Block className="block-rows">
+              <Link to="/achievements" className="nav-row">
+                <span className="grow">{t('achievements.titleOwn')}</span>
+                <IconChevronRight size={18} />
+              </Link>
               <Link to="/equipment" className="nav-row">
                 <span className="grow">{t('equipment.manage')}</span>
                 <IconChevronRight size={18} />

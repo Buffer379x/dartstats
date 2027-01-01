@@ -24,6 +24,7 @@ Route::middleware('access')->group(function () {
     Route::patch('players/{id}', [Controllers\PlayerController::class, 'update'])->whereUuid('id');
     Route::get('rankings', [Controllers\PlayerController::class, 'rankings']);
     Route::get('players/{id}/stats', [Controllers\PlayerController::class, 'stats'])->whereUuid('id');
+    Route::get('players/{id}/achievements', [Controllers\PlayerController::class, 'achievements'])->whereUuid('id');
     Route::post('players/{id}/merge', [Controllers\PlayerController::class, 'merge'])->whereUuid('id');
     Route::post('players/{id}/reset', [Controllers\PlayerController::class, 'reset'])->whereUuid('id');
     Route::get('claims', [Controllers\PlayerController::class, 'claims']);

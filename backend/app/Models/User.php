@@ -26,6 +26,7 @@ class User extends Authenticatable
         'statsVisibility' => 'members',
         'preferredDoubles' => [],
         'inputMode' => 'detailed',
+        'goals' => [],
     ];
 
     /**
@@ -54,7 +55,8 @@ class User extends Authenticatable
             'name' => $p->name,
             'role' => $this->role,
             'playerId' => $p->id,
-            'settings' => $this->settings,
+            // Accounts from before a setting existed do not have it.
+            'settings' => $this->settings + self::DEFAULTS,
         ];
     }
 }

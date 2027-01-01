@@ -258,6 +258,31 @@ final class Tournaments
     }
 
     /**
+     * When somebody won a tournament or a season, alone or in a pair, the oldest first.
+     *
+     * @return list<string>
+     */
+    public static function titles(string $player): array
+    {
+        $tournaments = DB::table('tournaments')->whereIn('id', DB::table('tournament_players')->where('player_id', $player)->select('tournament_id'))->orderBy('id')->get();
+        $won = array_filter(self::list($tournaments), fn ($t) => $t['winner'] !== null && in_array($player, array_column($t['entrants'][$t['winner']]['members'], 'playerId'), true));
+        // Without a match, when nobody else came, it was won on the day it was created.
+        $times = $tournaments->whereIn('id', array_column($won, 'id'))->pluck('created_at', 'id')->all();
+        $played = DB::table('matches')
+            ->whereIn('tournament_id', array_keys($times))
+            ->where('status', 'finished')
+            ->groupBy('tournament_id')
+            ->select('tournament_id')
+            ->selectRaw('max(started_at) as last_played')
+            ->pluck('last_played', 'tournament_id')
+            ->all();
+        $times = array_values($played + $times);
+        sort($times);
+
+        return $times;
+    }
+
+    /**
      * @param  array<string, int>  $newest  The newest season by league.
      * @param  list<array{name: string|null, members: list<array{playerId: string, name: string}>}>  $entrants
      * @param  list<list<array<string, mixed>>>  $rounds

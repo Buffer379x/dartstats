@@ -921,6 +921,14 @@
   }
 }
 
+.new-achievements {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-4);
+}
+
 /* ---- Small phones ------------------------------------------------------------------------------------------------ */
 
 @media (max-width: 743px) and (max-height: 720px) {

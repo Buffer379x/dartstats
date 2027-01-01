@@ -7,6 +7,8 @@ import type { MatchListItem, Player } from '../api/types'
 import { forgetGhosts, ghostsQuery } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
+import { GoalRow } from '../goals/GoalRow'
+import { goalKey, useGoals } from '../goals/goals'
 import { uploadPending } from '../match/background'
 import { loadAllLocal, toListItem, unsyncedIds as unsyncedIdsOf } from '../match/localMatch'
 import { GHOST_ID, knownBot } from '../match/bots'
@@ -91,6 +93,8 @@ export function HomeScreen() {
     enabled: !offline,
   })
   const runningTournaments = (tournamentsQuery.data ?? []).filter((item) => !item.finished).slice(0, RUNNING_SHOWN)
+
+  const goals = useGoals(!offline)
 
   const playersQuery = usePlayers()
 
@@ -313,6 +317,21 @@ export function HomeScreen() {
         </div>
 
         <div className="home-column">
+          {offline || goals.length === 0 ? null : (
+            <Section
+              title={t('goals.title')}
+              aside={
+                <Link to="/achievements" className="section-link">
+                  {t('goals.change')}
+                </Link>
+              }
+            >
+              <div className="home-goals">
+                {goals.map((p) => <GoalRow key={goalKey(p.goal)} {...p} />)}
+              </div>
+            </Section>
+          )}
+
           {offline ? null : statsQuery.isLoading ? (
             <LoadingState />
           ) : statsQuery.isError ? (

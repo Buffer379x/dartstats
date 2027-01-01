@@ -104,6 +104,11 @@
   font-size: var(--fig-lg);
 }
 
+.home-goals {
+  display: grid;
+  gap: var(--sp-1);
+}
+
 /* ---- The last 30 days -------------------------------------------------------------- */
 
 .home-average {

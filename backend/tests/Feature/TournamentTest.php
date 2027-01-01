@@ -95,6 +95,10 @@ class TournamentTest extends TestCase
         $this->win($this->create($t, 'r2-1', $b, $d));
         $this->getJson('/api/v1/tournaments/'.$t['id'])->assertJsonPath('finished', true)->assertJsonPath('winner', 1);
         $this->getJson('/api/v1/tournaments')->assertJsonPath('0.winner', 1)->assertJsonMissingPath('0.rounds');
+        $titles = fn (User $u) => collect($this->getJson('/api/v1/players/'.$u->profile()->id.'/achievements')->json())->firstWhere('kind', 'titles');
+        $this->assertSame([1, null], [$titles($b)['value'], $titles($b)['tiers'][0]['reached']['matchId']]);
+        $this->assertStringStartsWith(now()->format('Y-m-d\TH:i'), $titles($b)['tiers'][0]['reached']['date']);
+        $this->assertNull($titles($d)['value']);
 
         // The matches of others stay theirs, the results are for everybody in the tournament.
         $f = $this->as($d)->fixtures($t);

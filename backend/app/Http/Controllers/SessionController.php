@@ -131,7 +131,7 @@ final class SessionController extends Controller
     {
         $d = Input::read([
             'name' => 'sometimes|'.Input::NAME,
-            'settings' => 'sometimes|array:locale,theme,consentMode,statsVisibility,preferredDoubles,inputMode',
+            'settings' => 'sometimes|array:locale,theme,consentMode,statsVisibility,preferredDoubles,inputMode,goals',
             'settings.locale' => 'sometimes|string|in:de,en',
             'settings.theme' => 'sometimes|string|in:system,light,dark',
             'settings.consentMode' => 'sometimes|string|in:auto,confirm',
@@ -139,7 +139,14 @@ final class SessionController extends Controller
             'settings.inputMode' => 'sometimes|string|in:quick,detailed',
             'settings.preferredDoubles' => 'sometimes|array|list|max:21',
             'settings.preferredDoubles.*' => 'integer:strict|distinct|in:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,25',
+            'settings.goals' => 'sometimes|array|list|max:8',
+            'settings.goals.*' => 'array:period,kind,target',
+            'settings.goals.*.period' => 'required|string|in:week,month',
+            'settings.goals.*.kind' => 'required|string|in:matches,sessions,minutes,count180',
+            'settings.goals.*.target' => 'required|integer:strict|between:1,9999',
         ]);
+        $goals = array_map(fn ($g) => $g['period'].$g['kind'], $d['settings']['goals'] ?? []);
+        ApiError::ensure($goals === array_unique($goals));
         $user = Auth::user();
         if (isset($d['name'])) {
             $p = $user->profile();

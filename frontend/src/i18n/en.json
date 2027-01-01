@@ -379,6 +379,94 @@
     "deleteTitle": "Delete these darts?",
     "deleteDesc": "The matches stay. They then belong to no darts."
   },
+  "goals": {
+    "title": "Goals",
+    "none": "Set yourself something for the week or the month. Your progress then shows on the home page.",
+    "add": "Set a goal",
+    "edit": "Change goal",
+    "change": "Change",
+    "remove": "Remove goal",
+    "reached": "Done",
+    "period": "Period",
+    "kind": "What",
+    "target": "How many",
+    "targetInvalid": "A whole number from 1 to 9999",
+    "every": {
+      "week": "Every week",
+      "month": "Every month"
+    },
+    "periods": {
+      "week": "This week",
+      "month": "This month"
+    },
+    "kinds": {
+      "matches": "Matches",
+      "sessions": "Training sessions",
+      "minutes": "Training minutes",
+      "count180": "180s"
+    }
+  },
+  "achievements": {
+    "title": "Achievements",
+    "titleOwn": "Goals and achievements",
+    "titleOf": "Achievements of {{name}}",
+    "needsConnection": "Goals and achievements need a connection to the server.",
+    "count": "{{reached}} of {{total}}",
+    "open": "open",
+    "reachedOn": "{{goal}}, reached on {{date}}",
+    "new": "New:",
+    "all": "All achievements",
+    "kinds": {
+      "wins": "Wins",
+      "streak": "Wins in a row",
+      "titles": "Tournament wins",
+      "count180": "180s",
+      "checkout": "Highest checkout",
+      "leg": "Shortest leg",
+      "average": "Best match average",
+      "nineMarks": "9 marks",
+      "matches": "Matches",
+      "sessions": "Training sessions",
+      "bobs27": "Bob's 27"
+    },
+    "about": {
+      "wins": "Matches won against others",
+      "streak": "Longest run against others",
+      "titles": "Knockouts and league seasons",
+      "count180": "X01, matches and training",
+      "checkout": "X01, matches and training",
+      "leg": "Darts for a leg won from 501 or more",
+      "average": "X01 from 501 or more",
+      "nineMarks": "Cricket, three triples in one visit",
+      "matches": "Played against others",
+      "sessions": "Finished training sessions",
+      "bobs27": "Most points without going out"
+    },
+    "said": {
+      "wins_one": "the first win",
+      "wins_other": "{{count}} wins",
+      "streak_one": "{{count}} win in a row",
+      "streak_other": "{{count}} wins in a row",
+      "titles_one": "the first tournament win",
+      "titles_other": "{{count}} tournament wins",
+      "count180_one": "the first 180",
+      "count180_other": "{{count}} visits of 180",
+      "checkout_one": "checkout of {{count}} or more",
+      "checkout_other": "checkout of {{count}} or more",
+      "leg_one": "leg in {{count}} dart or fewer",
+      "leg_other": "leg in {{count}} darts or fewer",
+      "average_one": "average of {{count}} or more",
+      "average_other": "average of {{count}} or more",
+      "nineMarks_one": "the first 9 marks",
+      "nineMarks_other": "9 marks {{count}} times",
+      "matches_one": "the first match",
+      "matches_other": "{{count}} matches",
+      "sessions_one": "the first training session",
+      "sessions_other": "{{count}} training sessions",
+      "bobs27_one": "Bob's 27 survived",
+      "bobs27_other": "Bob's 27 with at least {{count}} points"
+    }
+  },
   "modes": {
     "x01": "X01",
     "cricket": "Cricket",
@@ -696,7 +784,8 @@
     "signOutWarnDesc_one": "{{count}} match has not been uploaded to the server yet and will be deleted from this device when you sign out.",
     "signOutWarnDesc_other": "{{count}} matches have not been uploaded to the server yet and will be deleted from this device when you sign out.",
     "signOutConfirm": "Sign out anyway",
-    "consentHint": "Applies to matches that others enter with you."
+    "consentHint": "Applies to matches that others enter with you.",
+    "own": "Training and equipment"
   },
   "admin": {
     "title": "Administration",

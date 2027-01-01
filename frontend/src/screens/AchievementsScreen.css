@@ -1,0 +1,79 @@
+.achievements {
+  display: grid;
+  column-gap: var(--sp-12);
+}
+
+@media (min-width: 900px) {
+  .achievements {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.achievement {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-3);
+  padding: var(--sp-4) 0;
+  border-top: 1px solid var(--border);
+}
+
+.achievement-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.achievement-head > :first-child {
+  display: grid;
+  min-width: 0;
+}
+
+.tiers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Still open: only a line. Reached: in full ink. With a match behind it: something to tap. */
+.tier {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: var(--sp-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  color: var(--text-muted);
+}
+
+.tier-reached,
+.tier-link {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.tier-link {
+  background: var(--surface);
+  border-color: transparent;
+}
+
+.tier-date {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tier:not(.tier-link, .tier-reached) .tier-date {
+  color: inherit;
+}
+
+@media (hover: hover) {
+  .tier-link:hover {
+    background: var(--surface-hover);
+  }
+}

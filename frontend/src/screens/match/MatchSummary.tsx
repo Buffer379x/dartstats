@@ -8,7 +8,9 @@ import { IconUndo } from '../../ui/icons'
 import { formatConfigSummary, sideDisplayName } from '../../ui/matchHelpers'
 import { formatPlace, formatResult, isBetter, isDecidedByPoints, programKey, resultLabel, sideResult } from '../../ui/modes'
 import { Button } from '../../ui/primitives'
+import { useMe } from '../../app/session'
 import { MatchStatsView } from '../stats/MatchStatsView'
+import { NewAchievements } from './NewAchievements'
 
 export function MatchSummary({
   meta,
@@ -20,6 +22,7 @@ export function MatchSummary({
   onTournament,
   rematchBusy,
   rematchBegun,
+  saved,
 }: {
   meta: MatchMeta
   state: MatchState
@@ -32,9 +35,12 @@ export function MatchSummary({
   rematchBusy: boolean
   /** On the device of somebody else. */
   rematchBegun: boolean
+  /** The server has all of it. */
+  saved: boolean
 }) {
   const { t } = useTranslation()
   const queries = useQueryClient()
+  const me = useMe()
   const { config } = meta
   const alone = meta.sides.length === 1
   const winner = state.winner
@@ -120,6 +126,9 @@ export function MatchSummary({
           </Button>
         ) : null}
       </div>
+
+      {/* Below the buttons: it comes in late and must not move them. */}
+      {saved && meta.sides.some((side) => side.members.some((m) => m.playerId === me.playerId)) ? <NewAchievements matchId={meta.id} /> : null}
 
       <MatchStatsView meta={meta} state={state} />
     </div>

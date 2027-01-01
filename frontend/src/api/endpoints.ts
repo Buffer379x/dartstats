@@ -1,6 +1,6 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
-  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
+  Achievement, AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
   Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
@@ -46,6 +46,7 @@ export const api = {
   resetPlayer: (id: string) => post<void>(`/players/${id}/reset`),
   stats: (id: string, filter: StatsFilter, signal?: AbortSignal) =>
     get<PlayerStats>(`/players/${id}/stats${query({ ...filter, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`, signal),
+  achievements: (playerId: string, signal?: AbortSignal) => get<Achievement[]>(`/players/${playerId}/achievements`, signal),
   equipment: (signal?: AbortSignal) => get<Equipment[]>('/equipment', signal),
   saveEquipment: (id: string, body: EquipmentInput) => put<Equipment[]>(`/equipment/${id}`, body),
   useEquipment: (id: string | null, from: string) => put<Equipment[]>('/equipment/active', { id, from }),

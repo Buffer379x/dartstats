@@ -13,11 +13,12 @@ import { dayEnd, dayOf, dayStart } from '../ui/dates'
 import { RangeBarChart } from '../ui/Charts'
 import i18n from '../i18n'
 import { errorText, fmtDate, fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from '../ui/format'
-import { IconFilter } from '../ui/icons'
+import { IconChevronRight, IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { modeName, modeOptions } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import {
+  Block,
   Button,
   EmptyState,
   ErrorState,
@@ -337,6 +338,16 @@ export function StatsScreen() {
           />
         </>
       )}
+
+      {/* Not before the rest: it would move from under the finger. */}
+      {scope === 'all' && !offline && stats ? (
+        <Block className="block-rows">
+          <Link to={playerId === me.playerId ? '/achievements' : `/achievements?player=${playerId}`} className="nav-row">
+            <span className="grow">{playerId === me.playerId ? t('achievements.titleOwn') : t('achievements.title')}</span>
+            <IconChevronRight size={18} />
+          </Link>
+        </Block>
+      ) : null}
     </div>
   )
 }

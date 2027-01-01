@@ -7,6 +7,7 @@ use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
+use App\Services\Achievements;
 use App\Services\Bots;
 use App\Services\Ghosts;
 use App\Services\PlayerData;
@@ -115,12 +116,7 @@ final class PlayerController extends Controller
      */
     public function stats(string $id, PlayerStats $stats): array
     {
-        abort_if(Bots::is($id), 404);
-        $p = DB::table('players')->where('id', $id)->whereNull('merged_into_id')->firstOrFail();
-        if ($p->user_id && $p->user_id !== Auth::id()) {
-            abort_if(User::findOrFail($p->user_id)->settings['statsVisibility'] === 'private', 404);
-        }
-
+        $p = $this->shown($id);
         $data = $stats->get($id);
         if ($p->user_id === Auth::id()) {
             return $data;
@@ -131,6 +127,31 @@ final class PlayerController extends Controller
             // Whoever may see the figures may not necessarily see the matches behind them.
             'records' => array_map(fn ($r) => $r ? ['matchId' => null] + $r : null, $data['records']),
         ] + $data;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function achievements(string $id): array
+    {
+        $own = $this->shown($id)->user_id === Auth::id();
+
+        return array_map(fn ($a) => $own ? $a : ['tiers' => array_map(
+            fn ($tier) => ['goal' => $tier['goal'], 'reached' => $tier['reached'] ? ['matchId' => null] + $tier['reached'] : null],
+            $a['tiers'],
+        )] + $a, Achievements::get($id));
+    }
+
+    /** Somebody whose figures may be seen: guests, oneself and whoever does not keep them private. */
+    private function shown(string $id): \stdClass
+    {
+        abort_if(Bots::is($id), 404);
+        $p = DB::table('players')->where('id', $id)->whereNull('merged_into_id')->firstOrFail();
+        if ($p->user_id && $p->user_id !== Auth::id()) {
+            abort_if(User::findOrFail($p->user_id)->settings['statsVisibility'] === 'private', 404);
+        }
+
+        return $p;
     }
 
     /**

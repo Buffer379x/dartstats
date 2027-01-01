@@ -60,6 +60,11 @@ for mode in symlink rename; do
   "$php_bin" "$base/current/artisan" dartstats:install --username=admin --name=Admin --password=only-for-this-test >/dev/null || fail "install command"
 
   send "$version_b"
+  # A backup is being restored in the app: its data is incomplete, nothing may come in between.
+  touch "$base/shared/storage/app/private/restore.json"
+  run install "$version_b" "$(sha "$version_b")" && fail "update during a restore accepted"
+  [ "$(active)" = "$version_a" ] || fail "update during a restore changed the version"
+  rm "$base/shared/storage/app/private/restore.json"
   run install "$version_b" "$(sha "$version_b")" || { cat "$work/out.log"; fail "update"; }
   [ "$(active)" = "$version_b" ] || fail "update not active"
   ls "$base"/shared/storage/app/private/backups/*pre-update*.zip >/dev/null 2>&1 || fail "no backup before the update"

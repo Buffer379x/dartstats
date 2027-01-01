@@ -210,6 +210,7 @@ class MatchTest extends TestCase
 
     public function test_training_cricket_projection_filters_and_export(): void
     {
+        $this->freezeTime();
         $user = User::factory()->create();
         $game = $this->setupGame($user);
         $game['config'] = ['mode' => 'cricket', 'variant' => 'standard', 'format' => $game['config']['format']];

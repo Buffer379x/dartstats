@@ -28,7 +28,6 @@ LANGUAGES = {"de": "German", "en": "English"}
 BATCH = 24
 TRIES = 5
 # A word on its own is over before the small listener has understood it, and comes out slurred more often.
-SHORT = 10
 SHORT_TRIES = 15
 RATE = 24000
 # Right numbers and nearly the right letters: the listener spells "Marks" and "Bust" in its own way.
@@ -69,6 +68,10 @@ def score(spoken: str, transcript: str, lang: str) -> float:
     if re.findall(r"\d+", want) != re.findall(r"\d+", got):
         return 0.0
     return difflib.SequenceMatcher(None, want, got).ratio()
+
+
+def is_short(text: str) -> bool:
+    return len(text) <= 10 and " " not in text
 
 
 def trimmed(wave: np.ndarray, rate: int) -> np.ndarray:
@@ -115,7 +118,7 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
             for attempt in range(SHORT_TRIES):
                 open_ = [
                     i for i, text in enumerate(entries)
-                    if not files[i].exists() and best.get(i, (0,))[0] < GOOD and (attempt < TRIES or len(text) <= SHORT)
+                    if not files[i].exists() and best.get(i, (0,))[0] < GOOD and (attempt < TRIES or is_short(text))
                 ]
                 # Equally long texts together: a batch takes as long as its longest one.
                 open_.sort(key=lambda i: len(entries[i]))
@@ -123,7 +126,7 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
                     batch = open_[start : start + BATCH]
                     texts = [entries[i] for i in batch]
                     # Another ending changes how a short word is pronounced.
-                    spoken = [t[:-1] + ".!,"[attempt % 3] if attempt and len(t) <= SHORT else t for t in texts]
+                    spoken = [t[:-1] + ".!,"[attempt % 3] if attempt and is_short(t) else t for t in texts]
                     began = time.time()
                     waves, rate = model.generate_voice_clone(
                         text=spoken, language=[language] * len(batch), voice_clone_prompt=prompt,
@@ -136,7 +139,7 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
                             continue
                         heard = np.pad(resample(torch.from_numpy(wave), rate, 16000).numpy(), 8000)
                         points, said = -1.0, ""
-                        for listener in [sharp_ears] if len(text) <= SHORT else [ears, sharp_ears]:
+                        for listener in [sharp_ears] if is_short(text) else [ears, sharp_ears]:
                             if points < GOOD:
                                 words = " ".join(s.text for s in listener.transcribe(heard, language=lang, beam_size=3)[0]).strip()
                                 points, said = max((points, said), (score(text, words, lang), words))

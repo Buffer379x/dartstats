@@ -37,6 +37,10 @@
   text-align: left;
 }
 
+.home-join {
+  grid-column: 1 / -1;
+}
+
 .home-last .grow > span {
   display: block;
 }

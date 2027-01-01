@@ -66,6 +66,10 @@ Der Wechsel läuft in zwei Anfragen (`App\Services\Updater`, `App\Services\Relea
 
 **12. Präfix für alle Tabellen.** Der Tarif enthält eine Datenbank, also muss DartStats sie teilen können. `DB_PREFIX` gilt für Tabellen, Indizes und Fremdschlüssel. Befehle, die die ganze Datenbank leeren (`migrate:fresh`, `db:wipe`), sind in Produktion gesperrt. Bevor Installation oder Wiederherstellung Tabellen löschen, prüft `App\Services\Tables`, ob sie wirklich zu DartStats gehören, und bricht sonst ab.
 
+**13. Kurze Codes statt weiterer Rechte.** Zum Beitreten und für die Anzeige am Fernseher gibt es Codes zum Abtippen und als QR-Code. Abtippen ist der Hauptweg: Eine Web-App auf dem Home-Bildschirm des iPhones hat eigene Cookies, ein gescannter Link öffnet dagegen Safari. Die Codes liegen in der Cache-Tabelle statt in eigenen Tabellen. Sie gelten nur Stunden, ein verlorener Code ist durch einen neuen ersetzt, und nach einem Code-Rollback stören keine unbekannten Tabellen.
+
+Die Anzeige ist die einzige Stelle, an der Matchdaten ohne Anmeldung sichtbar sind. Deshalb: nur nach ausdrücklichem Start durch eine Person mit Eingaberecht, 8 Zeichen aus 31 (rund 850 Milliarden Möglichkeiten), Sperre nach 20 Fehlversuchen je Minute und Adresse, 24 Stunden Laufzeit, jederzeit beendbar, und nur Namen und Spielstand.
+
 ## Datenmodell
 
 ```
@@ -96,7 +100,7 @@ Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Relea
 
 | Wer | darf |
 |---|---|
-| nicht angemeldet | Anmeldung, Einladung einlösen, Health-Check |
+| nicht angemeldet | Anmeldung, Einladung einlösen, Health-Check, mit Code die freigegebene Anzeige |
 | Mitglied | Spielerliste, Statistiken von Profilen mit `statsVisibility = members`, Matches mit eigener Beteiligung |
 | Ersteller eines Matches | verwalten, Scorekeeper bestimmen |
 | Ersteller und bestimmte Scorekeeper | Punkte eingeben (jeweils ein Gerät) |

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MatchMeta } from '../../api/types'
+import type { ScoreMeta } from '../../api/types'
 import {
   CRICKET_TARGETS,
   hasTargets,
@@ -29,7 +29,7 @@ export function VisitSheet({
   onSelectVisit,
   fixed,
 }: {
-  meta: Pick<MatchMeta, 'config' | 'sides'>
+  meta: ScoreMeta
   visits: VisitRecord[]
   /** To read it afterwards: from the first round on. */
   fromStart?: boolean

@@ -233,6 +233,9 @@ export function HomeScreen() {
                 <IconPlay size={22} />
               </button>
             ) : null}
+            <Button variant="ghost" className="home-join" onClick={() => navigate('/lobby')}>
+              {t('codes.joinTitle')}
+            </Button>
           </div>
 
           {pendingConsents.length > 0 || pendingClaims.length > 0 ? (

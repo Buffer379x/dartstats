@@ -33,6 +33,7 @@ import {
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { ShareBoardDialog } from './codes/ShareBoardDialog'
 import { BotInput, type BotVisit } from './match/BotInput'
 import { CricketInput, CricketMarks } from './match/CricketView'
 import { DetailedInput } from './match/DetailedInput'
@@ -76,6 +77,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const [statsOpen, setStatsOpen] = useState(false)
   const [abortOpen, setAbortOpen] = useState(false)
   const [scorekeepersOpen, setScorekeepersOpen] = useState(false)
+  const [boardOpen, setBoardOpen] = useState(false)
   const [amending, setAmending] = useState<VisitRecord | null>(null)
   /** Counts corrections. A bot in the middle of its visit starts over, since what it throws at may have changed. */
   const [amended, setAmended] = useState(0)
@@ -465,7 +467,7 @@ function MatchScreenInner({ id }: { id: string }) {
     const { points, opened } = previewX01Darts(scoring.before, scoring.opened, darts, scoring.rules)
     handlePreview(points, Math.max(1, 3 - darts.length), opened)
   }
-  const dialogOpen = menuOpen || historyOpen || statsOpen || abortOpen || scorekeepersOpen || amending !== null
+  const dialogOpen = menuOpen || historyOpen || statsOpen || abortOpen || scorekeepersOpen || boardOpen || amending !== null
   const active = state.throwerSide === null ? null : state.sides[state.throwerSide]
   const aims = aimsOf(meta.config, state, [])
 
@@ -698,6 +700,19 @@ function MatchScreenInner({ id }: { id: string }) {
               <IconChevronRight size={18} />
             </button>
           ) : null}
+          {meta.permissions.score && !offline && match.create === null ? (
+            <button
+              type="button"
+              className="menu-row"
+              onClick={() => {
+                setMenuOpen(false)
+                setBoardOpen(true)
+              }}
+            >
+              {t('codes.boardTitle')}
+              <IconChevronRight size={18} />
+            </button>
+          ) : null}
           {meta.permissions.manage && !offline && match.create === null ? (
             <button
               type="button"
@@ -754,6 +769,8 @@ function MatchScreenInner({ id }: { id: string }) {
       >
         <p className="muted">{t('match.abortConfirmDesc')}</p>
       </Modal>
+
+      <ShareBoardDialog matchId={meta.id} open={boardOpen} onClose={() => setBoardOpen(false)} />
 
       {/* Scorekeepers Dialog */}
       <ScorekeepersModal

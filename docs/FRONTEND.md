@@ -46,6 +46,8 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Modus, Regeln, Format wählen | `useGameSetup()` und `<GameFields>` |
 | Texte und Ergebnisse je Modus | `src/ui/modes.ts`: Namen, Regeln, Fortschritt, Ergebnis einer Aufnahme und eines Matches |
 | Eingabe je Modus | `scoringOf()` für alles, was jedes Feld zählt (X01, Checkout-Training, High Score), sonst `targetKeys()` und `<TargetInput>` |
+| Code mit QR-Bild | `<CodeCard>`, eingeben mit `<CodeForm>`, beides in `src/screens/codes` |
+| Spielstand ohne Konto verfolgen | `useBoard(code)`, mit `key={code}` |
 | Einmal sichtbarer Link | `<LinkDialog>` |
 | Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |
 

@@ -88,7 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <BrandMark size={32} />
             {layout === 'desktop' ? <span>{t('common.appName')}</span> : null}
           </NavLink>
-          {main.map((item) => link(item, item.to === '/' ? ['/play'] : undefined))}
+          {main.map((item) => link(item, item.to === '/' ? ['/play', '/lobby'] : undefined))}
           <div className="sidebar-gap" />
           {offline ? <Tag tone="warning">{t('common.offline')}</Tag> : null}
           {more.map((item) => link(item))}
@@ -120,7 +120,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       {hasTabbar ? (
         <nav className="tabbar" aria-label={t('nav.label')}>
-          {main.map((item) => link(item))}
+          {main.map((item) => link(item, item.to === '/' ? ['/lobby'] : undefined))}
           {link(profileTab, ['/players', '/admin'])}
         </nav>
       ) : null}

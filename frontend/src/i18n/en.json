@@ -39,7 +39,8 @@
     "update_download_failed": "The update could not be downloaded. Nothing was changed.",
     "update_invalid": "The package is not genuine or is damaged. Nothing was changed.",
     "update_failed": "The update could not be prepared. Is there enough free disk space? Nothing was changed.",
-    "data_changed": "Somebody is playing right now. Nothing was deleted. Try again in a moment."
+    "data_changed": "Somebody is playing right now. Nothing was deleted. Try again in a moment.",
+    "lobby_closed": "This round has already begun."
   },
   "common": {
     "appName": "DartStats",
@@ -713,5 +714,40 @@
     "resetAllBusy": "Deleting …",
     "resetAllDone": "Everything has been reset",
     "backupReasonPreReset": "Before a reset"
+  },
+  "codes": {
+    "code": "Code",
+    "qrLabel": "QR code",
+    "copyLink": "Copy link",
+    "invite": "Invite with a code",
+    "inviteTitle": "Invite players",
+    "inviteHint": "Players with an account scan the code or tap “Join with a code” on their home screen.",
+    "nobodyYet": "Nobody has joined yet.",
+    "joined": "Joined: {{names}}",
+    "done": "Done",
+    "joinTitle": "Join with a code",
+    "joinDesc": "The code is on the device where the match is being set up.",
+    "next": "Next",
+    "join": "Join",
+    "leave": "Leave again",
+    "invitedBy": "{{name}} invites you to a match.",
+    "waiting": "You are in. As soon as {{name}} starts the match, it continues here.",
+    "startedWithout": "{{name}} has started the match. If you are in the line-up, it continues in a moment.",
+    "ended": "This code is not valid or has expired.",
+    "otherCode": "Enter another code",
+    "needsConnection": "Joining needs a connection.",
+    "boardTitle": "Show on a television",
+    "boardDesc": "Shows the score in large figures on a television or another device. Nobody has to sign in there.",
+    "boardPrivacy": "For 24 hours, whoever has the code sees the names and the score of this match and of every other one you start. Statistics and profiles are not included. You can stop it at any time.",
+    "boardStart": "Start the display",
+    "boardStop": "Stop the display",
+    "boardHint": "Open {{address}} on the television and enter the code. A phone or tablet can scan it.",
+    "boardFollows": "The display moves on by itself to every match you start next.",
+    "boardEnded": "This display has ended or the code is wrong.",
+    "tvDesc": "The code is in the running match under “Show on a television”.",
+    "tvShow": "Show the score",
+    "tvEntry": "Watch a score with a code",
+    "waitingForMatch": "The next match will appear here.",
+    "fullscreen": "Full screen"
   }
 }

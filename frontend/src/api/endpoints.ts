@@ -1,8 +1,8 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
-  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, Consent, CreatedLink, CreateMatchRequest, GhostRules, Invitation,
-  Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Role,
-  Session, UpdateStatus, UserSettings,
+  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, Consent, CreatedLink, CreateMatchRequest, GhostRules, Invitation,
+  Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Role,
+  Session, SharedBoard, UpdateStatus, UserSettings,
 } from './types'
 
 export interface StatsFilter {
@@ -67,6 +67,21 @@ export const api = {
   setScorekeepers: (id: string, userIds: number[]) => put<MatchMeta>(`/matches/${id}/scorekeepers`, { userIds }),
   setParticipation: (id: string, consent: Exclude<Consent, 'pending'>) =>
     put<void>(`/matches/${id}/participation`, { consent }),
+
+  openLobby: () => post<Lobby>('/lobbies'),
+  closeLobby: () => del('/me/lobby'),
+  lobby: (code: string) => get<Lobby>(`/lobbies/${encodeURIComponent(code)}`),
+  joinLobby: (code: string) => post<Lobby>(`/lobbies/${encodeURIComponent(code)}/join`),
+  leaveLobby: (code: string) => post<void>(`/lobbies/${encodeURIComponent(code)}/leave`),
+  startLobby: (code: string, matchId: string) => put<void>(`/lobbies/${encodeURIComponent(code)}/match`, { matchId }),
+
+  /** undefined = none is open. */
+  sharedBoard: () => get<SharedBoard | undefined>('/me/board'),
+  shareBoard: (matchId: string) => post<SharedBoard>('/me/board', { matchId }),
+  closeBoard: () => del('/me/board'),
+  /** Works without signing in. undefined = nothing changed. */
+  viewBoard: (code: string, known?: { match: string; revision: number; version: number }) =>
+    post<BoardView | undefined>('/boards/view', { code, ...known }),
 
   invitations: () => get<Invitation[]>('/invitations'),
   createInvitation: (body: { role?: Role; guestPlayerId?: string | null; expiresInDays?: number }) =>

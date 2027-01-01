@@ -204,6 +204,25 @@ export function IconCopy({ size = 18, ...p }: IconProps) {
   )
 }
 
+export function IconExpand({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </svg>
+  )
+}
+
+export function IconQr({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <rect x="4" y="4" width="6" height="6" rx="1" />
+      <rect x="14" y="4" width="6" height="6" rx="1" />
+      <rect x="4" y="14" width="6" height="6" rx="1" />
+      <path d="M14 14h2v2M20 14v2M14 20h2M19 20h1v-1" />
+    </svg>
+  )
+}
+
 export function IconDownload({ size = 18, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>

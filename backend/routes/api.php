@@ -8,6 +8,7 @@ Route::post('login', [Controllers\SessionController::class, 'login'])->middlewar
 Route::post('links/inspect', [Controllers\LinkController::class, 'inspect'])->middleware('throttle:20,1,inspect');
 Route::post('register', [Controllers\LinkController::class, 'register'])->middleware('throttle:10,1,register');
 Route::post('password-reset', [Controllers\LinkController::class, 'reset'])->middleware('throttle:10,1,reset');
+Route::post('boards/view', [Controllers\BoardController::class, 'view']);
 Route::middleware('access')->group(function () {
     Route::post('logout', [Controllers\SessionController::class, 'logout']);
     Route::patch('me', [Controllers\SessionController::class, 'update']);
@@ -39,6 +40,17 @@ Route::middleware('access')->group(function () {
     Route::delete('matches/{id}', [Controllers\MatchController::class, 'destroy'])->whereUuid('id');
     Route::put('matches/{id}/scorekeepers', [Controllers\MatchController::class, 'scorekeepers'])->whereUuid('id');
     Route::put('matches/{id}/participation', [Controllers\MatchController::class, 'participation'])->whereUuid('id');
+    Route::get('me/board', [Controllers\BoardController::class, 'show']);
+    Route::post('me/board', [Controllers\BoardController::class, 'store']);
+    Route::delete('me/board', [Controllers\BoardController::class, 'destroy']);
+    Route::post('lobbies', [Controllers\LobbyController::class, 'store'])->middleware('throttle:30,1,lobby-open');
+    Route::delete('me/lobby', [Controllers\LobbyController::class, 'destroy']);
+    Route::middleware('throttle:120,1,lobby')->group(function () {
+        Route::get('lobbies/{code}', [Controllers\LobbyController::class, 'show']);
+        Route::post('lobbies/{code}/join', [Controllers\LobbyController::class, 'join']);
+        Route::post('lobbies/{code}/leave', [Controllers\LobbyController::class, 'leave']);
+        Route::put('lobbies/{code}/match', [Controllers\LobbyController::class, 'start']);
+    });
 });
 Route::prefix('admin')->middleware('access:admin')->group(function () {
     Route::get('users', [Controllers\AdminController::class, 'users']);

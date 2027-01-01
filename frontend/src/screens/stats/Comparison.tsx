@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MatchMeta } from '../../api/types'
+import type { ScoreMeta } from '../../api/types'
 import { summarize, summarizeSides, type MatchState, type ParticipantSummary } from '../../engine'
 import { fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
@@ -27,7 +27,7 @@ export function Comparison({
   state,
   full = false,
 }: {
-  meta: Pick<MatchMeta, 'config' | 'sides'>
+  meta: ScoreMeta
   state: MatchState
   full?: boolean
 }) {

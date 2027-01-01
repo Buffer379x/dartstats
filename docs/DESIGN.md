@@ -61,6 +61,8 @@ Neben der Tafel teilen sich die Tasten die Höhe der Spalte. Im Hellen liegen si
 
 Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt auf dem Handy die Spalte „zuletzt“. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
 
+Die Anzeige für den Fernseher (`/tv`) ist dieselbe Tafel ohne Tasten. Alle Größen wachsen mit dem Bildschirm, weil dort die Grundschriftgröße (`rem`) steigt. Es gibt nichts zu bedienen außer der Code-Eingabe und dem Knopf für den ganzen Bildschirm.
+
 ## Eingabe
 
 - Einzeldarts: Über den Feldern liegen immer drei gleich breite Tasten, T20, T19 und T18. Führt der vorgeschlagene Checkout über andere Felder, ersetzen sie die Tasten von rechts. Felder, die bleiben, behalten ihren Platz. Eine 180 sind drei Berührungen.

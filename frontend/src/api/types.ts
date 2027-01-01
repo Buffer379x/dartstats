@@ -360,6 +360,42 @@ export interface UpdateStatus {
   deployments: DeploymentRecord[]
 }
 
+/** Where players gather before a match. */
+export interface Lobby {
+  code: string
+  url: string
+  expiresAt: string
+  host: string
+  isHost: boolean
+  joined: boolean
+  players: { playerId: string; name: string }[]
+  /** The match has begun. Without matchId the server does not know it yet, or I do not take part. */
+  started: boolean
+  matchId: string | null
+}
+
+/** The own scoreboard for a television. */
+export interface SharedBoard {
+  code: string
+  url: string
+  expiresAt: string
+}
+
+/** A match as anybody with the code of a board sees it. */
+export interface BoardMatch extends Pick<MatchMeta, 'id' | 'revision' | 'version' | 'config' | 'status'> {
+  sides: { name: string | null; members: { id: string; name: string }[] }[]
+}
+
+/** All it takes to show a score. */
+export type ScoreMeta = Pick<BoardMatch, 'config' | 'sides'>
+
+export interface BoardView {
+  /** null: waiting for the next one. */
+  match: BoardMatch | null
+  /** For the same match only those after the version asked for, otherwise all. */
+  events: StoredEvent[]
+}
+
 export interface ApiErrorBody {
   /** Stable machine-readable code. The client translates it. */
   code: string

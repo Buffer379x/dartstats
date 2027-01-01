@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MatchMeta } from '../../api/types'
+import type { MatchMeta, ScoreMeta } from '../../api/types'
 import {
   CRICKET_TARGETS,
   type DartCode,
@@ -32,7 +32,7 @@ export function CricketMarks({
   state,
   sides = state.sides,
 }: {
-  meta: MatchMeta
+  meta: ScoreMeta
   state: MatchState
   /** With the darts of the visit under way. */
   sides?: MatchState['sides']

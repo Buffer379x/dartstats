@@ -130,6 +130,30 @@ final class MatchData
         return $data;
     }
 
+    /**
+     * What anybody with the code of a board may see: no accounts, no player ids.
+     *
+     * @return array<mixed>
+     */
+    public static function board(\stdClass $m): array
+    {
+        $names = json_decode($m->side_names, true);
+        $sides = [];
+        foreach (self::participants($m->id) as $p) {
+            $sides[$p->side] ??= ['name' => $names[$p->side], 'members' => []];
+            $sides[$p->side]['members'][] = ['id' => $p->id, 'name' => $p->name];
+        }
+
+        return [
+            'id' => $m->id,
+            'revision' => $m->revision,
+            'version' => $m->version,
+            'config' => json_decode($m->config, true),
+            'status' => $m->status,
+            'sides' => $sides,
+        ];
+    }
+
     public static function filter(Builder $query, string $player, bool $list = false): void
     {
         $d = Input::read([

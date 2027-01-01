@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { api } from '../api/endpoints'
 import type { GhostKind, Player } from '../api/types'
 import { useGhosts } from '../app/ghosts'
 import { useCreateGuest, usePlayers } from '../app/players'
@@ -10,7 +11,7 @@ import { BOT_AVERAGES, BOT_LEVELS, botLevel, botPlayer, GHOST_ID, ghostPlayer, k
 import { canHaveGhost, ghostOf, ghostRules } from '../match/ghost'
 import { drawn, startMatch } from '../match/startMatch'
 import { errorText, fmtInt } from '../ui/format'
-import { IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
+import { IconArrowUp, IconClose, IconPlus, IconQr, IconShuffle } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { PageHeader } from '../ui/PageHeader'
 import {
@@ -28,6 +29,8 @@ import {
 } from '../ui/primitives'
 import { shuffled } from '../ui/shuffled'
 import { useToast } from '../ui/Toast'
+import { InviteDialog } from './codes/InviteDialog'
+import { useLobby } from './codes/useLobby'
 import { loadLastSetup, saveLastSetup } from './setupStorage'
 import { GameFields } from './setup/GameFields'
 import { GhostFields } from './setup/GhostFields'
@@ -166,6 +169,13 @@ export function NewMatchScreen() {
     }
   }
 
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const { lobby, error: lobbyError, retry: retryLobby, open: openLobby } = useLobby((id) => {
+    // Somebody whose account is newer than the list on this screen.
+    if (!playerMap.has(id)) void playersQuery.refetch()
+    addPlayer(id)
+  }, removePlayer)
+
   /** Another strength is another player, in the same place. */
   const changeLevel = (direction: -1 | 1) => {
     const next = level + direction
@@ -239,6 +249,8 @@ export function NewMatchScreen() {
       })
 
       const id = await startMatch({ me, config, context: 'match', sides, ghost })
+      // Those who came with the code are taken along. Without a connection they find the match on their start page.
+      if (lobby && lobby.players.length > 0) await api.startLobby(lobby.code, id).catch(() => undefined)
       navigate(`/match/${id}`)
     } catch (err) {
       setSubmitError(errorText(err))
@@ -440,6 +452,18 @@ export function NewMatchScreen() {
                     {t('newMatch.addGuest')}
                   </Button>
                 </form>
+
+                {offline ? null : (
+                  <Button
+                    onClick={() => {
+                      openLobby()
+                      setInviteOpen(true)
+                    }}
+                  >
+                    <IconQr size={20} />
+                    {t('codes.invite')}
+                  </Button>
+                )}
               </div>
             )}
           </Section>
@@ -466,6 +490,8 @@ export function NewMatchScreen() {
           </div>
         </div>
       </div>
+
+      <InviteDialog open={inviteOpen} lobby={lobby} error={lobbyError} onRetry={retryLobby} onClose={() => setInviteOpen(false)} />
     </div>
   )
 }

@@ -286,11 +286,13 @@ describe('NewMatchScreen validation', () => {
   it('survives a reset of the teams while the last one was being filled', async () => {
     const user = userEvent.setup()
     render(
-      <MemoryRouter>
-        <ToastProvider>
-          <NewMatchScreen />
-        </ToastProvider>
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ToastProvider>
+            <NewMatchScreen />
+          </ToastProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
     )
     const teams = screen.getByRole('switch', { name: 'In Teams spielen' })
     await user.click(teams)

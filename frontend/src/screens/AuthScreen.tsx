@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api } from '../api/endpoints'
 import { useSession } from '../app/session'
 import { errorText } from '../ui/format'
@@ -131,6 +132,9 @@ export function AuthScreen({ bannerMessage }: { bannerMessage?: string | null })
             {busy ? t('auth.signingIn') : t('auth.signIn')}
           </Button>
         </form>
+        <Link to="/tv" className="btn btn-ghost btn-full">
+          {t('codes.tvEntry')}
+        </Link>
       </div>
     </div>
   )

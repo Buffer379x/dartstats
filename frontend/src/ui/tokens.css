@@ -72,6 +72,10 @@
   /* Same in both themes: the thumb sits on a coloured track. */
   --toggle-thumb: #FFFFFF;
 
+  /* A code for cameras: black on white in both themes. */
+  --qr-ink: #000000;
+  --qr-ground: #FFFFFF;
+
   /* The logo looks the same in both themes. */
   --brand-bg: #10141C;
   --brand-1: #4DE4B3;

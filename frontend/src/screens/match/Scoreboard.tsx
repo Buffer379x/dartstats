@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { MatchMeta } from '../../api/types'
+import type { ScoreMeta } from '../../api/types'
 import { suggestCheckouts, summarizeSides, type DartCode, type MatchState, type VisitRecord } from '../../engine'
 import { dartShort, fmtDec, fmtPct } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
@@ -8,7 +8,7 @@ import { formatPlace, formatResult, isDecidedByPoints, pointsLabel, resultLabel,
 import { aimsOf, scoringOf } from './visitLogic'
 
 interface ScoreboardProps {
-  meta: MatchMeta
+  meta: ScoreMeta
   state: MatchState
   /** Rest or points of the thrower while a visit is being entered. */
   previewPoints?: number | null
@@ -24,7 +24,7 @@ interface ScoreboardProps {
 
 /** The way out for the darts in hand, or nothing. */
 export function useCheckoutRoute(
-  meta: MatchMeta | undefined,
+  meta: ScoreMeta | undefined,
   state: MatchState | null,
   preview: { points: number | null; dartsLeft: number; opened?: boolean } | null,
   preferredDoubles: number[],

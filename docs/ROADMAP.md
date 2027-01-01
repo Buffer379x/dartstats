@@ -17,7 +17,9 @@ Umgesetzt: Shanghai, Around the Clock, High Score, Halve-It, Baseball und Killer
 
 ## Phase 3 – Community und Multiplayer
 
-Match-Codes und QR-Einladungen, Zuschauer- und TV-Ansicht, Ranglisten, Turniere, Ligen, Remote-Spiel mit wechselndem Eingabegerät.
+Umgesetzt: Match-Codes und QR-Einladungen, Anzeige für Zuschauer und Fernseher.
+
+Offen: Ranglisten, Turniere, Ligen, Remote-Spiel mit wechselndem Eingabegerät.
 
 ## Phase 4 – Erweiterungen
 

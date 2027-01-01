@@ -1,0 +1,147 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useLocation, useNavigate } from 'react-router'
+import type { BoardMatch, StoredEvent } from '../api/types'
+import { usePwaUpdate } from '../app/pwaContext'
+import { replay } from '../engine'
+import { useBoard } from '../match/board'
+import { engineSides } from '../match/localMatch'
+import { BrandMark, IconExpand } from '../ui/icons'
+import { formatModeShort, formatRules, sideDisplayName } from '../ui/matchHelpers'
+import { formatPlace, matchProgress, sideResult } from '../ui/modes'
+import { Button, LoadingState, Notice, Tag } from '../ui/primitives'
+import { useWakeLock } from '../ui/useWakeLock'
+import { codeInHash } from './codes/code'
+import { CodeForm } from './codes/CodeForm'
+import { CricketMarks } from './match/CricketView'
+import { Scoreboard, useCheckoutRoute } from './match/Scoreboard'
+import { Comparison } from './stats/Comparison'
+import './Auth.css'
+import './match/MatchScreen.css'
+import './TvScreen.css'
+
+const NO_DOUBLES: number[] = []
+
+/** The score for a whole room. It needs a code but no account, and nothing on it can be operated. */
+export function TvScreen() {
+  const { hash } = useLocation()
+  const code = codeInHash(hash)
+  const { updateReady, triggerUpdate } = usePwaUpdate()
+
+  // Nobody stands at the television to confirm a new version, and there is no input to lose.
+  useEffect(() => {
+    if (updateReady) void triggerUpdate()
+  }, [updateReady, triggerUpdate])
+
+  return code ? <Board key={code} code={code} /> : <Entry />
+}
+
+function Entry({ ended = false }: { ended?: boolean }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  return (
+    <div className="auth-page tv-entry">
+      <div className="auth-card">
+        <div className="auth-brand">
+          <BrandMark size={44} />
+          <h1 className="auth-brand-name">{t('common.appName')}</h1>
+        </div>
+        {ended ? (
+          <Notice role="alert">
+            <span>{t('codes.boardEnded')}</span>
+          </Notice>
+        ) : null}
+        <p className="muted">{t('codes.tvDesc')}</p>
+        <CodeForm submit={t('codes.tvShow')} length={8} onCode={(code) => navigate(`/tv#${code}`, { replace: true })} />
+        <Link to="/" className="btn btn-ghost btn-full">
+          {t('auth.backToSignIn')}
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+function Board({ code }: { code: string }) {
+  const { t } = useTranslation()
+  const { phase, view, offline } = useBoard(code)
+  useWakeLock()
+
+  useEffect(() => {
+    document.documentElement.classList.add('match-lock')
+    return () => document.documentElement.classList.remove('match-lock')
+  }, [])
+
+  if (phase === 'ended') return <Entry ended />
+  if (view?.match) return <Live match={view.match} events={view.events} offline={offline} />
+  return (
+    <div className="tv tv-waiting">
+      <BrandMark size={72} />
+      {phase === 'loading' && !offline ? <LoadingState /> : <p role="status">{t(offline ? 'errors.offline' : 'codes.waitingForMatch')}</p>}
+    </div>
+  )
+}
+
+function Live({ match, events, offline }: { match: BoardMatch; events: StoredEvent[]; offline: boolean }) {
+  const { t } = useTranslation()
+  const { config, sides } = match
+  const state = useMemo(() => replay(config, engineSides({ sides }), events), [config, sides, events])
+  const route = useCheckoutRoute(match, state, null, NO_DOUBLES)
+  const cricket = config.mode === 'cricket'
+  const finished = state.status === 'finished'
+
+  // Until the next leg begins, the one just won is the news.
+  const last = state.legs.at(-1)
+  const between = !finished && last && !state.visits.some((v) => v.set === state.set && v.leg === state.leg)
+  const news = finished
+    ? state.winner === null || sides.length === 1 ? t('match.matchFinished') : t('match.matchWon', { name: sideDisplayName(sides[state.winner]) })
+    : between ? t('match.legWon', { name: sideDisplayName(sides[last.winner]), leg: last.leg }) : null
+
+  return (
+    <div className="tv">
+      <header className="tv-bar">
+        <BrandMark size={40} />
+        <span className="strong">{formatModeShort(config)}</span>
+        <span className="tv-progress truncate">{finished ? formatRules(config) : matchProgress(config, state)}</span>
+        {news ? <span className="tv-news truncate" role="status">{news}</span> : null}
+        {offline ? <Tag tone="warning">{t('common.offline')}</Tag> : null}
+        <FullscreenButton />
+      </header>
+      {finished ? (
+        <div className="tv-end">
+          <ol className="tv-result">
+            {state.sides.map((side, i) => (
+              <li key={i} className={i === state.winner ? 'panel-active' : undefined}>
+                <span className="truncate">{sideDisplayName(sides[i])}</span>
+                <span className="fig">{config.format.places ? formatPlace(side.place) : sideResult(config, side, false)}</span>
+              </li>
+            ))}
+          </ol>
+          {sides.length <= 2 ? <Comparison meta={match} state={state} /> : null}
+        </div>
+      ) : (
+        <div className={`stage tv-stage stage-${config.mode} ${sides.length > 2 ? 'stage-many' : ''}`}>
+          <div className="stage-board">
+            <Scoreboard meta={match} state={state} route={route} />
+            {cricket ? <CricketMarks meta={match} state={state} /> : null}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FullscreenButton() {
+  const { t } = useTranslation()
+  const [full, setFull] = useState(() => document.fullscreenElement !== null)
+  useEffect(() => {
+    const changed = () => setFull(document.fullscreenElement !== null)
+    document.addEventListener('fullscreenchange', changed)
+    return () => document.removeEventListener('fullscreenchange', changed)
+  }, [])
+  if (full || !document.fullscreenEnabled) return null
+  return (
+    <Button variant="ghost" iconOnly aria-label={t('codes.fullscreen')} onClick={() => void document.documentElement.requestFullscreen().catch(() => undefined)}>
+      <IconExpand size={24} />
+    </Button>
+  )
+}

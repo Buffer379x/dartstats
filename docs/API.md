@@ -14,7 +14,7 @@ Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
 | 404 | `not_found` |
-| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
 | 419 | `csrf_mismatch` |
 | 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …), `update_download_failed`, `update_invalid`, `update_failed` |
 | 429 | `too_many_requests` |
@@ -37,6 +37,9 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs` |
+| GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204 |
+| POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
+| DELETE | `/me/board` | 204, der Code gilt sofort nicht mehr |
 | GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme |
 
 Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect` sagt, welche Art es ist. Das Token steht im URL-Fragment, damit sie nicht in Server-Logs landen.
@@ -90,6 +93,24 @@ Dart Bots haben feste Player-IDs `b0700000-0000-4000-8000-0000000000NN`, NN = St
 Der Ghost hat die feste Player-ID `b0700000-0000-4000-8000-000000000099`, für ihn gilt dasselbe. Dazu braucht `CreateMatchRequest` genau dann `ghost`, wenn er mitspielt: `{ kind, legs }` mit 1 bis 10 Legs aus `/me/ghosts`. Jedes muss mit den Regeln des Matches genau bis zum Ende spielbar sein, der Ghost steht allein auf einer Seite, sonst 422. Ob die Legs wirklich so geworfen wurden, prüft der Server nicht. `ghost` steht nur in `MatchDetail`, nicht in `MatchMeta` und Listen. Wer das Match sehen darf, sieht auch diese Legs.
 
 Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt. Wurde ein Gast inzwischen zusammengeführt, wird das neue Profil eingetragen.
+
+## Codes
+
+Codes stehen in der Cache-Tabelle, laufen von selbst ab und gehören in kein Backup. Groß- und Kleinschreibung, Leerzeichen und Bindestriche sind egal. Sie enthalten keine Zeichen, die sich verwechseln lassen (0, O, 1, I, L). Mit dem Konto, das sie erzeugt hat, werden auch sie ungültig.
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| POST | `/lobbies` | eigene Runde, `Lobby`. Die offene kommt zurück, nach dem Start eine neue. Gilt 3 Stunden |
+| GET | `/lobbies/{code}` | `Lobby`, 404 nach dem Ablauf |
+| POST | `/lobbies/{code}/join` | eigenes Profil eintragen → `Lobby`. 409 `lobby_closed` nach dem Start |
+| POST | `/lobbies/{code}/leave` | 204 |
+| PUT | `/lobbies/{code}/match` | `{ matchId }` → 204, nur wer die Runde eröffnet hat. Geht vor dem Anlegen des Matches. Wer beigetreten ist, hat dem Match damit zugestimmt, auch mit `consentMode: 'confirm'` |
+| DELETE | `/me/lobby` | 204 |
+| POST | `/boards/view` | *öffentlich*. `{ code, match?, revision?, version? }` → `BoardView`, 204 ohne Änderung. Der Code steht im Body, damit er nicht in Server-Logs landet |
+
+`Lobby.matchId` steht erst da, wenn der Server das Match kennt und die fragende Person es sehen darf.
+
+`BoardView` zeigt das freigegebene Match, danach jedes später begonnene derselben Person, höchstens 24 Stunden lang. Abgebrochene Matches fehlen. Enthalten sind nur Namen, Regeln und Eingaben, keine Konten und keine Player-IDs. Nach 20 falschen Codes in einer Minute antwortet der Server dieser IP-Adresse mit 429.
 
 ## Verwaltung (nur `admin`)
 

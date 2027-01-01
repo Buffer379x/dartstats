@@ -1,0 +1,235 @@
+/* Read from across the room: everything grows with the screen, and with it every size given in rem. */
+html:has(.tv, .tv-entry) {
+  font-size: clamp(16px, min(1.7vw, 3vh), 64px);
+}
+
+.tv {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.tv-entry .auth-card {
+  max-width: 24rem;
+}
+
+.tv-entry .code-form {
+  max-width: none;
+}
+
+.tv-entry :is(.input, .btn) {
+  height: auto;
+  min-height: 3.25rem;
+}
+
+.tv-waiting {
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  color: var(--text-secondary);
+}
+
+.tv-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.25rem 1rem;
+  white-space: nowrap;
+}
+
+.tv-bar svg {
+  flex-shrink: 0;
+}
+
+.tv-progress {
+  color: var(--text-secondary);
+}
+
+.tv-news {
+  margin-left: auto;
+  padding: 0.25rem 1rem;
+  border-radius: var(--r-control);
+  background: var(--turn);
+  color: var(--turn-ink);
+  font-weight: 600;
+}
+
+.tv-bar > .tag,
+.tv-bar > .btn {
+  margin-left: auto;
+}
+
+.tv-news ~ .tag,
+.tv-news ~ .btn,
+.tv-bar > .tag ~ .btn {
+  margin-left: 0;
+}
+
+.tv-stage {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template-areas: "board";
+}
+
+/* The board of the match screen measures these in pixels, for a screen in the hand. */
+.tv .panel {
+  padding: 0.5rem 1rem;
+}
+
+.tv .panel-head {
+  height: 2.5rem;
+}
+
+.tv .panel-name {
+  font-size: 1.75rem;
+}
+
+.tv .panel-team {
+  height: 1.25rem;
+  line-height: 1.25rem;
+}
+
+.tv .board-teams {
+  --team: 1.25rem;
+}
+
+.tv .panel-foot {
+  height: 3rem;
+  font-size: var(--text-base);
+}
+
+.tv .panel-foot b {
+  font-size: var(--fig-lg);
+}
+
+.tv .panel-foot .checkout-route {
+  margin: 0 -1rem -0.5rem;
+  font-size: 2.75rem;
+}
+
+.tv .panel-foot .route-word {
+  font-size: var(--text-xl);
+}
+
+.tv .panel-score {
+  font-size: min(calc(100cqw / (var(--digits) * 0.4)), calc((100cqh - 6.5rem - var(--team, 0px)) / 0.74));
+}
+
+.tv .board-row {
+  grid-template-columns: minmax(0, 1fr) 5rem 5rem 4rem minmax(6rem, auto);
+  padding: 0 1rem;
+}
+
+.tv .board-row-head {
+  height: 1.75rem;
+}
+
+.tv .board-name {
+  font-size: 1.5rem;
+}
+
+.tv .board-num {
+  font-size: var(--fig-lg);
+}
+
+.tv .board-score {
+  font-size: min(calc(90cqh / 0.8), 9rem);
+}
+
+.tv .stage-cricket .stage-board > .board,
+.tv-stage.stage-cricket .stage-board > .board {
+  flex-basis: 11rem;
+}
+
+.tv-stage.stage-cricket.stage-many .stage-board > .board {
+  flex-basis: 45%;
+}
+
+.tv .cricket-duel tbody tr {
+  grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 1fr);
+}
+
+.tv .cricket-table thead th {
+  height: 2rem;
+}
+
+.tv .mark {
+  max-height: none;
+}
+
+/* A telephone that only follows: names and score, the rest needs more room. */
+@media (max-width: 519px) {
+  .tv .panel {
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .tv .panel-foot {
+    font-size: var(--text-sm);
+  }
+
+  .tv .panel-foot .checkout-route {
+    margin: 0 calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2));
+    font-size: 1.875rem;
+  }
+
+  .tv-progress:has(~ .tv-news) {
+    display: none;
+  }
+
+  .tv .panel-foot b {
+    font-size: var(--fig-sm);
+  }
+
+  .tv .board-row {
+    grid-template-columns: minmax(0, 1fr) 46px 40px minmax(76px, auto);
+  }
+
+  .tv .board-last {
+    display: none;
+  }
+
+  .tv .board-route {
+    grid-column: auto;
+  }
+}
+
+.tv-end {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  gap: 2rem;
+  width: min(100%, 60rem);
+  margin: 0 auto;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.tv-result {
+  display: grid;
+}
+
+.tv-result li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 1rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.tv-result li + li:not(.panel-active) {
+  border-top: 1px solid var(--border);
+}
+
+.tv-result .fig {
+  font-size: var(--fig-xl);
+  line-height: 1;
+}
+
+.tv-end .versus-row {
+  grid-template-columns: 6rem minmax(0, 1fr) 6rem;
+  min-height: 2.25rem;
+}

@@ -1,5 +1,5 @@
 import type {
-  CreateMatchRequest, Ghost, MatchContext, MatchDetail, MatchListItem, MatchMeta, Me, Player, StoredEvent,
+  CreateMatchRequest, Ghost, MatchContext, MatchDetail, MatchListItem, MatchMeta, Me, Player, ScoreMeta, StoredEvent,
 } from '../api/types'
 import { replay, type GameConfig, type MatchEvent, type MatchState } from '../engine'
 import * as vault from '../offline/vault'
@@ -36,7 +36,7 @@ export const unsyncedIds = (matches: readonly LocalMatch[]) => new Set(matches.f
 
 export const eventsOf = (m: LocalMatch): MatchEvent[] => [...m.acked, ...m.outbox]
 
-export const engineSides = (meta: Pick<MatchMeta, 'sides'>) =>
+export const engineSides = (meta: Pick<ScoreMeta, 'sides'>) =>
   meta.sides.map((s) => ({ members: s.members.map((p) => p.id) }))
 
 export const stateOf = (m: LocalMatch): MatchState => replay(m.meta.config, engineSides(m.meta), eventsOf(m))

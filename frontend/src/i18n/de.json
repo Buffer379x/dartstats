@@ -39,7 +39,8 @@
     "update_download_failed": "Das Update ließ sich nicht herunterladen. Es wurde nichts verändert.",
     "update_invalid": "Das Paket ist nicht echt oder beschädigt. Es wurde nichts verändert.",
     "update_failed": "Das Update ließ sich nicht vorbereiten. Ist genug Speicherplatz frei? Es wurde nichts verändert.",
-    "data_changed": "Gerade wird gespielt. Es wurde nichts gelöscht. Versuche es gleich noch einmal."
+    "data_changed": "Gerade wird gespielt. Es wurde nichts gelöscht. Versuche es gleich noch einmal.",
+    "lobby_closed": "Diese Runde hat schon begonnen."
   },
   "common": {
     "appName": "DartStats",
@@ -710,5 +711,40 @@
     "resetAllBusy": "Wird gelöscht …",
     "resetAllDone": "Alles zurückgesetzt",
     "backupReasonPreReset": "Vor dem Zurücksetzen"
+  },
+  "codes": {
+    "code": "Code",
+    "qrLabel": "QR-Code",
+    "copyLink": "Link kopieren",
+    "invite": "Mit Code einladen",
+    "inviteTitle": "Mitspieler einladen",
+    "inviteHint": "Mitspieler mit eigenem Konto scannen den Code oder tippen auf ihrer Startseite auf „Mit Code beitreten“.",
+    "nobodyYet": "Noch ist niemand beigetreten.",
+    "joined": "Dabei: {{names}}",
+    "done": "Fertig",
+    "joinTitle": "Mit Code beitreten",
+    "joinDesc": "Den Code zeigt das Gerät, auf dem das Match angelegt wird.",
+    "next": "Weiter",
+    "join": "Beitreten",
+    "leave": "Doch nicht mitspielen",
+    "invitedBy": "{{name}} lädt dich zu einem Match ein.",
+    "waiting": "Du bist dabei. Sobald {{name}} das Match startet, geht es hier weiter.",
+    "startedWithout": "{{name}} hat das Match gestartet. Stehst du in der Aufstellung, geht es gleich weiter.",
+    "ended": "Dieser Code ist nicht oder nicht mehr gültig.",
+    "otherCode": "Anderen Code eingeben",
+    "needsConnection": "Zum Beitreten braucht es eine Verbindung.",
+    "boardTitle": "Auf dem Fernseher zeigen",
+    "boardDesc": "Zeigt den Spielstand groß auf einem Fernseher oder einem anderen Gerät. Dort ist keine Anmeldung nötig.",
+    "boardPrivacy": "Wer den Code hat, sieht 24 Stunden lang Namen und Spielstand dieses Matches und aller weiteren, die du startest. Statistiken und Profile sind nicht dabei. Du kannst die Anzeige jederzeit beenden.",
+    "boardStart": "Anzeige starten",
+    "boardStop": "Anzeige beenden",
+    "boardHint": "Öffne {{address}} am Fernseher und gib den Code ein. Ein Handy oder Tablet kann ihn scannen.",
+    "boardFollows": "Die Anzeige wechselt von selbst zu jedem Match, das du als Nächstes startest.",
+    "boardEnded": "Diese Anzeige wurde beendet oder der Code stimmt nicht.",
+    "tvDesc": "Der Code steht im laufenden Match unter „Auf dem Fernseher zeigen“.",
+    "tvShow": "Spielstand zeigen",
+    "tvEntry": "Spielstand mit Code ansehen",
+    "waitingForMatch": "Hier erscheint das nächste Match.",
+    "fullscreen": "Ganzer Bildschirm"
   }
 }

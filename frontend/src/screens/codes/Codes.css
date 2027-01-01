@@ -1,0 +1,44 @@
+.qr {
+  display: block;
+  width: min(100%, 220px);
+  border-radius: var(--r-control);
+  background: var(--qr-ground);
+  fill: var(--qr-ink);
+}
+
+.code-card {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-5);
+}
+
+.code-card .stack {
+  justify-items: center;
+  text-align: center;
+}
+
+.code-text {
+  font-size: var(--fig-xl);
+  line-height: 1;
+}
+
+.code-input {
+  height: 64px;
+  font-size: var(--fig-lg);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.code-form {
+  width: 100%;
+  max-width: 360px;
+}
+
+.lobby {
+  max-width: 480px;
+}
+
+.lobby-players {
+  display: grid;
+  gap: var(--sp-1);
+}

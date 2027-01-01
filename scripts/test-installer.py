@@ -391,7 +391,7 @@ def update_in_app(work, base, form):
         state = json.loads((private / 'update.json').read_text())
         check(state['unpacked'] and state['from'] == '99.2.0' and not (current / 'public/install.php').exists(), f'state {state}')
         # Left from before somebody went back from it.
-        shutil.copytree(base / 'releases/99.2.0', base / 'releases/99.5.0', symlinks=True)
+        shutil.copytree(current, base / 'releases/99.5.0', symlinks=True)
         with zipfile.ZipFile(web / 'v99.5.0/dartstats-install-99.5.0.zip') as archive:
             archive.extract(names[0], base.parent)
             state['attempts'] = 1

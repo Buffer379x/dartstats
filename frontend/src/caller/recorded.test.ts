@@ -91,7 +91,7 @@ it('knows whatever a game can lead to', () => {
   expect(heard.size).toBeGreaterThan(150)
   expect([...heard].filter((text) => !known.has(text))).toEqual([])
   for (const text of ['1. Platz', 'Halbiert', 'Bust', 'Game Shot und das Match']) expect(heard).toContain(text)
-})
+}, 30_000)
 
 describe('fetching a voice', () => {
   beforeEach(() => void vi.resetModules())

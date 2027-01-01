@@ -9,7 +9,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Mit Code einladen: *Neues Match* zeigt einen QR-Code und sechs Zeichen zum Abtippen. Wer ein eigenes Konto hat, tippt auf der Startseite auf „Mit Code beitreten“, steht sofort in der Aufstellung und landet beim Start von selbst im Match. Der Beitritt gilt als Zustimmung zu diesem Match
 - Auf dem Fernseher zeigen: Im Menü eines laufenden Matches lässt sich eine große Anzeige starten. Am Fernseher oder einem anderen Gerät genügen die Adresse mit `/tv` und der Code, eine Anmeldung ist dort nicht nötig. Die Anzeige wechselt von selbst zum nächsten Match, endet nach 24 Stunden und lässt sich jederzeit beenden, auch auf der Startseite. Zu sehen sind nur Namen, Spielstand und die Werte aus dem Match
 - Rangliste: *Statistik* zeigt alle Spieler nach Average, First 9, Checkout-Quote, höchstem Checkout, 180ern, Siegquote, Siegen oder Marks pro Runde, für jeden Zeitraum und auf Wunsch mit Training. Einen Platz gibt es erst ab genügend Darts, Versuchen oder Matches. Wer seine Statistik auf „Nur mich“ stellt, fehlt in der Liste der anderen
-- Turniere: K.-o. mit bis zu 32 Teilnehmern und auf Wunsch Spiel um Platz 3 oder jeder gegen jeden mit Tabelle, auch mit Hin- und Rückspiel. Gespielt wird X01 oder Cricket, einzeln oder in Zweierteams. Eine Begegnung antippen startet das Match, danach geht es zurück zum Turnier. Wird ein Ergebnis korrigiert, ziehen Turnierbaum und Tabelle nach. Tritt jemand nicht an, lässt sich die Begegnung ohne Spiel entscheiden. Ein Turnier sehen alle, die mitspielen
+- Turniere: K.-o. mit bis zu 32 Teilnehmern und auf Wunsch Spiel um Platz 3 oder als Liga, in der alle gegeneinander spielen, auch mit Hin- und Rückspiel. Gespielt wird X01 oder Cricket, einzeln oder in Zweierteams. Eine Begegnung antippen startet das Match, danach geht es zurück zum Turnier. Wird ein Ergebnis korrigiert, ziehen Turnierbaum und Tabelle nach. Tritt jemand nicht an, lässt sich die Begegnung ohne Spiel entscheiden. Ein Turnier sehen alle, die mitspielen
+- Saisons: Eine Liga geht mit „Neue Saison“ weiter, mit denselben oder geänderten Regeln und Teilnehmern. „Alle Saisons“ zeigt die Gesamttabelle mit Titeln und den Weg zu jeder früheren Saison
+
+### Behoben
+
+- Startseite: Die Knöpfe rutschten kurz nach dem Öffnen nach unten, sobald das laufende Match geladen war. Ein schneller Tipp ging daneben
 
 ## [0.6.0] - 2027-01-01
 

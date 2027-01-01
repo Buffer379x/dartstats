@@ -400,6 +400,8 @@ export interface CreateTournamentRequest {
   times?: 1 | 2
   /** Knockout: the losers of the semifinals play for the third place. */
   third?: boolean
+  /** League: the newest season so far, which ends with this one. */
+  previous?: string
 }
 
 export interface SetWalkoverRequest {
@@ -415,10 +417,23 @@ export interface TournamentSummary {
   kind: TournamentKind
   config: GameConfig
   createdAt: string
+  /** Counts up in a league, null in a knockout. */
+  season: number | null
+  /** Everything is played, or the next season has begun. */
   finished: boolean
   /** Index of the entrant. null while it goes on, or when two share the top of the table. */
   winner: number | null
   entrants: TournamentEntrant[]
+}
+
+export interface Standing {
+  entrant: number
+  place: number
+  played: number
+  won: number
+  lost: number
+  legsWon: number
+  legsLost: number
 }
 
 /** The winner or the loser of another fixture. */
@@ -438,11 +453,19 @@ export interface Fixture {
   walkover: boolean
 }
 
+/** All seasons, the newest first, and the table over all of them. */
+export interface League {
+  seasons: TournamentSummary[]
+  total: (TournamentEntrant & Omit<Standing, 'entrant'> & { seasons: number; titles: number })[]
+}
+
 export interface Tournament extends TournamentSummary {
   canManage: boolean
+  /** The newest season of a league. Only this one can be followed by another. */
+  latest: boolean
   rounds: Fixture[][]
   /** League only. Equal in wins, leg difference and legs won means the same place. */
-  standings: { entrant: number; place: number; played: number; won: number; lost: number; legsWon: number; legsLost: number }[] | null
+  standings: Standing[] | null
 }
 
 /** Where players gather before a match. */

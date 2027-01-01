@@ -1,12 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/endpoints'
-import type { TournamentKind } from '../api/types'
+import type { Tournament, TournamentKind } from '../api/types'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { EngineError, validateSetup } from '../engine'
+import i18n from '../i18n'
 import { errorText, fmtDate } from '../ui/format'
 import { IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
 import { PageHeader } from '../ui/PageHeader'
@@ -17,12 +18,31 @@ import { shuffled } from '../ui/shuffled'
 import { useToast } from '../ui/Toast'
 import { GameFields } from './setup/GameFields'
 import { useGameSetup } from './setup/useGameSetup'
-import { matchCount } from './tournament/rounds'
+import { matchCount, matchesOf, openFixtures } from './tournament/rounds'
 import './tournament/Tournament.css'
 
 const MOST: Record<TournamentKind, number> = { knockout: 32, league: 16 }
 
+/** A new one, or the next season of a league with the same rules and players. */
 export function TournamentSetupScreen() {
+  const me = useMe()
+  const [params] = useSearchParams()
+  const previous = params.get('previous')
+  const query = useQuery({
+    queryKey: ['tournaments', me.id, previous],
+    queryFn: ({ signal }) => api.tournament(previous!, signal),
+    enabled: previous !== null,
+  })
+  if (previous === null || query.data) return <TournamentSetup key={previous} previous={query.data} />
+  return (
+    <div className="page">
+      <PageHeader title={i18n.t('tournament.nextSeason')} back={`/tournaments/${previous}`} />
+      {query.isError ? <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} /> : <LoadingState />}
+    </div>
+  )
+}
+
+function TournamentSetup({ previous }: { previous?: Tournament }) {
   const { t } = useTranslation()
   const me = useMe()
   const { state } = useSession()
@@ -34,16 +54,18 @@ export function TournamentSetupScreen() {
   const offline = state.status === 'ready' && state.offline
 
   const [id] = useState(() => crypto.randomUUID())
-  const [name, setName] = useState(() => t('tournament.defaultName', { date: fmtDate(new Date().toISOString()) }))
-  const [kind, setKind] = useState<TournamentKind>('knockout')
+  const [name, setName] = useState(() => previous?.name ?? t('tournament.defaultName', { date: fmtDate(new Date().toISOString()) }))
+  const [kind, setKind] = useState<TournamentKind>(previous?.kind ?? 'knockout')
   const [third, setThird] = useState(false)
-  const [twice, setTwice] = useState(false)
-  const [pairs, setPairs] = useState(false)
-  const [chosen, setChosen] = useState<string[]>([me.playerId])
+  const [twice, setTwice] = useState(previous ? matchesOf(previous) > matchCount('league', previous.entrants.length, { twice: false, third: false }) : false)
+  const [pairs, setPairs] = useState(previous?.entrants[0].members.length === 2)
+  const [chosen, setChosen] = useState<string[]>(() => previous?.entrants.flatMap((e) => e.members.map((m) => m.playerId)) ?? [me.playerId])
   const [guestName, setGuestName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { game, config, change } = useGameSetup(undefined, 2, { legs: 2 })
+  const { game, config, change } = useGameSetup(previous?.config, 2, previous ? {} : { legs: 2 })
+
+  const open = previous ? openFixtures(previous) : 0
 
   const players = useMemo(() => (playersQuery.data ?? []).filter((p) => !p.archived), [playersQuery.data])
   const line = chosen.flatMap((playerId) => players.find((p) => p.id === playerId) ?? [])
@@ -88,9 +110,12 @@ export function TournamentSetupScreen() {
         kind,
         config,
         entrants: Array.from({ length: entrants }, (_, i) => ({ name: null, playerIds: line.slice(i * size, (i + 1) * size).map((p) => p.id) })),
+        ...(previous ? { previous: previous.id } : {}),
         ...(kind === 'league' ? { times: twice ? 2 : 1 } : { third: third && entrants >= 4 }),
       })
       queries.setQueryData(['tournaments', me.id, id], tournament)
+      // The season before has just ended.
+      void queries.invalidateQueries({ queryKey: ['tournaments', me.id], refetchType: 'none' })
       navigate(`/tournaments/${id}`, { replace: true })
     } catch (err) {
       setError(errorText(err))
@@ -107,7 +132,7 @@ export function TournamentSetupScreen() {
 
   return (
     <div className="page setup-page">
-      <PageHeader title={t('tournament.new')} back="/tournaments" />
+      <PageHeader title={t(previous ? 'tournament.nextSeason' : 'tournament.new')} back={previous ? `/tournaments/${previous.id}` : '/tournaments'} />
       {offline ? <OfflineBanner message={t('tournament.needsConnection')} /> : null}
       <div className="setup">
         <div className="stack">
@@ -116,17 +141,23 @@ export function TournamentSetupScreen() {
           </Field>
           <Section title={t('tournament.kind')}>
             <div className="stack">
-              <SegmentedControl
-                full
-                ariaLabel={t('tournament.kind')}
-                value={kind}
-                onChange={setKind}
-                options={[
-                  { value: 'knockout', label: t('tournament.knockout') },
-                  { value: 'league', label: t('tournament.league') },
-                ]}
-              />
-              <p className="muted">{t(kind === 'knockout' ? 'tournament.knockoutHint' : 'tournament.leagueHint')}</p>
+              {previous ? null : (
+                <SegmentedControl
+                  full
+                  ariaLabel={t('tournament.kind')}
+                  value={kind}
+                  onChange={setKind}
+                  options={[
+                    { value: 'knockout', label: t('tournament.knockout') },
+                    { value: 'league', label: t('tournament.league') },
+                  ]}
+                />
+              )}
+              <p className="muted">
+                {previous && open > 0
+                  ? t('tournament.nextSeasonOpen', { season: previous.season, count: open })
+                  : t(kind === 'knockout' ? 'tournament.knockoutHint' : 'tournament.leagueHint')}
+              </p>
               {kind === 'league' ? (
                 <Block className="block-rows">
                   <Toggle id="tournament-twice" label={t('tournament.twice')} checked={twice} onChange={setTwice} />
@@ -177,7 +208,7 @@ export function TournamentSetupScreen() {
                       <Button
                         variant="ghost"
                         iconOnly
-                        aria-label={t('newMatch.removePlayer', { name: p.name })}
+                        aria-label={t('newMatch.remove', { name: p.name })}
                         onClick={() => setChosen((prev) => prev.filter((x) => x !== p.id))}
                       >
                         <IconClose size={20} />
@@ -229,7 +260,7 @@ export function TournamentSetupScreen() {
               </p>
             )}
             <Button variant="primary" size="lg" full disabled={Boolean(invalid) || !name.trim() || busy || offline || playersQuery.isLoading} onClick={() => void create()}>
-              {t('tournament.create')}
+              {t(previous ? 'tournament.startSeason' : 'tournament.create')}
             </Button>
           </div>
         </div>

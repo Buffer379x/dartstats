@@ -44,6 +44,7 @@ Route::middleware('access')->group(function () {
     Route::get('tournaments', [Controllers\TournamentController::class, 'index']);
     Route::post('tournaments', [Controllers\TournamentController::class, 'store']);
     Route::get('tournaments/{id}', [Controllers\TournamentController::class, 'show'])->whereUuid('id');
+    Route::get('tournaments/{id}/seasons', [Controllers\TournamentController::class, 'seasons'])->whereUuid('id');
     Route::delete('tournaments/{id}', [Controllers\TournamentController::class, 'destroy'])->whereUuid('id');
     Route::put('tournaments/{id}/walkovers/{fixture}', [Controllers\TournamentController::class, 'walkover'])->whereUuid('id');
     Route::get('me/board', [Controllers\BoardController::class, 'show']);

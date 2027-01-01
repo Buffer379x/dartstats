@@ -1,6 +1,6 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
-  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, Consent, CreatedLink, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation,
+  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, Consent, CreatedLink, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
   Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
@@ -72,6 +72,7 @@ export const api = {
 
   tournaments: (signal?: AbortSignal) => get<TournamentSummary[]>('/tournaments', signal),
   tournament: (id: string, signal?: AbortSignal) => get<Tournament>(`/tournaments/${id}`, signal),
+  seasons: (id: string, signal?: AbortSignal) => get<League>(`/tournaments/${id}/seasons`, signal),
   createTournament: (body: CreateTournamentRequest) => post<Tournament>('/tournaments', body),
   deleteTournament: (id: string) => del(`/tournaments/${id}`),
   setWalkover: (id: string, fixture: string, body: SetWalkoverRequest) =>

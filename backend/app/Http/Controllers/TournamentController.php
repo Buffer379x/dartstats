@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Game\MatchEngine;
 use App\Http\ApiError;
 use App\Http\Input;
+use App\Models\User;
 use App\Services\Bots;
 use App\Services\Tournaments;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -26,7 +27,10 @@ final class TournamentController extends Controller
     {
         $u = Auth::user();
 
-        return DB::transaction(fn () => Tournaments::list(Tournaments::visible($u)->orderByDesc('created_at')->orderBy('id')->limit(self::LATEST)->get()));
+        return DB::transaction(fn () => Tournaments::list(Tournaments::visible($u)
+            // A league appears with its newest season.
+            ->whereNotExists(fn ($q) => $q->from('tournaments as n')->whereColumn('n.league_id', 'tournaments.league_id')->whereColumn('n.season', '>', 'tournaments.season'))
+            ->orderByDesc('created_at')->orderBy('id')->limit(self::LATEST)->get()));
     }
 
     /**
@@ -59,6 +63,7 @@ final class TournamentController extends Controller
             'entrants.*.playerIds.*' => Input::UUID.'|distinct:strict',
             'times' => 'sometimes|required|integer:strict|in:1,2',
             'third' => 'sometimes|required|boolean:strict',
+            'previous' => 'sometimes|'.Input::UUID,
         ]);
         ApiError::ensure(count($d['entrants']) <= self::LARGEST[$d['kind']]);
         $sizes = array_map(fn ($e) => count($e['playerIds']), $d['entrants']);
@@ -68,6 +73,7 @@ final class TournamentController extends Controller
 
         $create = fn () => DB::transaction(function () use ($d, $u) {
             if (! DB::table('tournaments')->where('id', $d['id'])->exists()) {
+                $league = $this->season($u, $d);
                 $players = array_merge(...array_column($d['entrants'], 'playerIds'));
                 ApiError::ensure(! array_filter($players, Bots::is(...)));
                 ApiError::ensure(DB::table('players')->whereIn('id', $players)->whereNull('merged_into_id')->whereNull('archived_at')->lockForUpdate()->count() === count($players));
@@ -82,6 +88,7 @@ final class TournamentController extends Controller
                         'third' => $d['third'] ?? false,
                         'walkovers' => (object) [],
                     ]),
+                    ...$league,
                     'created_by' => $u->id,
                     'created_at' => Input::now(),
                 ]);
@@ -100,6 +107,39 @@ final class TournamentController extends Controller
             // The same request, sent twice.
             return $create();
         }
+    }
+
+    /**
+     * The first season of a new league, or the next one of the league `previous` belongs to.
+     *
+     * @param  array<mixed>  $d
+     * @return array{league_id: string|null, season: int|null}
+     */
+    private function season(User $u, array $d): array
+    {
+        if (! isset($d['previous'])) {
+            return $d['kind'] === 'league' ? ['league_id' => $d['id'], 'season' => 1] : ['league_id' => null, 'season' => null];
+        }
+        $t = Tournaments::visible($u)->where('id', $d['previous'])->lockForUpdate()->firstOrFail();
+        abort_unless(Tournaments::manages($u, $t), 403);
+        ApiError::ensure($d['kind'] === 'league' && $t->league_id !== null);
+        ApiError::ensure(! DB::table('tournaments')->where('league_id', $t->league_id)->where('season', '>', $t->season)->exists(), 'season_exists', 409);
+
+        return ['league_id' => $t->league_id, 'season' => $t->season + 1];
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function seasons(string $id): array
+    {
+        $u = Auth::user();
+
+        return DB::transaction(function () use ($u, $id) {
+            $league = Tournaments::visible($u)->where('id', $id)->whereNotNull('league_id')->firstOrFail()->league_id;
+
+            return Tournaments::league($league);
+        });
     }
 
     /**

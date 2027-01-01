@@ -41,7 +41,8 @@
     "update_failed": "The update could not be prepared. Is there enough free disk space? Nothing was changed.",
     "data_changed": "Somebody is playing right now. Nothing was deleted. Try again in a moment.",
     "lobby_closed": "This round has already begun.",
-    "fixture_closed": "This fixture is being played or has been decided."
+    "fixture_closed": "This fixture is being played or has been decided.",
+    "season_exists": "This league already has a newer season."
   },
   "common": {
     "appName": "DartStats",
@@ -782,9 +783,9 @@
     "defaultName": "Tournament {{date}}",
     "kind": "Mode",
     "knockout": "Knockout",
-    "league": "Round robin",
+    "league": "League",
     "knockoutHint": "Whoever loses is out. If places are free, the first ones on the list go on without a match.",
-    "leagueHint": "Everybody plays everybody, and the table decides in the end.",
+    "leagueHint": "Everybody plays everybody, the table decides in the end. After that a new season can begin.",
     "third": "Match for third place",
     "twice": "Play twice",
     "pairs": "In teams of two",
@@ -837,6 +838,19 @@
     "changed": "A result has changed. Others play here now.",
     "back": "To the tournament",
     "delete": "Delete tournament",
-    "deleteDesc": "The fixtures and the table go. The matches played stay in the history and the statistics."
+    "deleteDesc": "The fixtures and the table go. The matches played stay in the history and the statistics.",
+    "season": "Season {{season}}",
+    "allSeasons": "All seasons",
+    "seasons": "Seasons",
+    "nextSeason": "New season",
+    "nextSeasonOpen_one": "This ends season {{season}}. {{count}} match has not been played yet.",
+    "nextSeasonOpen_other": "This ends season {{season}}. {{count}} matches have not been played yet.",
+    "titles": "Titles",
+    "total": "Overall table",
+    "noWinner": "The season is over, several share the first place",
+    "wonSeason": "{{name}} wins the season",
+    "notPlayed": "Not played",
+    "startSeason": "Begin season",
+    "deleteSeason": "Delete season"
   }
 }

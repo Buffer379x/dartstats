@@ -41,7 +41,8 @@
     "update_failed": "Das Update ließ sich nicht vorbereiten. Ist genug Speicherplatz frei? Es wurde nichts verändert.",
     "data_changed": "Gerade wird gespielt. Es wurde nichts gelöscht. Versuche es gleich noch einmal.",
     "lobby_closed": "Diese Runde hat schon begonnen.",
-    "fixture_closed": "Diese Begegnung läuft schon oder ist entschieden."
+    "fixture_closed": "Diese Begegnung läuft schon oder ist entschieden.",
+    "season_exists": "Diese Liga hat schon eine neuere Saison."
   },
   "common": {
     "appName": "DartStats",
@@ -779,9 +780,9 @@
     "defaultName": "Turnier {{date}}",
     "kind": "Modus",
     "knockout": "K.-o.",
-    "league": "Jeder gegen jeden",
+    "league": "Liga",
     "knockoutHint": "Wer verliert, scheidet aus. Bei freien Plätzen kommen die Ersten der Liste kampflos weiter.",
-    "leagueHint": "Alle spielen gegeneinander, am Ende entscheidet die Tabelle.",
+    "leagueHint": "Alle spielen gegeneinander, am Ende entscheidet die Tabelle. Danach kann eine neue Saison beginnen.",
     "third": "Spiel um Platz 3",
     "twice": "Hin- und Rückspiel",
     "pairs": "In Zweierteams",
@@ -834,6 +835,19 @@
     "changed": "Ein Ergebnis hat sich geändert. Hier spielen jetzt andere.",
     "back": "Zum Turnier",
     "delete": "Turnier löschen",
-    "deleteDesc": "Spielplan und Tabelle verschwinden. Die gespielten Matches bleiben im Verlauf und in der Statistik."
+    "deleteDesc": "Spielplan und Tabelle verschwinden. Die gespielten Matches bleiben im Verlauf und in der Statistik.",
+    "season": "Saison {{season}}",
+    "allSeasons": "Alle Saisons",
+    "seasons": "Saisons",
+    "nextSeason": "Neue Saison",
+    "nextSeasonOpen_one": "Damit endet Saison {{season}}. {{count}} Match ist noch nicht gespielt.",
+    "nextSeasonOpen_other": "Damit endet Saison {{season}}. {{count}} Matches sind noch nicht gespielt.",
+    "titles": "Titel",
+    "total": "Gesamttabelle",
+    "noWinner": "Die Saison ist beendet, mehrere teilen sich den ersten Platz",
+    "wonSeason": "{{name}} gewinnt die Saison",
+    "notPlayed": "Nicht gespielt",
+    "startSeason": "Saison beginnen",
+    "deleteSeason": "Saison löschen"
   }
 }

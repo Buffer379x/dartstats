@@ -44,6 +44,8 @@ export function isMatchOf(tournament: Pick<Tournament, 'entrants'>, f: Fixture, 
 export const openFixtures = (tournament: Pick<Tournament, 'rounds'>): number =>
   tournament.rounds.flat().filter((f) => f.winner === null).length
 
+export const matchesOf = (tournament: Pick<Tournament, 'rounds'>): number => tournament.rounds.flat().length
+
 /** How many matches the setup leads to. */
 export const matchCount = (kind: Tournament['kind'], entrants: number, options: { twice: boolean; third: boolean }): number =>
   kind === 'knockout'

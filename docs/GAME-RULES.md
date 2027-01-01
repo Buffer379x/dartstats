@@ -133,8 +133,9 @@ Auslosung und Tabelle berechnet nur der Server (`App\Game\Draw`, `App\Services\T
 
 - **K.-o.:** Die Reihenfolge der Teilnehmer ist die Setzliste. Die beiden Ersten können sich frühestens im Finale treffen. Ist die Zahl keine Zweierpotenz, setzen die Ersten in der ersten Runde aus.
 - **Spiel um Platz 3:** zwischen den Verlierern der Halbfinals, ab vier Teilnehmern.
-- **Jeder gegen jeden:** In jeder Runde spielt jeder höchstens einmal. Mit Rückspiel trifft man sich in der zweiten Hälfte noch einmal.
+- **Liga:** jeder gegen jeden. In jeder Runde spielt jeder höchstens einmal. Mit Rückspiel trifft man sich in der zweiten Hälfte noch einmal.
 - **Tabelle:** Siege, dann Differenz der Legs, dann gewonnene Legs. Wer in allem gleich ist, teilt sich den Platz. An der Spitze gibt es dann keinen alleinigen Sieger.
+- **Saisons:** Die neue Saison übernimmt Regeln und Teilnehmer, beides lässt sich ändern. Die vorige ist damit beendet, auch wenn Matches offen sind, und ihr Sieger steht nach der Tabelle fest. Die Gesamttabelle zählt alle Saisons mit denselben Regeln für die Plätze zusammen. Ein Titel zählt für einen alleinigen ersten Platz einer beendeten Saison. Wer in anderer Aufstellung antritt, etwa im Team, ist ein eigener Teilnehmer.
 - **Kampflos:** zählt als Sieg ohne Legs, weil keine gespielt wurden. In Statistiken kommt es nicht vor.
 
 ## Kennzahlen

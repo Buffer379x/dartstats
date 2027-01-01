@@ -116,6 +116,52 @@ class TournamentTest extends TestCase
         $this->getJson('/api/v1/matches/'.$m['id'])->assertOk()->assertJsonPath('tournament', null);
     }
 
+    public function test_a_league_goes_on_with_a_new_season(): void
+    {
+        [$a, $b, $c, $d] = User::factory(4)->create();
+        $first = $this->as($a)->tournament([$a, $b], ['kind' => 'league']);
+        $this->assertSame([1, true, false], [$first['season'], $first['latest'], $first['finished']]);
+        $late = $this->create($first, 'r1-1', $b, $a);
+        $next = fn (array $t, array $users, string $kind = 'league') => $this->postJson('/api/v1/tournaments', [
+            'id' => (string) Str::uuid(), 'name' => 'Liga', 'kind' => $kind, 'config' => self::CONFIG, 'previous' => $t['id'],
+            'entrants' => array_map(fn ($u) => ['name' => null, 'playerIds' => [$u->profile()->id]], $users),
+        ]);
+        $this->as($b);
+        $next($first, [$a, $b])->assertForbidden();
+        $this->as($d);
+        $next($first, [$d, $b])->assertNotFound();
+        $this->as($a);
+        $next($first, [$a, $b], 'knockout')->assertUnprocessable();
+        $second = $next($first, [$c, $a])->assertOk()->assertJsonPath('season', 2)->json();
+        $next($first, [$a, $b])->assertConflict()->assertJsonPath('code', 'season_exists');
+
+        // The first season is over, whatever was still open. The result that comes in now counts for it.
+        $url = '/api/v1/tournaments/'.$first['id'];
+        $this->getJson($url)->assertJsonPath('finished', true)->assertJsonPath('winner', null)->assertJsonPath('latest', false);
+        $this->win($late);
+        $this->getJson($url)->assertJsonPath('winner', 1);
+        $this->win($this->create($second, 'r1-1', $c, $a));
+        $this->getJson('/api/v1/tournaments')->assertJsonCount(1)->assertJsonPath('0.id', $second['id']);
+
+        // Whoever plays in one season sees the league, nobody else does.
+        foreach ([$b, $c] as $member) {
+            $league = $this->as($member)->getJson($url.'/seasons')->assertOk()->json();
+            $this->assertSame([2, 1], array_column($league['seasons'], 'season'));
+            $of = fn ($key) => array_column($league['total'], $key);
+            $this->assertSame([[1, 1, 3], [1, 1, 0], [1, 1, 0]], [$of('place'), $of('titles'), $of('won')]);
+            $this->assertSame($a->profile()->id, $league['total'][2]['members'][0]['playerId']);
+            $this->assertSame([2, 2, 2], [$league['total'][2]['seasons'], $league['total'][2]['played'], $league['total'][2]['lost']]);
+        }
+        $this->as($d)->getJson($url.'/seasons')->assertNotFound();
+
+        // Without the second season the first one is open again.
+        $this->as($a)->deleteJson('/api/v1/tournaments/'.$second['id'])->assertNoContent();
+        $this->getJson($url)->assertJsonPath('latest', true);
+        $cup = $this->tournament([$a, $b]);
+        $this->assertSame([null, false], [$cup['season'], $cup['latest']]);
+        $this->getJson('/api/v1/tournaments/'.$cup['id'].'/seasons')->assertNotFound();
+    }
+
     public function test_a_walkover_counts_only_for_the_pair_it_was_decided_for(): void
     {
         [$a, $b, $c, $keeper] = User::factory(4)->create();

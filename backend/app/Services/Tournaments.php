@@ -15,22 +15,43 @@ use Illuminate\Support\Facades\DB;
  * Only the draw is stored. Everything else follows from the matches that belong to it: whoever takes
  * back a result or deletes a match also changes the table and who comes next. `data` holds `names` of
  * the entrants, `times` (league), `third` (knockout) and `walkovers`, winner and loser by fixture of what is not played.
+ *
+ * A league goes on with a new season, a tournament of its own with the same `league_id`. That ends the one before.
+ * Results of it that arrive later still count there.
  */
 final class Tournaments
 {
     public const KINDS = ['knockout', 'league'];
 
-    /** Whoever takes part or created it. */
+    /** Whoever takes part or created it, in a league in any of its seasons. */
     public static function visible(User $u): Builder
     {
         $q = DB::table('tournaments');
-
-        return $u->role === 'admin' ? $q : $q->where(fn ($q) => $q
+        $own = fn ($q) => $q
             ->where('created_by', $u->id)
             ->orWhereIn('id', DB::table('tournament_players as t')
                 ->join('players as a', 'a.id', 't.player_id')
                 ->where('a.user_id', $u->id)
-                ->select('t.tournament_id')));
+                ->select('t.tournament_id'));
+
+        return $u->role === 'admin' ? $q : $q->where(fn ($q) => $q
+            ->where($own)
+            ->orWhereIn('league_id', DB::table('tournaments')->whereNotNull('league_id')->where($own)->select('league_id')));
+    }
+
+    /**
+     * The newest season of each league.
+     *
+     * @param  Collection<int, \stdClass>  $tournaments
+     * @return array<string, int>
+     */
+    private static function seasons(Collection $tournaments): array
+    {
+        return DB::table('tournaments')
+            ->whereIn('league_id', $tournaments->pluck('league_id')->filter()->unique())
+            ->orderBy('season')
+            ->pluck('season', 'league_id')
+            ->all();
     }
 
     public static function manages(User $u, \stdClass $t): bool
@@ -172,8 +193,20 @@ final class Tournaments
                 $table[$entrant]['legsLost'] += $f['legs'][1 - $side] ?? 0;
             }
         }
+
+        return self::ranked($table);
+    }
+
+    /**
+     * @template T of array<string, mixed>
+     *
+     * @param  list<T>  $table
+     * @return list<T&array{place: int}>
+     */
+    private static function ranked(array $table): array
+    {
         $rank = fn ($row) => [$row['won'], $row['legsWon'] - $row['legsLost'], $row['legsWon']];
-        usort($table, fn ($a, $b) => $rank($b) <=> $rank($a) ?: $a['entrant'] <=> $b['entrant']);
+        usort($table, fn ($a, $b) => $rank($b) <=> $rank($a));
         foreach ($table as $i => &$row) {
             $row['place'] = $i && $rank($row) === $rank($table[$i - 1]) ? $table[$i - 1]['place'] : $i + 1;
         }
@@ -188,21 +221,52 @@ final class Tournaments
     public static function list(Collection $tournaments): array
     {
         $loaded = self::load($tournaments);
+        $newest = self::seasons($tournaments);
 
-        return $tournaments->map(fn ($t) => self::summary($t, ...$loaded[$t->id]))->values()->all();
+        return $tournaments->map(fn ($t) => self::summary($t, $newest, ...$loaded[$t->id]))->values()->all();
     }
 
     /**
+     * All seasons of a league, the newest first, and the table over all of them. Whoever plays in the
+     * same line-up is the same entrant.
+     *
+     * @return array{seasons: list<array<string, mixed>>, total: list<array<string, mixed>>}
+     */
+    public static function league(string $id): array
+    {
+        $tournaments = DB::table('tournaments')->where('league_id', $id)->orderByDesc('season')->get();
+        $seasons = self::list($tournaments);
+        $total = [];
+        foreach (self::load($tournaments) as $i => [$entrants, $rounds]) {
+            $season = $seasons[$tournaments->search(fn ($t) => $t->id === $i)];
+            foreach (self::standings(count($entrants), $rounds) as $row) {
+                $entrant = $entrants[$row['entrant']];
+                $key = self::key(array_column($entrant['members'], 'playerId'));
+                $total[$key] ??= $entrant + ['seasons' => 0, 'titles' => 0, 'played' => 0, 'won' => 0, 'lost' => 0, 'legsWon' => 0, 'legsLost' => 0];
+                $total[$key]['seasons']++;
+                $total[$key]['titles'] += (int) ($season['winner'] === $row['entrant']);
+                foreach (['played', 'won', 'lost', 'legsWon', 'legsLost'] as $figure) {
+                    $total[$key][$figure] += $row[$figure];
+                }
+            }
+        }
+
+        return ['seasons' => $seasons, 'total' => self::ranked(array_values($total))];
+    }
+
+    /**
+     * @param  array<string, int>  $newest  The newest season by league.
      * @param  list<array{name: string|null, members: list<array{playerId: string, name: string}>}>  $entrants
      * @param  list<list<array<string, mixed>>>  $rounds
      * @return array<string, mixed>
      */
-    private static function summary(\stdClass $t, array $entrants, array $rounds): array
+    private static function summary(\stdClass $t, array $newest, array $entrants, array $rounds): array
     {
-        $open = array_filter(array_merge(...$rounds), fn ($f) => $f['winner'] === null);
+        $finished = ($t->league_id !== null && $newest[$t->league_id] > $t->season)
+            || ! array_filter(array_merge(...$rounds), fn ($f) => $f['winner'] === null);
         $standings = $t->kind === 'league' ? self::standings(count($entrants), $rounds) : null;
         $winner = null;
-        if (! $open) {
+        if ($finished) {
             $last = end($rounds);
             $final = end($last);
             $winner = match (true) {
@@ -219,7 +283,8 @@ final class Tournaments
             'kind' => $t->kind,
             'config' => json_decode($t->config, true),
             'createdAt' => Input::iso($t->created_at),
-            'finished' => ! $open,
+            'season' => $t->season,
+            'finished' => $finished,
             'winner' => $winner,
             'entrants' => $entrants,
         ];
@@ -231,8 +296,9 @@ final class Tournaments
     public static function resource(\stdClass $t, User $u): array
     {
         [$entrants, $rounds] = self::load(collect([$t]))[$t->id];
-        $data = ['canManage' => self::manages($u, $t), 'standings' => $t->kind === 'league' ? self::standings(count($entrants), $rounds) : null]
-            + self::summary($t, $entrants, $rounds);
+        $newest = self::seasons(collect([$t]));
+        $data = ['latest' => $t->league_id !== null && $newest[$t->league_id] === $t->season, 'canManage' => self::manages($u, $t), 'standings' => $t->kind === 'league' ? self::standings(count($entrants), $rounds) : null]
+            + self::summary($t, $newest, $entrants, $rounds);
         $ids = array_column(array_filter(array_column(array_merge(...$rounds), 'match')), 'id');
         $visible = array_flip(MatchPolicy::visible($u)->whereIn('id', $ids)->pluck('id')->all());
         foreach ($rounds as &$round) {

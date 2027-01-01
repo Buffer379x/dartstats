@@ -72,6 +72,8 @@ Die Anzeige ist die einzige Stelle, an der Matchdaten ohne Anmeldung sichtbar si
 
 **14. Turniere speichern nur die Auslosung.** Runden, Tabelle und Sieger folgen bei jedem Lesen aus den verknüpften Matches. Ein Ergebnis steht damit an genau einer Stelle: Eine Korrektur, ein zurückgenommenes Ende oder ein gelöschtes Match ändert auch den Baum. Ist danach jemand anders weitergekommen, zählt ein schon gespieltes Match der nächsten Runde dort nicht mehr. Bei höchstens 240 Begegnungen ist das Rechnen billig.
 
+Eine Liga ist keine eigene Tabelle. Jede Saison ist ein Turnier mit derselben `league_id`, die erste trägt die eigene ID. Wer in einer Saison mitspielt, sieht alle. Eine neue Saison beendet die vorige, ohne etwas zu sperren: Ein offline gespieltes Match, das später ankommt, zählt dort noch.
+
 Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Rollback kennt die ältere Version sie nicht, und ihre Wiederherstellung könnte sonst `players` nicht ersetzen.
 
 ## Datenmodell
@@ -94,7 +96,7 @@ player_claims, invitations, settings                  ├──n match_results  
 | `match_visits` | eine Zeile je gültiger Aufnahme mit den Feldern von `VisitRecord` |
 | `match_darts` | eine Zeile je einzeln erfasstem Dart: Code, Rest davor, Versuch, Treffer |
 | `match_results` | eine Zeile je Teilnehmer: gewonnen, Legs, Sätze, Punkte, Darts |
-| `tournaments` | UUID, `name`, `kind`, `config` (JSON), `data` (JSON: Teamnamen, Hin- und Rückspiel, Spiel um Platz 3, kampflose Siege), `created_by` |
+| `tournaments` | UUID, `name`, `kind`, `config` (JSON), `data` (JSON: Teamnamen, Hin- und Rückspiel, Spiel um Platz 3, kampflose Siege), `league_id` und `season` (nur Liga), `created_by` |
 | `tournament_players` | `tournament_id`, `player_id`, `entrant` (Platz in der Setzliste), `position` im Team. Verknüpft sind Matches über `matches.tournament_id` und `matches.fixture` |
 | `invitations` | nur Hash des Tokens, Art, Rolle, Gastbezug, Ablauf, Nutzung |
 

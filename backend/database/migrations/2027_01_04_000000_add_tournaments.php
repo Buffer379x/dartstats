@@ -19,11 +19,16 @@ return new class extends Migration
                 $t->string('kind', 24);
                 $t->json('config');
                 $t->json('data');
+                $t->uuid('league_id')->nullable();
+                $t->unsignedInteger('season')->nullable();
                 $t->unsignedBigInteger('created_by')->nullable();
                 $t->dateTime('created_at', 6);
             });
         }
         $this->index('tournaments', 'created_by');
+        if (! Schema::hasIndex('tournaments', ['league_id', 'season'], 'unique')) {
+            Schema::table('tournaments', fn (Blueprint $t) => $t->unique(['league_id', 'season']));
+        }
         if (! Schema::hasTable('tournament_players')) {
             Schema::create('tournament_players', function (Blueprint $t) {
                 $t->id();

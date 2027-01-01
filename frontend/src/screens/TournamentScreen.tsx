@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
-import type { Fixture, Player, Tournament } from '../api/types'
+import type { Fixture, Player, Standing, Tournament } from '../api/types'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { loadAllLocal } from '../match/localMatch'
 import { startMatch } from '../match/startMatch'
 import { errorText, fmtInt } from '../ui/format'
 import { useLayout } from '../ui/layout'
-import { formatConfigSummary } from '../ui/matchHelpers'
+import { formatConfigSummary, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import { PageHeader } from '../ui/PageHeader'
@@ -19,6 +19,7 @@ import { Button, ErrorState, LoadingState, OfflineBanner, Section, SegmentedCont
 import { useToast } from '../ui/Toast'
 import { FixtureBox } from './tournament/FixtureBox'
 import { FixtureDialog } from './tournament/FixtureDialog'
+import { TournamentRow } from './TournamentsScreen'
 import { entrantName, isMatchOf, isReady, openFixtures, roundName, slotOf, THIRD } from './tournament/rounds'
 import './tournament/Tournament.css'
 
@@ -26,9 +27,14 @@ const WATCHING = 5_000
 /** A result can still be taken back. */
 const FINISHED = 30_000
 
+/** From one season to another everything starts anew. */
 export function TournamentScreen() {
-  const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
+  return <TournamentView key={id} id={id!} />
+}
+
+function TournamentView({ id }: { id: string }) {
+  const { t } = useTranslation()
   const me = useMe()
   const layout = useLayout()
   const navigate = useNavigate()
@@ -41,7 +47,7 @@ export function TournamentScreen() {
   const key = ['tournaments', me.id, id]
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => api.tournament(id!, signal),
+    queryFn: ({ signal }) => api.tournament(id, signal),
     enabled: !offline,
     staleTime: 0,
     // Others play at the same time.
@@ -55,6 +61,7 @@ export function TournamentScreen() {
   const [selected, setSelected] = useState<Pick<Fixture, 'id' | 'entrants'> | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [all, setAll] = useState(false)
   const fixture = tournament?.rounds.flat().find((f) => f.id === selected?.id)
   // Somebody else has started or decided it in the meantime.
   const others = fixture !== undefined && fixture.entrants.join() !== selected?.entrants.join()
@@ -130,11 +137,13 @@ export function TournamentScreen() {
     if (mine) return () => navigate(`/match/${mine.id}`)
     const { match } = f
     if (match) return match.id === null ? undefined : () => navigate(match.status === 'live' ? `/match/${match.id}` : `/history?match=${match.id}`)
+    // A season that another one has followed is over, played or not.
+    if (tournament.finished && !(tournament.latest || tournament.season === null)) return undefined
     return isReady(f) || (f.walkover && tournament.canManage) ? () => setSelected(f) : undefined
   }
   const box = (f: Fixture) => <FixtureBox tournament={tournament} fixture={f} onSelect={action(f)} />
 
-  const open = openFixtures(tournament)
+  const open = tournament.finished ? 0 : openFixtures(tournament)
   return (
     <div className="page">
       <PageHeader title={tournament.name} back={back} />
@@ -142,15 +151,32 @@ export function TournamentScreen() {
       <div>
         {tournament.finished ? (
           <p className="tournament-winner" role="status">
-            {tournament.winner === null ? t('tournament.shared') : t('tournament.won', { name: entrantName(tournament, tournament.winner) })}
+            {tournament.winner === null ? t(tournament.season === null ? 'tournament.shared' : 'tournament.noWinner') : t(tournament.season === null ? 'tournament.won' : 'tournament.wonSeason', { name: entrantName(tournament, tournament.winner) })}
           </p>
         ) : null}
         <p className="muted">
-          {[t(`tournament.${tournament.kind}`), formatConfigSummary(tournament.config), ...(open > 0 ? [t('tournament.open', { count: open })] : [])].join(', ')}
+          {[t(`tournament.${tournament.kind}`), ...(tournament.season === null ? [] : [t('tournament.season', { season: tournament.season })]), formatConfigSummary(tournament.config), ...(open > 0 ? [t('tournament.open', { count: open })] : [])].join(', ')}
         </p>
       </div>
 
-      {tournament.kind === 'league' ? (
+      {tournament.season !== null && (tournament.season > 1 || !tournament.latest) ? (
+        <div>
+          <SegmentedControl
+            full={layout === 'phone'}
+            ariaLabel={t('tournament.seasons')}
+            value={all ? 'all' : 'one'}
+            onChange={(value) => setAll(value === 'all')}
+            options={[
+              { value: 'one', label: t('tournament.season', { season: tournament.season }) },
+              { value: 'all', label: t('tournament.allSeasons') },
+            ]}
+          />
+        </div>
+      ) : null}
+
+      {all ? (
+        <Seasons id={tournament.id} />
+      ) : tournament.kind === 'league' ? (
         <League tournament={tournament} box={box} />
       ) : layout === 'phone' ? (
         <Rounds tournament={tournament} box={box} />
@@ -160,8 +186,13 @@ export function TournamentScreen() {
 
       {tournament.canManage && !offline ? (
         <div className="row">
+          {tournament.latest ? (
+            <Button variant={tournament.finished ? 'primary' : 'secondary'} onClick={() => navigate(`/tournaments/new?previous=${tournament.id}`)}>
+              {t('tournament.nextSeason')}
+            </Button>
+          ) : null}
           <Button variant="danger-soft" onClick={() => setDeleting(true)}>
-            {t('tournament.delete')}
+            {t(tournament.season === null ? 'tournament.delete' : 'tournament.deleteSeason')}
           </Button>
         </div>
       ) : null}
@@ -180,7 +211,7 @@ export function TournamentScreen() {
       ) : null}
       <Modal
         open={deleting}
-        title={t('tournament.delete')}
+        title={t(tournament.season === null ? 'tournament.delete' : 'tournament.deleteSeason')}
         onClose={() => setDeleting(false)}
         footer={
           <>
@@ -276,36 +307,75 @@ function League({ tournament, box }: { tournament: Tournament; box: Box }) {
   return (
     <div className="league">
       <Section title={t('tournament.table')}>
-        <div className="table-wrap" role="region" aria-label={t('tournament.table')} tabIndex={0}>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th><span className="sr-only">{t('tournament.place')}</span></th>
-                <th>{t('tournament.entrant')}</th>
-                <th className="num">{t('tournament.played')}</th>
-                <th className="num">{t('tournament.wins')}</th>
-                <th className="num">{t('tournament.legs')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tournament.standings!.map((row) => (
-                <tr key={row.entrant}>
-                  <td className="fig">{formatPlace(row.place)}</td>
-                  <td className="strong">{entrantName(tournament, row.entrant)}</td>
-                  <td className="num">{fmtInt(row.played)}</td>
-                  <td className="num">{fmtInt(row.won)}</td>
-                  <td className="num">{`${row.legsWon}:${row.legsLost}`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="small muted">{t('tournament.tableHint')}</p>
+        <Standings label={t('tournament.table')} rows={tournament.standings!.map((row) => ({ ...row, name: entrantName(tournament, row.entrant) }))} />
       </Section>
       <div className="league-lists">
-        {open.length > 0 ? <Section title={t('tournament.next')}><div className="league-rounds">{list(open)}</div></Section> : null}
+        {open.length > 0 ? <Section title={t(tournament.finished ? 'tournament.notPlayed' : 'tournament.next')}><div className="league-rounds">{list(open)}</div></Section> : null}
         {played.length > 0 ? <Section title={t('tournament.done')}><div className="league-rounds">{list(played)}</div></Section> : null}
       </div>
+    </div>
+  )
+}
+
+function Standings({ label, rows }: { label: string; rows: (Omit<Standing, 'entrant'> & { name: string; titles?: number })[] }) {
+  const { t } = useTranslation()
+  const titles = rows[0]?.titles !== undefined
+  return (
+    <>
+      <div className="table-wrap" role="region" aria-label={label} tabIndex={0}>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th><span className="sr-only">{t('tournament.place')}</span></th>
+              <th>{t('tournament.entrant')}</th>
+              {titles ? <th className="num">{t('tournament.titles')}</th> : null}
+              <th className="num">{t('tournament.played')}</th>
+              <th className="num">{t('tournament.wins')}</th>
+              <th className="num">{t('tournament.legs')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={i}>
+                <td className="fig">{formatPlace(row.place)}</td>
+                <td className="strong">{row.name}</td>
+                {titles ? <td className="num">{fmtInt(row.titles!)}</td> : null}
+                <td className="num">{fmtInt(row.played)}</td>
+                <td className="num">{fmtInt(row.won)}</td>
+                <td className="num">{`${row.legsWon}:${row.legsLost}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">{t('tournament.tableHint')}</p>
+    </>
+  )
+}
+
+/** The league as a whole: who has done best over all seasons, and the way to each of them. */
+function Seasons({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const me = useMe()
+  const navigate = useNavigate()
+  const query = useQuery({
+    queryKey: ['tournaments', me.id, id, 'seasons'],
+    queryFn: ({ signal }) => api.seasons(id, signal),
+    staleTime: 0,
+  })
+  if (!query.data) return query.isError ? <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} /> : <LoadingState />
+  return (
+    <div className="league">
+      <Section title={t('tournament.total')}>
+        <Standings label={t('tournament.total')} rows={query.data.total.map((row) => ({ ...row, name: sideDisplayName(row) }))} />
+      </Section>
+      <Section title={t('tournament.seasons')}>
+        <div className="list">
+          {query.data.seasons.map((season) => (
+            <TournamentRow key={season.id} tournament={season} onClick={() => navigate(`/tournaments/${season.id}`)} />
+          ))}
+        </div>
+      </Section>
     </div>
   )
 }

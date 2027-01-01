@@ -72,6 +72,7 @@ export function TournamentRow({ tournament, onClick }: { tournament: TournamentS
         <span className="small muted">
           {[
             t(`tournament.${tournament.kind}`),
+            ...(tournament.season === null ? [] : [t('tournament.season', { season: tournament.season })]),
             formatModeShort(tournament.config),
             t(teams ? 'tournament.teams' : 'tournament.entrants', { count: entrants.length }),
             fmtDay(tournament.createdAt),

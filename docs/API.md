@@ -14,7 +14,7 @@ Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
 | 404 | `not_found` |
-| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `season_exists`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
 | 419 | `csrf_mismatch` |
 | 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …), `update_download_failed`, `update_invalid`, `update_failed` |
 | 429 | `too_many_requests` |
@@ -115,9 +115,10 @@ Das Match zur Runde entsteht mit `POST /matches` und dem Feld `lobby`. Damit ist
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/tournaments` | `TournamentSummary[]`, die neuesten 50: eigene und die mit eigener Teilnahme, für Admins alle |
-| POST | `/tournaments` | `CreateTournamentRequest` → `Tournament`. Idempotent über `id`. K.-o. bis 32, Liga bis 16 Teilnehmer, alle gleich groß (1 bis 4 Spieler), X01 oder Cricket, kein Dart Bot und kein Ghost |
+| GET | `/tournaments` | `TournamentSummary[]`, die neuesten 50: eigene und die mit eigener Teilnahme, für Admins alle. Eine Liga erscheint mit ihrer neuesten Saison |
+| POST | `/tournaments` | `CreateTournamentRequest` → `Tournament`. Idempotent über `id`. K.-o. bis 32, Liga bis 16 Teilnehmer, alle gleich groß (1 bis 4 Spieler), X01 oder Cricket, kein Dart Bot und kein Ghost. Mit `previous` (ID der bisher neuesten Saison, nur mit `canManage`) beginnt deren Liga eine neue Saison, 409 `season_exists`, wenn es schon eine neuere gibt |
 | GET | `/tournaments/{id}` | `Tournament` mit allen Runden, bei einer Liga auch der Tabelle |
+| GET | `/tournaments/{id}/seasons` | `League`: alle Saisons der Liga, die neueste zuerst, und die Gesamttabelle. 404 bei K.-o. |
 | PUT | `/tournaments/{id}/walkovers/{fixture}` | `{ winner: 0\|1\|null, entrants }` → `Tournament`, nur `canManage`. Entscheidet eine Begegnung ohne Match, `null` nimmt das zurück. `entrants` ist die Paarung, die auf dem Bildschirm stand, und nur für sie gilt die Entscheidung. 409 `fixture_closed`, sobald es ein Match gibt, eine andere Paarung feststeht oder noch keine |
 | DELETE | `/tournaments/{id}` | nur `canManage`. Die Matches bleiben und gehören danach zu keinem Turnier |
 

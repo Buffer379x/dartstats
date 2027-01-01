@@ -67,6 +67,7 @@ final class MatchWriter
             }
         }
         $state = MatchEngine::replay($d['config'], $sides, []);
+        $link = Tournaments::link($u, $d, array_map(fn ($side) => array_map(fn ($m) => $target[$m['playerId']], $side['members']), $d['sides']));
         DB::table('matches')->insert([
             'id' => $id,
             'fingerprint' => $hash,
@@ -85,7 +86,7 @@ final class MatchWriter
             'created_by' => $u->id,
             'summary' => json_encode($state['sides']),
             'started_at' => $started,
-        ]);
+        ] + $link);
         DB::table('match_participants')->insert($rows);
 
         return DB::table('matches')->where('id', $id)->firstOrFail();

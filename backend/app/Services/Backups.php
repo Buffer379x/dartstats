@@ -23,6 +23,8 @@ final class Backups
         'player_claims',
         'invitations',
         'settings',
+        'tournaments',
+        'tournament_players',
         'matches',
         'match_participants',
         'match_scorekeepers',

@@ -13,6 +13,9 @@ import { NewMatchScreen } from '../screens/NewMatchScreen'
 import { PlayersScreen } from '../screens/PlayersScreen'
 import { ProfileScreen } from '../screens/ProfileScreen'
 import { StatsScreen } from '../screens/StatsScreen'
+import { TournamentScreen } from '../screens/TournamentScreen'
+import { TournamentSetupScreen } from '../screens/TournamentSetupScreen'
+import { TournamentsScreen } from '../screens/TournamentsScreen'
 import { TrainingScreen } from '../screens/TrainingScreen'
 import { TvScreen } from '../screens/TvScreen'
 import { PasswordConfirmProvider } from '../ui/PasswordConfirm'
@@ -71,6 +74,9 @@ function AppRoutes() {
                 <Route path="/lobby" element={<LobbyScreen />} />
                 <Route path="/match/:id" element={<MatchScreen />} />
                 <Route path="/training" element={<TrainingScreen />} />
+                <Route path="/tournaments" element={<TournamentsScreen />} />
+                <Route path="/tournaments/new" element={<TournamentSetupScreen />} />
+                <Route path="/tournaments/:id" element={<TournamentScreen />} />
                 <Route path="/stats" element={<StatsScreen />} />
                 <Route path="/history" element={<HistoryScreen />} />
                 <Route path="/players" element={<PlayersScreen />} />

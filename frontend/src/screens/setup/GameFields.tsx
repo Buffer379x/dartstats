@@ -12,12 +12,15 @@ export function GameFields({
   onChange,
   solo = false,
   sideCount = 1,
+  legGames = false,
 }: {
   game: GameSetup
   onChange: (part: Partial<GameSetup>) => void
   /** Alone there is nobody to win sets against and no cut-throat. */
   solo?: boolean
   sideCount?: number
+  /** Only what is played in legs and always has a winner. */
+  legGames?: boolean
 }) {
   const { t } = useTranslation()
   const bestOf = sideCount <= 2
@@ -126,7 +129,7 @@ export function GameFields({
           </Section>
         </>
       ) : (
-        <Choices ariaLabel={t('newMatch.mode')} value={game.mode} onChange={(mode) => onChange({ mode })} options={modes(MATCH_MODES)} />
+        <Choices ariaLabel={t('newMatch.mode')} value={game.mode} onChange={(mode) => onChange({ mode })} options={modes(legGames ? MATCH_MODES.filter(isLegGame) : MATCH_MODES)} />
       )}
 
       {legGame ? null : (

@@ -61,7 +61,7 @@ export class FakeServer {
           id: body.id, config: body.config, context: body.context, status: 'live', version: 0, revision: 1,
           leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [],
           permissions: { score: true, manage: true }, startedAt: body.startedAt, finishedAt: null, winner: null, events: [],
-          ghost: body.ghost ?? null,
+          ghost: body.ghost ?? null, tournament: body.tournament ?? null,
           sides: body.sides.map((s) => ({
             name: s.name,
             members: s.members.map((m) => ({ ...m, name: m.playerId, type: 'user' as const, consent: 'accepted' as const })),

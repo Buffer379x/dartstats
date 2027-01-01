@@ -91,6 +91,8 @@ export interface MatchMeta {
   createdBy: number | null
   scorekeepers: number[]
   permissions: MatchPermissions
+  /** The fixture of a tournament that is decided by it. */
+  tournament: TournamentFixtureRef | null
   startedAt: string
   finishedAt: string | null
   winner: number | null
@@ -176,6 +178,8 @@ export interface CreateMatchRequest {
   ghost?: Ghost
   /** Code of the own lobby it grew out of. Whoever joined there has agreed to this match. */
   lobby?: string
+  /** Counts there if the fixture is open and the players are those of it. Otherwise it is an ordinary match. */
+  tournament?: TournamentFixtureRef
 }
 
 export interface AppendEventsRequest {
@@ -370,6 +374,68 @@ export interface RankingEntry {
   checkout: Pick<PlayerStats['checkout'], 'highest' | 'rate' | 'recordedHits' | 'recordedAttempts' | 'relevantVisits' | 'recordedVisits'>
   cricket: Pick<PlayerStats['cricket'], 'darts' | 'marksPerRound'>
   matches: Pick<PlayerStats['matches'], 'played' | 'won' | 'winRate'>
+}
+
+export interface TournamentFixtureRef {
+  id: string
+  fixture: string
+}
+
+export type TournamentKind = 'knockout' | 'league'
+
+export interface TournamentEntrant {
+  name: string | null
+  members: { playerId: string; name: string }[]
+}
+
+export interface CreateTournamentRequest {
+  id: string
+  name: string
+  kind: TournamentKind
+  /** X01 or Cricket: two sides and always a winner. */
+  config: GameConfig
+  /** In the order of the seeds. All of the same size. */
+  entrants: { name: string | null; playerIds: string[] }[]
+  /** League: how often everybody meets everybody. */
+  times?: 1 | 2
+  /** Knockout: the losers of the semifinals play for the third place. */
+  third?: boolean
+}
+
+export interface TournamentSummary {
+  id: string
+  name: string
+  kind: TournamentKind
+  config: GameConfig
+  createdAt: string
+  finished: boolean
+  /** Index of the entrant. null while it goes on, or when two share the top of the table. */
+  winner: number | null
+  entrants: TournamentEntrant[]
+}
+
+/** The winner or the loser of another fixture. */
+export type FixtureSource = { winnerOf: string } | { loserOf: string }
+
+/** Sides are in the order of `entrants`, whoever began. */
+export interface Fixture {
+  id: string
+  /** null: not known yet, see `from`. */
+  entrants: [number | null, number | null]
+  from: [FixtureSource | null, FixtureSource | null]
+  /** id is null for who may not see the match itself. */
+  match: { id: string | null; status: 'live' | 'finished' } | null
+  /** Sets, or legs where one set is played. */
+  score: [number, number] | null
+  winner: 0 | 1 | null
+  walkover: boolean
+}
+
+export interface Tournament extends TournamentSummary {
+  canManage: boolean
+  rounds: Fixture[][]
+  /** League only. Equal in wins, leg difference and legs won means the same place. */
+  standings: { entrant: number; place: number; played: number; won: number; lost: number; legsWon: number; legsLost: number }[] | null
 }
 
 /** Where players gather before a match. */

@@ -17,6 +17,7 @@ export function MatchSummary({
   onUndo,
   onRematch,
   onBackHome,
+  onTournament,
   rematchBusy,
 }: {
   meta: MatchMeta
@@ -25,6 +26,8 @@ export function MatchSummary({
   onUndo: () => void
   onRematch: () => void
   onBackHome: () => void
+  /** Only for a match of a tournament: the next one is chosen there. */
+  onTournament?: () => void
   rematchBusy: boolean
 }) {
   const { t } = useTranslation()
@@ -95,9 +98,15 @@ export function MatchSummary({
       ) : null}
 
       <div className="summary-actions">
-        <Button variant="primary" size="lg" disabled={rematchBusy} onClick={again}>
-          {alone ? t('match.again') : t('match.rematch')}
-        </Button>
+        {onTournament ? (
+          <Button variant="primary" size="lg" onClick={onTournament}>
+            {t('tournament.back')}
+          </Button>
+        ) : (
+          <Button variant="primary" size="lg" disabled={rematchBusy} onClick={again}>
+            {alone ? t('match.again') : t('match.rematch')}
+          </Button>
+        )}
         <Button size="lg" onClick={onBackHome}>
           {t('match.backHome')}
         </Button>

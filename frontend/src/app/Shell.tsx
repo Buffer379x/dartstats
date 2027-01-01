@@ -14,6 +14,7 @@ import {
   IconProfile,
   IconStats,
   IconTraining,
+  IconTrophy,
 } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { Button, Tag } from '../ui/primitives'
@@ -61,6 +62,7 @@ export function Shell({ children }: { children: ReactNode }) {
     { to: '/history', label: t('nav.history'), icon: IconHistory },
     { to: '/stats', label: t('nav.stats'), icon: IconStats },
   ]
+  const tournaments = { to: '/tournaments', label: t('nav.tournaments'), icon: IconTrophy }
   const more = [
     { to: '/players', label: t('nav.players'), icon: IconPlayers },
     ...(me.role === 'admin' ? [{ to: '/admin', label: t('nav.admin'), icon: IconAdmin }] : []),
@@ -73,7 +75,7 @@ export function Shell({ children }: { children: ReactNode }) {
       key={to}
       to={to}
       end={to === '/'}
-      className={({ isActive }) => `nav-item ${isActive || also?.includes(pathname) ? 'active' : ''}`}
+      className={({ isActive }) => `nav-item ${isActive || also?.some((path) => pathname.startsWith(path)) ? 'active' : ''}`}
     >
       <Icon size={24} />
       <span className="truncate">{label}</span>
@@ -89,6 +91,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {layout === 'desktop' ? <span>{t('common.appName')}</span> : null}
           </NavLink>
           {main.map((item) => link(item, item.to === '/' ? ['/play', '/lobby'] : undefined))}
+          {link(tournaments)}
           <div className="sidebar-gap" />
           {offline ? <Tag tone="warning">{t('common.offline')}</Tag> : null}
           {more.map((item) => link(item))}
@@ -120,7 +123,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       {hasTabbar ? (
         <nav className="tabbar" aria-label={t('nav.label')}>
-          {main.map((item) => link(item, item.to === '/' ? ['/lobby'] : undefined))}
+          {main.map((item) => link(item, item.to === '/' ? ['/lobby', '/tournaments'] : undefined))}
           {link(profileTab, ['/players', '/admin'])}
         </nav>
       ) : null}

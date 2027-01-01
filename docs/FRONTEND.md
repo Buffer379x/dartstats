@@ -20,7 +20,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Anmeldestatus | `useSession()`: `state`, `accept`, `signOut`, `unsyncedMatches`, `setMe` |
 | eigenes Konto | `useMe()` hinter der Anmeldung |
 | Spieler, Gäste | `usePlayers()`, `useCreateGuest()`: beide funktionieren offline |
-| Match beginnen | `startMatch({ me, config, context, sides, ghost? })` → ID, danach zur Match-Ansicht |
+| Match beginnen | `startMatch({ me, config, context, sides, ghost?, tournament? })` → ID, danach zur Match-Ansicht |
 | Auslosen (Killer, zufällige Reste) | macht `startMatch()`, zum Prüfen einer Aufstellung vorher `drawn(config, sideCount)` |
 | Match anzeigen | `useMatch(id)` → `view` und `session`; Ansicht mit `key={id}` einbinden |
 | Dart Bot | `botPlayer(stärke)`, `botLevel(playerId)`, `botsIn(match)`, `botVisit(meta, events, state, stärke)`; nicht in `usePlayers()` |
@@ -48,6 +48,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Eingabe je Modus | `scoringOf()` für alles, was jedes Feld zählt (X01, Checkout-Training, High Score), sonst `targetKeys()` und `<TargetInput>` |
 | Code mit QR-Bild | `<CodeCard>`, eingeben mit `<CodeForm>`, beides in `src/screens/codes` |
 | Spielstand ohne Konto verfolgen | `useBoard(code)`, mit `key={code}` |
+| Runden und Begegnungen eines Turniers | `roundName()`, `sideName()`, `isReady()` in `src/screens/tournament/rounds.ts`, `<FixtureBox>` |
 | Einmal sichtbarer Link | `<LinkDialog>` |
 | Fehlertext | `t('errors.' + code)`, sonst `errors.unknown` |
 

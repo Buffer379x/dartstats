@@ -72,6 +72,18 @@ export function IconHistory({ size = 20, ...p }: IconProps) {
   )
 }
 
+export function IconTrophy({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <path d="M7 4h10v6a5 5 0 0 1-10 0z" />
+      <path d="M7 6H4v1a4 4 0 0 0 3.5 4" />
+      <path d="M17 6h3v1a4 4 0 0 1-3.5 4" />
+      <path d="M12 15v5" />
+      <path d="M8 20h8" />
+    </svg>
+  )
+}
+
 export function IconPlayers({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>

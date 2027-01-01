@@ -38,10 +38,11 @@ Diagramme haben höchstens zwei Reihen: Grün für den betrachteten Spieler, Bla
 
 | | Handy | Tablet | Desktop |
 |---|---|---|---|
-| Navigation | Leiste unten: Start, Training, Verlauf, Statistik, Profil | Leiste links mit Symbol und Wort | Seitenleiste |
+| Navigation | Leiste unten: Start, Training, Verlauf, Statistik, Profil. Turniere über Start | Leiste links mit Symbol und Wort | Seitenleiste |
 | Unterseiten | kleiner Titel mit Zurück-Pfeil | in der Leiste | in der Seitenleiste |
 | Dialoge | Blatt von unten, lässt sich herunterziehen | Dialog in der Mitte | Dialog in der Mitte |
 | Filter | hinter einem Knopf, die Auswahl steht darunter in Worten | offen | offen |
+| Turnier | eine Runde zur Zeit, die aktuelle zuerst | Turnierbaum | Turnierbaum, Liga mit Tabelle neben den Begegnungen |
 | Verlauf | Liste, dann das Match | Liste und Match nebeneinander | Liste und Match nebeneinander |
 
 Ein laufendes Match bekommt auf allen Geräten den ganzen Bildschirm ohne Navigation:
@@ -60,6 +61,8 @@ Handy hoch      iPad hoch            iPad quer, Desktop        Handy quer
 Neben der Tafel teilen sich die Tasten die Höhe der Spalte. Im Hellen liegen sie auf einem dunkleren Grund (`--keypad`), wie bei der Tastatur des Systems. Auf dem Handy im Querformat stehen alle Tasten der Einzeldarts in sieben Spalten.
 
 Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt auf dem Handy die Spalte „zuletzt“. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
+
+Im Turnier liegt auf einer Fläche, was sich öffnen oder spielen lässt. Begegnungen, auf die noch gewartet wird, haben nur eine Linie. Der Sieger steht kräftig, der Verlierer tritt zurück.
 
 Die Anzeige für den Fernseher (`/tv`) ist dieselbe Tafel ohne Tasten. Alle Größen wachsen mit dem Bildschirm, weil dort die Grundschriftgröße (`rem`) steigt. Es gibt nichts zu bedienen außer der Code-Eingabe und dem Knopf für den ganzen Bildschirm.
 

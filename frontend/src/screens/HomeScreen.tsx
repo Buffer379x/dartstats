@@ -24,6 +24,7 @@ import { useToast } from '../ui/Toast'
 import { SharedBoardNotice } from './codes/ShareBoardDialog'
 import { MatchRow } from './MatchRow'
 import { loadLastSetup } from './setupStorage'
+import { TournamentRow } from './TournamentsScreen'
 import './HomeScreen.css'
 
 const RUNNING_SHOWN = 3
@@ -81,6 +82,13 @@ export function HomeScreen() {
     queryFn: () => api.claims(),
     enabled: !offline,
   })
+
+  const tournamentsQuery = useQuery({
+    queryKey: ['tournaments'],
+    queryFn: ({ signal }) => api.tournaments(signal),
+    enabled: !offline,
+  })
+  const runningTournaments = (tournamentsQuery.data ?? []).filter((item) => !item.finished).slice(0, RUNNING_SHOWN)
 
   const playersQuery = usePlayers()
 
@@ -235,10 +243,23 @@ export function HomeScreen() {
                 <IconPlay size={22} />
               </button>
             ) : null}
-            <Button variant="ghost" className="home-join" onClick={() => navigate('/lobby')}>
+            <Button variant="ghost" onClick={() => navigate('/lobby')}>
               {t('codes.joinTitle')}
             </Button>
+            <Button variant="ghost" onClick={() => navigate('/tournaments')}>
+              {t('nav.tournaments')}
+            </Button>
           </div>
+
+          {runningTournaments.length > 0 ? (
+            <Section title={t('tournament.running')}>
+              <div className="list">
+                {runningTournaments.map((item) => (
+                  <TournamentRow key={item.id} tournament={item} onClick={() => navigate(`/tournaments/${item.id}`)} />
+                ))}
+              </div>
+            </Section>
+          ) : null}
 
           {pendingConsents.length > 0 || pendingClaims.length > 0 ? (
             <Section title={t('home.pendingActions')}>

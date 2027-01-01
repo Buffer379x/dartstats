@@ -48,6 +48,10 @@ final class PlayerData
             $conflict = $played->clone()
                 ->whereIn('match_id', DB::table('match_participants')->select('match_id')->where('player_id', $target))
                 ->exists();
+            $entered = DB::table('tournament_players')->where('player_id', $guest);
+            $conflict = $conflict || $entered->clone()
+                ->whereIn('tournament_id', DB::table('tournament_players')->select('tournament_id')->where('player_id', $target))
+                ->exists();
             ApiError::ensure(! $conflict, 'claim_conflict', 409);
             Accounts::changed($guest);
             $owner = User::find($players[$target]->user_id);
@@ -55,6 +59,7 @@ final class PlayerData
                 $played->clone()->where('consent', 'accepted')->update(['consent' => 'pending']);
             }
             $played->update(['player_id' => $target]);
+            $entered->update(['player_id' => $target]);
             DB::table('players')->where('id', $guest)->update(['merged_into_id' => $target]);
             DB::table('invitations')->where('guest_player_id', $guest)->whereNull('used_at')->delete();
             DB::table('player_claims')
@@ -101,7 +106,7 @@ final class PlayerData
     }
 
     /**
-     * Deletes all matches of everybody, on request the guests too. Accounts, settings and backups
+     * Deletes all matches and tournaments of everybody, on request the guests too. Accounts, settings and backups
      * stay. Nothing is deleted that the backup may not contain.
      */
     public static function resetAll(bool $guests, \Closure $backup): void
@@ -109,6 +114,7 @@ final class PlayerData
         $present = fn (bool $lock = false) => [
             DB::table('matches')->orderBy('id')->lock($lock)->pluck('revision', 'id')->all(),
             $guests ? DB::table('players')->whereNull('user_id')->orderBy('id')->lock($lock)->pluck('id')->all() : [],
+            DB::table('tournaments')->orderBy('id')->lock($lock)->pluck('data', 'id')->all(),
         ];
         $saved = $present();
         $backup();
@@ -116,6 +122,7 @@ final class PlayerData
             ApiError::ensure($present(true) === $saved, 'data_changed', 409);
             // Participants, events and statistics go with their match.
             DB::table('matches')->delete();
+            DB::table('tournaments')->delete();
             if (! $guests) {
                 return;
             }

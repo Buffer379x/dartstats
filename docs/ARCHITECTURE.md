@@ -70,6 +70,10 @@ Der Wechsel läuft in zwei Anfragen (`App\Services\Updater`, `App\Services\Relea
 
 Die Anzeige ist die einzige Stelle, an der Matchdaten ohne Anmeldung sichtbar sind. Deshalb: nur nach ausdrücklichem Start durch eine Person mit Eingaberecht, 8 Zeichen aus 31 (rund 850 Milliarden Möglichkeiten), Sperre nach 20 Fehlversuchen je Minute und Adresse, 24 Stunden Laufzeit, jederzeit beendbar, und nur Namen und Spielstand.
 
+**14. Turniere speichern nur die Auslosung.** Runden, Tabelle und Sieger folgen bei jedem Lesen aus den verknüpften Matches. Ein Ergebnis steht damit an genau einer Stelle: Eine Korrektur, ein zurückgenommenes Ende oder ein gelöschtes Match ändert auch den Baum. Ist danach jemand anders weitergekommen, zählt ein schon gespieltes Match der nächsten Runde dort nicht mehr. Bei höchstens 240 Begegnungen ist das Rechnen billig.
+
+Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Rollback kennt die ältere Version sie nicht, und ihre Wiederherstellung könnte sonst `players` nicht ersetzen.
+
 ## Datenmodell
 
 ```
@@ -90,9 +94,11 @@ player_claims, invitations, settings                  ├──n match_results  
 | `match_visits` | eine Zeile je gültiger Aufnahme mit den Feldern von `VisitRecord` |
 | `match_darts` | eine Zeile je einzeln erfasstem Dart: Code, Rest davor, Versuch, Treffer |
 | `match_results` | eine Zeile je Teilnehmer: gewonnen, Legs, Sätze, Punkte, Darts |
+| `tournaments` | UUID, `name`, `kind`, `config` (JSON), `data` (JSON: Teamnamen, Hin- und Rückspiel, Spiel um Platz 3, kampflose Siege), `created_by` |
+| `tournament_players` | `tournament_id`, `player_id`, `entrant` (Platz in der Setzliste), `position` im Team. Verknüpft sind Matches über `matches.tournament_id` und `matches.fixture` |
 | `invitations` | nur Hash des Tokens, Art, Rolle, Gastbezug, Ablauf, Nutzung |
 
-Teams, Training und spätere Modi passen ohne Schemaänderung hinein: Seiten haben beliebig viele Mitglieder, `mode` und `config` sind offen, Projektionen enthalten nur, was erfasst wurde. Turniere, Ligen, Equipment und Achievements bekommen eigene Tabellen, die auf `matches` und `players` verweisen.
+Teams, Training und spätere Modi passen ohne Schemaänderung hinein: Seiten haben beliebig viele Mitglieder, `mode` und `config` sind offen, Projektionen enthalten nur, was erfasst wurde. Equipment und Achievements bekommen eigene Tabellen, die auf `matches` und `players` verweisen.
 
 Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Release, nachdem kein Code sie mehr liest. Damit bleibt ein Code-Rollback um eine Version möglich.
 
@@ -101,10 +107,11 @@ Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Relea
 | Wer | darf |
 |---|---|
 | nicht angemeldet | Anmeldung, Einladung einlösen, Health-Check, mit Code die freigegebene Anzeige |
-| Mitglied | Spielerliste, Statistiken und Rangliste der Profile mit `statsVisibility = members`, Matches mit eigener Beteiligung |
+| Mitglied | Spielerliste, Statistiken und Rangliste der Profile mit `statsVisibility = members`, Matches mit eigener Beteiligung, Turniere mit eigener Teilnahme und alle Ergebnisse darin |
 | Ersteller eines Matches | verwalten, Scorekeeper bestimmen |
 | Ersteller und bestimmte Scorekeeper | Punkte eingeben (jeweils ein Gerät) |
-| Admin | Verwaltung, alle Matches |
+| Ersteller eines Turniers | Begegnungen ohne Spiel entscheiden, Turnier löschen |
+| Admin | Verwaltung, alle Matches und Turniere |
 
 ## Live-Stand
 

@@ -1,5 +1,5 @@
 import { pendingGuests } from '../app/players'
-import type { Ghost, MatchContext, Me } from '../api/types'
+import type { Ghost, MatchContext, Me, TournamentFixtureRef } from '../api/types'
 import { minDartsToFinish, validateSetup, type GameConfig } from '../engine'
 import { shuffled } from '../ui/shuffled'
 import { deviceId } from '../offline/device'
@@ -30,6 +30,7 @@ export async function startMatch(input: {
   ghost?: Ghost | null
   /** Code of the lobby in which the players gathered. */
   lobby?: string
+  tournament?: TournamentFixtureRef
 }): Promise<string> {
   const config = drawn(input.config, input.sides.length)
   validateSetup(config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))

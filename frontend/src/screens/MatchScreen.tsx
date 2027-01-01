@@ -93,7 +93,7 @@ function MatchScreenInner({ id }: { id: string }) {
       setVisitInProgress(false)
       // Lists and statistics elsewhere have to show what was just played.
       void session.settled().then(() => {
-        for (const key of ['local-matches', 'matches', 'match-detail', 'stats', 'ghosts']) {
+        for (const key of ['local-matches', 'matches', 'match-detail', 'stats', 'ghosts', 'tournaments']) {
           void queries.invalidateQueries({ queryKey: [key] })
         }
       })
@@ -586,6 +586,7 @@ function MatchScreenInner({ id }: { id: string }) {
           onUndo={handleUndo}
           onRematch={handleRematch}
           onBackHome={() => navigate('/')}
+          onTournament={meta.tournament ? () => navigate(`/tournaments/${meta.tournament!.id}`) : undefined}
           rematchBusy={busyAction}
         />
       ) : (

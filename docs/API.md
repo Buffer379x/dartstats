@@ -14,7 +14,7 @@ Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
 | 404 | `not_found` |
-| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
 | 419 | `csrf_mismatch` |
 | 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …), `update_download_failed`, `update_invalid`, `update_failed` |
 | 429 | `too_many_requests` |
@@ -110,6 +110,20 @@ Codes stehen in der Cache-Tabelle, laufen von selbst ab und gehören in kein Bac
 Das Match zur Runde entsteht mit `POST /matches` und dem Feld `lobby`. Damit ist die Runde geschlossen. Wer darin steht, hat genau diesem Match zugestimmt, auch mit `consentMode: 'confirm'`. Die Zustimmung gehört dem Konto, das beigetreten ist, und gilt einmal: nicht für ein späteres Match und nicht nach dem Löschen. Ist die Runde abgelaufen, entsteht das Match ohne diese Zustimmung. `Lobby.matchId` steht nur da, wenn die fragende Person das Match sehen darf.
 
 `BoardView` zeigt das freigegebene Match, danach jedes, das dieselbe Person nach der Freigabe beginnt, höchstens 24 Stunden lang. Früher begonnene erscheinen nie von selbst. Abgebrochene Matches fehlen. Enthalten sind nur Namen, Regeln und Eingaben, keine Konten und keine Player-IDs. Nach 20 falschen Codes in einer Minute antwortet der Server dieser IP-Adresse mit 429.
+
+## Turniere
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/tournaments` | `TournamentSummary[]`, die neuesten 50: eigene und die mit eigener Teilnahme, für Admins alle |
+| POST | `/tournaments` | `CreateTournamentRequest` → `Tournament`. Idempotent über `id`. K.-o. bis 32, Liga bis 16 Teilnehmer, alle gleich groß (1 bis 4 Spieler), X01 oder Cricket, kein Dart Bot und kein Ghost |
+| GET | `/tournaments/{id}` | `Tournament` mit allen Runden, bei einer Liga auch der Tabelle |
+| PUT | `/tournaments/{id}/walkovers/{fixture}` | `{ winner: 0\|1\|null }` → `Tournament`, nur `canManage`. Entscheidet eine Begegnung ohne Match, `null` nimmt das zurück. 409 `fixture_closed`, sobald es ein Match gibt oder solange die Teilnehmer nicht feststehen |
+| DELETE | `/tournaments/{id}` | nur `canManage`. Die Matches bleiben und gehören danach zu keinem Turnier |
+
+Das Match zu einer Begegnung entsteht mit `POST /matches` und dem Feld `tournament: { id, fixture }`. Beginnen darf es jede Person, die das Turnier sieht. Regeln und Spieler müssen übereinstimmen, die Reihenfolge der Seiten ist frei. Passt es nicht mehr, weil ein anderes Gerät schneller war oder sich ein Ergebnis geändert hat, entsteht trotzdem ein gewöhnliches Match, mit `tournament: null` in der Antwort. So geht kein offline gespieltes Match verloren. Ein abgebrochenes Match gibt die Begegnung wieder frei.
+
+Ergebnisse sehen alle im Turnier. `match.id` ist `null`, wenn die fragende Person das Match selbst nicht sehen darf.
 
 ## Verwaltung (nur `admin`)
 

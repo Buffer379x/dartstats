@@ -94,6 +94,7 @@ final class AdminController extends Controller
                         ->where('user_id', $id)
                         ->select('match_id'))
                     ->increment('revision');
+                DB::table('tournaments')->where('created_by', $id)->update(['created_by' => null]);
                 $user->delete();
 
                 return [];

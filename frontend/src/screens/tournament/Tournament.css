@@ -1,0 +1,165 @@
+.tournament-row-name {
+  display: block;
+}
+
+.tournament-row-winner {
+  max-width: 40%;
+}
+
+.tournament-winner {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+/* ---- A fixture ---------------------------------------------------------------- */
+
+.fixture {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 64px;
+  align-content: center;
+  gap: 2px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  text-align: left;
+}
+
+button.fixture {
+  border-color: transparent;
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  button.fixture:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.fixture-side {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.fixture-side .fig {
+  font-size: var(--fig-sm);
+  line-height: 1.1;
+}
+
+.fixture-ready .fixture-side,
+.fixture-winner {
+  font-weight: 600;
+}
+
+.fixture-decided .fixture-side:not(.fixture-winner) {
+  color: var(--text-secondary);
+}
+
+.fixture-title {
+  margin-bottom: var(--sp-2);
+  color: var(--text-secondary);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+/* ---- The bracket -------------------------------------------------------------- */
+
+.bracket {
+  --gap: var(--sp-8);
+
+  display: grid;
+  grid-template-columns: repeat(var(--rounds), minmax(168px, 280px));
+  gap: var(--gap);
+  overflow-x: auto;
+  padding-bottom: var(--sp-2);
+}
+
+.bracket-round {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.bracket-title {
+  color: var(--text-secondary);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.bracket-slots {
+  display: grid;
+  flex: 1;
+}
+
+.bracket-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: var(--sp-1) 0;
+}
+
+/* From the middle of a fixture to the level of the next one, and from there into it. */
+.bracket-down::after,
+.bracket-up::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  width: calc(var(--gap) / 2);
+  height: 50%;
+  border-right: 1px solid var(--border-strong);
+}
+
+.bracket-down::after {
+  top: 50%;
+  border-top: 1px solid var(--border-strong);
+}
+
+.bracket-up::after {
+  bottom: 50%;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.bracket-follows::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: calc(var(--gap) / 2);
+  border-top: 1px solid var(--border-strong);
+}
+
+.bracket-third {
+  max-width: 280px;
+}
+
+/* ---- Everybody against everybody ------------------------------------------------ */
+
+.league,
+.league-lists {
+  display: grid;
+  gap: var(--sp-8);
+}
+
+.league-rounds {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+@media (min-width: 1100px) {
+  .league {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-12);
+    align-items: start;
+  }
+}
+
+.block-rows > .pair-second {
+  border-bottom-color: var(--border-strong);
+}

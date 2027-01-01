@@ -1,0 +1,178 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Services\PlayerData;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class TournamentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const CONFIG = ['mode' => 'x01', 'start' => 100, 'in' => 'straight', 'out' => 'double', 'format' => ['type' => 'first_to', 'legs' => 1, 'sets' => 1]];
+
+    private function as(User $user): static
+    {
+        return $this->flushSession()->actingAs($user);
+    }
+
+    /**
+     * @param  list<User>  $users
+     * @return array<string, mixed>
+     */
+    private function tournament(array $users, array $change = []): array
+    {
+        return $this->postJson('/api/v1/tournaments', $change + [
+            'id' => (string) Str::uuid(),
+            'name' => 'Freitag',
+            'kind' => 'knockout',
+            'config' => self::CONFIG,
+            'entrants' => array_map(fn ($u) => ['name' => null, 'playerIds' => [$u->profile()->id]], $users),
+        ])->assertOk()->json();
+    }
+
+    private function create(array $t, string $fixture, User $one, User $two, array $change = []): array
+    {
+        $this->travel(1)->minutes();
+
+        return $this->postJson('/api/v1/matches', $change + [
+            'id' => (string) Str::uuid(),
+            'context' => 'match',
+            'config' => $t['config'],
+            'sides' => array_map(fn ($u) => ['name' => null, 'members' => [['id' => (string) Str::uuid(), 'playerId' => $u->profile()->id]]], [$one, $two]),
+            'startedAt' => now()->toISOString(),
+            'deviceId' => 'one',
+            'tournament' => ['id' => $t['id'], 'fixture' => $fixture],
+        ])->assertOk()->json();
+    }
+
+    /** The first one wins with the first two darts. */
+    private function win(array $match, int $version = 0): void
+    {
+        $this->postJson('/api/v1/matches/'.$match['id'].'/events', ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => $version, 'events' => [[
+            'id' => (string) Str::uuid(), 'type' => 'visit', 'createdAt' => now()->toISOString(),
+            'payload' => ['participant' => $match['sides'][0]['members'][0]['id'], 'kind' => 'total', 'total' => 100, 'dartsUsed' => 2],
+        ]]])->assertOk()->assertJsonPath('status', 'finished');
+    }
+
+    private function fixtures(array $t): array
+    {
+        return array_column(array_merge(...$this->getJson('/api/v1/tournaments/'.$t['id'])->assertOk()->json('rounds')), null, 'id');
+    }
+
+    public function test_a_knockout_follows_its_matches(): void
+    {
+        [$a, $b, $c, $d, $stranger] = User::factory(5)->create();
+        $t = $this->as($a)->tournament([$a, $b, $c, $d], ['third' => true]);
+        $this->assertSame([0, 3], $t['rounds'][0][0]['entrants']);
+        $this->assertSame([null, null], $t['rounds'][1][1]['entrants']);
+        $this->assertSame(['winnerOf' => 'r1-1'], $t['rounds'][1][1]['from'][0]);
+        $this->assertSame([false, null, null], [$t['finished'], $t['winner'], $t['standings']]);
+
+        $m = $this->create($t, 'r1-1', $d, $a);
+        $this->assertSame(['id' => $t['id'], 'fixture' => 'r1-1'], $m['tournament']);
+        $this->assertSame('live', $this->fixtures($t)['r1-1']['match']['status']);
+        // It is being played already, and nobody has come to the final yet. What does not fit is an ordinary match.
+        $this->assertNull($this->create($t, 'r1-1', $a, $d)['tournament']);
+        $this->assertNull($this->create($t, 'r2-1', $a, $b)['tournament']);
+        $this->assertNull($this->create($t, 'r1-2', $b, $a)['tournament']);
+        $this->assertNull($this->create($t, 'r1-2', $b, $c, ['config' => ['start' => 99] + self::CONFIG])['tournament']);
+        $this->win($m);
+        $f = $this->fixtures($t);
+        $this->assertSame([1, [0, 1], [3, null], [0, null]], [$f['r1-1']['winner'], $f['r1-1']['score'], $f['r2-1']['entrants'], $f['third']['entrants']]);
+
+        $this->win($semi = $this->create($t, 'r1-2', $b, $c));
+        $this->win($this->create($t, 'third', $c, $a));
+        $this->win($this->create($t, 'r2-1', $b, $d));
+        $this->getJson('/api/v1/tournaments/'.$t['id'])->assertJsonPath('finished', true)->assertJsonPath('winner', 1);
+        $this->getJson('/api/v1/tournaments')->assertJsonPath('0.winner', 1)->assertJsonMissingPath('0.rounds');
+
+        // The matches of others stay theirs, the results are for everybody in the tournament.
+        $f = $this->as($d)->fixtures($t);
+        $this->assertSame([['id' => null, 'status' => 'finished'], [1, 0]], [$f['r1-2']['match'], $f['r1-2']['score']]);
+        $this->assertNotNull($f['r1-1']['match']['id']);
+        $this->deleteJson('/api/v1/tournaments/'.$t['id'])->assertForbidden();
+        $this->as($stranger)->getJson('/api/v1/tournaments/'.$t['id'])->assertNotFound();
+        $this->getJson('/api/v1/tournaments')->assertExactJson([]);
+
+        // Without the semifinal nobody has reached the final, and its match no longer counts there.
+        $this->as($a)->deleteJson('/api/v1/matches/'.$semi['id'])->assertNoContent();
+        $f = $this->fixtures($t);
+        $this->assertSame([null, [3, null], null], [$f['r1-2']['match'], $f['r2-1']['entrants'], $f['r2-1']['match']]);
+        $this->win($this->create($t, 'r1-2', $c, $b));
+        $f = $this->fixtures($t);
+        $this->assertSame([[3, 2], null], [$f['r2-1']['entrants'], $f['r2-1']['match']]);
+
+        $this->deleteJson('/api/v1/tournaments/'.$t['id'])->assertNoContent();
+        $this->getJson('/api/v1/matches/'.$m['id'])->assertOk()->assertJsonPath('tournament', null);
+    }
+
+    public function test_a_league_has_a_table_and_knows_walkovers(): void
+    {
+        [$a, $b, $c] = User::factory(3)->create();
+        $t = $this->as($a)->tournament([$a, $b, $c], ['kind' => 'league']);
+        $this->assertSame([1, 1, 1], array_column($t['standings'], 'place'));
+        $of = fn (int $x, int $y) => collect($this->fixtures($t))->first(fn ($f) => $f['entrants'] === [$x, $y] || $f['entrants'] === [$y, $x]);
+        $this->win($this->create($t, $of(0, 1)['id'], $a, $b));
+        $url = '/api/v1/tournaments/'.$t['id'].'/walkovers/';
+        $this->putJson($url.$of(0, 1)['id'], ['winner' => 0])->assertConflict()->assertJsonPath('code', 'fixture_closed');
+        $open = $of(1, 2);
+        $this->as($b)->putJson($url.$open['id'], ['winner' => 0])->assertForbidden();
+        $this->as($a)->putJson($url.'r9-9', ['winner' => 0])->assertNotFound();
+        $side = array_search(1, $open['entrants'], true);
+        $this->putJson($url.$open['id'], ['winner' => $side])->assertOk();
+        $this->assertSame([$side, true, null], [$of(1, 2)['winner'], $of(1, 2)['walkover'], $of(1, 2)['match']]);
+        $this->win($this->create($t, $of(0, 2)['id'], $c, $a));
+        // One win each. Ben has none of his legs, so he is last.
+        $now = $this->getJson('/api/v1/tournaments/'.$t['id'])->assertJsonPath('finished', true)->assertJsonPath('winner', 2)->json('standings');
+        $this->assertSame([[2, 1, 1, 0], [0, 2, 1, 1], [1, 3, 0, 1]], array_map(fn ($r) => [$r['entrant'], $r['place'], $r['legsWon'], $r['legsLost']], $now));
+        $this->putJson($url.$open['id'], ['winner' => null])->assertOk()->assertJsonPath('finished', false);
+    }
+
+    public function test_a_merged_guest_goes_on_as_the_account(): void
+    {
+        [$a, $b] = User::factory(2)->create();
+        $guest = (string) Str::uuid();
+        $this->as($a)->postJson('/api/v1/players', ['id' => $guest, 'name' => 'Gast'])->assertOk();
+        $t = $this->tournament([$a], ['entrants' => [['name' => null, 'playerIds' => [$a->profile()->id]], ['name' => null, 'playerIds' => [$guest]]]]);
+        $this->as($b)->getJson('/api/v1/tournaments/'.$t['id'])->assertNotFound();
+        PlayerData::merge($guest, $b->profile()->id, true);
+        $this->getJson('/api/v1/tournaments/'.$t['id'])->assertOk()->assertJsonPath('entrants.1.members.0.name', $b->profile()->name);
+        // Anybody in the tournament may start a match of it.
+        $this->assertNotNull($this->create($t, 'r1-1', $b, $a)['tournament']);
+
+        $this->as($a)->postJson('/api/v1/players', ['id' => $twice = (string) Str::uuid(), 'name' => 'Noch ein Gast'])->assertOk();
+        $this->tournament([$b], ['entrants' => [['name' => null, 'playerIds' => [$b->profile()->id]], ['name' => null, 'playerIds' => [$twice]]]]);
+        $this->expectExceptionMessage('claim_conflict');
+        PlayerData::merge($twice, $b->profile()->id, true);
+    }
+
+    public function test_only_what_can_be_played_is_accepted(): void
+    {
+        [$a, $b, $c] = User::factory(3)->create();
+        $id = fn (User ...$u) => ['name' => null, 'playerIds' => array_map(fn ($u) => $u->profile()->id, $u)];
+        $valid = ['id' => (string) Str::uuid(), 'name' => 'x', 'kind' => 'league', 'config' => self::CONFIG, 'entrants' => [$id($a), $id($b)]];
+        $this->as($a);
+        foreach ([
+            ['entrants' => [$id($a)]],
+            ['entrants' => [$id($a), $id($a)]],
+            ['entrants' => [$id($a, $b), $id($c)]],
+            ['entrants' => [$id($a), ['name' => null, 'playerIds' => [(string) Str::uuid()]]]],
+            ['kind' => 'other'],
+            ['config' => ['mode' => 'highscore', 'rounds' => 7, 'format' => self::CONFIG['format']]],
+            ['config' => ['start' => 1] + self::CONFIG],
+            ['times' => 3],
+        ] as $change) {
+            $this->postJson('/api/v1/tournaments', $change + $valid)->assertUnprocessable();
+        }
+        $this->postJson('/api/v1/tournaments', $valid)->assertOk();
+        // The same request once more, and somebody else with the same id.
+        $this->postJson('/api/v1/tournaments', $valid)->assertOk();
+        $this->as($b)->postJson('/api/v1/tournaments', $valid)->assertNotFound();
+        $this->assertSame(1, DB::table('tournaments')->count());
+    }
+}

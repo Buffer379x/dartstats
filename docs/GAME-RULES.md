@@ -127,6 +127,16 @@ Gegner aus den eigenen früheren Legs. Wie der Dart Bot ist er für die Engine e
 
 Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, `undo` (letzte Aufnahme zurücknehmen), `amend` (eine frühere Aufnahme ersetzen), `stop` (übrige Plätze nicht ausspielen, auch das nimmt `undo` zurück). Danach wird das Match neu berechnet. Passt eine spätere Aufnahme nicht mehr zum korrigierten Verlauf, etwa weil das Leg früher endet, wird die Korrektur abgelehnt; dann hilft Rückgängig bis zu dieser Stelle.
 
+## Turniere
+
+Auslosung und Tabelle berechnet nur der Server (`App\Game\Draw`, `App\Services\Tournaments`).
+
+- **K.-o.:** Die Reihenfolge der Teilnehmer ist die Setzliste. Die beiden Ersten können sich frühestens im Finale treffen. Ist die Zahl keine Zweierpotenz, setzen die Ersten in der ersten Runde aus.
+- **Spiel um Platz 3:** zwischen den Verlierern der Halbfinals, ab vier Teilnehmern.
+- **Jeder gegen jeden:** In jeder Runde spielt jeder höchstens einmal. Mit Rückspiel trifft man sich in der zweiten Hälfte noch einmal.
+- **Tabelle:** Siege, dann Differenz der Legs, dann gewonnene Legs. Wer in allem gleich ist, teilt sich den Platz. An der Spitze gibt es dann keinen alleinigen Sieger.
+- **Kampflos:** zählt als Sieg ohne Legs, weil keine gespielt wurden. In Statistiken kommt es nicht vor.
+
 ## Kennzahlen
 
 | Kennzahl | Berechnung |

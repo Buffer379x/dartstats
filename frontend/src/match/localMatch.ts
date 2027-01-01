@@ -1,5 +1,5 @@
 import type {
-  CreateMatchRequest, Ghost, MatchContext, MatchDetail, MatchListItem, MatchMeta, Me, Player, ScoreMeta, StoredEvent,
+  CreateMatchRequest, Ghost, MatchContext, MatchDetail, MatchListItem, MatchMeta, Me, Player, ScoreMeta, StoredEvent, TournamentFixtureRef,
 } from '../api/types'
 import { replay, type GameConfig, type MatchEvent, type MatchState } from '../engine'
 import * as vault from '../offline/vault'
@@ -60,6 +60,7 @@ export function newLocalMatch(input: {
   newGuests: { id: string; name: string }[]
   ghost?: Ghost | null
   lobby?: string
+  tournament?: TournamentFixtureRef
 }): LocalMatch {
   const id = crypto.randomUUID()
   const startedAt = new Date().toISOString()
@@ -75,7 +76,7 @@ export function newLocalMatch(input: {
     meta: {
       id, config: input.config, context: input.context, sides, status: 'live', version: 0, revision: 0,
       leaseEpoch: 1, controllerDeviceId: input.deviceId, controllerName: input.me.name, createdBy: input.me.id,
-      scorekeepers: [], permissions: { score: true, manage: true }, startedAt, finishedAt: null, winner: null,
+      scorekeepers: [], permissions: { score: true, manage: true }, tournament: input.tournament ?? null, startedAt, finishedAt: null, winner: null,
     },
     acked: [],
     outbox: [],
@@ -84,6 +85,7 @@ export function newLocalMatch(input: {
       sides: sides.map((s) => ({ name: s.name, members: s.members.map((m) => ({ id: m.id, playerId: m.playerId })) })),
       ...(input.ghost ? { ghost: input.ghost } : {}),
       ...(input.lobby ? { lobby: input.lobby } : {}),
+      ...(input.tournament ? { tournament: input.tournament } : {}),
     },
     guests: input.newGuests.filter((g) => used.has(g.id)),
     ghost: input.ghost ?? null,

@@ -163,3 +163,10 @@ button.fixture {
 .block-rows > .pair-second {
   border-bottom-color: var(--border-strong);
 }
+
+/* Two names of a team can be long, and it must be clear which one it is. */
+.fixture-choice {
+  padding-block: var(--sp-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

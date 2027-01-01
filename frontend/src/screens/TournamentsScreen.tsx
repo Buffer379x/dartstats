@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api } from '../api/endpoints'
 import type { TournamentSummary } from '../api/types'
-import { useSession } from '../app/session'
+import { useMe, useSession } from '../app/session'
 import { errorText, fmtDay } from '../ui/format'
 import { useLayout } from '../ui/layout'
 import { formatModeShort } from '../ui/matchHelpers'
@@ -16,10 +16,11 @@ export function TournamentsScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const layout = useLayout()
+  const me = useMe()
   const { state } = useSession()
   const offline = state.status === 'ready' && state.offline
   const query = useQuery({
-    queryKey: ['tournaments'],
+    queryKey: ['tournaments', me.id],
     queryFn: ({ signal }) => api.tournaments(signal),
     enabled: !offline,
     staleTime: 0,

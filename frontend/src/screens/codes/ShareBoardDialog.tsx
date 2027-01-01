@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/endpoints'
 import { errorText } from '../../ui/format'
@@ -7,12 +7,7 @@ import { Modal } from '../../ui/Modal'
 import { Button, ErrorState, LoadingState, Notice } from '../../ui/primitives'
 import { useToast } from '../../ui/Toast'
 import { CodeCard } from './CodeCard'
-
-const KEY = ['shared-board']
-
-/** The own board, if one is open. Only looks: nothing is shared before a button says so. */
-const useSharedBoard = () =>
-  useQuery({ queryKey: KEY, queryFn: async () => (await api.sharedBoard()) ?? null, staleTime: 0, gcTime: 0 })
+import { BOARD_KEY, useSharedBoard } from './useSharedBoard'
 
 /** Opens the score to everybody who has the code. Without a match it only offers to stop. */
 export function ShareBoardDialog({ matchId, open, onClose }: { matchId?: string; open: boolean; onClose: () => void }) {
@@ -35,8 +30,8 @@ function ShareBoard({ matchId, onClose }: { matchId?: string; onClose: () => voi
     setBusy(true)
     try {
       // An answer already on its way would show the state from before.
-      await queries.cancelQueries({ queryKey: KEY })
-      queries.setQueryData(KEY, (await act()) ?? null)
+      await queries.cancelQueries({ queryKey: BOARD_KEY })
+      queries.setQueryData(BOARD_KEY, (await act()) ?? null)
       if (!matchId) onClose()
     } catch (err) {
       toast.show(errorText(err), 'danger')

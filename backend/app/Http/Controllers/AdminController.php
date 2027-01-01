@@ -87,6 +87,8 @@ final class AdminController extends Controller
                 $links->where(fn ($q) => $q->where('role', 'admin')->orWhere('kind', 'password_reset'))->delete();
             }
             if ($delete) {
+                // Before the matches, like everywhere.
+                DB::table('tournaments')->where('created_by', $id)->update(['created_by' => null]);
                 Accounts::changed($user->profile()->id);
                 DB::table('matches')
                     ->where('controller_user_id', $id)
@@ -94,7 +96,6 @@ final class AdminController extends Controller
                         ->where('user_id', $id)
                         ->select('match_id'))
                     ->increment('revision');
-                DB::table('tournaments')->where('created_by', $id)->update(['created_by' => null]);
                 $user->delete();
 
                 return [];

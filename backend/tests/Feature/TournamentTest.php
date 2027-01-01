@@ -38,8 +38,7 @@ class TournamentTest extends TestCase
     private function create(array $t, string $fixture, User $one, User $two, array $change = []): array
     {
         $this->travel(1)->minutes();
-
-        return $this->postJson('/api/v1/matches', $change + [
+        $body = $change + [
             'id' => (string) Str::uuid(),
             'context' => 'match',
             'config' => $t['config'],
@@ -47,7 +46,13 @@ class TournamentTest extends TestCase
             'startedAt' => now()->toISOString(),
             'deviceId' => 'one',
             'tournament' => ['id' => $t['id'], 'fixture' => $fixture],
-        ])->assertOk()->json();
+        ];
+        $match = $this->postJson('/api/v1/matches', $body)->assertOk()->json();
+        // Repeated after an older version has refused the tournament.
+        unset($body['tournament']);
+        $this->postJson('/api/v1/matches', $body)->assertOk()->assertJsonPath('tournament', $match['tournament']);
+
+        return $match;
     }
 
     /** The first one wins with the first two darts. */

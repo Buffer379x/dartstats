@@ -32,7 +32,7 @@ export function FixtureDialog({ tournament, fixture, offline, busy, onStart, onW
       ) : deciding ? (
         <div className="stack">
           {names.map((name, side) => (
-            <Button key={side} size="lg" full disabled={busy || offline} onClick={() => onWalkover(side as 0 | 1)}>
+            <Button key={side} size="lg" full className="fixture-choice" disabled={busy || offline} onClick={() => onWalkover(side as 0 | 1)}>
               {t(tournament.kind === 'knockout' ? 'tournament.walkoverFor' : 'tournament.walkoverWin', { name })}
             </Button>
           ))}
@@ -42,7 +42,7 @@ export function FixtureDialog({ tournament, fixture, offline, busy, onStart, onW
           <Section title={t('tournament.whoStarts')}>
             <div className="stack">
               {names.map((name, side) => (
-                <Button key={side} size="lg" full disabled={busy} onClick={() => onStart(side as 0 | 1)}>
+                <Button key={side} size="lg" full className="fixture-choice" disabled={busy} onClick={() => onStart(side as 0 | 1)}>
                   {name}
                 </Button>
               ))}

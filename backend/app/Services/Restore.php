@@ -5,11 +5,15 @@ namespace App\Services;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use ZipArchive;
 
 final class Restore
 {
+    /** Newer than the first version. An older one that runs after a rollback does not save them. */
+    private const ADDED = ['tournaments', 'tournament_players'];
+
     public function __construct(private Backups $backups) {}
 
     /**
@@ -23,9 +27,9 @@ final class Restore
             && version_compare(ltrim($m['appVersion'], 'v'), ltrim(UpdateStatus::installed()['version'], 'v'), '<='));
         $tables = $m['tables'];
         Backups::check(! array_diff(array_keys($tables), Backups::stored()) && isset($tables['migrations'],$tables['users']));
-        // After a rollback the older version saves only the tables it knows.
-        if ($m['lastMigration'] === array_key_last($migrations) && $m['appVersion'] === UpdateStatus::installed()['version']) {
-            Backups::check(! array_diff(Backups::stored(), array_keys($tables)));
+        if ($m['lastMigration'] === array_key_last($migrations)) {
+            $missing = array_values(array_diff(Backups::stored(), array_keys($tables)));
+            Backups::check(! $missing || ($missing === self::ADDED && $m['appVersion'] !== UpdateStatus::installed()['version']));
         }
         $files = $m['sha256'];
         Backups::check(count($files) + 1 === $zip->numFiles);
@@ -131,6 +135,9 @@ final class Restore
                     if ($table !== 'migrations' && isset($m['tables'][$table])) {
                         $this->load($zip, $table);
                     }
+                }
+                if (! isset($m['tables']['tournaments']) && Schema::hasColumn('matches', 'tournament_id')) {
+                    DB::table('matches')->whereNotNull('tournament_id')->update(['tournament_id' => null, 'fixture' => null]);
                 }
                 // Signed-out devices and used links must not come back to life.
                 DB::table('users')->update(['remember_token' => null]);

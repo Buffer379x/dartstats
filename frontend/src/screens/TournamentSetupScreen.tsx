@@ -90,7 +90,7 @@ export function TournamentSetupScreen() {
         entrants: Array.from({ length: entrants }, (_, i) => ({ name: null, playerIds: line.slice(i * size, (i + 1) * size).map((p) => p.id) })),
         ...(kind === 'league' ? { times: twice ? 2 : 1 } : { third: third && entrants >= 4 }),
       })
-      queries.setQueryData(['tournaments', id], tournament)
+      queries.setQueryData(['tournaments', me.id, id], tournament)
       navigate(`/tournaments/${id}`, { replace: true })
     } catch (err) {
       setError(errorText(err))

@@ -19,7 +19,12 @@ final class MatchWriter
     {
         $id = $d['id'];
         $started = Input::date($d['startedAt']);
-        $hash = hash('sha256', Input::canonical($d));
+        // What the match belongs to is not part of it: an older version refuses these, and the client repeats without them.
+        $hash = hash('sha256', Input::canonical(Arr::except($d, ['lobby', 'tournament'])));
+        // Before any match, like everywhere. Devices that start the same fixture wait here for each other.
+        if (isset($d['tournament'])) {
+            DB::table('tournaments')->where('id', $d['tournament']['id'])->lockForUpdate()->value('id');
+        }
         $old = DB::table('matches')->where('id', $id)->lockForUpdate()->first();
         if ($old) {
             abort_if($old->created_by !== $u->id, 404);

@@ -22,6 +22,7 @@ import { formatPlace } from '../ui/modes'
 import { Block, Button, ErrorState, Figure, LoadingState, Notice, OfflineBanner, Section } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { SharedBoardNotice } from './codes/ShareBoardDialog'
+import { useSharedBoard } from './codes/useSharedBoard'
 import { MatchRow } from './MatchRow'
 import { loadLastSetup } from './setupStorage'
 import { TournamentRow } from './TournamentsScreen'
@@ -85,7 +86,7 @@ export function HomeScreen() {
   })
 
   const tournamentsQuery = useQuery({
-    queryKey: ['tournaments'],
+    queryKey: ['tournaments', me.id],
     queryFn: ({ signal }) => api.tournaments(signal),
     enabled: !offline,
   })
@@ -207,7 +208,8 @@ export function HomeScreen() {
     const timer = setTimeout(() => setWaited(true), LONGEST_WAIT)
     return () => clearTimeout(timer)
   }, [])
-  const arriving = localQuery.isLoading || liveServerQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
+  const board = useSharedBoard(!offline)
+  const arriving = board.isLoading || localQuery.isLoading || liveServerQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
   const open = (m: MatchListItem) => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)
 
   return (

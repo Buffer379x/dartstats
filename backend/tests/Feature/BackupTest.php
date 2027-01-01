@@ -35,6 +35,8 @@ class BackupTest extends TestCase
             file_put_contents($file, 'hello');
             $user->forceFill(['remember_token' => 'old-device'])->save();
             DB::table('invitations')->insert(['kind' => 'password_reset', 'token_hash' => 'x', 'role' => 'admin', 'user_id' => $user->id, 'created_by' => $user->id, 'created_at' => now(), 'expires_at' => now()->addDay()]);
+            $match = ['id' => (string) Str::uuid(), 'fingerprint' => '', 'mode' => 'x01', 'context' => 'match', 'config' => '{}', 'side_names' => '[null]', 'side_count' => 1, 'status' => 'live', 'version' => 0, 'revision' => 1, 'lease_epoch' => 1, 'controller_device_id' => 'one', 'created_by' => $user->id, 'summary' => '[]', 'started_at' => now()];
+            DB::table('matches')->insert($match + ['tournament_id' => Str::uuid(), 'fixture' => 'r1-1']);
             $this->artisan('dartstats:backup')->assertSuccessful();
             $b = app(Backups::class);
             $name = $b->all()[0]['name'];
@@ -92,7 +94,15 @@ class BackupTest extends TestCase
                 $zip->close();
                 $this->artisan('dartstats:restore', ['file' => $bad, '--force' => true])->$expected();
             }
+            // Its tournament is gone, and no later one with the same id may take it over.
+            $this->assertDatabaseHas('matches', ['id' => $match['id'], 'tournament_id' => null, 'fixture' => null]);
             $this->assertDatabaseHas('users', ['username' => 'alice']);
+            // Repeated after an interruption, the migration adds only what is missing.
+            Schema::table('tournament_players', fn ($t) => $t->dropIndex(['player_id']));
+            DB::table('migrations')->where('migration', 'like', '%add_tournaments')->delete();
+            $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+            $this->assertTrue(Schema::hasIndex('tournament_players', ['player_id']));
+            $this->assertCount(1, Schema::getForeignKeys('tournament_players'));
             // Rows that cannot be loaded: the app must not come back with half its data.
             copy($path, $bad);
             $zip = new ZipArchive;

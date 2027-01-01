@@ -18,7 +18,7 @@
     "lease_lost": "Another device has taken over scoring.",
     "id_conflict": "This data already exists with different content.",
     "match_closed": "This match no longer accepts entries.",
-    "claim_conflict": "Both profiles appear in the same match and cannot be merged.",
+    "claim_conflict": "Both profiles appear in the same match or tournament and cannot be merged.",
     "invalid_config": "These settings do not go together.",
     "invalid_sides": "This line-up is not valid.",
     "invalid_dart": "That segment does not exist.",
@@ -834,6 +834,7 @@
     "walkoverUndo": "Take back the walkover",
     "next": "Open fixtures",
     "done": "Played rounds",
+    "changed": "A result has changed. Others play here now.",
     "back": "To the tournament",
     "delete": "Delete tournament",
     "deleteDesc": "The fixtures and the table go. The matches played stay in the history and the statistics."

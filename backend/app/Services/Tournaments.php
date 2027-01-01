@@ -58,13 +58,16 @@ final class Tournaments
     {
         $ids = $tournaments->pluck('id');
         $entrants = $tournaments->mapWithKeys(fn ($t) => [$t->id => array_map(fn ($name) => ['name' => $name, 'members' => []], json_decode($t->data, true)['names'])])->all();
-        foreach (DB::table('tournament_players as t')
-            ->leftJoin('players as a', 'a.id', 't.player_id')
-            ->whereIn('t.tournament_id', $ids)
-            ->orderBy('t.entrant')
-            ->orderBy('t.position')
-            ->get(['t.tournament_id', 't.entrant', 't.player_id', 'a.name']) as $p) {
-            $entrants[$p->tournament_id][$p->entrant]['members'][] = ['playerId' => $p->player_id, 'name' => $p->name ?? '–'];
+        // Locked like the matches: a guest merged right now must be the same person in both.
+        $entered = DB::table('tournament_players')
+            ->whereIn('tournament_id', $ids)
+            ->orderBy('entrant')
+            ->orderBy('position')
+            ->when($lock, fn ($q) => $q->lockForUpdate())
+            ->get(['tournament_id', 'entrant', 'player_id']);
+        $names = DB::table('players')->whereIn('id', $entered->pluck('player_id')->unique())->pluck('name', 'id');
+        foreach ($entered as $p) {
+            $entrants[$p->tournament_id][$p->entrant]['members'][] = ['playerId' => $p->player_id, 'name' => $names[$p->player_id] ?? '–'];
         }
         $matches = DB::table('matches')
             ->whereIn('tournament_id', $ids)

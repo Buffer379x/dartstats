@@ -38,7 +38,7 @@ export function TournamentScreen() {
   const offline = state.status === 'ready' && state.offline
   const players = usePlayers()
 
-  const key = ['tournaments', id]
+  const key = ['tournaments', me.id, id]
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => api.tournament(id!, signal),
@@ -52,16 +52,19 @@ export function TournamentScreen() {
   const gone = query.error instanceof ApiError && [403, 404].includes(query.error.status)
   const tournament = gone ? undefined : query.data
 
-  const [selected, setSelected] = useState<string | null>(null)
+  const [selected, setSelected] = useState<Pick<Fixture, 'id' | 'entrants'> | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const fixture = tournament?.rounds.flat().find((f) => f.id === selected)
+  const fixture = tournament?.rounds.flat().find((f) => f.id === selected?.id)
   // Somebody else has started or decided it in the meantime.
-  const stale = fixture !== undefined && !isReady(fixture) && !fixture.walkover
+  const others = fixture !== undefined && fixture.entrants.join() !== selected?.entrants.join()
+  const stale = others || (fixture !== undefined && !isReady(fixture) && !fixture.walkover)
   useEffect(() => {
+    if (!stale) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the dialog has nothing left to offer
-    if (stale) setSelected(null)
-  }, [stale])
+    setSelected(null)
+    if (others) toast.show(t('tournament.changed'))
+  }, [stale, others, toast, t])
 
   const back = '/tournaments'
   if (!tournament) {
@@ -114,7 +117,7 @@ export function TournamentScreen() {
     await api.deleteTournament(tournament.id)
     navigate(back, { replace: true })
     queries.removeQueries({ queryKey: key })
-    void queries.invalidateQueries({ queryKey: ['tournaments'], exact: true })
+    void queries.invalidateQueries({ queryKey: ['tournaments', me.id], exact: true })
   })
 
   const unsent = (f: Fixture) => local.data?.find((m) =>
@@ -127,7 +130,7 @@ export function TournamentScreen() {
     if (mine) return () => navigate(`/match/${mine.id}`)
     const { match } = f
     if (match) return match.id === null ? undefined : () => navigate(match.status === 'live' ? `/match/${match.id}` : `/history?match=${match.id}`)
-    return isReady(f) || (f.walkover && tournament.canManage) ? () => setSelected(f.id) : undefined
+    return isReady(f) || (f.walkover && tournament.canManage) ? () => setSelected(f) : undefined
   }
   const box = (f: Fixture) => <FixtureBox tournament={tournament} fixture={f} onSelect={action(f)} />
 
@@ -273,7 +276,7 @@ function League({ tournament, box }: { tournament: Tournament; box: Box }) {
   return (
     <div className="league">
       <Section title={t('tournament.table')}>
-        <div className="table-wrap">
+        <div className="table-wrap" role="region" aria-label={t('tournament.table')} tabIndex={0}>
           <table className="data-table">
             <thead>
               <tr>

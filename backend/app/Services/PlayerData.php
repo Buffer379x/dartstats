@@ -53,13 +53,14 @@ final class PlayerData
                 ->whereIn('tournament_id', DB::table('tournament_players')->select('tournament_id')->where('player_id', $target))
                 ->exists();
             ApiError::ensure(! $conflict, 'claim_conflict', 409);
+            // Before the matches, in the same order as Tournaments::load.
+            $entered->update(['player_id' => $target]);
             Accounts::changed($guest);
             $owner = User::find($players[$target]->user_id);
             if (! $asked && $owner && $owner->id !== Auth::id() && $owner->settings['consentMode'] === 'confirm') {
                 $played->clone()->where('consent', 'accepted')->update(['consent' => 'pending']);
             }
             $played->update(['player_id' => $target]);
-            $entered->update(['player_id' => $target]);
             DB::table('players')->where('id', $guest)->update(['merged_into_id' => $target]);
             DB::table('invitations')->where('guest_player_id', $guest)->whereNull('used_at')->delete();
             DB::table('player_claims')

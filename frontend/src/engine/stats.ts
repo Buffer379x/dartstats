@@ -129,7 +129,8 @@ export function matchStats(config: GameConfig, sides: readonly Side[], state: Ma
         if (v.doubleAttempts !== null) recordedVisits++
       }
       for (const d of dartDetails(v.before, isOpen(v), v.darts ?? [], config)) {
-        if (!d.attempt || !isOneDartFinish(d.before, 'double') || (d.hit && !d.code.startsWith('D'))) continue
+        // Where other fields end the leg as well, nobody knows what a miss was aimed at.
+        if (!d.attempt || config.out !== 'double' || !isOneDartFinish(d.before, 'double')) continue
         const segment = d.before / 2
         const entry = doubles.get(segment) ?? { segment, hits: 0, attempts: 0, darts: {} }
         entry.attempts++

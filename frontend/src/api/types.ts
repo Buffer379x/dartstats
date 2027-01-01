@@ -243,13 +243,13 @@ export interface PlayerStats {
     /** Visits where attempts mattered / were recorded. */
     relevantVisits: number
     recordedVisits: number
-    /** Detailed scoring only. `darts`: where the darts aimed at this double landed. */
+    /** Double out and detailed scoring only. `darts`: where the darts aimed at this double landed. */
     doubles: { segment: number; hits: number; attempts: number; darts: Record<string, number> }[]
   }
   cricket: { visits: number; darts: number; marksPerRound: number | null }
   /** Every mode except X01 and Cricket, one entry for each set of rules. */
   programs: ProgramStats[]
-  /** X01 by day. Every rate comes with what it is based on, so that days can be added up. */
+  /** X01 by day, in the time zone asked for. Every rate comes with what it is based on, so that days can be added up. */
   trend: {
     date: string
     average: number | null
@@ -257,9 +257,9 @@ export interface PlayerStats {
     matches: number
     first9: number | null
     first9Darts: number
-    /** Only from visits whose attempts were recorded. */
-    checkoutHits: number
-    checkoutAttempts: number
+    /** Only from visits whose attempts were recorded. null: none were. */
+    checkoutHits: number | null
+    checkoutAttempts: number | null
   }[]
   /** When the best values were reached first. */
   records: Record<'average' | 'visit' | 'checkout' | 'leg', StatRecord | null>

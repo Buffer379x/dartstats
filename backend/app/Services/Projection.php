@@ -108,8 +108,8 @@ final class Projection
                 foreach ($v['darts'] as $j => $code) {
                     $d = $details[$j] ?? null;
                     $before = $d['before'] ?? null;
-                    $double = ($d['attempt'] ?? false) && Finish::isOneDartFinish($before, 'double')
-                        && (! $d['hit'] || str_starts_with($code, 'D'));
+                    // Where other fields end the leg as well, nobody knows what a miss was aimed at.
+                    $double = ($d['attempt'] ?? false) && $config['out'] === 'double' && Finish::isOneDartFinish($before, 'double');
                     $rows[] = [
                         'visit_id' => $visit,
                         'code' => $code,

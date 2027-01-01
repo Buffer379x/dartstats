@@ -43,7 +43,7 @@ export const api = {
   mergeGuest: (id: string, into: string) => post<void>(`/players/${id}/merge`, { into }),
   resetPlayer: (id: string) => post<void>(`/players/${id}/reset`),
   stats: (id: string, filter: StatsFilter, signal?: AbortSignal) =>
-    get<PlayerStats>(`/players/${id}/stats${query({ ...filter })}`, signal),
+    get<PlayerStats>(`/players/${id}/stats${query({ ...filter, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`, signal),
   health: () => get<{ status: string; version: string }>('/health'),
 
   claims: () => get<PlayerClaim[]>('/claims'),

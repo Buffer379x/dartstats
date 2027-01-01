@@ -44,7 +44,7 @@ export function trendPoints(trend: PlayerStats['trend'], measure: Measure, step:
   for (const day of trend) {
     const [sum, weight] =
       measure === 'checkout'
-        ? [day.checkoutHits, day.checkoutAttempts]
+        ? [day.checkoutHits ?? 0, day.checkoutAttempts ?? 0]
         : measure === 'first9'
           ? [(day.first9 ?? 0) * day.first9Darts, day.first9Darts]
           : [(day.average ?? 0) * day.darts, day.darts]

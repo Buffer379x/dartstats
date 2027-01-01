@@ -133,7 +133,7 @@ class MatchTest extends TestCase
         // Others see when something was reached, but not in which match.
         $this->flushSession()->actingAs($b)->getJson($stats)
             ->assertJsonPath('records.average.matchId', null)
-            ->assertJsonPath('records.average.date', $three['createdAt']);
+            ->assertJsonPath('records.average.date', $game['startedAt']);
         $this->putJson($url.'/participation', ['consent' => 'accepted'])->assertNoContent();
         $this->getJson($other)->assertJsonPath('matches.lost', 1);
         $this->putJson($url.'/participation', ['consent' => 'declined'])->assertNoContent();
@@ -230,7 +230,7 @@ class MatchTest extends TestCase
             ->assertJsonCount(1, 'training.days')
             ->assertJsonPath('training.days.0.sessions', 1)
             ->assertJsonPath('training.days.0.minutes', 6)
-            ->assertJsonPath('records', ['average' => null, 'visit' => null, 'checkout' => null, 'leg' => ['matchId' => $game['id'], 'date' => $events[2]['createdAt']]])
+            ->assertJsonPath('records', ['average' => null, 'visit' => null, 'checkout' => null, 'leg' => ['matchId' => $game['id'], 'date' => $game['startedAt']]])
             ->assertJsonPath('matches.played', 0)
             ->assertJsonPath('x01.visits', 0);
         $this->getJson($stats.'?mode=x01')->assertJsonPath('cricket.marksPerRound', null);
@@ -258,6 +258,36 @@ class MatchTest extends TestCase
             ->assertJsonPath('legs.bestDarts', null)
             ->assertJsonPath('programs.0.best', null)
             ->assertJsonPath('programs.0.darts', 0);
+    }
+
+    public function test_days_follow_the_time_zone_of_the_device_and_the_start(): void
+    {
+        $user = User::factory()->create();
+        $this->travelTo('2026-12-29 12:00:00');
+        $this->actingAs($user);
+        // Winter in Berlin: still Sunday the 27th in London, already Monday there.
+        foreach (['2026-12-27T23:10:00.000000Z', '2026-12-27T22:50:00.000000Z'] as $i => $start) {
+            $game = ['context' => 'training', 'startedAt' => $start] + $this->setupGame($user);
+            $this->postJson('/api/v1/matches', $game)->assertOk();
+            $visit = $this->event($game['sides'][0]['members'][0]['id'], ['darts' => ['T20', 'D20']]);
+            $visit['createdAt'] = '2026-12-27T23:30:00.000000Z';
+            if ($i) {
+                $visit['payload'] = ['participant' => $visit['payload']['participant'], 'kind' => 'total', 'total' => 100, 'dartsUsed' => 2];
+            }
+            $this->postJson('/api/v1/matches/'.$game['id'].'/events', ['events' => [$visit], 'baseVersion' => 0, 'leaseEpoch' => 1, 'deviceId' => 'one'])
+                ->assertOk()->assertJsonPath('status', 'finished');
+        }
+        $stats = '/api/v1/players/'.$user->profile()->id.'/stats';
+        $this->getJson($stats.'?tz=Europe/Berlin')
+            ->assertOk()
+            ->assertJsonPath('trend.*.date', ['2026-12-27', '2026-12-28'])
+            ->assertJsonPath('training.days.*.date', ['2026-12-27', '2026-12-28'])
+            // Attempts that nobody entered are not 0.
+            ->assertJsonPath('trend.*.checkoutAttempts', [null, 1])
+            ->assertJsonPath('trend.*.checkoutHits', [null, 1])
+            // Reached twice. What was started first counts.
+            ->assertJsonPath('records.checkout.date', '2026-12-27T22:50:00.000000Z');
+        $this->getJson($stats.'?tz=Mars/Olympus')->assertOk()->assertJsonPath('trend.*.date', ['2026-12-27']);
     }
 
     public function test_program_figures_cover_all_sessions_and_keep_the_latest_thirty(): void
@@ -438,6 +468,26 @@ class MatchTest extends TestCase
         (require database_path('migrations/2026_12_31_000000_default_to_single_darts.php'))->up();
         $this->assertEquals(['theme' => 'light'] + User::DEFAULTS, $user->fresh()->settings);
         $this->assertSame('detailed', User::DEFAULTS['inputMode']);
+    }
+
+    public function test_only_double_out_tells_which_double_was_aimed_at(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        foreach (['double', 'straight'] as $out) {
+            $game = $this->setupGame($user);
+            $game['config']['out'] = $out;
+            $this->postJson('/api/v1/matches', $game)->assertOk();
+            $visit = $this->event($game['sides'][0]['members'][0]['id'], ['darts' => ['T20', 'M', 'D20']]);
+            $this->postJson('/api/v1/matches/'.$game['id'].'/events', ['events' => [$visit], 'baseVersion' => 0, 'leaseEpoch' => 1, 'deviceId' => 'one'])->assertOk();
+        }
+        $url = '/api/v1/players/'.$user->profile()->id.'/stats';
+        $this->getJson($url)->assertJsonPath('checkout.doubles.0.attempts', 2);
+        // As an earlier version stored it.
+        DB::table('match_darts')->where('attempt', true)->update(['double_segment' => 20]);
+        $this->getJson($url)->assertJsonPath('checkout.doubles.0.attempts', 4);
+        (require database_path('migrations/2027_01_03_000000_drop_guessed_doubles.php'))->up();
+        $this->getJson($url)->assertJsonPath('checkout.doubles.0.attempts', 2);
     }
 
     public function test_places_are_played_out_or_ended_and_only_the_first_has_won(): void

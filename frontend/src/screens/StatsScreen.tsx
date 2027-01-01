@@ -349,6 +349,10 @@ function Report({
     return record.matchId ? <Link to={`/history?match=${record.matchId}`}>{day}</Link> : day
   }
   const { matches } = stats
+  const modes = [
+    ...stats.modes.toSorted((a, b) => b.played - a.played),
+    ...(other?.modes ?? []).filter((o) => stats.modes.every((m) => m.mode !== o.mode)).map((o) => ({ ...o, played: 0, won: 0 })),
+  ]
   const x01 = stats.x01.visits > 0 || (other?.x01.visits ?? 0) > 0
   const cricket = stats.cricket.visits > 0 || (other?.cricket.visits ?? 0) > 0
 
@@ -398,7 +402,7 @@ function Report({
                   t('stats.matchesRecord', { won: matches.legsWon, lost: matches.legsLost }),
                 ),
                 // With one set per match they say the same as the matches.
-                ...(matches.setsWon + matches.setsLost > matches.played
+                ...(players.some(({ stats: { matches: m } }) => m.setsWon + m.setsLost > m.played)
                   ? [
                       line(
                         t('stats.setRate'),
@@ -441,7 +445,7 @@ function Report({
             <RangeBarChart title={t('stats.rangesTitle')} series={players.map((p) => ({ name: p.name, ranges: p.stats.x01.ranges }))} />
           </Section>
         ) : null}
-        {stats.training.sessions > 0 ? (
+        {players.some((p) => p.stats.training.sessions > 0) ? (
           <TrainingSection training={stats.training} other={other?.training} names={[name, otherName]} />
         ) : null}
         {stats.programs.length > 0 ? <ProgramsSection programs={stats.programs} other={other?.programs} /> : null}
@@ -486,18 +490,16 @@ function Report({
               </table>
             </div>
           </Section>
-          {stats.modes.length > 1 ? (
+          {modes.length > 1 ? (
             <Section title={t('stats.modesTitle')}>
               <StatLines
                 names={[name, otherName]}
-                lines={stats.modes
-                  .toSorted((a, b) => b.played - a.played)
-                  .map((m) => {
+                lines={modes.map((m) => {
                     const theirs = other?.modes.find((o) => o.mode === m.mode)
                     return {
                       label: modeName(m.mode as ModeName),
                       sub: t('stats.matchesRecord', { won: m.won, lost: m.played - m.won }),
-                      value: fmtPct(m.won / m.played, 0),
+                      value: fmtPct(m.played > 0 ? m.won / m.played : null, 0),
                       other: other && fmtPct(theirs ? theirs.won / theirs.played : null, 0),
                     }
                   })}

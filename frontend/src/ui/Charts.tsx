@@ -57,7 +57,7 @@ export function TrendLineChart({
 }) {
   const { t } = useTranslation()
   const [ref, width] = useWidth(560)
-  const [hover, setHover] = useState<number | null>(null)
+  const [hoverDate, setHover] = useState<string | null>(null)
 
   const scale = percent ? 100 : 1
   const format = (value: number | null) => (percent ? fmtPct(value === null ? null : value / 100) : fmtDec(value, digits))
@@ -66,6 +66,8 @@ export function TrendLineChart({
     valid: s.points.flatMap((p) => (p.value === null ? [] : [{ ...p, value: p.value * scale }])),
   }))
   const dates = [...new Set(lines.flatMap((s) => s.valid.map((p) => p.date)))].sort()
+  // By its date, because other data can arrive below a resting pointer.
+  const hover = hoverDate !== null && dates.includes(hoverDate) ? dates.indexOf(hoverDate) : null
   const values = lines.flatMap((s) => s.valid.map((p) => p.value))
 
   if (dates.length === 0) return <p className="muted small">{t('stats.trendEmpty')}</p>
@@ -92,7 +94,7 @@ export function TrendLineChart({
 
   const follow = (e: PointerEvent<SVGSVGElement>) => {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left
-    setHover(days.reduce((best, _, i) => (Math.abs(xAt(i) - x) < Math.abs(xAt(best) - x) ? i : best), 0))
+    setHover(dates[days.reduce((best, _, i) => (Math.abs(xAt(i) - x) < Math.abs(xAt(best) - x) ? i : best), 0)])
   }
 
   return (
@@ -232,7 +234,9 @@ export function PeriodBarChart({
 }) {
   const { t } = useTranslation()
   const [ref, width] = useWidth(560)
-  const [hover, setHover] = useState<number | null>(null)
+  const [hoverDate, setHover] = useState<string | null>(null)
+  const at = periods.findIndex((p) => p.date === hoverDate)
+  const hover = at < 0 ? null : at
 
   const height = 148
   const pad = { top: 10, right: 0, bottom: 26, left: 34 }
@@ -262,7 +266,7 @@ export function PeriodBarChart({
           {periods.map((p, i) => {
             const h = p.amount > 0 ? Math.max(2, pad.top + innerH - yOf(p.amount)) : 0
             return (
-              <g key={p.date} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
+              <g key={p.date} onPointerEnter={() => setHover(p.date)} onPointerDown={() => setHover(p.date)}>
                 <rect x={pad.left + groupW * i} width={groupW} height={height} fill="transparent" />
                 {h > 0 ? <path d={barPath(middle(i) - barW / 2, pad.top + innerH - h, barW, h)} fill={COLORS[0]} /> : null}
               </g>

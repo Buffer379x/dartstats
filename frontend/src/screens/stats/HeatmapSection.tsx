@@ -23,6 +23,21 @@ const RING_LABELS = {
   miss: 'match.miss',
 } as const
 
+/** Only given targets were played, so there is no figure for misses. */
+const missesUnknown = (p: { offTarget: number; rings: { miss: number } }) => p.offTarget > 0 && p.rings.miss === 0
+
+function OffTarget({ players }: { players: { name: string; offTarget: number }[] }) {
+  const { t } = useTranslation()
+  return players.map((p, i) =>
+    p.offTarget > 0 ? (
+      <p key={i} className="small muted heatmap-note">
+        {players.length > 1 ? `${p.name}: ` : ''}
+        {t('stats.heatmapOffTarget', { count: p.offTarget })}
+      </p>
+    ) : null,
+  )
+}
+
 /** Where the darts landed: on the board one player at a time, in the shares below both. */
 export function HeatmapSection({ players }: { players: Thrown[] }) {
   const { t } = useTranslation()
@@ -35,7 +50,7 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
   if (players.every((p) => totalOf(p.darts) === 0)) {
     return (
       <Section title={t('stats.heatmapTitle')}>
-        <p className="small muted">{t('stats.heatmapEmpty')}</p>
+        {players.every((p) => p.offTarget === 0) ? <p className="small muted">{t('stats.heatmapEmpty')}</p> : <OffTarget players={players} />}
       </Section>
     )
   }
@@ -126,7 +141,9 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
               {field === 'M' ? <b>{t('match.miss')}</b> : <span className="fig fig-lg">{formatDartLabel(field)}</span>}
               <div>
                 <p>
-                  {t('stats.heatmapField', { count: darts[field] ?? 0, share: share(darts[field] ?? 0, total) })}
+                  {field === 'M' && missesUnknown(all[index])
+                    ? NULL_DISPLAY
+                    : t('stats.heatmapField', { count: darts[field] ?? 0, share: share(darts[field] ?? 0, total) })}
                 </p>
                 <p className="small muted">
                   {number === null
@@ -160,7 +177,7 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
                   {all.map((p, i) => (
                     <span key={i} className={`ring-rate ${i ? 'stat-other' : ''}`}>
                       {all.length > 1 ? <span className="sr-only">{p.name}: </span> : null}
-                      {ring === 'miss' && p.offTarget > 0 && p.rings.miss === 0
+                      {ring === 'miss' && missesUnknown(p)
                         ? NULL_DISPLAY
                         : `${share(p.rings[ring], p.total)}${all.length > 1 ? '' : ` (${fmtInt(p.rings[ring])})`}`}
                     </span>
@@ -169,14 +186,7 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
               </li>
             ))}
           </ul>
-          {all.map((p, i) =>
-            p.offTarget > 0 ? (
-              <p key={i} className="small muted heatmap-note">
-                {all.length > 1 ? `${p.name}: ` : ''}
-                {t('stats.heatmapOffTarget', { count: p.offTarget })}
-              </p>
-            ) : null,
-          )}
+          <OffTarget players={all} />
         </div>
       </div>
 
@@ -188,6 +198,7 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
               <th>{t('stats.field')}</th>
               <th>{t('stats.heatmapView')}</th>
               <th>{t('stats.share')}</th>
+              <th>{t('stats.wholeNumber')}</th>
             </tr>
           </thead>
           <tbody>
@@ -196,6 +207,7 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
                 <td>{hit === 'M' ? t('match.miss') : formatDartLabel(hit)}</td>
                 <td>{fmtInt(count)}</td>
                 <td>{share(count, total)}</td>
+                <td>{numberOf(hit) === null ? NULL_DISPLAY : fmtInt(onNumber(darts, numberOf(hit)!))}</td>
               </tr>
             ))}
           </tbody>

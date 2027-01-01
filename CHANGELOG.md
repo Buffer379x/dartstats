@@ -15,6 +15,8 @@ Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor gegen den D
 
 ### Behoben
 
+- Treffer je Doppel: Bei Straight und Master Out galt ein Fehlwurf als Versuch auf das Doppel, obwohl auch andere Felder das Leg beenden. Diese Matches zählen dort nicht mehr mit
+- Ein Match nach Mitternacht steht im Verlauf jetzt am richtigen Tag
 - Wechselte auf einem Gerät das Konto, während ein Match noch übertragen wurde, konnte eine Kopie davon beim nächsten Konto landen
 
 ## [0.5.0] - 2026-12-31

@@ -15,7 +15,7 @@ export function TrainingSection({ training, other, names }: { training: Training
   const step = trainingStep(training.days.map((d) => d.date))
   const dateLabel = usePeriodLabel(step)
   const periods = trainingPeriods(training.days, step)
-  const perSession = (x: Training) => fmtDec(x.sessions > 0 ? x.minutes / x.sessions : null, 1)
+  const perSession = (x: Training) => fmtDec(x.sessions > 0 ? x.days.reduce((sum, d) => sum + d.minutes, 0) / x.sessions : null, 1)
 
   return (
     <Section title={t('stats.trainingTitle')}>

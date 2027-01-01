@@ -138,7 +138,7 @@ final class MatchData
             'opponent' => 'sometimes|'.Input::UUID,
             'context' => 'sometimes|string|in:match,training',
             'mode' => 'sometimes|string|in:'.implode(',', array_keys(MatchEngine::MODES)),
-        ] + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1'] : []));
+        ] + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1'] : ['tz' => 'sometimes|string|max:64']));
         foreach (['mode', 'context', 'status'] as $k) {
             if (isset($d[$k])) {
                 $query->where('matches.'.$k, $d[$k]);

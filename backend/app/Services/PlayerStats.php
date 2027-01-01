@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Game\Target;
 use App\Http\Input;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -115,6 +116,9 @@ final class PlayerStats
             $doubles[$d->double_segment]['darts'][$d->code] = (int) $d->n;
         }
         $doubles = array_values($doubles);
+        // The day a match was started on, like in the filters: an evening does not end at midnight.
+        $zone = $this->timezone();
+        $dayOf = fn (string $time) => CarbonImmutable::parse($time, 'UTC')->setTimezone($zone)->format('Y-m-d');
         $sessions = $seconds = 0;
         $days = [];
         foreach ($results->clone()
@@ -122,7 +126,7 @@ final class PlayerStats
             ->orderBy('matches.id')
             ->select('started_at', 'finished_at')
             ->lazy(500) as $s) {
-            $day = substr($s->finished_at, 0, 10);
+            $day = $dayOf($s->started_at);
             $duration = max(0, strtotime($s->finished_at) - strtotime($s->started_at));
             $days[$day] ??= ['date' => $day, 'sessions' => 0, 'minutes' => 0];
             $sessions++;
@@ -131,38 +135,8 @@ final class PlayerStats
             $days[$day]['minutes'] += $duration / 60;
         }
         ksort($days);
-        $training = [
-            'sessions' => $sessions,
-            'minutes' => (int) round($seconds / 60),
-            'days' => array_map(fn ($d) => ['minutes' => round($d['minutes'], 1)] + $d, array_values($days)),
-        ];
-        $daily = $visits->clone()
-            ->where('mode', 'x01')
-            ->selectRaw(
-                'date(finished_at) as day_key,
-                 sum(case when round_no<=3 then score end) as early_points,
-                 sum(case when round_no<=3 then darts_thrown end) as early_darts,
-                 sum(double_attempts) as attempts,
-                 count(case when double_attempts is not null then checkout end) as hits')
-            ->groupByRaw('date(finished_at)')
-            ->get()
-            ->keyBy('day_key');
-        $trend = $results->clone()
-            ->where('mode', 'x01')
-            ->selectRaw('date(finished_at) as day_key,sum(points) as points,sum(darts) as thrown,count(*) as n')
-            ->groupByRaw('date(finished_at)')
-            ->orderBy('day_key')
-            ->get()
-            ->map(fn ($t) => [
-                'date' => $t->day_key,
-                'average' => $t->thrown ? 3 * $t->points / $t->thrown : null,
-                'darts' => (int) $t->thrown,
-                'matches' => (int) $t->n,
-                'first9' => ($daily[$t->day_key]->early_darts ?? 0) ? 3 * $daily[$t->day_key]->early_points / $daily[$t->day_key]->early_darts : null,
-                'first9Darts' => (int) ($daily[$t->day_key]->early_darts ?? 0),
-                'checkoutHits' => (int) ($daily[$t->day_key]->hits ?? 0),
-                'checkoutAttempts' => (int) ($daily[$t->day_key]->attempts ?? 0),
-            ])->all();
+        $training = ['sessions' => $sessions, 'minutes' => (int) round($seconds / 60), 'days' => array_values($days)];
+        $trend = $this->trend($visits->clone()->where('mode', 'x01'), $dayOf);
 
         $programs = $this->programs($results->clone());
 
@@ -170,6 +144,60 @@ final class PlayerStats
         $scoring['records']['leg'] = $this->firstTime($visits, 'won_leg_darts', $legs['bestDarts']);
 
         return compact('playerId', 'matches', 'opponents', 'modes', 'legs', 'sets', 'cricket', 'programs', 'darts', 'offTarget', 'training', 'trend') + $scoring;
+    }
+
+    /** Of the device that asks. What this server does not know is no reason to show nothing. */
+    private function timezone(): \DateTimeZone
+    {
+        try {
+            return new \DateTimeZone(request()->query('tz') ?? 'UTC');
+        } catch (\Throwable) {
+            return new \DateTimeZone('UTC');
+        }
+    }
+
+    /**
+     * X01 by day. Added up here, because every database has its own way to deal with time zones.
+     *
+     * @param  \Closure(string): string  $dayOf
+     * @return list<array<string, mixed>>
+     */
+    private function trend(Builder $visits, \Closure $dayOf): array
+    {
+        $days = [];
+        foreach ($visits
+            ->groupBy('matches.id', 'matches.started_at')
+            ->select('matches.started_at')
+            ->selectRaw(
+                'sum(score) as points,sum(darts_thrown) as thrown,
+                 sum(case when round_no<=3 then score end) as early_points,
+                 sum(case when round_no<=3 then darts_thrown end) as early_darts,
+                 sum(double_attempts) as attempts,
+                 count(case when double_attempts is not null then checkout end) as hits')
+            ->get() as $m) {
+            $day = $dayOf($m->started_at);
+            $days[$day] ??= ['points' => 0, 'thrown' => 0, 'early_points' => 0, 'early_darts' => 0, 'attempts' => null, 'hits' => null, 'matches' => 0];
+            $days[$day]['matches']++;
+            foreach (['points', 'thrown', 'early_points', 'early_darts'] as $sum) {
+                $days[$day][$sum] += $m->$sum;
+            }
+            if ($m->attempts !== null) {
+                $days[$day]['attempts'] += $m->attempts;
+                $days[$day]['hits'] += $m->hits;
+            }
+        }
+        ksort($days);
+
+        return array_map(fn ($date, $d) => [
+            'date' => $date,
+            'average' => $d['thrown'] ? 3 * $d['points'] / $d['thrown'] : null,
+            'darts' => (int) $d['thrown'],
+            'matches' => $d['matches'],
+            'first9' => $d['early_darts'] ? 3 * $d['early_points'] / $d['early_darts'] : null,
+            'first9Darts' => (int) $d['early_darts'],
+            'checkoutHits' => $d['hits'],
+            'checkoutAttempts' => $d['attempts'],
+        ], array_keys($days), $days);
     }
 
     /**
@@ -181,9 +209,9 @@ final class PlayerStats
     {
         return $value === null ? null : $this->moment($visits->clone()
             ->where('v.'.$column, $value)
-            ->orderBy('matches.finished_at')
+            ->orderBy('matches.started_at')
             ->orderBy('matches.id')
-            ->first(['matches.id', 'matches.finished_at']));
+            ->first(['matches.id', 'matches.started_at']));
     }
 
     /**
@@ -191,7 +219,7 @@ final class PlayerStats
      */
     private function moment(?\stdClass $match): ?array
     {
-        return $match ? ['matchId' => $match->id, 'date' => Input::iso($match->finished_at)] : null;
+        return $match ? ['matchId' => $match->id, 'date' => Input::iso($match->started_at)] : null;
     }
 
     /**
@@ -264,9 +292,9 @@ final class PlayerStats
              count(case when relevant=1 then double_attempts end) as recorded')->firstOrFail();
         $best = $results->where('r.darts', '>', 0)
             ->orderByRaw('3.0*points/darts desc')
-            ->orderBy('matches.finished_at')
+            ->orderBy('matches.started_at')
             ->orderBy('matches.id')
-            ->first(['r.points', 'r.darts', 'matches.id', 'matches.finished_at']);
+            ->first(['r.points', 'r.darts', 'matches.id', 'matches.started_at']);
         $counts = $q->clone()->selectRaw('score,count(*) as n')->groupBy('score')->pluck('n', 'score');
         $ranges = [];
         foreach ([[0, 39], [40, 59], [60, 99], [100, 139], [140, 179], [180, 180]] as [$from,$to]) {

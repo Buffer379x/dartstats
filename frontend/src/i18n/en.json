@@ -523,15 +523,16 @@
     "heatmapField_other": "{{count}} darts, {{share}}",
     "heatmapNumber": "Number {{number}} in total: {{count}}, {{share}}",
     "heatmapBull": "Bull and 25 together: {{count}}, {{share}}",
-    "heatmapOffTarget_one": "{{count}} more dart missed a given target. Where it landed is not recorded.",
-    "heatmapOffTarget_other": "{{count}} more darts missed a given target. Where they landed is not recorded.",
+    "heatmapOffTarget_one": "{{count}} dart missed a given target and is not counted here. Where it landed is not recorded.",
+    "heatmapOffTarget_other": "{{count}} darts missed a given target and are not counted here. Where they landed is not recorded.",
     "distribution": "Where the darts landed",
     "ringTriple": "Triple",
     "ringDouble": "Double",
     "ringSingle": "Single",
     "ringBull": "Bull and 25",
     "field": "Field",
-    "share": "Share"
+    "share": "Share",
+    "wholeNumber": "Whole number"
   },
   "history": {
     "title": "History",

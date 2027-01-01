@@ -20,7 +20,7 @@ export function LeadSection({ players }: { players: { name: string; stats: Playe
 
   const step = trendStep(
     // Days without an attempt at a double do not stretch the checkout rate.
-    players.flatMap(({ stats }) => stats.trend.filter((d) => measure !== 'checkout' || d.checkoutAttempts > 0).map((d) => d.date)),
+    players.flatMap(({ stats }) => stats.trend.filter((d) => measure !== 'checkout' || (d.checkoutAttempts ?? 0) > 0).map((d) => d.date)),
     measure,
   )
   const dateLabel = usePeriodLabel(step)

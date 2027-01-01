@@ -33,7 +33,7 @@ Was ein Abgleich mit dem Projektauftrag und die offenen Punkte der früheren Pha
 |---|---|
 | Backup ohne SSH wiederherstellen | umgesetzt |
 | Messung mit großen Datenmengen auf MariaDB, 128 MB Speicher | offen |
-| Eigene Trainingsprogramme speichern und benennen | offen |
+| Eigene Trainingsprogramme: eigene Liste von Zielen, speichern und benennen | umgesetzt |
 | Bedienung ohne Maus und mit Screenreader: Board, Diagramme | offen |
 
 Die App zeigt keine Platzhalter für fehlende Funktionen.

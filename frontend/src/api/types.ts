@@ -24,6 +24,16 @@ export interface UserSettings {
   inputMode: 'quick' | 'detailed'
   /** One for each period and kind at most. */
   goals: Goal[]
+  /** 20 at most, each name once. */
+  programs: SavedProgram[]
+}
+
+/** A training somebody has put together and named. Only the owner sees it. */
+export interface SavedProgram {
+  /** 1..40 characters */
+  name: string
+  /** For one side. Random checkouts are drawn at the start, their targets are empty here. */
+  config: GameConfig
 }
 
 /** What somebody wants to get done in every week (from Monday) or month. Only the owner sees it. */

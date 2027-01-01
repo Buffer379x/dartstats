@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { SegmentRule } from '../../engine'
 import { modeName } from '../../ui/modes'
 import { Block, Choices, Field, Section, SegmentedControl, SelectInput, Stepper, TextInput, Toggle } from '../../ui/primitives'
+import { TargetList } from './TargetList'
 import { isLegGame, placesPossible, MATCH_MODES, TRAINING_GAMES, TRAINING_PROGRAMS, type GameSetup, type ModeChoice } from './useGameSetup'
 import './Setup.css'
 
@@ -94,7 +95,7 @@ export function GameFields({
     ) : null,
     game.mode === 'targets' ? (
       <>
-        {row(t('modes.counts'), game.ring, (ring) => onChange(ring === 'T' && game.aim === 25 ? { ring, aim: 20 } : { ring }), [
+        {game.aim === 'own' ? null : row(t('modes.counts'), game.ring, (ring) => onChange(ring === 'T' && game.aim === 25 ? { ring, aim: 20 } : { ring }), [
           { value: 'S', label: t('modes.everyHit') },
           { value: 'D', label: t('match.double') },
           { value: 'T', label: t('match.triple') },
@@ -167,7 +168,7 @@ export function GameFields({
           <SelectInput
             id="exercise-target"
             value={String(game.aim)}
-            onChange={(e) => onChange({ aim: e.target.value === 'all' ? 'all' : Number(e.target.value) })}
+            onChange={(e) => onChange({ aim: e.target.value === 'all' || e.target.value === 'own' ? e.target.value : Number(e.target.value) })}
           >
             {Array.from({ length: 20 }, (_, i) => 20 - i).map((n) => (
               <option key={n} value={n}>
@@ -176,8 +177,12 @@ export function GameFields({
             ))}
             <option value={25} disabled={game.ring === 'T'}>{t('match.bull')}</option>
             <option value="all">{t('modes.inTurn')}</option>
+            <option value="own">{t('modes.ownTargets')}</option>
           </SelectInput>
         </Field>
+      ) : null}
+      {game.mode === 'targets' && game.aim === 'own' ? (
+        <TargetList targets={game.targets} onChange={(targets) => onChange({ targets })} />
       ) : null}
 
       {rows ? (

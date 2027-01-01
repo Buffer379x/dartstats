@@ -342,6 +342,15 @@
     "emptyHistory": "Training sessions appear here.",
     "finished": "Training finished"
   },
+  "programs": {
+    "title": "Own programs",
+    "save": "Save as a program",
+    "edit": "Edit program",
+    "name": "Name",
+    "replaces": "Replaces the saved program “{{name}}”.",
+    "full": "More than {{max}} programs are not possible.",
+    "remove": "Remove program"
+  },
   "advice": {
     "title": "Recommended for you",
     "finishing": "Checkout rate {{rate}} ({{hits}}/{{attempts}}). Guide value for your average: {{usual}}.",
@@ -495,6 +504,11 @@
     "allD": "all doubles",
     "allT": "all triples",
     "inTurn": "1 to 20 in turn",
+    "ownTargets": "Own targets",
+    "addTarget": "Add a target",
+    "chooseTarget": "Choose a segment",
+    "targetCount_one": "{{count}} target",
+    "targetCount_other": "{{count}} targets",
     "rounds_one": "{{count}} round",
     "rounds_other": "{{count}} rounds",
     "lives_one": "{{count}} life",
@@ -544,7 +558,7 @@
     "hint_killer": "Hit the double of your number to become a killer. Then the doubles of the others cost them a life. The numbers are drawn at the start.",
     "hint_bobs27": "Start with 27, then one visit at each double from 1 to 20 and bull. Without a hit you lose points.",
     "hint_jdc": "10 to 15, then every double with one dart each, then 15 to 20.",
-    "hint_targets": "All darts at one target. The hits are counted.",
+    "hint_targets": "All darts at one target, with several targets visit by visit at the next one. The hits are counted.",
     "hint_catch40": "Finish every score from 61 to 100 within two visits. The fewer darts, the more points.",
     "hint_ladder": "Every checkout raises the score by 1, every failed attempt lowers it. The highest checkout counts.",
     "hint_fixed": "Always the same score. The checkouts are counted.",

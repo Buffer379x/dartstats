@@ -89,7 +89,7 @@ Nur für eine Seite, ein Leg. Das Programm endet nach festem Ablauf, das Ergebni
 |---|---|---|
 | Bob's 27 | keine | Start mit 27. Je eine Aufnahme auf Doppel 1 bis 20 und Bull (innen). Jeder Treffer zählt den Wert des Doppels, eine Aufnahme ohne Treffer zieht ihn einmal ab. Bei 0 oder weniger ist Schluss, das Ergebnis ist dann 0 |
 | JDC Challenge | keine | 19 Aufnahmen: 10 bis 15 wie Shanghai, dann Doppel 1 bis 20 und Bull mit je einem Dart (50 Punkte je Treffer), dann 15 bis 20 wie Shanghai. Ein Shanghai bringt 100 Punkte extra |
-| Zielübung | 1 bis 21 Ziele, 1 bis 100 Aufnahmen | Aufnahme für Aufnahme reihum auf die Ziele. Jeder Treffer ein Punkt. `S20` meint jedes Segment der 20, `SB` jedes Bull |
+| Zielübung | 1 bis 21 Ziele, 1 bis 100 Aufnahmen | Aufnahme für Aufnahme reihum auf die Ziele, in der Reihenfolge, in der sie gewählt wurden. Jeder Treffer ein Punkt. `S20` meint jedes Segment der 20, `SB` jedes Bull |
 | Checkout-Training | Programm, Versuche, Aufnahmen je Versuch, Out-Regel | Je Versuch ein Rest, der wie im X01 mit Bust-Regel beendet werden soll |
 
 Checkout-Programme:

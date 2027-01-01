@@ -70,6 +70,12 @@
   font-weight: 500;
 }
 
+ol.chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .block .chip {
   background: var(--surface-sunken);
 }

@@ -33,7 +33,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | POST | `/links/inspect` | *öffentlich*. `{ token }` → `{ kind: 'register'\|'password_reset', guestName, expiresAt }`; ungültig → 404 |
 | POST | `/register` | *öffentlich*. `{ token, username, name, password, locale }` → `Session` |
 | POST | `/password-reset` | *öffentlich*. `{ token, password }` → 204 |
-| PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me`. `settings.goals` ersetzt alle Ziele, je Zeitraum und Art höchstens eines |
+| PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me`. `settings.goals` ersetzt alle Ziele, je Zeitraum und Art höchstens eines. `settings.programs` ersetzt alle eigenen Trainingsprogramme, höchstens 20 mit verschiedenen Namen. Jede `config` muss sich allein spielen lassen, bei zufälligen Resten ist `targets` leer |
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs` |

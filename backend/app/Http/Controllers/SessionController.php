@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Game\MatchEngine;
 use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
@@ -131,7 +132,7 @@ final class SessionController extends Controller
     {
         $d = Input::read([
             'name' => 'sometimes|'.Input::NAME,
-            'settings' => 'sometimes|array:locale,theme,consentMode,statsVisibility,preferredDoubles,inputMode,goals',
+            'settings' => 'sometimes|array:locale,theme,consentMode,statsVisibility,preferredDoubles,inputMode,goals,programs',
             'settings.locale' => 'sometimes|string|in:de,en',
             'settings.theme' => 'sometimes|string|in:system,light,dark',
             'settings.consentMode' => 'sometimes|string|in:auto,confirm',
@@ -144,9 +145,21 @@ final class SessionController extends Controller
             'settings.goals.*.period' => 'required|string|in:week,month',
             'settings.goals.*.kind' => 'required|string|in:matches,sessions,minutes,count180',
             'settings.goals.*.target' => 'required|integer:strict|between:1,9999',
+            'settings.programs' => 'sometimes|array|list|max:20',
+            'settings.programs.*' => 'array:name,config',
+            'settings.programs.*.name' => 'required|string|max:40|distinct:ignore_case',
+            'settings.programs.*.config' => 'required|array:mode,format,start,in,out,variant,rounds,hit,targets,visits,program,attempts',
         ]);
         $goals = array_map(fn ($g) => $g['period'].$g['kind'], $d['settings']['goals'] ?? []);
         ApiError::ensure($goals === array_unique($goals));
+        foreach ($d['settings']['programs'] ?? [] as ['config' => $config]) {
+            if (($config['program'] ?? null) === 'random') {
+                // Drawn anew for each training, so there is nothing to keep.
+                ApiError::ensure(($config['targets'] ?? null) === []);
+                $config['targets'] = [2];
+            }
+            MatchEngine::validateSetup($config, [['members' => ['me']]]);
+        }
         $user = Auth::user();
         if (isset($d['name'])) {
             $p = $user->profile();

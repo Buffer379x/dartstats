@@ -339,6 +339,15 @@
     "emptyHistory": "Hier erscheinen die Trainingseinheiten.",
     "finished": "Training beendet"
   },
+  "programs": {
+    "title": "Eigene Programme",
+    "save": "Als Programm speichern",
+    "edit": "Programm bearbeiten",
+    "name": "Name",
+    "replaces": "Ersetzt das gespeicherte Programm „{{name}}“.",
+    "full": "Mehr als {{max}} Programme sind nicht möglich.",
+    "remove": "Programm entfernen"
+  },
   "advice": {
     "title": "Empfohlen für dich",
     "finishing": "Checkout-Quote {{rate}} ({{hits}}/{{attempts}}). Richtwert bei deinem Average: {{usual}}.",
@@ -492,6 +501,11 @@
     "allD": "alle Doubles",
     "allT": "alle Triples",
     "inTurn": "1 bis 20 im Wechsel",
+    "ownTargets": "Eigene Ziele",
+    "addTarget": "Ziel hinzufügen",
+    "chooseTarget": "Feld wählen",
+    "targetCount_one": "{{count}} Ziel",
+    "targetCount_other": "{{count}} Ziele",
     "rounds_one": "{{count}} Runde",
     "rounds_other": "{{count}} Runden",
     "lives_one": "{{count}} Leben",
@@ -541,7 +555,7 @@
     "hint_killer": "Triff das Double deiner Zahl und du bist Killer. Dann kosten die Doubles der anderen sie ein Leben. Die Zahlen werden beim Start ausgelost.",
     "hint_bobs27": "Start mit 27, dann je eine Aufnahme auf Double 1 bis 20 und Bull. Ohne Treffer gehen Punkte verloren.",
     "hint_jdc": "10 bis 15, dann alle Doubles mit je einem Dart, dann 15 bis 20.",
-    "hint_targets": "Alle Darts auf ein Ziel. Gezählt werden die Treffer.",
+    "hint_targets": "Alle Darts auf ein Ziel, bei mehreren Zielen Aufnahme für Aufnahme auf das nächste. Gezählt werden die Treffer.",
     "hint_catch40": "Jeden Rest von 61 bis 100 in zwei Aufnahmen beenden. Je weniger Darts, desto mehr Punkte.",
     "hint_ladder": "Jeder Checkout hebt den Rest um 1, jeder Fehlversuch senkt ihn. Es zählt der höchste Checkout.",
     "hint_fixed": "Immer derselbe Rest. Gezählt werden die Checkouts.",

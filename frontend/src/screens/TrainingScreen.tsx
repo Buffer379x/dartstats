@@ -10,10 +10,13 @@ import { validateSetup } from '../engine'
 import { drawn, startMatch } from '../match/startMatch'
 import { ADVICE_DAYS, adviceFrom } from '../training/advice'
 import { AdviceList } from '../training/AdviceList'
+import { ProgramDialog } from '../training/ProgramDialog'
+import { ProgramList } from '../training/ProgramList'
+import { usePrograms } from '../training/programs'
 import { dayOf, dayStart } from '../ui/dates'
 import { errorText, fmtDay, fmtDec, fmtInt } from '../ui/format'
 import { mergeMatchLists } from '../ui/matchHelpers'
-import { formatResult, programKey } from '../ui/modes'
+import { formatResult, isSameSetup, programKey } from '../ui/modes'
 import { Button, ErrorState, Figure, LoadingState, OfflineBanner, Section } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { useWaited } from '../ui/useWaited'
@@ -31,6 +34,11 @@ export function TrainingScreen() {
 
   const { game, config, change } = useGameSetup(undefined, 1, { variant: 'noscore' })
   const [starting, setStarting] = useState(false)
+  const programs = usePrograms()
+  const known = programs.find((p) => isSameSetup(p.config, config)) ?? null
+  // The one that was chosen last: whoever changes it will want to save it under the same name.
+  const [chosen, setChosen] = useState('')
+  const [naming, setNaming] = useState(false)
 
   const statsQuery = useQuery({
     queryKey: ['stats', me.playerId, 'training'],
@@ -127,6 +135,16 @@ export function TrainingScreen() {
 
       <div className="setup">
         <div className="setup-side" style={adviceQuery.isLoading && !waited ? { visibility: 'hidden' } : undefined}>
+          {programs.length > 0 ? (
+            <ProgramList
+              programs={programs}
+              config={config}
+              onChoose={(program) => {
+                setChosen(program.name)
+                change(setupOf(program.config))
+              }}
+            />
+          ) : null}
           {late ? null : advice}
           <GameFields solo game={game} onChange={change} />
           {before && before.best !== null ? (
@@ -137,6 +155,11 @@ export function TrainingScreen() {
           <Button variant="primary" size="lg" full disabled={!validStart || starting} onClick={handleStart}>
             {starting ? t('newMatch.starting') : t('training.startSession')}
           </Button>
+          {offline || !validStart ? null : (
+            <Button full onClick={() => setNaming(true)}>
+              {t(known ? 'programs.edit' : 'programs.save')}
+            </Button>
+          )}
           {late ? advice : null}
         </div>
 
@@ -171,6 +194,18 @@ export function TrainingScreen() {
           )}
         </Section>
       </div>
+      {naming ? (
+        <ProgramDialog
+          programs={programs}
+          config={config}
+          known={known}
+          name={known?.name ?? chosen}
+          onClose={(name) => {
+            setNaming(false)
+            setChosen(name)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

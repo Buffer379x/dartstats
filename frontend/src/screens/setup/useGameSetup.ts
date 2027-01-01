@@ -20,8 +20,10 @@ export const MATCH_MODES: ModeChoice[] = [...GAMES, 'killer']
 export const TRAINING_GAMES = GAMES
 export const TRAINING_PROGRAMS: ModeChoice[] = ['bobs27', 'jdc', 'checkout', 'targets']
 
-/** The number an exercise is thrown at: 1 to 20, 25 for bull, or all of them in turn. */
-export type Aim = number | 'all'
+/** The number an exercise is thrown at: 1 to 20, 25 for bull, all of them in turn, or a list of one's own. */
+export type Aim = number | 'all' | 'own'
+
+export const MAX_TARGETS = 21
 
 export interface GameSetup {
   mode: ModeChoice
@@ -42,6 +44,8 @@ export interface GameSetup {
   attemptVisits: number
   ring: 'S' | 'D' | 'T'
   aim: Aim
+  /** For 'own', in the order in which they are thrown at. */
+  targets: Target[]
   exerciseVisits: number
   formatType: 'first_to' | 'best_of'
   legs: number
@@ -67,6 +71,7 @@ const DEFAULTS: GameSetup = {
   attemptVisits: 3,
   ring: 'T',
   aim: 20,
+  targets: [],
   exerciseVisits: 20,
   formatType: 'first_to',
   legs: 3,
@@ -104,8 +109,9 @@ export function setupOf(config: GameConfig): Partial<GameSetup> {
       return { mode: config.mode }
     case 'targets': {
       const [target] = config.targets
-      const aim = config.targets.length > 1 ? 'all' : target.endsWith('B') ? 25 : Number(target.slice(1))
-      return { mode: 'targets', ring: target === 'SB' ? 'S' : (target[0] as GameSetup['ring']), aim, exerciseVisits: config.visits }
+      const ring = target[0] as GameSetup['ring']
+      const aim = [target.endsWith('B') ? 25 : Number(target.slice(1)), 'all' as const].find((a) => targetsOf(ring, a).join() === config.targets.join())
+      return { mode: 'targets', ring, aim: aim ?? 'own', targets: aim ? [] : config.targets, exerciseVisits: config.visits }
     }
     case 'checkout':
       return {
@@ -119,7 +125,7 @@ export function setupOf(config: GameConfig): Partial<GameSetup> {
   }
 }
 
-function targetsOf(ring: GameSetup['ring'], aim: Aim): Target[] {
+function targetsOf(ring: GameSetup['ring'], aim: Exclude<Aim, 'own'>): Target[] {
   if (aim === 'all') return Array.from({ length: 20 }, (_, i) => `${ring}${i + 1}`)
   if (aim === 25) return [ring === 'D' ? 'DB' : 'SB']
   return [`${ring}${aim}`]
@@ -150,7 +156,7 @@ function toConfig(game: GameSetup, format: GameConfig['format']): GameConfig {
     case 'jdc':
       return { mode: game.mode, format: once }
     case 'targets':
-      return { mode: 'targets', targets: targetsOf(game.ring, game.aim), visits: game.exerciseVisits, format: once }
+      return { mode: 'targets', targets: game.aim === 'own' ? game.targets : targetsOf(game.ring, game.aim), visits: game.exerciseVisits, format: once }
     case 'checkout': {
       const shared = { mode: 'checkout', program: game.program, out: game.outRule, format: once } as const
       if (game.program === 'catch40') {
@@ -172,7 +178,9 @@ function toConfig(game: GameSetup, format: GameConfig['format']): GameConfig {
 function changed(prev: GameSetup, part: Partial<GameSetup>): GameSetup {
   // The other games take as long as several legs of X01, and one of them is the usual match.
   const other = part.mode !== undefined && isLegGame(part.mode) !== isLegGame(prev.mode)
-  const next = { ...prev, ...(other ? { legs: isLegGame(part.mode!) ? DEFAULTS.legs : 1, sets: 1 } : {}), ...part }
+  // A list of one's own begins with what was thrown at so far.
+  const begun = part.aim === 'own' && prev.targets.length === 0 && typeof prev.aim === 'number' ? { targets: targetsOf(prev.ring, prev.aim) } : {}
+  const next = { ...prev, ...begun, ...(other ? { legs: isLegGame(part.mode!) ? DEFAULTS.legs : 1, sets: 1 } : {}), ...part }
   if (!next.places || (next.legs === 1 && next.sets === 1)) return next
   // Places are for one leg: the setting that was touched last counts.
   const more = part.legs !== undefined || part.sets !== undefined

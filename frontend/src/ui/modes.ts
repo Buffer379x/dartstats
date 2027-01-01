@@ -38,8 +38,12 @@ export function targetLabel(target: Target): string {
 }
 
 export function targetsLabel(targets: readonly Target[]): string {
-  if (targets.length < 20) return targets.map(targetLabel).join(', ')
-  return i18n.t(`modes.all${targets[0][0] as 'S' | 'D' | 'T'}`)
+  const ring = targets[0][0]
+  if (targets.length !== 20 || !targets.every((target, i) => target === `${ring}${i + 1}`)) {
+    // More names than these do not fit into a line.
+    return targets.length > 4 ? i18n.t('modes.targetCount', { count: targets.length }) : targets.map(targetLabel).join(', ')
+  }
+  return i18n.t(`modes.all${ring as 'S' | 'D' | 'T'}`)
 }
 
 export function formatModeShort(config: GameConfig): string {
@@ -192,6 +196,10 @@ export function programKey(config: ProgramConfig): string {
   if (rest.program === 'random') delete rest.targets
   return JSON.stringify(Object.entries(rest).sort(([a], [b]) => a.localeCompare(b)))
 }
+
+/** The same down to the number of legs, so that choosing one would change nothing. */
+export const isSameSetup = (a: GameConfig, b: GameConfig): boolean =>
+  programKey(a) === programKey(b) && a.format.type === b.format.type && a.format.legs === b.format.legs && a.format.sets === b.format.sets
 
 /** Fewer darts are better around the clock, everywhere else more is. */
 export const isBetter = (config: Pick<GameConfig, 'mode'>, result: number, than: number) =>

@@ -270,6 +270,30 @@ class AuthTest extends TestCase
         $this->patchJson('/api/v1/me', ['settings' => ['goals' => []]])->assertJsonPath('settings.goals', []);
     }
 
+    public function test_own_training_programs(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['settings' => array_diff_key($user->settings, ['programs' => 0])])->save();
+        $this->actingAs($user)->getJson('/api/v1/session')->assertJsonPath('user.settings.programs', []);
+        $once = ['type' => 'first_to', 'legs' => 1, 'sets' => 1];
+        $own = ['name' => 'Warm up', 'config' => ['mode' => 'targets', 'targets' => ['D16', 'T19', 'SB'], 'visits' => 20, 'format' => $once]];
+        $random = ['name' => 'Finishes', 'config' => ['mode' => 'checkout', 'program' => 'random', 'targets' => [], 'attempts' => 10, 'visits' => 3, 'out' => 'double', 'format' => $once]];
+        $save = fn (array ...$programs) => $this->patchJson('/api/v1/me', ['settings' => ['programs' => $programs]]);
+        $this->assertEquals([$own, $random], $save($own, $random)->assertOk()->json('settings.programs'));
+
+        // Nothing is kept that could not be played alone.
+        $save($own, ['name' => 'warm UP'] + $random)->assertStatus(422);
+        $save(['name' => ''] + $own)->assertStatus(422);
+        $save(array_replace_recursive($own, ['config' => ['visits' => 101]]))->assertStatus(422);
+        $save(array_replace_recursive($own, ['config' => ['targets' => ['M']]]))->assertStatus(422);
+        $save(array_replace_recursive($own, ['config' => ['other' => 1]]))->assertStatus(422);
+        $save(array_replace_recursive($random, ['config' => ['targets' => [40]]]))->assertStatus(422);
+        $save(['name' => 'Killer', 'config' => ['mode' => 'killer', 'lives' => 3, 'numbers' => [], 'format' => $once]])->assertStatus(422);
+        $save(...array_map(fn ($i) => ['name' => "P$i"] + $own, range(1, 21)))->assertStatus(422);
+        $this->assertCount(2, $user->fresh()->settings['programs']);
+        $save()->assertJsonPath('settings.programs', []);
+    }
+
     public function test_csrf_and_production_headers(): void
     {
         $this->app->instance('env', 'production');

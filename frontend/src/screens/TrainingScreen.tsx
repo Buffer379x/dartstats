@@ -8,14 +8,17 @@ import { useMe, useSession } from '../app/session'
 import { loadAllLocal, toListItem, unsyncedIds } from '../match/localMatch'
 import { validateSetup } from '../engine'
 import { drawn, startMatch } from '../match/startMatch'
+import { ADVICE_DAYS, adviceFrom } from '../training/advice'
+import { AdviceList } from '../training/AdviceList'
 import { errorText, fmtDay, fmtDec, fmtInt } from '../ui/format'
 import { mergeMatchLists } from '../ui/matchHelpers'
 import { formatResult, programKey } from '../ui/modes'
 import { Button, ErrorState, Figure, LoadingState, OfflineBanner, Section } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { useWaited } from '../ui/useWaited'
 import { MatchRow } from './MatchRow'
 import { GameFields } from './setup/GameFields'
-import { useGameSetup } from './setup/useGameSetup'
+import { setupOf, useGameSetup } from './setup/useGameSetup'
 
 export function TrainingScreen() {
   const { t } = useTranslation()
@@ -33,6 +36,15 @@ export function TrainingScreen() {
     queryFn: ({ signal }) => api.stats(me.playerId, { context: 'training' }, signal),
     enabled: !offline,
   })
+
+  // Training alone or a whole match: every dart in X01 tells something about what is missing.
+  const [since] = useState(() => new Date(Date.now() - ADVICE_DAYS * 86_400_000).toISOString().slice(0, 10))
+  const adviceQuery = useQuery({
+    queryKey: ['stats', me.playerId, 'advice', since],
+    queryFn: ({ signal }) => api.stats(me.playerId, { mode: 'x01', from: since }, signal),
+    enabled: !offline,
+  })
+  const waited = useWaited()
 
   const localQuery = useQuery({
     queryKey: ['local-matches'],
@@ -101,7 +113,8 @@ export function TrainingScreen() {
       {offline ? <OfflineBanner /> : null}
 
       <div className="setup">
-        <div className="setup-side">
+        <div className="setup-side" style={adviceQuery.isLoading && !waited ? { visibility: 'hidden' } : undefined}>
+          {adviceQuery.data ? <AdviceList advice={adviceFrom(adviceQuery.data)} config={config} onChoose={(chosen) => change(setupOf(chosen))} /> : null}
           <GameFields solo game={game} onChange={change} />
           {before && before.best !== null ? (
             <p data-testid="program-best">

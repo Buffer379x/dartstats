@@ -74,8 +74,8 @@ const DEFAULTS: GameSetup = {
   places: false,
 }
 
-/** What a match was played with before, back in the form. Only games: a program is never the last match. */
-function fromConfig(config: GameConfig): Partial<GameSetup> {
+/** What was played or is recommended, back in the form. */
+export function setupOf(config: GameConfig): Partial<GameSetup> {
   const format = { formatType: config.format.type, legs: config.format.legs, sets: config.format.sets, places: config.format.places === true }
   switch (config.mode) {
     case 'x01':
@@ -99,8 +99,23 @@ function fromConfig(config: GameConfig): Partial<GameSetup> {
     case 'halveit':
     case 'baseball':
       return { ...format, mode: config.mode }
-    default:
-      return {}
+    case 'bobs27':
+    case 'jdc':
+      return { mode: config.mode }
+    case 'targets': {
+      const [target] = config.targets
+      const aim = config.targets.length > 1 ? 'all' : target.endsWith('B') ? 25 : Number(target.slice(1))
+      return { mode: 'targets', ring: target === 'SB' ? 'S' : (target[0] as GameSetup['ring']), aim, exerciseVisits: config.visits }
+    }
+    case 'checkout':
+      return {
+        mode: 'checkout',
+        program: config.program,
+        outRule: config.out,
+        ...(config.program === 'catch40' ? {} : { attempts: config.attempts, attemptVisits: config.visits }),
+        ...(config.program === 'fixed' ? { checkoutTarget: String(config.targets[0]) } : {}),
+        ...(config.program === 'ladder' ? { ladderStart: String(config.targets[0]) } : {}),
+      }
   }
 }
 
@@ -169,7 +184,7 @@ export const placesPossible = (mode: ModeChoice, sideCount: number) =>
 
 /** What is played, as entered. The number of sides decides which formats there are. */
 export function useGameSetup(saved: GameConfig | undefined, sideCount: number, defaults: Partial<GameSetup> = {}) {
-  const [game, setGame] = useState<GameSetup>(() => ({ ...DEFAULTS, ...(saved ? fromConfig(saved) : {}), ...defaults }))
+  const [game, setGame] = useState<GameSetup>(() => ({ ...DEFAULTS, ...(saved ? setupOf(saved) : {}), ...defaults }))
   const type = sideCount <= 2 ? game.formatType : 'first_to'
 
   // "Best of" an even number could end in a draw.

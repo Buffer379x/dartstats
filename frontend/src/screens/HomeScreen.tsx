@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
@@ -26,10 +26,10 @@ import { useSharedBoard } from './codes/useSharedBoard'
 import { MatchRow } from './MatchRow'
 import { loadLastSetup } from './setupStorage'
 import { TournamentRow } from './TournamentsScreen'
+import { useWaited } from '../ui/useWaited'
 import './HomeScreen.css'
 
 const RUNNING_SHOWN = 3
-const LONGEST_WAIT = 800
 
 function thirtyDaysAgoIso(): string {
   const d = new Date()
@@ -204,11 +204,7 @@ export function HomeScreen() {
   const hasAnyMatches = runningMatches.length > 0 || recentMatches.length > 0
   const initialLoading = localQuery.isLoading && recentServerQuery.isLoading && !offline
   // What comes in late would push the buttons away from under the finger.
-  const [waited, setWaited] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setWaited(true), LONGEST_WAIT)
-    return () => clearTimeout(timer)
-  }, [])
+  const waited = useWaited()
   const board = useSharedBoard(!offline)
   const arriving = board.isLoading || localQuery.isLoading || liveServerQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
   const open = (m: MatchListItem) => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)

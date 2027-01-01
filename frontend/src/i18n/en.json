@@ -338,6 +338,15 @@
     "emptyHistory": "Training sessions appear here.",
     "finished": "Training finished"
   },
+  "advice": {
+    "title": "Recommended for you",
+    "finishing": "Checkout rate {{rate}} ({{hits}}/{{attempts}}). Guide value for your average: {{usual}}.",
+    "double": "{{double}} hit: {{hits}} of {{attempts}}. The other doubles: {{others}}.",
+    "triple": "Of {{darts}} darts in the 20, 1 and 5, {{rate}} landed in the triple 20. Guide value for your average: {{usual}}.",
+    "endgame": "First 9: {{first9}}, whole leg: {{average}}. The points go missing at the end.",
+    "balanced": "Nothing stands out as weak. The JDC Challenge measures it all together.",
+    "tooLittle": "Recommendations appear once enough X01 is recorded: {{attempts}} darts at a double or {{darts}} single darts in and around the 20, from the last {{days}} days."
+  },
   "modes": {
     "x01": "X01",
     "cricket": "Cricket",

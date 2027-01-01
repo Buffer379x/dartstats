@@ -224,6 +224,14 @@ export function IconExpand({ size = 20, ...p }: IconProps) {
   )
 }
 
+export function IconCheck({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
+  )
+}
+
 export function IconSpeaker({ size = 20, off = false, ...p }: IconProps & { off?: boolean }) {
   return (
     <svg {...base(size)} {...p}>

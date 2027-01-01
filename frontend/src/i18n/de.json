@@ -335,6 +335,15 @@
     "emptyHistory": "Hier erscheinen die Trainingseinheiten.",
     "finished": "Training beendet"
   },
+  "advice": {
+    "title": "Empfohlen für dich",
+    "finishing": "Checkout-Quote {{rate}} ({{hits}}/{{attempts}}). Richtwert bei deinem Average: {{usual}}.",
+    "double": "{{double}} getroffen: {{hits}} von {{attempts}}. Die anderen Doubles: {{others}}.",
+    "triple": "Von {{darts}} Darts in der 20, 1 und 5 landeten {{rate}} im Triple 20. Richtwert bei deinem Average: {{usual}}.",
+    "endgame": "First 9: {{first9}}, ganzes Leg: {{average}}. Die Punkte fehlen am Ende.",
+    "balanced": "Kein auffälliger Schwachpunkt. Die JDC Challenge misst alles zusammen.",
+    "tooLittle": "Empfehlungen gibt es, sobald in X01 genug erfasst ist: {{attempts}} Darts auf ein Double oder {{darts}} einzelne Darts in und um die 20, aus den letzten {{days}} Tagen."
+  },
   "modes": {
     "x01": "X01",
     "cricket": "Cricket",

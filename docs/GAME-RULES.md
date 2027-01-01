@@ -98,6 +98,19 @@ Checkout-Programme:
 - `ladder`: Nach einem Checkout steigt der Rest um 1, sonst sinkt er um 1, nie unter den Startwert und nie über 501. Ergebnis ist der höchste beendete Rest.
 - `fixed`, `random`: vorgegebene oder beim Erstellen ausgeloste Reste. Jeder Checkout ein Punkt.
 
+## Trainingsempfehlungen
+
+Feste Regeln, keine KI (`frontend/src/training/advice.ts`). Grundlage sind die eigenen X01-Werte der letzten 90 Tage, aus Matches und Training. Die Schwäche mit dem größten Abstand steht zuerst, höchstens drei werden genannt, jede mit den Zahlen dahinter.
+
+| Schwäche | ab | wenn | Empfehlung |
+|---|---|---|---|
+| Checkout-Quote | 30 erfasste Versuche | unter 75 % des Richtwerts | Bob's 27 |
+| ein Doppel | 20 Versuche darauf und 20 auf andere | nicht halb so gut wie die anderen | Zielübung auf dieses Doppel |
+| Triple 20 | 150 einzeln erfasste Darts in 20, 1 und 5 | unter 75 % des Richtwerts | Zielübung auf T20 |
+| Ende des Legs | 60 Aufnahmen | Average unter 75 % der First 9 | Catch 40 |
+
+Die Richtwerte wachsen mit dem Average: Checkout-Quote 10 % bei 40 und 40 % bei 95, Triple 20 entsprechend 8 % und 34 %. Es sind gerundete Erfahrungswerte zum Einordnen, keine gemessenen Daten. Ist genug erfasst und nichts fällt auf, empfiehlt die App die JDC Challenge. Ist zu wenig erfasst, sagt sie das.
+
 ## Dart Bot
 
 Computergegner in zehn Stärken, in allen Spielen und auch im Team. Für die Engine ist er ein Teilnehmer wie jeder andere: Seine Aufnahmen sind gewöhnliche `visit`-Ereignisse mit einzelnen Darts.

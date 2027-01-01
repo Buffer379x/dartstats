@@ -9,6 +9,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | `src/offline` | verschlüsselter Speicher (`vault.ts`), Gerätekennung |
 | `src/match` | laufendes Match: lokaler Stand, Upload, Live-Abfrage |
 | `src/caller` | Ansagen: `calls.ts` sagt, was zu hören ist, `voice.ts` spricht |
+| `src/training` | Trainingsempfehlungen aus der Statistik |
 | `src/app` | Sitzung, Spielerliste, PWA-Update, Shell und Routen |
 | `src/i18n` | `de.json`, `en.json`, gleiche Schlüssel in beiden |
 | `src/ui` | Designsystem: Tokens, Grundkomponenten, Diagramme, Dartboard |

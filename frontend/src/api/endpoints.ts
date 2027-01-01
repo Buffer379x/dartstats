@@ -110,7 +110,7 @@ export const api = {
     resetLink: (id: number) => post<CreatedLink>(`/admin/users/${id}/reset-link`),
     deleteUser: (id: number) => del(`/admin/users/${id}`),
     settings: () => get<AdminSettings>('/admin/settings'),
-    saveSettings: (body: AdminSettings) => put<AdminSettings>('/admin/settings', body),
+    saveSettings: (body: Partial<AdminSettings>) => put<AdminSettings>('/admin/settings', body),
     updates: () => get<UpdateStatus>('/admin/updates'),
     checkUpdates: () => post<UpdateStatus>('/admin/updates/check'),
     /** The answer only means that the package is fine. See app/update.ts for the rest. */

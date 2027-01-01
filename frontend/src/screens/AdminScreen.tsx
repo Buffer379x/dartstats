@@ -439,24 +439,21 @@ function SettingsTab() {
 function AdminSettingsForm({ saved, onSaved }: { saved: AdminSettings; onSaved: (next: AdminSettings) => void }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [days, setDays] = useState(String(saved.backupKeepDays))
+  // Only while it is being typed. Otherwise the field shows what is saved, also by somebody else.
+  const [days, setDays] = useState<string | null>(null)
   const save = useMutation({
-    mutationFn: (part: Partial<AdminSettings>) => api.admin.saveSettings({ ...saved, ...part }),
-    onSuccess: (next) => {
-      setDays(String(next.backupKeepDays))
-      onSaved(next)
-    },
-    onError: (err) => {
-      setDays(String(saved.backupKeepDays))
-      toast.show(errorText(err), 'danger')
-    },
+    mutationFn: (part: Partial<AdminSettings>) => api.admin.saveSettings(part),
+    onSuccess: onSaved,
+    onError: (err) => toast.show(errorText(err), 'danger'),
   })
   // What was chosen shows while it is on its way.
   const form = { ...saved, ...(save.isPending ? save.variables : {}) }
   const saveDays = () => {
-    const wanted = Math.min(3650, Math.max(1, Number.parseInt(days, 10) || saved.backupKeepDays))
-    setDays(String(wanted))
-    if (wanted !== saved.backupKeepDays) save.mutate({ backupKeepDays: wanted })
+    if (days === null) return
+    setDays(null)
+    const wanted = Number(days)
+    if (!/^\d{1,4}$/.test(days) || wanted < 1 || wanted > 3650) toast.show(t('admin.backupKeepDaysInvalid'), 'danger')
+    else if (wanted !== saved.backupKeepDays) save.mutate({ backupKeepDays: wanted })
   }
 
   return (
@@ -501,10 +498,9 @@ function AdminSettingsForm({ saved, onSaved }: { saved: AdminSettings; onSaved: 
               <TextInput
                 id="set-keep-days"
                 className="admin-number"
-                type="number"
-                min={1}
-                max={3650}
-                value={days}
+                inputMode="numeric"
+                maxLength={4}
+                value={days ?? form.backupKeepDays}
                 disabled={save.isPending}
                 onChange={(e) => setDays(e.target.value)}
                 onBlur={saveDays}

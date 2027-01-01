@@ -24,6 +24,7 @@
 }
 
 .visits-round {
+  font-family: var(--font-sans);
   display: grid;
   place-content: center;
   font-size: var(--text-md);
@@ -88,7 +89,12 @@ button.visit:active {
   color: var(--text-secondary);
 }
 
-@media (max-width: 743px) {
+/* In a phone, but also in a narrow column on a tablet. */
+.visits {
+  container-type: inline-size;
+}
+
+@container (max-width: 480px) {
   .visits-2 .visit {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--sp-2);

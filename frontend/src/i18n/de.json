@@ -805,7 +805,7 @@
     "own": "Training und Ausrüstung",
     "display": "Anzeige",
     "atTheBoard": "Am Board",
-    "inputModeHint": "Womit ein Match beginnt. Umschalten geht jederzeit.",
+    "inputModeHint": "Womit ein Match beginnt. Umschalten geht zwischen zwei Aufnahmen.",
     "visibilityHint": "Wer deine Statistik und deine Erfolge sieht."
   },
   "admin": {
@@ -902,6 +902,7 @@
     "invitationsEnabledHint": "Ausgeschaltet kann sich niemand mehr neu anmelden.",
     "membersMayInviteHint": "Sonst lädt nur die Verwaltung ein.",
     "automaticBackupsHint": "Jede Nacht ein Abbild der Datenbank.",
+    "backupKeepDaysInvalid": "1 bis 3650 Tage sind möglich.",
     "backupKeepDaysHint": "Ältere werden gelöscht, die letzten drei bleiben immer.",
     "version": "Version",
     "empty": "DartStats leeren"

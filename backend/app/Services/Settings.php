@@ -17,13 +17,20 @@ final class Settings
     }
 
     /**
-     * @param  array<mixed>  $data
+     * Only what is named changes, so that two admins do not take back what the other one has chosen.
+     *
+     * @param  array<mixed>  $changes
      * @return array<mixed>
      */
-    public static function save(array $data): array
+    public static function save(array $changes): array
     {
-        DB::table('settings')->updateOrInsert(['key' => 'admin'], ['value' => json_encode($data)]);
+        return DB::transaction(static function () use ($changes): array {
+            DB::table('settings')->insertOrIgnore(['key' => 'admin', 'value' => '{}']);
+            DB::table('settings')->where('key', 'admin')->lockForUpdate()->value('value');
+            $data = $changes + self::get();
+            DB::table('settings')->where('key', 'admin')->update(['value' => json_encode($data)]);
 
-        return $data;
+            return $data;
+        });
     }
 }

@@ -19,6 +19,7 @@ import { Modal } from '../ui/Modal'
 import { PageHeader } from '../ui/PageHeader'
 import { instantsOf, type Period } from '../ui/period'
 import { PeriodPicker } from '../ui/PeriodPicker'
+import { useToday } from '../ui/useToday'
 import {
   Block,
   Button,
@@ -58,16 +59,17 @@ export function HistoryScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
 
+  const today = useToday()
   const playersQuery = usePlayers()
 
   const filter = useMemo<Omit<MatchFilter, 'cursor'>>(() => {
-    const f: Omit<MatchFilter, 'cursor'> = instantsOf(period)
+    const f: Omit<MatchFilter, 'cursor'> = instantsOf(period, today)
     if (status) f.status = status
     if (mode) f.mode = mode
     if (context) f.context = context
     if (opponent) f.opponent = opponent
     return f
-  }, [status, mode, context, opponent, period])
+  }, [status, mode, context, opponent, period, today])
 
   const localQuery = useQuery({
     queryKey: ['local-matches'],

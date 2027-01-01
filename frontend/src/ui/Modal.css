@@ -66,6 +66,11 @@
   gap: var(--sp-4);
 }
 
+/* The body scrolls, nothing in it gets smaller than it is. */
+.modal-body > * {
+  flex-shrink: 0;
+}
+
 .modal-footer {
   display: flex;
   justify-content: flex-end;

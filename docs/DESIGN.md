@@ -28,7 +28,7 @@ DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch
 | Radien | 10 Bedienelement, 14 Feld, 18 Dialog |
 | Schatten | nur unter Dialogen. Keine Verläufe, kein Leuchten, kein Milchglas |
 | Felder | `Section` mit Überschrift, `Block` ohne. Ineinander und in Dialogen verlieren sie ihre Fläche von selbst, es gibt nie Kasten in Kasten. Kein Feld steht neben einer Lücke |
-| Einstellungen | `Setting`: links Name und was sie bewirkt, rechts das Bedienelement, alle eines Feldes gleich breit. Sie gelten sofort, ohne „Speichern“ |
+| Einstellungen | `Setting`: links Name und was sie bewirkt, rechts das Bedienelement, alle eines Feldes gleich breit. Sie gelten sofort, ohne „Speichern“. Nur der Anzeigename wird bestätigt |
 | Datum | `PeriodPicker` und `DateField`, nie das Datumsfeld des Browsers |
 | Zustände | in Worten und nur, wenn sie etwas ändern. „Beendet“ steht nicht an jedem beendeten Match |
 | Auswahl am Board | Single, Double, Triple hell auf dunkel umgekehrt, weil Grün dort schon den Checkout-Weg zeigt |
@@ -71,7 +71,7 @@ Neben der Tafel teilen sich die Tasten die Höhe der Spalte. Im Hellen liegen si
 
 Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt auf dem Handy die Spalte „zuletzt“. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
 
-Die Startseite zeigt ihre Knöpfe erst, wenn das laufende Match geladen ist, höchstens 0,8 Sekunden später. Sonst rutschen sie unter dem Finger weg.
+Die Startseite zeigt ihren Inhalt erst, wenn alles geladen ist, was ihn nach unten schieben kann (laufendes Match, Turniere, offene Anfragen), höchstens 0,8 Sekunden später. Sonst rutschen Knöpfe und Links unter dem Finger weg.
 
 Im Turnier liegt auf einer Fläche, was sich öffnen oder spielen lässt. Begegnungen, auf die noch gewartet wird, haben nur eine Linie. Der Sieger steht kräftig, der Verlierer tritt zurück.
 

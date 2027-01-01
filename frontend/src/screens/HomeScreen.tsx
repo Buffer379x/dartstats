@@ -209,10 +209,12 @@ export function HomeScreen() {
   const [current, ...otherRunning] = runningMatches
   const hasAnyMatches = runningMatches.length > 0 || recentMatches.length > 0
   const initialLoading = localQuery.isLoading && recentServerQuery.isLoading && !offline
-  // What comes in late would push the buttons away from under the finger.
+  // What comes in late would push everything below it away from under the finger. On a phone that
+  // goes for the second column too, so both wait for whatever the first one may still show.
   const waited = useWaited()
   const board = useSharedBoard(!offline)
-  const arriving = board.isLoading || localQuery.isLoading || liveServerQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
+  const arriving = board.isLoading || localQuery.isLoading || liveServerQuery.isLoading || recentServerQuery.isLoading
+    || tournamentsQuery.isLoading || claimsQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
   const open = (m: MatchListItem) => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)
 
   return (
@@ -231,8 +233,8 @@ export function HomeScreen() {
       ) : null}
       {offline ? null : <SharedBoardNotice />}
 
-      <div className="home">
-        <div className="home-column" style={arriving && !waited ? { visibility: 'hidden' } : undefined}>
+      <div className="home" style={arriving && !waited ? { visibility: 'hidden' } : undefined}>
+        <div className="home-column">
           {current ? <RunningMatch match={current} onResume={() => open(current)} /> : null}
 
           <div className="home-start">

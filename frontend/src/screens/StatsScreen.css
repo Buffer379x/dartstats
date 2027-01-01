@@ -180,6 +180,25 @@
   grid-template-columns: minmax(0, 1fr) 76px 76px;
 }
 
+.stat-lines {
+  container-type: inline-size;
+}
+
+/* Two figures leave the words no room beside them. */
+@container (max-width: 300px) {
+  .stat-line:has(.stat-other) {
+    row-gap: 2px;
+  }
+
+  .stat-line:has(.stat-other) dt {
+    grid-column: 1 / -1;
+  }
+
+  .stat-line:has(.stat-other) dd:first-of-type {
+    grid-column: 2;
+  }
+}
+
 .stat-line dt {
   font-size: var(--text-md);
 }

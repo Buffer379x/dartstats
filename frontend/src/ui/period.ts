@@ -43,9 +43,9 @@ export function daysOf(period: Period, now = new Date()): { from?: string; to?: 
   }
 }
 
-/** As the server is asked for it. */
-export function instantsOf(period: Period): { from?: string; to?: string } {
-  const { from, to } = daysOf(period)
+/** As the server is asked for it. `today` from useToday(), so that the answer is asked for anew on the next day. */
+export function instantsOf(period: Period, today?: string): { from?: string; to?: string } {
+  const { from, to } = daysOf(period, today ? new Date(`${today}T12:00:00`) : undefined)
   return { ...(from ? { from: dayStart(from) } : {}), ...(to ? { to: dayEnd(to) } : {}) }
 }
 

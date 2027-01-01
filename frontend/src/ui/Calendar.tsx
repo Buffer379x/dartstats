@@ -26,6 +26,7 @@ export function Calendar({
   from,
   to,
   pending = false,
+  range = false,
   max,
   label,
   onSelect,
@@ -34,6 +35,8 @@ export function Calendar({
   to?: string
   /** The first day is chosen, the last one not yet. */
   pending?: boolean
+  /** Two days are chosen, not one. */
+  range?: boolean
   max: string
   label: string
   onSelect: (day: string) => void
@@ -50,7 +53,7 @@ export function Calendar({
     if (!moved.current) return
     moved.current = false
     grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus()
-  }, [at])
+  }, [at, choosingMonth])
 
   const go = (day: string) => setAt(day > max ? max : day)
   const shown = parse(at)
@@ -114,6 +117,7 @@ export function Calendar({
                 aria-pressed={i === month}
                 disabled={day > last}
                 onClick={() => {
+                  moved.current = true
                   go(monthsOn(at, i - month))
                   setChoosingMonth(false)
                 }}
@@ -124,7 +128,7 @@ export function Calendar({
           })}
         </div>
       ) : (
-        <div role="grid" ref={grid} aria-label={fmtMonthLong(at)} className="calendar-grid" onKeyDown={onKeyDown} onPointerLeave={() => setPointed(null)}>
+        <div role="grid" ref={grid} aria-multiselectable={range || undefined} aria-label={fmtMonthLong(at)} className="calendar-grid" onKeyDown={onKeyDown} onPointerLeave={() => setPointed(null)}>
           <div role="row" className="calendar-week">
             {weekdays().map(({ short, long }) => (
               <span key={long} role="columnheader" aria-label={long} className="calendar-weekday">{short}</span>
@@ -137,7 +141,7 @@ export function Calendar({
                 const inside = low !== undefined && high !== undefined && day >= low && day <= high
                 const classes = ['calendar-day', inside ? 'inside' : '', inside && day === low ? 'low' : '', inside && day === high ? 'high' : ''].filter(Boolean).join(' ')
                 return (
-                  <span key={i} role="gridcell" aria-selected={inside} className={classes}>
+                  <span key={i} role="gridcell" aria-selected={pending ? day === from : inside} className={classes}>
                     <button
                       type="button"
                       tabIndex={day === at ? 0 : -1}

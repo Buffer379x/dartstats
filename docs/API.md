@@ -148,7 +148,7 @@ Zu einem Dart-Set gehört ein Match, das in einem seiner Zeiträume begonnen hat
 | PATCH | `/admin/users/{id}` | `{ role?, active? }`; der letzte aktive Admin bleibt geschützt |
 | POST | `/admin/users/{id}/reset-link` | `CreatedLink` |
 | DELETE | `/admin/users/{id}` | löscht den Zugang, das Spielerprofil bleibt als Gast |
-| GET/PUT | `/admin/settings` | `AdminSettings` |
+| GET/PUT | `/admin/settings` | `AdminSettings`. Beim Speichern genügen die Felder, die sich ändern, die Antwort enthält alle |
 | GET | `/admin/updates` | `UpdateStatus` aus dem Zwischenspeicher |
 | POST | `/admin/updates/check` | fragt GitHub neu ab → `UpdateStatus` |
 | POST | `/admin/updates/install` | `{ version }` → 202, sobald das Paket geprüft ist. Danach kurz 503; ob es geklappt hat, zeigen `/health` und `deployments` |

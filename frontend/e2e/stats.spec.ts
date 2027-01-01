@@ -19,11 +19,14 @@ test('figures over time, darts at a double and the heatmap of two players', asyn
   await expect(field).toContainText('Häufigstes Feld')
   await heatmap.getByRole('button', { name: 'Wurf aufs Doppel' }).click()
   await heatmap.getByLabel('Doppel', { exact: true }).selectOption('16')
-  // Inside the double ring of the 16, at the left below the middle.
-  const board = heatmap.locator('svg').first()
+  const board = heatmap.locator('.heatmap-board svg')
   const size = (await board.boundingBox())!.width
   const angle = (234 * Math.PI) / 180
-  await board.click({ position: { x: (200 + 149 * Math.sin(angle)) * (size / 400), y: (200 - 149 * Math.cos(angle)) * (size / 400) } })
+  const at = (radius: number) => ({ position: { x: (200 + radius * Math.sin(angle)) * (size / 400), y: (200 - radius * Math.cos(angle)) * (size / 400) } })
+  // The 16 is at the left below the middle: its large single field, then its double ring.
+  await board.click(at(118))
+  await expect(field.locator('.fig')).toHaveText('S16')
+  await board.click(at(149))
   await expect(field.locator('.fig')).toHaveText('D16')
   await expectNoSidewaysScroll(page)
 

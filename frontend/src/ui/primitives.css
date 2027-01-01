@@ -54,6 +54,22 @@
   }
 }
 
+@media (pointer: coarse) {
+  .segmented-btn {
+    min-height: var(--touch);
+  }
+
+  .toggle-track {
+    position: relative;
+  }
+
+  .toggle-track::after {
+    content: "";
+    position: absolute;
+    inset: -7px 0;
+  }
+}
+
 .btn-icon {
   width: var(--touch);
   padding: 0;
@@ -524,10 +540,13 @@ button.list-row:hover + .list-row::before {
   display: none;
 }
 
+:where(.segmented-btn) {
+  min-height: 40px;
+}
+
 .segmented-btn {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 40px;
   padding: 0 var(--sp-2);
   border: 0;
   border-radius: 8px;

@@ -178,6 +178,11 @@ class AuthTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $d = ['membersMayInvite' => true, 'invitationsEnabled' => true, 'automaticBackups' => false, 'backupKeepDays' => 2];
         $this->actingAs($admin)->putJson('/api/v1/admin/settings', $d)->assertExactJson($d);
+        // Two admins at once: what only one of them has changed stays as the other one left it.
+        $this->putJson('/api/v1/admin/settings', ['backupKeepDays' => 90])->assertExactJson(['backupKeepDays' => 90] + $d);
+        $this->putJson('/api/v1/admin/settings', ['automaticBackups' => true])->assertExactJson(['backupKeepDays' => 90, 'automaticBackups' => true] + $d);
+        $this->putJson('/api/v1/admin/settings', ['backupKeepDays' => null])->assertUnprocessable();
+        $this->putJson('/api/v1/admin/settings', $d)->assertExactJson($d);
         $this->getJson('/api/v1/admin/users')->assertJsonCount(3);
         $id = (string) Str::uuid();
         $this->flushSession()->actingAs($owner)->postJson('/api/v1/players', ['name' => 'Guest', 'id' => $id])->assertOk();

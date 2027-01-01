@@ -19,6 +19,7 @@ import { Modal } from '../ui/Modal'
 import { instantsOf, type Period } from '../ui/period'
 import { PageHeader } from '../ui/PageHeader'
 import { PeriodPicker } from '../ui/PeriodPicker'
+import { useToday } from '../ui/useToday'
 import {
   Block,
   Button,
@@ -81,13 +82,14 @@ export function StatsScreen() {
     if (id !== me.playerId) setEquipment('')
   }
 
+  const today = useToday()
   const filter = useMemo<StatsFilter>(() => {
-    const f: StatsFilter = instantsOf(period)
+    const f: StatsFilter = instantsOf(period, today)
     if (mode) f.mode = mode
     if (context) f.context = context
     if (opponent) f.opponent = opponent
     return f
-  }, [period, mode, context, opponent])
+  }, [period, today, mode, context, opponent])
   const ownFilter = useMemo<StatsFilter>(() => (equipment ? { ...filter, equipment } : filter), [filter, equipment])
 
   const primaryQuery = useQuery({
@@ -223,7 +225,7 @@ export function StatsScreen() {
         <SingleMatchStats offline={offline} />
       ) : scope === 'ranking' && !offline ? (
         <Ranking
-          period={instantsOf(period)}
+          period={instantsOf(period, today)}
           periodFilter={periodPicker}
           onPlayer={(id, chosenContext) => {
             choosePlayer(id)

@@ -116,8 +116,9 @@ function EquipmentDialog({ id, known, onClose }: { id: string; known?: Equipment
   const [parts, setParts] = useState({ barrel: known?.barrel ?? '', shaft: known?.shaft ?? '', flight: known?.flight ?? '' })
   const [weight, setWeight] = useState(known?.weight == null ? '' : fmtDec(known.weight, 1))
   const [use, setUse] = useState(true)
-  // The day it has been in use since. Nothing to save as long as it stays.
-  const used = known?.active ? dayOf(new Date(known.uses.at(-1)!.from)) : null
+  // In use since this moment. A day that is chosen counts from its beginning, so the same day can still be a change.
+  const from = known?.active ? new Date(known.uses.at(-1)!.from) : null
+  const used = from && dayOf(from)
   const [since, setSince] = useState(() => used ?? dayOf(new Date()))
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -197,7 +198,7 @@ function EquipmentDialog({ id, known, onClose }: { id: string; known?: Equipment
                   <DateField id="equipment-since" label={t('equipment.since')} max={today} value={since} onChange={setSince} />
                 </Field>
                 <div className="grid-2">
-                  <Button disabled={busy || since === used} onClick={() => void act(() => api.useEquipment(id, dayStart(since)))}>
+                  <Button disabled={busy || from?.getTime() === Date.parse(dayStart(since))} onClick={() => void act(() => api.useEquipment(id, dayStart(since)))}>
                     {t('equipment.apply')}
                   </Button>
                   <Button disabled={busy} onClick={() => void act(() => api.useEquipment(id, new Date().toISOString(), !known.active))}>

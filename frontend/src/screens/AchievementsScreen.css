@@ -71,4 +71,8 @@
     text-decoration: none;
     background: color-mix(in srgb, var(--topic) 30%, var(--panel));
   }
+
+  .tier-link:hover .tier-date {
+    color: var(--text);
+  }
 }

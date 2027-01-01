@@ -808,7 +808,7 @@
     "own": "Training and equipment",
     "display": "Display",
     "atTheBoard": "At the board",
-    "inputModeHint": "What a match starts with. It can be switched at any time.",
+    "inputModeHint": "What a match starts with. It can be switched between two visits.",
     "visibilityHint": "Who sees your statistics and achievements."
   },
   "admin": {
@@ -905,6 +905,7 @@
     "invitationsEnabledHint": "When off, nobody new can sign up.",
     "membersMayInviteHint": "Otherwise only administrators invite.",
     "automaticBackupsHint": "A copy of the database every night.",
+    "backupKeepDaysInvalid": "1 to 3650 days are possible.",
     "backupKeepDaysHint": "Older ones are deleted, the latest three always stay.",
     "version": "Version",
     "empty": "Empty DartStats"

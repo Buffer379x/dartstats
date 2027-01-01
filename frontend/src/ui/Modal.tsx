@@ -8,6 +8,9 @@ import './Modal.css'
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+/** What the tab key stops at. In a calendar that is one day of them all. */
+const stopsIn = (panel: HTMLElement) => [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.tabIndex >= 0)
+
 /** Open dialogs, the topmost last. Only that one listens to the keyboard. */
 const stack: symbol[] = []
 
@@ -41,7 +44,7 @@ export function Modal({
     if (!open) return
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const panel = panelRef.current
-    const focusables = panel ? [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)] : []
+    const focusables = panel ? stopsIn(panel) : []
     const first = focusables.find((el) => !el.dataset.closeBtn) ?? focusables[0]
     ;(first ?? panel)?.focus()
 
@@ -55,7 +58,7 @@ export function Modal({
         return
       }
       if (event.key === 'Tab' && panel) {
-        const list = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
+        const list = stopsIn(panel)
         // While everything in it is disabled the dialog itself holds the focus.
         const head = list[0] ?? panel
         const tail = list.at(-1) ?? panel

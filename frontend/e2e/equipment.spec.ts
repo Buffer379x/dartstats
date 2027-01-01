@@ -34,8 +34,14 @@ test('darts are entered, used since a day and compared', async ({ page }) => {
 
   // Everything in the demo data was played with them.
   await rows.first().click()
-  await page.getByRole('button', { name: /^In Gebrauch ab: / }).click()
+  const since = page.getByRole('button', { name: /^In Gebrauch ab: / })
+  await since.click()
   const calendar = page.getByRole('group', { name: 'In Gebrauch ab' })
+  // Takes back the calendar, not what was typed in the dialog around it.
+  await page.keyboard.press('Escape')
+  await expect(calendar).toBeHidden()
+  await expect(since).toBeFocused()
+  await since.click()
   await calendar.getByRole('button', { name: /Monat wählen/ }).click()
   await calendar.getByRole('button', { name: 'Ein Jahr zurück' }).click()
   await calendar.getByRole('button', { name: /^Jan/ }).click()

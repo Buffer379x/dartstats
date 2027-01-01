@@ -121,10 +121,10 @@ final class AdminController extends Controller
     public function save(): array
     {
         return Settings::save(Input::read([
-            'invitationsEnabled' => 'required|boolean:strict',
-            'membersMayInvite' => 'required|boolean:strict',
-            'automaticBackups' => 'required|boolean:strict',
-            'backupKeepDays' => 'required|integer:strict|min:1|max:3650',
+            'invitationsEnabled' => 'sometimes|required|boolean:strict',
+            'membersMayInvite' => 'sometimes|required|boolean:strict',
+            'automaticBackups' => 'sometimes|required|boolean:strict',
+            'backupKeepDays' => 'sometimes|required|integer:strict|min:1|max:3650',
         ]));
     }
 

@@ -38,19 +38,21 @@
 }
 
 .calendar-day.inside {
-  background: linear-gradient(var(--green-soft), var(--green-soft)) center / 100% 38px no-repeat;
+  --band: var(--green-soft);
+  background: linear-gradient(var(--band), var(--band)) center / 100% 38px no-repeat;
 }
 
+/* Behind a filled end the band begins in the middle, so that its corners stay round. */
 .calendar-day.low {
-  border-radius: var(--r-control) 0 0 var(--r-control);
+  background-image: linear-gradient(to right, transparent 50%, var(--band) 50%);
 }
 
 .calendar-day.high {
-  border-radius: 0 var(--r-control) var(--r-control) 0;
+  background-image: linear-gradient(to left, transparent 50%, var(--band) 50%);
 }
 
 .calendar-day.low.high {
-  border-radius: var(--r-control);
+  background-image: none;
 }
 
 .calendar-day button,
@@ -216,4 +218,20 @@
 /* In a dialog the days open below the field instead of over it. */
 .date-field .calendar {
   margin: var(--sp-2) auto 0;
+}
+
+/* Nothing smaller than a fingertip. */
+@media (pointer: coarse) {
+  .calendar-day {
+    height: 46px;
+    padding: 1px 0;
+  }
+
+  .calendar-day.inside {
+    background-size: 100% 44px;
+  }
+
+  .picker-panel .picker-presets button {
+    min-height: var(--touch);
+  }
 }

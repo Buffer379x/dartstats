@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Calendar } from './Calendar'
-import { dayOf } from './dates'
 import { fmtDate } from './format'
 import { IconCalendar, IconChevronDown } from './icons'
 import { useLayout } from './layout'
 import { Modal } from './Modal'
 import { daysOf, periodLabel, presetLabel, PRESETS, type Period } from './period'
 import { Field } from './primitives'
+import { useToday } from './useToday'
 
 /** Chooses a stretch of days, the usual ones with one tap. Below the field, on a phone as a sheet. */
 export function PeriodPicker({ label, value, onChange }: { label: string; value: Period; onChange: (period: Period) => void }) {
@@ -93,7 +93,7 @@ export function PeriodPicker({ label, value, onChange }: { label: string; value:
 
 function PeriodChoice({ value, onChange }: { value: Period; onChange: (period: Period, done: boolean) => void }) {
   const { t } = useTranslation()
-  const today = dayOf(new Date())
+  const today = useToday()
   // The first day of two. Until the second one is there it stands for itself up to today.
   const [first, setFirst] = useState<string | null>(null)
   const { from, to } = daysOf(value)
@@ -112,6 +112,7 @@ function PeriodChoice({ value, onChange }: { value: Period; onChange: (period: P
           from={first ?? from}
           to={first ? undefined : (to ?? (from ? today : undefined))}
           pending={first !== null}
+          range
           max={today}
           onSelect={(day) => {
             if (first === null) {

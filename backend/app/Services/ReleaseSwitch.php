@@ -328,6 +328,8 @@ final class ReleaseSwitch
         }
         $this->record($version, $state['from'] ?: null, 'success');
         $this->note(null);
+        // Kept from before somebody went back to an older version. The next switch needs this name.
+        self::remove($this->base.'/releases/'.$version);
     }
 
     private function migrate(): void

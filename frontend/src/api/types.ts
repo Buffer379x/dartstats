@@ -595,6 +595,8 @@ export interface ApiErrorBody {
   message: string
   /** Validation errors: field -> codes. */
   errors?: Record<string, string[]>
-  /** version_conflict and lease_lost carry the current match, rematch_begun the one that has begun. */
+  /** rematch_begun: the one that has begun, if the user may see it. */
+  rematch?: string
+  /** version_conflict and lease_lost carry the current match. */
   match?: MatchDetail
 }

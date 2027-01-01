@@ -17,11 +17,12 @@ function result({ config }: ScoreMeta, visit: VisitRecord): string {
 }
 
 /** What is left for whoever throws next, as soon as they can finish with one visit. */
-function required(meta: ScoreMeta, state: MatchState): string | null {
+function required(meta: ScoreMeta, state: MatchState, names: boolean): string | null {
   if (state.throwerSide === null) return null
   const scoring = scoringOf(meta.config, state.sides[state.throwerSide])
   if (!scoring || scoring.collected !== undefined || !scoring.opened) return null
   if (suggestCheckouts(scoring.before, 3, scoring.rules.out, { limit: 1 }).length === 0) return null
+  if (!names) return i18n.t('caller.requiresPlain', { points: scoring.before })
   const name = meta.sides[state.throwerSide].members.find((m) => m.id === state.thrower)?.name ?? ''
   return i18n.t('caller.requires', { name, points: scoring.before })
 }
@@ -29,8 +30,9 @@ function required(meta: ScoreMeta, state: MatchState): string | null {
 /**
  * What a caller says about the step from one state to the next. Nothing about what is taken back or
  * corrected: that is no news to anybody. After several visits at once only the last one counts.
+ * Without `names` nobody is named, neither players nor teams.
  */
-export function callsFor(meta: ScoreMeta, before: MatchState, after: MatchState): string[] {
+export function callsFor(meta: ScoreMeta, before: MatchState, after: MatchState, names = true): string[] {
   const visit = after.visits.at(-1)
   // Ended by hand while some were still playing for their places.
   const same = after.visits.length === before.visits.length && visit?.eventId === before.visits.at(-1)?.eventId
@@ -46,14 +48,18 @@ export function callsFor(meta: ScoreMeta, before: MatchState, after: MatchState)
         ? [result(meta, visit), `${points} ${resultLabel(meta.config)}`]
         : [i18n.t('match.matchFinished')]
     }
+    if (!names) return [i18n.t(visit.finish ? 'caller.matchPlain' : 'match.matchFinished')]
     return [i18n.t(visit.finish ? 'caller.match' : 'match.matchWon', { name: side(after.winner) })]
   }
-  const next = required(meta, after)
+  const next = required(meta, after, names)
   const rest = next ? [next] : []
   if (after.legs.length > before.legs.length) {
     const { winner, leg } = after.legs.at(-1)!
-    return [i18n.t('caller.leg', { name: side(winner), leg }), ...rest]
+    return [names ? i18n.t('caller.leg', { name: side(winner), leg }) : i18n.t('caller.legPlain', { leg }), ...rest]
   }
-  if (visit.finish) return [i18n.t('match.placed', { name: side(visit.side), place: formatPlace(after.sides[visit.side].place) }), ...rest]
+  if (visit.finish) {
+    const place = formatPlace(after.sides[visit.side].place)
+    return [names ? i18n.t('match.placed', { name: side(visit.side), place }) : i18n.t('caller.placedPlain', { place }), ...rest]
+  }
   return [result(meta, visit), ...rest]
 }

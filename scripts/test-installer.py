@@ -390,6 +390,8 @@ def update_in_app(work, base, form):
             time.sleep(0.5)
         state = json.loads((private / 'update.json').read_text())
         check(state['unpacked'] and state['from'] == '99.2.0' and not (current / 'public/install.php').exists(), f'state {state}')
+        # Left from before somebody went back from it.
+        shutil.copytree(base / 'releases/99.2.0', base / 'releases/99.5.0', symlinks=True)
         with zipfile.ZipFile(web / 'v99.5.0/dartstats-install-99.5.0.zip') as archive:
             archive.extract(names[0], base.parent)
             state['attempts'] = 1
@@ -401,6 +403,7 @@ def update_in_app(work, base, form):
         status, body, _ = request('/install.php', {**form, 'reuse': '1'})
         check(status == 403 and '<form' not in body, 'installer usable twice')
         check(finished() == '99.5.0' and not (current / 'public/install.php').exists(), 'unpacked update')
+        check(not (base / 'releases/99.5.0').exists(), 'a second copy of the active version stands in the way of the next switch')
         check(history()['version'] == '99.5.0' and history()['previous'] == '99.2.0', 'history')
         new = set((private / 'backups').glob('*pre-update*')) - stored
         check(len(new) == 1, f'backups {new}')

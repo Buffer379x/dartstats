@@ -29,9 +29,15 @@ test('the device calls the scores once it is switched on', async ({ page }) => {
   await enter(page, 180)
   await enter(page, 100)
   await expect.poll(() => said(page)).toEqual(['Game on', '180', '100', 'Ada braucht 61'])
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click()
+  await page.getByRole('switch', { name: 'Spielernamen ansagen' }).click()
+  await page.keyboard.press('Escape')
   await enter(page, 61)
   await confirmDetails(page)
-  await expect.poll(async () => (await said(page)).at(-1)).toBe('Game Shot. Das Match geht an Ada')
+  await expect.poll(async () => (await said(page)).at(-1)).toBe('Game Shot und das Match')
+  // It is remembered on this device.
+  await page.goto('/profile')
+  await expect(page.getByRole('switch', { name: 'Spielernamen ansagen' })).not.toBeChecked()
 })
 
 test('a voice that needs the internet is not offered', async ({ page }) => {

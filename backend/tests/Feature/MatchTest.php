@@ -442,8 +442,12 @@ class MatchTest extends TestCase
         $this->postJson('/api/v1/matches', $first)->assertOk();
         $this->getJson($url.'/changes?version=1&revision=2')->assertOk()->assertJsonPath('meta.rematch', $first['id']);
         $second = $again($b, $a);
-        $signIn($b)->postJson('/api/v1/matches', $second)->assertConflict()->assertJsonPath('code', 'rematch_begun')->assertJsonPath('match.id', $first['id']);
+        $signIn($b)->postJson('/api/v1/matches', $second)->assertConflict()->assertJsonPath('code', 'rematch_begun')->assertJsonPath('rematch', $first['id']);
         $this->assertDatabaseMissing('matches', ['id' => $second['id']]);
+        // Who may see the match before, but not this one, is not told which one it is.
+        DB::table('match_scorekeepers')->insert(['match_id' => $game['id'], 'user_id' => $c->id]);
+        $signIn($c)->getJson($url)->assertOk()->assertJsonPath('rematch', null);
+        $this->postJson('/api/v1/matches', $again($b, $a))->assertConflict()->assertJsonPath('code', 'rematch_begun')->assertJsonMissingPath('rematch');
         // A lost answer, and the same match without what it belongs to.
         $signIn($a)->postJson('/api/v1/matches', $first)->assertOk();
         $this->postJson('/api/v1/matches', Arr::except($first, 'rematchOf'))->assertOk();

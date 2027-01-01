@@ -901,6 +901,11 @@
   "caller": {
     "title": "Call the scores",
     "hint": "Only on this device.",
+    "names": "Call the names",
+    "requiresPlain": "You require {{points}}",
+    "legPlain": "Game shot, leg {{leg}}",
+    "matchPlain": "Game shot, and the match",
+    "placedPlain": "{{place}} place",
     "noVoice": "This device has no voice that speaks without the internet.",
     "hello": "Game on",
     "nothing": "No score",

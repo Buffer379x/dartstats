@@ -27,8 +27,12 @@ final class MatchWriter
             DB::table('tournaments')->where('id', $d['tournament']['id'])->lockForUpdate()->value('id');
         }
         // Likewise for two devices that begin the same rematch. Only there does everybody have one of their own.
+        // By its id alone: a subquery would fix what this transaction sees before the wait is over.
         $before = isset($d['rematchOf']) && ($d['remote'] ?? false)
-            ? MatchPolicy::visible($u)->where('id', $d['rematchOf'])->where('remote', true)->lockForUpdate()->first() : null;
+            ? DB::table('matches')->where('id', $d['rematchOf'])->where('remote', true)->lockForUpdate()->first() : null;
+        if ($before && ! MatchPolicy::visible($u)->where('id', $before->id)->exists()) {
+            $before = null;
+        }
         $old = DB::table('matches')->where('id', $id)->lockForUpdate()->first();
         if ($old) {
             abort_if($old->created_by !== $u->id, 404);
@@ -43,7 +47,13 @@ final class MatchWriter
             $target[$playerId] = $playerId;
         }
         do {
-            $merged = DB::table('players')->whereIn('id', $target)->whereNotNull('merged_into_id')->pluck('merged_into_id', 'id');
+            // Locked, so that nobody is merged between this and the lines below. Bots may not exist yet.
+            $merged = DB::table('players')
+                ->whereIn('id', array_filter($target, fn ($playerId) => ! Bots::is($playerId)))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('merged_into_id', 'id')
+                ->filter();
             $target = array_map(fn ($playerId) => $merged[$playerId] ?? $playerId, $target);
         } while ($merged->isNotEmpty());
         // Two profiles that became one meanwhile cannot both count for it. The one that had its id all along does,
@@ -91,9 +101,10 @@ final class MatchWriter
             $before = null;
         }
         if ($before) {
-            $begun = self::rematch($before->id, true);
-            if ($begun) {
-                $this->conflict('rematch_begun', DB::table('matches')->where('id', $begun)->lockForUpdate()->firstOrFail(), $u);
+            // Whoever begins one holds the lock on the match before, so there is no need to lock this one too.
+            if (self::rematch($before->id)) {
+                $begun = self::rematch($before->id, $u);
+                throw new ApiError('rematch_begun', 409, $begun ? ['rematch' => $begun] : []);
             }
             // Everybody who still looks at its result sees that it goes on.
             DB::table('matches')->where('id', $before->id)->increment('revision');
@@ -132,14 +143,13 @@ final class MatchWriter
         return DB::table('match_participants')->where('match_id', $match)->pluck('player_id')->sort()->values()->all();
     }
 
-    /** The rematch of a match, if one has begun and was not given up. */
-    public static function rematch(string $match, bool $lock = false): ?string
+    /** The rematch of a match, if one has begun and was not given up. With a user only if they may see it. */
+    public static function rematch(string $match, ?User $u = null): ?string
     {
-        return DB::table('matches')
+        return ($u ? MatchPolicy::visible($u) : DB::table('matches'))
             ->where('rematch_of', $match)
             ->where('status', '!=', 'aborted')
             ->orderByDesc('started_at')
-            ->when($lock, fn ($q) => $q->lockForUpdate())
             ->value('id');
     }
 

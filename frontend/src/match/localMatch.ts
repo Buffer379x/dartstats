@@ -23,6 +23,11 @@ export interface LocalMatch {
   outbox: OutboxEvent[]
   /** Set while the match itself has not been uploaded. */
   create: CreateMatchRequest | null
+  /**
+   * Goes with `create`. Kept apart from it, because a version from before 0.10.0 sends all of `create`, and its
+   * server refuses what it does not know.
+   */
+  rematchOf?: string
   /** Guests created offline that must exist before the match. */
   guests: { id: string; name: string }[]
   /** What the ghost throws. Copies from before 0.6.0 know nothing of it. */
@@ -92,8 +97,8 @@ export function newLocalMatch(input: {
       ...(input.lobby ? { lobby: input.lobby } : {}),
       ...(input.tournament ? { tournament: input.tournament } : {}),
       ...(input.remote ? { remote: true } : {}),
-      ...(input.remote && input.rematchOf ? { rematchOf: input.rematchOf } : {}),
     },
+    ...(input.remote && input.rematchOf ? { rematchOf: input.rematchOf } : {}),
     guests: input.newGuests.filter((g) => used.has(g.id)),
     ghost: input.ghost ?? null,
     conflict: null,

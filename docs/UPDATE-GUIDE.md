@@ -60,7 +60,7 @@ Für ein eigenes Repository in `dartstats/shared/.env` `GITHUB_REPOSITORY=name/r
 
 Scheitert ein Update, geschieht das von selbst. Gefällt dir eine laufende Version nicht, geht es unter *Verwaltung → Softwareaktualisierung* mit *Zurück zu Version …* zur vorigen. Auch dabei entsteht zuerst ein Backup, und startet die ältere Version nicht, läuft die bisherige weiter. Danach auf jedem Gerät „Aktualisieren“ antippen. Mit dem Update-Knopf geht es jederzeit wieder vorwärts.
 
-Der Knopf erscheint ab Version 0.10.0 und nur, wenn eine ältere Version noch auf dem Webspace liegt, nach einer Neuinstallation also nicht. Backups aus der neueren Version lassen sich erst wieder einspielen, wenn diese installiert ist.
+Der Knopf erscheint ab Version 0.10.0 und nur, wenn eine ältere Version noch auf dem Webspace liegt, nach einer Neuinstallation also nicht. In der älteren Version lassen sich unter Umständen keine Backups wiederherstellen, auch keine eigenen, weil sie die erweiterte Datenbank nicht kennt. Dafür zuerst wieder aktualisieren.
 
 Über GitHub: *Actions → Rollback → Run workflow*. Ohne Angabe geht es zu der Version, die vor der aktiven lief. Gescheiterte Updates werden gelöscht und kommen dafür nicht in Frage. Die letzten drei Versionen liegen auf dem Server.
 

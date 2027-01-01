@@ -116,8 +116,12 @@ final class PlayerData
             // Before the matches, like everywhere.
             DB::table('tournaments')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('data', 'id')->all(),
             DB::table('matches')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('revision', 'id')->all(),
-            $guests ? DB::table('players')->whereNull('user_id')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('name', 'id')->all() : [],
-            $guests ? DB::table('player_claims')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('status', 'id')->all() : [],
+            // Everything about the guests that goes with them, in the order of lock().
+            $guests ? json_encode(array_map(fn ($q) => $q->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(), [
+                DB::table('invitations')->whereNotNull('guest_player_id'),
+                DB::table('players')->whereNull('user_id'),
+                DB::table('player_claims'),
+            ])) : '',
         ];
         $saved = $present();
         $backup();

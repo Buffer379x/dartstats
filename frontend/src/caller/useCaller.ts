@@ -7,18 +7,36 @@ import { callsFor } from './calls'
 import { onVoices, silence, speak, unlockOnTouch, voiceFor } from './voice'
 
 /** It belongs to the device, not to the account: usually one in the room speaks. */
-const KEY = 'dartstats.caller'
 const listeners = new Set<() => void>()
-let on: boolean | null = null
 
-function read(): boolean {
-  try {
-    on ??= localStorage.getItem(KEY) === '1'
-  } catch {
-    on ??= false
+/** Remembered on the device, or until the page is closed where that is not allowed. */
+function flag(key: string, initial: boolean): { read: () => boolean; write: (next: boolean) => void } {
+  let value: boolean | null = null
+  return {
+    read: () => {
+      try {
+        const stored = localStorage.getItem(key)
+        value ??= stored === null ? initial : stored === '1'
+      } catch {
+        value ??= initial
+      }
+      return value
+    },
+    write: (next) => {
+      value = next
+      try {
+        if (next === initial) localStorage.removeItem(key)
+        else localStorage.setItem(key, next ? '1' : '0')
+      } catch {
+        // See above.
+      }
+      listeners.forEach((listener) => listener())
+    },
   }
-  return on
 }
+
+const caller = flag('dartstats.caller', false)
+const names = flag('dartstats.caller.names', true)
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
@@ -32,25 +50,21 @@ const subscribe = (listener: () => void) => {
 const language = (): Locale => (i18n.language === 'de' ? 'de' : 'en')
 
 export function setCaller(next: boolean): void {
-  on = next
-  try {
-    if (next) localStorage.setItem(KEY, '1')
-    else localStorage.removeItem(KEY)
-  } catch {
-    // It lasts until the page is closed then.
-  }
   // Heard at once, so that the volume can be set before it matters.
   if (next) speak([i18n.t('caller.hello')], language())
   else silence()
-  listeners.forEach((listener) => listener())
+  caller.write(next)
 }
 
+export const setCallerNames = names.write
+
 /** available: the device has a voice for the language of the app that needs no connection. */
-export function useCallerSetting(): { enabled: boolean; available: boolean } {
+export function useCallerSetting(): { enabled: boolean; available: boolean; withNames: boolean } {
   useTranslation()
-  const enabled = useSyncExternalStore(subscribe, read)
+  const enabled = useSyncExternalStore(subscribe, caller.read)
   const available = useSyncExternalStore(subscribe, () => voiceFor(language()) !== null)
-  return { enabled: enabled && available, available }
+  const withNames = useSyncExternalStore(subscribe, names.read)
+  return { enabled: enabled && available, available, withNames }
 }
 
 /** Calls the scores of a match, whoever enters them. What was there when it was opened stays unsaid. */
@@ -74,6 +88,6 @@ export function useCaller(meta: ScoreMeta | undefined, state: MatchState | null)
     if (!enabled || !meta || !state || last?.id !== id || !last) return
     // Taken back while it is still being said.
     if (state.visits.length < last.state.visits.length || (last.state.status === 'finished' && state.status !== 'finished')) silence()
-    else speak(callsFor(meta, last.state, state), language())
+    else speak(callsFor(meta, last.state, state, names.read()), language())
   }, [enabled, meta, state, id])
 }

@@ -12,10 +12,11 @@ const meta = (config: GameConfig, names = ['Ada', 'Ben']) => ({
 const x01 = (start: number, legs = 2): GameConfig => ({ mode: 'x01', start, in: 'straight', out: 'double', format: { type: 'first_to', legs, sets: 1 } })
 
 /** What is called after the last of these visits. */
-function last(m: ScoreMeta, ...visits: VisitInput[]): string[] {
+const last = (m: ScoreMeta, ...visits: VisitInput[]) => lastOf(m, true, visits)
+function lastOf(m: ScoreMeta, names: boolean, visits: VisitInput[]): string[] {
   const events = visits.map((payload, i) => ({ id: String(i), type: 'visit' as const, payload }))
   const sides = m.sides.map((s) => ({ members: s.members.map((p) => p.id) }))
-  return callsFor(m, replay(m.config, sides, events.slice(0, -1)), replay(m.config, sides, events))
+  return callsFor(m, replay(m.config, sides, events.slice(0, -1)), replay(m.config, sides, events), names)
 }
 const sum = (participant: string, total: number): VisitInput => ({ participant, kind: 'total', total })
 const darts = (participant: string, ...codes: string[]): VisitInput => ({ participant, kind: 'darts', darts: codes })
@@ -35,6 +36,18 @@ describe('the caller', () => {
     expect(last(game, sum('Ada', 61), sum('Ben', 1), darts('Ada', 'T20'))).toEqual(['Bust', 'Ben braucht 100'])
     expect(last(game, sum('Ada', 61), sum('Ben', 1), darts('Ada', 'D20'))[0]).toBe('Game Shot. Leg 1 geht an Ada')
     expect(last(meta(x01(101, 1)), sum('Ada', 61), sum('Ben', 1), darts('Ada', 'D20'))).toEqual(['Game Shot. Das Match geht an Ada'])
+  })
+
+  it('names nobody if that is not wanted', () => {
+    const plain = (m: ScoreMeta, ...visits: VisitInput[]) => lastOf(m, false, visits)
+    const game = meta(x01(101))
+    expect(plain(meta(x01(301)), sum('Ada', 180), sum('Ben', 0))).toEqual(['Kein Treffer', 'Noch 121'])
+    expect(plain(game, sum('Ada', 61), sum('Ben', 1), darts('Ada', 'D20'))).toEqual(['Game Shot. Leg 1', 'Noch 101'])
+    expect(plain(meta(x01(101, 1)), sum('Ada', 61), sum('Ben', 1), darts('Ada', 'D20'))).toEqual(['Game Shot und das Match'])
+    const three = meta({ ...x01(101, 1), format: { type: 'first_to', legs: 1, sets: 1, places: true } }, ['Ada', 'Ben', 'Cem'])
+    const placed = plain(three, sum('Ada', 61), sum('Ben', 1), sum('Cem', 1), darts('Ada', 'D20'))
+    expect(placed).toEqual(['1. Platz', 'Noch 100'])
+    expect(placed.join()).not.toMatch(/Ada|Ben|Cem/)
   })
 
   it('says when a match is ended by hand', () => {

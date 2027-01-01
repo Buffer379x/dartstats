@@ -63,7 +63,7 @@ class UpdateTest extends TestCase
             foreach ([
                 'public/index.php' => '<?php ReleaseSwitch::resume(1);', 'app/Services/ReleaseSwitch.php' => '<?php function resume() {}',
                 'bootstrap/app.php' => '<?php Application::configure();', 'vendor/autoload.php' => '<?php getLoader();',
-                'resources/spa/index.html' => '<script src="/assets/a.js">', 'public/assets/a.js' => '',
+                'resources/spa/index.html' => '<script src="/assets/a.js">', 'public/assets/a.js' => '', 'public/.htaccess' => '',
                 'release.json' => json_encode(['version' => $version]), 'database/rollback-floor' => "1.1.0\n",
             ] as $file => $content) {
                 File::ensureDirectoryExists(dirname("$this->dir/$folder/$file"));

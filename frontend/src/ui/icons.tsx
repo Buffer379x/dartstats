@@ -84,13 +84,14 @@ export function IconTrophy({ size = 20, ...p }: IconProps) {
   )
 }
 
-export function IconPlayers({ size = 20, ...p }: IconProps) {
+export function IconPlayers({ size = 20, off = false, ...p }: IconProps & { off?: boolean }) {
   return (
     <svg {...base(size)} {...p}>
       <circle cx="9" cy="8" r="3.5" />
       <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
       <circle cx="17.5" cy="9.5" r="2.5" />
       <path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5" />
+      {off ? <path d="m4 4 16 16" /> : null}
     </svg>
   )
 }

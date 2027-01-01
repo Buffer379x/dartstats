@@ -196,6 +196,10 @@ final class Updater
         } catch (Throwable) {
             return false;
         }
+        // Without it the web server would answer on its own, and nobody could finish the switch.
+        if (! is_file("$release/public/.htaccess")) {
+            return false;
+        }
         preg_match_all('#"(/assets/[^"]+)"#', (string) @file_get_contents($release.'/resources/spa/index.html'), $m);
 
         return $m[1] !== [] && array_filter($m[1], fn ($file) => ! is_file("$release/public$file")) === [];

@@ -898,6 +898,11 @@
   "caller": {
     "title": "Ergebnisse ansagen",
     "hint": "Gilt nur für dieses Gerät.",
+    "names": "Spielernamen ansagen",
+    "requiresPlain": "Noch {{points}}",
+    "legPlain": "Game Shot. Leg {{leg}}",
+    "matchPlain": "Game Shot und das Match",
+    "placedPlain": "{{place}} Platz",
     "noVoice": "Dieses Gerät hat keine Stimme, die ohne Internet spricht.",
     "hello": "Game on",
     "nothing": "Kein Treffer",

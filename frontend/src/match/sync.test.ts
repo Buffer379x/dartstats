@@ -467,17 +467,51 @@ describe('match sync', () => {
     expect(await again()).toBe(first)
     expect((await loadAllLocal()).map((m) => m.id).sort()).toEqual([before, first].sort())
 
-    // Begun without a connection and played on: an ordinary match then, and nothing is lost.
+    // Begun without a connection: whoever has not thrown yet goes on in the other one,
+    server.current.online = false
+    const idle = await openSession(await again())
+    expect(idle.id).not.toBe(first)
+    server.current.online = true
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() => expect(idle.getView().movedTo).toBe(first), 3000)
+    expect(await loadAllLocal()).toHaveLength(2)
+    server.current.online = false
+    const closed = await again()
+    server.current.online = true
+    await uploadPending()
+    expect((await loadAllLocal()).map((m) => m.id)).not.toContain(closed)
+
+    // and for everybody else it is an ordinary match then, so that nothing is lost.
     server.current.online = false
     const offline = await again()
-    expect(offline).not.toBe(first)
     const later = await openSession(offline)
     total(later, 60)
+    // A version from before sends all of this.
+    expect(later.getView().match?.create).not.toHaveProperty('rematchOf')
     server.current.online = true
     document.dispatchEvent(new Event('visibilitychange'))
     await synced(later)
     expect(stored(offline)?.version).toBe(1)
   }, 15_000)
+
+  it('does not write over what another tab has entered into a new rematch', async () => {
+    const config = { mode: 'x01', start: 101, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } } as const
+    const sides = ['ada', 'ben'].map((id) => ({ name: null, players: [player(id)] }))
+    const before = await begin({ me, config, context: 'match', sides, remote: true })
+    await uploadPending()
+    let answer = () => {}
+    server.current.delay = new Promise((resolve) => (answer = resolve))
+    const slow = begin({ me, config, context: 'match', sides, remote: true, rematchOf: before })
+    await vi.waitFor(() => expect(stored(before)?.rematch).toBeTruthy())
+    server.current.delay = null
+    const other = await openSession(stored(before)?.rematch as string)
+    server.current.online = false
+    total(other, 60)
+    await other.settled()
+    answer()
+    expect(await slow).toBe(other.id)
+    expect((await loadAllLocal()).find((m) => m.id === other.id)?.outbox).toHaveLength(1)
+  })
 
   describe('when everybody enters their own visits', () => {
     /** The friend's device. Of other accounts the server does not tell the device. */

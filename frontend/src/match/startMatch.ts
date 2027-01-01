@@ -6,7 +6,9 @@ import { minDartsToFinish, validateSetup, type GameConfig } from '../engine'
 import { shuffled } from '../ui/shuffled'
 import { deviceId } from '../offline/device'
 import * as vault from '../offline/vault'
-import { fromDetail, newLocalMatch, saveLocal, type LocalMatch, type NewMatchSide } from './localMatch'
+import { fromDetail, loadLocal, newLocalMatch, saveLocal, type LocalMatch, type NewMatchSide } from './localMatch'
+import { tryLockMatch } from './lock'
+import { creation } from './upload'
 
 /** Draws what the rules leave to chance: the numbers in Killer and random checkouts. */
 export function drawn(config: GameConfig, sideCount: number): GameConfig {
@@ -43,18 +45,22 @@ export async function startMatch(input: {
   validateSetup(config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))
   const context = input.sides.some((s) => s.players.some((p) => p.type === 'bot')) ? 'training' : input.context
   const match = newLocalMatch({ ...input, config, context, deviceId: deviceId(), newGuests: await pendingGuests() })
-  if (match.create?.rematchOf && match.guests.length === 0) {
+  if (match.create && match.rematchOf && match.guests.length === 0) {
     // Two devices may ask at the same moment. The server decides which one begins, so it is asked before anybody throws.
     const owner = vault.owner()
+    let begun = match
     try {
-      const detail = await api.createMatch(match.create)
-      if (!vault.takenOver(owner)) await saveLocal(fromDetail(detail))
-      return match.id
+      begun = fromDetail(await api.createMatch(creation(match.create, match.rematchOf)))
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
-      if (error.code === 'rematch_begun' && error.body?.match) return error.body.match.id
+      if (error.code === 'rematch_begun' && error.body?.rematch) return error.body.rematch
       // Otherwise it begins here, and the upload sorts it out.
     }
+    // Another tab may have found it on the server and entered something by now.
+    await tryLockMatch(match.id, async () => {
+      if (!vault.takenOver(owner) && !(await loadLocal(match.id))) await saveLocal(begun)
+    })
+    return match.id
   }
   await saveLocal(match)
   return match.id

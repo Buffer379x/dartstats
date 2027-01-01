@@ -7,6 +7,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ### Neu
 
 - Zurück zur vorigen Version: Unter *Verwaltung → Softwareaktualisierung* genügt ein Knopf, falls eine neue Version nicht gefällt. Die Daten bleiben, vorher entsteht ein Backup
+- Spielernamen ansagen lässt sich abschalten: Dann sind nur noch Punkte, Reste, Legs und das Match zu hören, auch auf der Anzeige für den Fernseher
 
 ### Behoben
 

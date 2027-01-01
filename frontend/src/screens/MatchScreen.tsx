@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
+import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
 import type { Ghost, MatchMeta, Player } from '../api/types'
 import { ghostsQuery } from '../app/ghosts'
@@ -103,6 +104,11 @@ function MatchScreenInner({ id }: { id: string }) {
       })
     }
   }, [session, registerMatchSession, setVisitInProgress, queries])
+
+  const { movedTo } = view
+  useEffect(() => {
+    if (movedTo) void navigate(`/match/${movedTo}`, { replace: true })
+  }, [movedTo, navigate])
 
   useEffect(() => {
     if (!event) return
@@ -275,7 +281,12 @@ function MatchScreenInner({ id }: { id: string }) {
     if (!view.match) return
     setBusyAction(true)
     try {
-      if (view.match.meta.rematch) return navigate(`/match/${view.match.meta.rematch}`)
+      const begun = view.match.meta.rematch
+      if (begun) {
+        // It may have been given up without this device learning of it. Without a connection that stays open.
+        const next = await api.match(begun).catch((error) => (error instanceof ApiError && error.status === 404 ? null : undefined))
+        if (next === undefined || (next && next.status !== 'aborted')) return navigate(`/match/${begun}`)
+      }
       let ghost: Ghost | null = null
       if ([...bots.values()].includes('ghost')) {
         // Always the legs of whoever starts the match, as they are now: the others may belong to somebody

@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router'
 import type { BoardMatch, StoredEvent } from '../api/types'
 import { usePwaUpdate } from '../app/pwaContext'
-import { setCaller, useCaller, useCallerSetting } from '../caller/useCaller'
+import { setCaller, setCallerNames, useCaller, useCallerSetting } from '../caller/useCaller'
 import { bestResult, replay } from '../engine'
 import { useBoard } from '../match/board'
 import { engineSides } from '../match/localMatch'
-import { BrandMark, IconExpand, IconSpeaker } from '../ui/icons'
+import { BrandMark, IconExpand, IconPlayers, IconSpeaker } from '../ui/icons'
 import { formatModeShort, formatRules, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace, formatResult, isDecidedByPoints, matchProgress, resultLabel, sideResult, visitResult } from '../ui/modes'
 import { Button, LoadingState, Notice, Tag } from '../ui/primitives'
@@ -159,12 +159,19 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
 
 function CallerButton() {
   const { t } = useTranslation()
-  const { enabled, available } = useCallerSetting()
+  const { enabled, available, withNames } = useCallerSetting()
   if (!available) return null
   return (
-    <Button variant="ghost" iconOnly aria-label={t('caller.title')} aria-pressed={enabled} onClick={() => setCaller(!enabled)}>
-      <IconSpeaker size={24} off={!enabled} />
-    </Button>
+    <>
+      <Button variant="ghost" iconOnly aria-label={t('caller.title')} aria-pressed={enabled} onClick={() => setCaller(!enabled)}>
+        <IconSpeaker size={24} off={!enabled} />
+      </Button>
+      {enabled ? (
+        <Button variant="ghost" iconOnly aria-label={t('caller.names')} aria-pressed={withNames} onClick={() => setCallerNames(!withNames)}>
+          <IconPlayers size={24} off={!withNames} />
+        </Button>
+      ) : null}
+    </>
   )
 }
 

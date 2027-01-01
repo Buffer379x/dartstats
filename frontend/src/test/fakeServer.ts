@@ -63,7 +63,7 @@ export class FakeServer {
         const known = this.matches.get(body.id)
         if (known) return known
         const before = this.matches.get(body.rematchOf ?? '')
-        if (before?.rematch) this.fail(409, 'rematch_begun', this.find(before.rematch))
+        if (before?.rematch) throw new ApiError(409, 'rematch_begun', { code: 'rematch_begun', message: '', rematch: before.rematch })
         if (before) Object.assign(before, { rematch: body.id, revision: before.revision + 1 })
         const match: MatchDetail = {
           id: body.id, config: body.config, context: body.context, status: 'live', version: 0, revision: 1,

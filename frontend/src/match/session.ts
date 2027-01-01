@@ -30,6 +30,8 @@ export interface MatchView {
   otherTab: boolean
   /** The last input could not be stored on this device and exists only in memory. */
   storageFailed: boolean
+  /** Somebody else was faster with this rematch. It goes on in that match. */
+  movedTo: string | null
 }
 
 const POLL_FAST = 2_000
@@ -53,7 +55,7 @@ export class MatchSession {
   private match: LocalMatch | null = null
   private view: MatchView = {
     phase: 'loading', match: null, state: null, sync: 'synced', canScore: false, turn: null, canClaim: false, otherTab: false,
-    storageFailed: false,
+    storageFailed: false, movedTo: null,
   }
   private readonly listeners = new Set<() => void>()
   private writing: Promise<void> = Promise.resolve()
@@ -494,6 +496,10 @@ export class MatchSession {
       }
       this.offline = false
       this.retryDelay = RETRY_MIN
+      if (step.type === 'replaced' && this.require().outbox.length === 0) {
+        this.emit({ movedTo: step.by })
+        return this.drop()
+      }
       this.apply(step.change(this.require()))
       await this.persist()
       if (step.type === 'conflict' || this.stopped) return

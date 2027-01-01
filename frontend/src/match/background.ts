@@ -24,6 +24,10 @@ export async function uploadPending(): Promise<{ sent: number; waiting: number }
         if (vault.takenOver(owner)) return false
         if (step.type === 'done') return true
         if (step.type === 'retry') return false
+        if (step.type === 'replaced' && match.outbox.length === 0) {
+          await removeLocal(id)
+          return true
+        }
         await saveLocal(step.change(match))
       }
     }

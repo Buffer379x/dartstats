@@ -11,6 +11,10 @@ Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor gegen den D
 - Dart Bot: Computergegner in zehn Stärken, vom Einsteiger mit einem Average um 25 bis zum Profi um 95. Er spielt alle Spiele mit, auch mit mehreren Spielern, im Team und offline. Seine Darts erscheinen einzeln auf dem Board und streuen wie echte Würfe. Matches gegen ihn zählen als Training, nicht für die Siegquote
 - Ghost: Gegner aus den eigenen früheren Legs, Aufnahme für Aufnahme wie damals geworfen. Zur Wahl stehen die Bestleistung, die letzten Legs und der Stand vor 1, 3, 6 und 12 Monaten. Möglich bei X01, Shanghai, Around the Clock, High Score, Halve-It und Baseball, auch mit weiteren Mitspielern. Offline geht es, wenn „Neues Match“ auf dem Gerät vorher einmal mit Verbindung geöffnet war
 
+### Behoben
+
+- Wechselte auf einem Gerät das Konto, während ein Match noch übertragen wurde, konnte eine Kopie davon beim nächsten Konto landen
+
 ## [0.5.0] - 2026-12-31
 
 Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor Plätze ausgespielt werden. Geräte mit einer älteren Version können solche Matches nicht anzeigen.

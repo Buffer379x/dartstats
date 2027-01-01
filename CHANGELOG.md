@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.10.0] - 2027-01-01
+
 ### Neu
 
 - Zurück zur vorigen Version: Unter *Verwaltung → Softwareaktualisierung* genügt ein Knopf, falls eine neue Version nicht gefällt. Die Daten bleiben, vorher entsteht ein Backup

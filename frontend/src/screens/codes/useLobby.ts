@@ -26,6 +26,7 @@ export function useLobby(onChange: (change: Arrivals) => void) {
   const queries = useQueryClient()
   const [code, setCode] = useState(() => sessionStorage.getItem(KEY))
   const [failure, setFailure] = useState<unknown>(null)
+  const [ended, setEnded] = useState(false)
   const query = useQuery({
     queryKey: ['own-lobby', code],
     queryFn: () => api.lobby(code!),
@@ -49,6 +50,7 @@ export function useLobby(onChange: (change: Arrivals) => void) {
     remember(null)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- ends the polling for good
     setCode(null)
+    setEnded(true)
   }, [over])
 
   const inside = useRef<string[]>([])
@@ -66,6 +68,7 @@ export function useLobby(onChange: (change: Arrivals) => void) {
   const open = async () => {
     setFailure(null)
     if (code !== null && !over) return
+    setEnded(false)
     try {
       const opened = await api.openLobby()
       inside.current = []
@@ -79,16 +82,22 @@ export function useLobby(onChange: (change: Arrivals) => void) {
 
   /** One last look before the match begins: false if somebody has come or gone that nobody here has seen yet. */
   const settled = async (): Promise<boolean> => {
-    if (!lobby) return true
-    const latest = await api.lobby(lobby.code, AbortSignal.timeout(FINAL_CHECK_MS)).catch(() => null)
+    if (code === null) return true
+    // Those on the screen when the button was pressed: meanwhile another answer may arrive.
+    const known = lobby ? ids(lobby) : []
+    const latest = await api.lobby(code, AbortSignal.timeout(FINAL_CHECK_MS)).catch(() => null)
     if (!latest) return true
-    const { joined, left } = arrivals(inside.current, ids(latest))
-    queries.setQueryData(['own-lobby', lobby.code], latest)
+    const { joined, left } = arrivals(known, ids(latest))
+    queries.setQueryData(['own-lobby', code], latest)
     return joined.length + left.length === 0
   }
 
   return {
+    /** Known before the lobby itself, which may still be on its way. */
+    code: code ?? undefined,
     lobby,
+    /** The last one ran out or led to a match. */
+    ended,
     error: lobby ? null : failure ?? query.error,
     open: () => void open(),
     settled,

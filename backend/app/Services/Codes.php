@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Short codes that somebody reads from one screen and types into another. They live in the cache
@@ -23,16 +24,23 @@ final class Codes
     private const HOURS = ['lobby' => 3, 'board' => 24];
 
     /**
-     * One change after the other for everything of this kind that belongs to this person.
+     * One change after the other for everything that belongs to this person. The lock is a row and
+     * not one of the cache, so that it cannot run out halfway. The entries are in the same database:
+     * what is saved here happens together with everything else in the transaction, or not at all.
+     * Nothing may have been read before, or the entries could be older than the lock.
      *
      * @template T
      *
      * @param  \Closure(): T  $change
      * @return T
      */
-    public static function locked(string $kind, int $user, \Closure $change): mixed
+    public static function locked(int $user, \Closure $change): mixed
     {
-        return Cache::lock("$kind-lock:$user", 10)->block(5, $change);
+        return DB::transaction(function () use ($user, $change) {
+            User::whereKey($user)->lockForUpdate()->value('id');
+
+            return $change();
+        }, 3);
     }
 
     /**

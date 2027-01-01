@@ -13,7 +13,7 @@ final class MatchWriter
 {
     /**
      * @param  array<mixed>  $d
-     * @param  list<string>  $agreed  Profiles whose owners have agreed to this match already.
+     * @param  array<string, int>  $agreed  Accounts that have agreed to this match already, by profile.
      */
     public function create(User $u, array $d, array $agreed = []): \stdClass
     {
@@ -54,7 +54,7 @@ final class MatchWriter
                 $p = $players->get($target[$member['playerId']]);
                 ApiError::ensure($p !== null);
                 $pending = $p->user_id && $p->user_id !== $u->id && $accounts[$p->user_id]->settings['consentMode'] === 'confirm'
-                    && ! in_array($p->id, $agreed, true);
+                    && ($agreed[$p->id] ?? null) !== $p->user_id;
                 $sides[$i]['members'][] = $member['id'];
                 $rows[] = [
                     'id' => $member['id'],

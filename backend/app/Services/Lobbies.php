@@ -43,7 +43,7 @@ final class Lobbies
      * Creates the match that grew out of a lobby. Whoever is in it has agreed to this one match, not
      * to the next. Afterwards nobody joins any more, and everybody who did learns which match it is.
      *
-     * @param  \Closure(list<string>): \stdClass  $create  Gets the profiles that have agreed.
+     * @param  \Closure(array<string, int>): \stdClass  $create  Gets the accounts that have agreed, by profile.
      */
     public static function start(User $host, ?string $code, \Closure $create): \stdClass
     {
@@ -51,12 +51,12 @@ final class Lobbies
             return $create([]);
         }
 
-        return Codes::locked('lobby', $host->id, function () use ($host, $code, $create) {
+        return Codes::locked($host->id, function () use ($host, $code, $create) {
             $lobby = Codes::find('lobby', $code);
             if ($lobby === null || $lobby['userId'] !== $host->id || $lobby['matchId'] !== null) {
                 return $create([]);
             }
-            $match = $create(array_keys(self::present($lobby)));
+            $match = $create(array_intersect_key(array_column($lobby['players'], 'userId', 'id'), self::present($lobby)));
             Codes::save('lobby', ['matchId' => $match->id] + $lobby);
 
             return $match;

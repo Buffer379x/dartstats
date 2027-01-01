@@ -6,9 +6,10 @@ import { Button, ErrorState, LoadingState } from '../../ui/primitives'
 import { CodeCard } from './CodeCard'
 
 /** Friends with an account put themselves into the line-up. */
-export function InviteDialog({ open, lobby, error, onRetry, onClose }: {
+export function InviteDialog({ open, lobby, ended, error, onRetry, onClose }: {
   open: boolean
   lobby: Lobby | undefined
+  ended: boolean
   error: unknown
   onRetry: () => void
   onClose: () => void
@@ -30,6 +31,13 @@ export function InviteDialog({ open, lobby, error, onRetry, onClose }: {
         </div>
       ) : error ? (
         <ErrorState message={errorText(error)} onRetry={onRetry} />
+      ) : ended ? (
+        <div className="stack">
+          <p role="status">{t('codes.ended')}</p>
+          <Button variant="primary" size="lg" full onClick={onRetry}>
+            {t('codes.newCode')}
+          </Button>
+        </div>
       ) : (
         <LoadingState />
       )}

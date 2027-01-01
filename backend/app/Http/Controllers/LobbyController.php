@@ -47,7 +47,7 @@ final class LobbyController extends Controller
         $lobby = Codes::find('lobby', $code);
         abort_if($lobby === null, 404);
 
-        return Codes::locked('lobby', $lobby['userId'], function () use ($code, $change) {
+        return Codes::locked($lobby['userId'], function () use ($code, $change) {
             $lobby = Codes::find('lobby', $code);
             abort_if($lobby === null, 404);
             $lobby = $change($lobby);
@@ -95,6 +95,7 @@ final class LobbyController extends Controller
     public function leave(string $code): Response
     {
         $this->change($code, function ($lobby) {
+            ApiError::ensure($lobby['matchId'] === null, 'lobby_closed', 409);
             $lobby['players'] = array_values(array_filter($lobby['players'], fn ($p) => $p['userId'] !== Auth::id()));
 
             return $lobby;

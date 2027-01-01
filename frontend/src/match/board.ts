@@ -14,6 +14,8 @@ const FAST = 2_000
 const SLOW = 5_000
 const SLOW_AFTER = 60_000
 const AFTER_ERROR = 8_000
+/** Without an answer for this long it may have been stopped or run out: nothing is shown any more. */
+const TRUSTED = 10 * 60_000
 
 /** What is new on top of what is there. Another match starts over. null: something is missing. */
 export function mergeBoard(known: BoardView | null, news: BoardView): BoardView | null {
@@ -34,6 +36,7 @@ export function useBoard(code: string): BoardState {
     let timer: ReturnType<typeof setTimeout> | undefined
     let view: BoardView | null = null
     let lastChange = Date.now()
+    let lastAnswer = Date.now()
 
     const ask = async () => {
       clearTimeout(timer)
@@ -44,6 +47,7 @@ export function useBoard(code: string): BoardState {
         const match = view?.match
         const news = await api.viewBoard(code, match ? { match: match.id, revision: match.revision, version: match.version } : undefined)
         if (stopped) return
+        lastAnswer = Date.now()
         if (news) {
           const merged = mergeBoard(view, news)
           // Waiting for a match is answered anew each time.
@@ -64,7 +68,9 @@ export function useBoard(code: string): BoardState {
         }
         wait = AFTER_ERROR
         // Too many wrong codes from this connection: it goes on by itself.
-        setState((s) => ({ ...s, offline: !(error instanceof ApiError && error.status === 429) }))
+        if (Date.now() - lastAnswer > TRUSTED) view = null
+        const shown = view
+        setState((s) => ({ ...s, view: shown && s.view, offline: shown === null || !(error instanceof ApiError && error.status === 429) }))
       } finally {
         running = false
       }

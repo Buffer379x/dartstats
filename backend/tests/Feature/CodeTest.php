@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\Codes;
+use App\Services\Lobbies;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,8 @@ class CodeTest extends TestCase
 
         // For those who are in, a second tap changes nothing.
         $this->as($guest)->postJson($url.'/join')->assertOk()->assertJsonPath('matchId', $match['id']);
+        // Too late to go, as the match counts already.
+        $this->postJson($url.'/leave')->assertConflict()->assertJsonPath('code', 'lobby_closed');
 
         // The next lobby is another one, and this one still leads to its match.
         $next = $this->as($host)->postJson('/api/v1/lobbies')->assertJsonPath('players', [])->json('code');
@@ -123,6 +126,20 @@ class CodeTest extends TestCase
         $match = ['lobby' => $code] + $this->match($host, $successor->refresh());
         $this->assertSame($profile, $match['sides'][1]['members'][0]['playerId']);
         $this->postJson('/api/v1/matches', $match)->assertOk()->assertJsonPath('sides.1.members.0.consent', 'pending');
+    }
+
+    public function test_a_consent_is_used_up_only_together_with_the_match(): void
+    {
+        [$host, $guest] = User::factory(2)->create();
+        $code = $this->as($host)->postJson('/api/v1/lobbies')->json('code');
+        $url = '/api/v1/lobbies/'.$code;
+        $this->as($guest)->postJson($url.'/join')->assertOk();
+        try {
+            DB::transaction(fn () => Lobbies::start($host, $code, fn () => (object) ['id' => 'x']) && throw new \RuntimeException);
+            $this->fail();
+        } catch (\RuntimeException) {
+        }
+        $this->getJson($url)->assertOk()->assertJsonPath('started', false)->assertJsonCount(1, 'players');
     }
 
     public function test_a_lobby_ends_with_its_host_and_its_time(): void
@@ -190,8 +207,9 @@ class CodeTest extends TestCase
         $first = $create($this->match($a));
         $this->travel(1)->hours();
         $second = $create($this->match($a));
-        $offline = $this->match($a);
         $this->travel(1)->hours();
+        $offline = $this->match($a);
+        $this->travel(5)->seconds();
         $code = $share($first);
         $view = fn () => $this->anonymous()->postJson('/api/v1/boards/view', ['code' => $code]);
         $view()->assertJsonPath('match.id', $first['id']);

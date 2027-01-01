@@ -753,6 +753,8 @@
     "boardOther": "Your display is not showing this match at the moment.",
     "boardSwitch": "Show this match",
     "boardRunning": "Your display for the television is open to everybody with the code.",
-    "boardOpen": "Open"
+    "boardOpen": "Open",
+    "newCode": "Create a new code",
+    "joinConsent": "By joining you agree that this match counts in your statistics."
   }
 }

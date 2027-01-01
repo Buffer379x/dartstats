@@ -13,6 +13,8 @@ import { codeInHash } from './codes/code'
 import { CodeForm } from './codes/CodeForm'
 import './codes/Codes.css'
 
+const CODE_LENGTH = 6
+
 /** For those who were invited: in with the code, then wait for the match. */
 export function LobbyScreen() {
   const { t } = useTranslation()
@@ -25,12 +27,17 @@ export function LobbyScreen() {
     <div className="page lobby">
       <PageHeader title={t('codes.joinTitle')} back="/" />
       {offline ? <OfflineBanner message={t('codes.needsConnection')} /> : null}
-      {code ? (
+      {code.length === CODE_LENGTH ? (
         <Waiting key={code} code={code} />
       ) : (
         <div className="stack">
+          {code ? (
+            <Notice role="alert">
+              <span>{t('codes.ended')}</span>
+            </Notice>
+          ) : null}
           <p className="muted">{t('codes.joinDesc')}</p>
-          <CodeForm submit={t('codes.next')} length={6} onCode={(typed) => navigate(`/lobby#${typed}`, { replace: true })} />
+          <CodeForm submit={t('codes.next')} length={CODE_LENGTH} onCode={(typed) => navigate(`/lobby#${typed}`, { replace: true })} />
         </div>
       )}
     </div>
@@ -109,9 +116,12 @@ function Waiting({ code }: { code: string }) {
           </Button>
         )
       ) : lobby.started ? null : (
-        <Button variant="primary" size="lg" full disabled={busy} onClick={() => void act(true)}>
-          {t('codes.join')}
-        </Button>
+        <>
+          <p className="muted">{t('codes.joinConsent')}</p>
+          <Button variant="primary" size="lg" full disabled={busy} onClick={() => void act(true)}>
+            {t('codes.join')}
+          </Button>
+        </>
       )}
     </div>
   )

@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router'
 import type { BoardMatch, StoredEvent } from '../api/types'
 import { usePwaUpdate } from '../app/pwaContext'
-import { replay } from '../engine'
+import { bestResult, replay } from '../engine'
 import { useBoard } from '../match/board'
 import { engineSides } from '../match/localMatch'
 import { BrandMark, IconExpand } from '../ui/icons'
 import { formatModeShort, formatRules, sideDisplayName } from '../ui/matchHelpers'
-import { formatPlace, matchProgress, sideResult } from '../ui/modes'
+import { formatPlace, formatResult, isDecidedByPoints, matchProgress, resultLabel, sideResult, visitResult } from '../ui/modes'
 import { Button, LoadingState, Notice, Tag } from '../ui/primitives'
 import { useWakeLock } from '../ui/useWakeLock'
 import { codeInHash } from './codes/code'
@@ -69,7 +69,7 @@ function Board({ code }: { code: string }) {
   if (phase === 'ended') return <Entry ended />
   return (
     <>
-      <KeepOn />
+      {view || !offline ? <KeepOn /> : null}
       {view?.match ? (
         <Live match={view.match} events={view.events} offline={offline} />
       ) : (
@@ -100,12 +100,18 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
   const cricket = config.mode === 'cricket'
   const finished = state.status === 'finished'
 
+  const nameOf = (id: string | null) => sides.flatMap((s) => s.members).find((m) => m.id === id)?.name ?? ''
+  const last = state.visits.at(-1)
+  const withoutPoints = config.mode === 'cricket' && config.variant === 'noscore'
+  // Alone it is the same result as on the phone: around the clock the darts count, not the targets.
+  const own = finished && sides.length === 1 && isDecidedByPoints(config) ? bestResult(config, engineSides(match), state, 0) : null
+
   // Until the next leg begins, the one just won is the news.
-  const last = state.legs.at(-1)
-  const between = !finished && last && !state.visits.some((v) => v.set === state.set && v.leg === state.leg)
+  const won = state.legs.at(-1)
+  const between = !finished && won && !state.visits.some((v) => v.set === state.set && v.leg === state.leg)
   const news = finished
     ? state.winner === null || sides.length === 1 ? t('match.matchFinished') : t('match.matchWon', { name: sideDisplayName(sides[state.winner]) })
-    : between ? t('match.legWon', { name: sideDisplayName(sides[last.winner]), leg: last.leg }) : null
+    : between ? t('match.legWon', { name: sideDisplayName(sides[won.winner]), leg: won.leg }) : null
 
   return (
     <div className="tv">
@@ -123,7 +129,7 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
             {state.sides.map((side, i) => (
               <li key={i} className={i === state.winner ? 'panel-active' : undefined}>
                 <span className="truncate">{sideDisplayName(sides[i])}</span>
-                <span className="fig">{config.format.places ? formatPlace(side.place) : sideResult(config, side, false)}</span>
+                <span className="fig">{config.format.places ? formatPlace(side.place) : own !== null ? `${formatResult(config, own)} ${resultLabel(config)}` : sideResult(config, side, false)}</span>
               </li>
             ))}
           </ol>
@@ -132,8 +138,9 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
       ) : (
         <>
         <p className="sr-only" aria-live="polite">
-          {sides.map((side, i) => `${sideDisplayName(side)} ${state.sides[i].points}`).join(', ')}
-          {`. ${t('match.throws', { name: sides.flatMap((s) => s.members).find((m) => m.id === state.thrower)?.name ?? '' })}`}
+          {last ? `${nameOf(last.participant)}: ${visitResult(config, last)}. ` : null}
+          {withoutPoints ? null : `${sides.map((side, i) => `${sideDisplayName(side)} ${state.sides[i].task?.rest ?? state.sides[i].points}`).join(', ')}. `}
+          {`${t('match.throws', { name: nameOf(state.thrower) })}`}
         </p>
         <div className={`stage tv-stage stage-${config.mode} ${sides.length > 2 ? 'stage-many' : ''}`}>
           <div className="stage-board">

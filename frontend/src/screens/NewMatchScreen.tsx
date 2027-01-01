@@ -249,7 +249,7 @@ export function NewMatchScreen() {
         ...(ghost ? { ghost: ghost.kind } : {}),
       })
 
-      const id = await startMatch({ me, config, context: 'match', sides, ghost, lobby: lobby.lobby?.code })
+      const id = await startMatch({ me, config, context: 'match', sides, ghost, lobby: lobby.code })
       lobby.forget()
       navigate(`/match/${id}`)
     } catch (err) {
@@ -491,7 +491,7 @@ export function NewMatchScreen() {
         </div>
       </div>
 
-      <InviteDialog open={inviteOpen} lobby={lobby.lobby} error={lobby.error} onRetry={lobby.open} onClose={() => setInviteOpen(false)} />
+      <InviteDialog open={inviteOpen} lobby={lobby.lobby} ended={lobby.ended} error={lobby.error} onRetry={lobby.open} onClose={() => setInviteOpen(false)} />
     </div>
   )
 }

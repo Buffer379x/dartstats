@@ -103,7 +103,7 @@ Codes stehen in der Cache-Tabelle, laufen von selbst ab und gehören in kein Bac
 | POST | `/lobbies` | neue Runde, `Lobby`. Gilt 3 Stunden |
 | GET | `/lobbies/{code}` | `Lobby`, 404 nach dem Ablauf |
 | POST | `/lobbies/{code}/join` | eigenes Profil eintragen → `Lobby`. Nach dem Start 409 `lobby_closed`, außer für alle, die schon dabei sind |
-| POST | `/lobbies/{code}/leave` | 204 |
+| POST | `/lobbies/{code}/leave` | 204, nach dem Start 409 `lobby_closed` |
 | POST | `/boards/view` | *öffentlich*. `{ code, match?, revision?, version? }` → `BoardView`, 204 ohne Änderung. Der Code steht im Body, damit er nicht in Server-Logs landet |
 
 Das Match zur Runde entsteht mit `POST /matches` und dem Feld `lobby`. Damit ist die Runde geschlossen. Wer darin steht, hat genau diesem Match zugestimmt, auch mit `consentMode: 'confirm'`. Die Zustimmung gehört dem Konto, das beigetreten ist, und gilt einmal: nicht für ein späteres Match und nicht nach dem Löschen. Ist die Runde abgelaufen, entsteht das Match ohne diese Zustimmung. `Lobby.matchId` steht nur da, wenn die fragende Person das Match sehen darf.

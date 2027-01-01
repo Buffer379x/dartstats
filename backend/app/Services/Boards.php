@@ -14,9 +14,6 @@ use Illuminate\Support\Facades\Cache;
  */
 final class Boards
 {
-    /** A phone may be a little behind the server. */
-    private const CLOCK_SECONDS = 60;
-
     /** @return array<string, mixed>|null */
     public static function of(int $user): ?array
     {
@@ -35,7 +32,7 @@ final class Boards
 
     public static function close(int $user): void
     {
-        Codes::locked('board', $user, function () use ($user) {
+        Codes::locked($user, function () use ($user) {
             $code = Cache::pull("board-of:$user");
             if (is_string($code)) {
                 Codes::forget('board', $code);
@@ -48,8 +45,8 @@ final class Boards
      */
     public static function share(User $u, \stdClass $match): array
     {
-        return Codes::locked('board', $u->id, function () use ($u, $match) {
-            $shown = ['matchId' => $match->id, 'since' => now()->subSeconds(self::CLOCK_SECONDS)->format('Y-m-d H:i:s.u')];
+        return Codes::locked($u->id, function () use ($u, $match) {
+            $shown = ['matchId' => $match->id, 'since' => now()->format('Y-m-d H:i:s.u')];
             $open = self::of($u->id);
             if ($open === null) {
                 $board = Codes::create('board', $u->id, $shown);
@@ -63,13 +60,13 @@ final class Boards
         });
     }
 
-    /** What was played offline before the board was opened stays private, even if it arrives later. */
+    /** What began before the board was opened stays private, even if it arrives later. */
     public static function follow(User $u, \stdClass $match): void
     {
         if (self::of($u->id) === null) {
             return;
         }
-        Codes::locked('board', $u->id, function () use ($u, $match) {
+        Codes::locked($u->id, function () use ($u, $match) {
             $board = self::of($u->id);
             $started = CarbonImmutable::parse($match->started_at)->format('Y-m-d H:i:s.u');
             if ($board !== null && $match->status === 'live' && $started > $board['since']) {

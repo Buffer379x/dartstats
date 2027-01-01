@@ -119,17 +119,19 @@ final class MatchController extends Controller
             'ghost.legs.*.visits' => 'required|array|list|max:'.Ghosts::VISITS,
         ]);
         $u = Auth::user();
-        $m = Lobbies::start($u, $d['lobby'] ?? null, function ($agreed) use ($u, $d) {
-            $create = fn () => DB::transaction(fn () => $this->writer->create($u, $d, $agreed), 3);
-            try {
-                return $create();
-            } catch (UniqueConstraintViolationException) {
-                return $create();
-            }
-        });
+        $create = fn () => DB::transaction(function () use ($u, $d) {
+            $m = Lobbies::start($u, $d['lobby'] ?? null, fn ($agreed) => $this->writer->create($u, $d, $agreed));
+
+            return [$m, MatchData::resource($m, $u, 'detail')];
+        }, 3);
+        try {
+            [$m, $resource] = $create();
+        } catch (UniqueConstraintViolationException) {
+            [$m, $resource] = $create();
+        }
         Boards::follow($u, $m);
 
-        return MatchData::resource($m, $u, 'detail');
+        return $resource;
     }
 
     /**

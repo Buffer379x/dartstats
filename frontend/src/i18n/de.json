@@ -750,6 +750,8 @@
     "boardOther": "Deine Anzeige zeigt gerade nicht dieses Match.",
     "boardSwitch": "Dieses Match zeigen",
     "boardRunning": "Deine Anzeige für den Fernseher ist für alle mit dem Code offen.",
-    "boardOpen": "Öffnen"
+    "boardOpen": "Öffnen",
+    "newCode": "Neuen Code erstellen",
+    "joinConsent": "Mit dem Beitritt stimmst du zu, dass dieses Match in deiner Statistik zählt."
   }
 }

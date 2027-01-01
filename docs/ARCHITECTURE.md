@@ -132,6 +132,10 @@ Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Relea
 
 `GET /matches/{id}/changes` antwortet ohne Änderung mit 204 und liest dafür eine Zeile. Zuschauende Geräte fragen alle 2 Sekunden, nach einer Minute ohne Änderung alle 5, im Hintergrund gar nicht. Das eingebende Gerät fragt nicht ab, sondern sendet.
 
+Außerhalb eines Matches fragt die App mit `GET /pulse`, ob sich etwas geändert hat (`frontend/src/app/useLiveData.ts`, `App\Services\Pulse`). Die Antwort sind fünf Marken für Matches, Ergebnisse, Spieler, Turniere und das eigene Konto, gebildet aus Anzahl und Summen der Revisionen und aus den wenigen Zeilen der übrigen Tabellen. Sie sagen nur, dass etwas anders ist als vorher, und nur über das, was die Person sehen darf. Erst dann lädt die App die betroffenen Listen neu. Gefragt wird alle 5 Sekunden, nach zwei Minuten ohne Änderung alle 15, sofort beim Wechsel der Ansicht und beim Zurückkehren in die App, im Hintergrund gar nicht. Echte Push-Verbindungen gehen auf dem Webhosting nicht.
+
+Ein Gerät behält Kopien der Matches, die darauf geöffnet waren. Ändert sich die Marke der Matches, vergleicht es deren Revisionen (`POST /matches/revisions`), holt veraltete Kopien neu und löscht die von entfernten Matches. Nicht übertragene Eingaben und gerade geöffnete Matches bleiben unberührt.
+
 ## Große Datenmengen
 
 Gemessen im Januar 2027 mit 5108 Matches, 186.000 Aufnahmen und 283.000 Darts, das sind bei zwei Matches am Tag rund sieben Jahre. MariaDB 10.11 mit einem Prozessorkern, PHP mit 128 MB Speicher. Auf dem Webhosting selbst ist nicht gemessen worden. Die Daten erzeugt `LOAD_MATCHES=5000 php artisan db:seed --class=LoadSeeder` nach dem DemoSeeder.

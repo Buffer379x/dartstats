@@ -14,7 +14,7 @@ Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
 | 404 | `not_found` |
-| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `season_exists`, `equipment_full`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running`, `rollback_unavailable`, `rematch_begun` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `season_exists`, `equipment_full`, `username_taken`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running`, `rollback_unavailable`, `rematch_begun` |
 | 419 | `csrf_mismatch` |
 | 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …), `update_download_failed`, `update_invalid`, `update_failed` |
 | 429 | `too_many_requests` |
@@ -34,8 +34,10 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | POST | `/register` | *öffentlich*. `{ token, username, name, password, locale }` → `Session` |
 | POST | `/password-reset` | *öffentlich*. `{ token, password }` → 204 |
 | PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me`. `settings.goals` ersetzt alle Ziele, je Zeitraum und Art höchstens eines. `settings.programs` ersetzt alle eigenen Trainingsprogramme, höchstens 20 mit verschiedenen Namen. Jede `config` muss sich allein spielen lassen, bei zufälligen Resten ist `targets` leer |
+| PUT | `/me/username` | `{ username, password }` → `Me`. Verlangt das aktuelle Passwort (401 `invalid_credentials`), Großbuchstaben werden klein gespeichert, 409 `username_taken`. Sitzungen laufen weiter |
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
+| GET | `/pulse` | `Pulse`: je Bereich eine Marke ohne eigene Bedeutung. Eine andere als zuvor heißt, dass sich dort etwas geändert hat, was ich sehen darf |
 | GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs` |
 | GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |
 | POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`, im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
@@ -67,7 +69,8 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 |---|---|---|
 | GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`, `counted=1` (mit `opponent`: nur Matches, denen beide zugestimmt haben). `revision` zeigt, welche von zwei Kopien neuer ist. `sides[].place` gibt es nur, wenn Plätze ausgespielt werden |
 | POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen. Mit `remote: true` und mindestens zwei Konten in der Aufstellung bekommen alle mitspielenden Konten das Eingaberecht, ohne in `scorekeepers` zu stehen. Mit `rematchOf` ist es die Revanche eines Remote-Matches, das die fragende Person sieht und in dem dieselben Profile standen, sonst bleibt die Angabe ohne Wirkung. Davon gibt es nur eine, solange sie nicht abgebrochen oder gelöscht ist: Wer zu spät kommt, erhält 409 `rematch_begun` mit ihrer ID in `rematch`, sofern er sie sehen darf. Ebenso nennt sie das beendete Match in `rematch`, seine `revision` steigt dabei. `lobby`, `tournament`, `remote` und `rematchOf` gehören nicht zum Inhalt im Sinn von `id_conflict` |
-| POST | `/matches/known` | `{ ids }` (höchstens 500) → die davon noch vorhandenen und sichtbaren IDs. Damit räumt ein Gerät Kopien gelöschter Matches weg |
+| POST | `/matches/revisions` | `{ ids }` (höchstens 500) → `{ [id]: revision }` der davon noch vorhandenen und sichtbaren. Damit erneuert ein Gerät veraltete Kopien und löscht die von entfernten Matches |
+| POST | `/matches/known` | wie `/matches/revisions`, nur die IDs als Liste. Für Geräte, auf denen noch die App bis 0.10.0 läuft |
 | GET | `/matches/{id}` | `MatchDetail` |
 | GET | `/matches/{id}/changes?revision=R&version=V` | 204, wenn sich nichts geändert hat, sonst `MatchChanges` |
 | POST | `/matches/{id}/events` | `AppendEventsRequest` → `MatchMeta` |

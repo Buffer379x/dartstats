@@ -16,6 +16,7 @@
     "too_many_requests": "Too many attempts. Wait a moment and try again.",
     "maintenance": "DartStats is being updated.",
     "version_conflict": "The server has newer entries.",
+    "username_taken": "This username is taken.",
     "lease_lost": "Another device has taken over scoring.",
     "id_conflict": "This data already exists with different content.",
     "match_closed": "This match no longer accepts entries.",
@@ -181,8 +182,10 @@
     "starting": "Starting…",
     "game": "Game",
     "addToTeam": "Add to {{team}}",
-    "remote": "Everybody enters their own darts",
-    "remoteHint": "For matches in different places. The input moves to the device of whoever throws."
+    "remote": "Remote match",
+    "remoteHint": "Everybody throws at home and enters on their own device.",
+    "remoteOn": "The others find the match on their home screen. Whoever is throwing can enter.",
+    "remoteNeeds": "A remote match needs at least two players with an account of their own. Add somebody, or invite them with a code."
   },
   "bot": {
     "strength": "Dart Bot strength",
@@ -227,6 +230,7 @@
     "keysView": "Keys",
     "bust": "Bust",
     "undo": "Undo",
+    "redo": "Enter {{visit}} again",
     "submit": "OK",
     "clear": "Clear",
     "miss": "Miss",
@@ -554,20 +558,7 @@
     "best": "Best: {{best}}",
     "bestOn": "Best: {{best}} ({{date}})",
     "newBest": "New best, {{best}} before",
-    "shortcuts": "Keyboard: S, D and T enter a hit, 0 is a miss, U takes back the last visit.",
-    "hint_shanghai": "Round by round at 1, 2, 3 and so on. Single, double and triple in one visit win at once.",
-    "hint_clock": "From 1 to 20 and then bull, in that order. Whoever is done first wins.",
-    "hint_highscore": "Everything counts. After the last round the highest sum wins.",
-    "hint_halveit": "Nine targets. A visit without a hit costs half of your points.",
-    "hint_baseball": "Nine innings at 1 to 9. Single, double and triple are 1, 2 and 3 runs.",
-    "hint_killer": "Hit the double of your number to become a killer. Then the doubles of the others cost them a life. The numbers are drawn at the start.",
-    "hint_bobs27": "Start with 27, then one visit at each double from 1 to 20 and bull. Without a hit you lose points.",
-    "hint_jdc": "10 to 15, then every double with one dart each, then 15 to 20.",
-    "hint_targets": "All darts at one target, with several targets visit by visit at the next one. The hits are counted.",
-    "hint_catch40": "Finish every score from 61 to 100 within two visits. The fewer darts, the more points.",
-    "hint_ladder": "Every checkout raises the score by 1, every failed attempt lowers it. The highest checkout counts.",
-    "hint_fixed": "Always the same score. The checkouts are counted.",
-    "hint_random": "Scores from 2 to 170, drawn at the start. The checkouts are counted."
+    "shortcuts": "Keyboard: S, D and T enter a hit, 0 is a miss, U takes back the last visit."
   },
   "stats": {
     "title": "Statistics",
@@ -792,6 +783,12 @@
     "visibilityMembers": "Members",
     "visibilityPrivate": "Only me",
     "currentPassword": "Current password",
+    "wrongPassword": "The current password is incorrect.",
+    "changeUsername": "Change username",
+    "newUsername": "New username",
+    "usernameRules": "Letters without accents, digits, dot, hyphen and underscore. Upper and lower case are the same.",
+    "usernameHint": "You sign in with it. Matches still show your display name, and your matches and statistics stay.",
+    "usernameChanged": "From now on you sign in as {{username}}.",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
     "changePassword": "Change password",
@@ -1092,5 +1089,378 @@
     "previousYear": "One year back",
     "nextYear": "One year on",
     "chooseMonth": "Choose month"
+  },
+  "guide": {
+    "title": "How to play",
+    "open": "How to play",
+    "steps": "How it works",
+    "example": "Example",
+    "examples": "Examples",
+    "options": "Settings",
+    "format": [
+      [
+        "First to",
+        "Whoever wins this many legs first wins the match."
+      ],
+      [
+        "Best of",
+        "At most this many legs are played, and the majority wins. Only for two players or two teams."
+      ],
+      [
+        "Sets",
+        "With more than one set, legs win a set and sets win the match."
+      ]
+    ],
+    "places": [
+      [
+        "Play for places",
+        "With three sides or more. After the win the others go on until the remaining places are decided."
+      ]
+    ],
+    "x01": {
+      "goal": "Everybody counts down from the same score. Whoever reaches exactly zero first wins the leg.",
+      "steps": [
+        "Everybody throws in turn, one visit of three darts at a time.",
+        "What you hit is taken off your rest. A double counts twice, a triple three times, the bull 25 outside and 50 inside.",
+        "The last dart has to bring the rest to exactly zero. With Double Out it has to hit a double to do so.",
+        "If you score too much, that is a bust: the whole visit does not count and your rest is what it was before. With Double Out and Master Out this also goes for a rest of exactly 1."
+      ],
+      "examples": [
+        "100 left: triple 20 leaves 40, double 20 wins the leg.",
+        "32 left: 20 and 12 make zero, but without a double. Bust, 32 remain."
+      ],
+      "options": [
+        [
+          "Straight In",
+          "Every dart counts from the first one on."
+        ],
+        [
+          "Double In",
+          "Only a double opens. Nothing counts before it."
+        ],
+        [
+          "Master In",
+          "A double or a triple opens."
+        ],
+        [
+          "Straight Out",
+          "The last dart may be anywhere."
+        ],
+        [
+          "Double Out",
+          "The last dart has to hit a double. The inner bull counts as double 25."
+        ],
+        [
+          "Master Out",
+          "The last dart has to hit a double or a triple."
+        ]
+      ]
+    },
+    "cricket": {
+      "goal": "Close 15 to 20 and the bull with three marks each. Whoever has closed everything and is not behind on points wins the leg.",
+      "steps": [
+        "Only 15, 16, 17, 18, 19, 20 and the bull count.",
+        "A single is one mark, a double two, a triple three. The outer bull is one, the inner bull two.",
+        "With three marks you have closed the field.",
+        "Whatever you hit there afterwards scores its value in points, as long as somebody else still has it open."
+      ],
+      "examples": [
+        "Treble 20 closes the 20. The single after it scores 20 points, the 5 does not count."
+      ],
+      "options": [
+        [
+          "Standard",
+          "Points are good, as described above."
+        ],
+        [
+          "Cut-Throat",
+          "The points go to everybody who still has the field open. Here few points are good."
+        ],
+        [
+          "No-Score",
+          "There are no points. Whoever closes everything first wins."
+        ]
+      ]
+    },
+    "shanghai": {
+      "goal": "Only one number counts in each round. Whoever has the most points at the end wins.",
+      "steps": [
+        "Round 1 is thrown at the 1, round 2 at the 2 and so on.",
+        "Hits on this number score their value, nothing else counts.",
+        "Single, double and triple of the number in one visit are a Shanghai. It wins the leg at once.",
+        "If the lead is tied, play goes on with the next number until somebody leads alone."
+      ],
+      "examples": [
+        "Round 5: 5 and triple 5 make 20 points, the 12 does not count.",
+        "Round 5: single, double and triple 5. Shanghai, the leg is won."
+      ],
+      "options": [
+        [
+          "Rounds",
+          "This many numbers are played. With 7 rounds it goes up to the 7."
+        ]
+      ]
+    },
+    "clock": {
+      "goal": "Hit 1 to 20 in order and the bull at the end. Whoever finishes first wins the leg.",
+      "steps": [
+        "Everybody starts at the 1. The next number only comes once you have hit the one before.",
+        "Every hit takes you one number further, also several times in one visit. Doubles and triples skip nothing.",
+        "After the 20 comes the bull. Whoever hits it has won at once."
+      ],
+      "examples": [
+        "The 1 is in, one dart misses, double 2 is in. Next is the 3."
+      ],
+      "options": [
+        [
+          "Every hit",
+          "Single, double and triple count the same."
+        ],
+        [
+          "Double",
+          "Only doubles count, at the end the inner bull."
+        ],
+        [
+          "Triple",
+          "Only triples count, at the end any bull will do."
+        ]
+      ]
+    },
+    "highscore": {
+      "goal": "Everything counts. After the last round the highest total wins.",
+      "steps": [
+        "Every dart scores its value, wherever it is.",
+        "Everybody throws the same number of visits.",
+        "If the lead is tied, another round follows until somebody leads alone."
+      ],
+      "examples": [
+        "Two triple 20s and a 1 make 121 points."
+      ],
+      "options": [
+        [
+          "Rounds",
+          "This many visits are thrown by everybody."
+        ]
+      ]
+    },
+    "halveit": {
+      "goal": "Nine targets in turn. Whoever misses for a whole visit loses half of their points.",
+      "steps": [
+        "Everybody starts with 40 points.",
+        "The targets are 15, 16, any double, 17, 18, any triple, 19, 20 and the bull. There is one visit for each.",
+        "Every hit on the target adds its value.",
+        "If the whole visit misses, your score is halved and rounded up.",
+        "Then the highest score wins. If the lead is tied, play goes on at the bull."
+      ],
+      "examples": [
+        "Target 15: 15 and triple 15 score 60 points. 40 becomes 100.",
+        "No hit with a score of 55: 28 remain."
+      ],
+      "options": []
+    },
+    "baseball": {
+      "goal": "Nine innings, and only one number counts in each. Whoever gets the most runs wins.",
+      "steps": [
+        "Inning 1 is thrown at the 1, inning 9 at the 9. Everybody has one visit in each.",
+        "A single is one run, a double two, a triple three. The value of the number does not matter.",
+        "If the lead is tied, play goes on with the 10 until somebody leads alone."
+      ],
+      "examples": [
+        "Inning 3: 3 and triple 3 are 4 runs, the 17 does not count."
+      ],
+      "options": []
+    },
+    "killer": {
+      "goal": "Take the lives of the others with doubles. Whoever is the last one with lives left wins.",
+      "steps": [
+        "At the start everybody is given a number by lot. It is shown on the scoreboard. Only doubles count.",
+        "First hit the double of your own number. That makes you a killer.",
+        "As a killer, every double of another number takes a life from the person it belongs to.",
+        "If you hit your own double again as a killer, you lose a life yourself.",
+        "Without lives you are out."
+      ],
+      "examples": [
+        "Your number is the 8: double 8 makes you a killer, double 14 costs the 14 a life. The 3 does not count."
+      ],
+      "options": [
+        [
+          "Lives",
+          "How often somebody has to be hit before they are out."
+        ]
+      ]
+    },
+    "bobs27": {
+      "goal": "One visit at each double. Hits score points, visits without a hit cost some.",
+      "steps": [
+        "You start with 27 points.",
+        "The first visit is at double 1, the next at double 2 and so on up to double 20. The last is at the inner bull.",
+        "Every hit adds the value of the double, so 20 points for double 10.",
+        "If you do not hit at all, this value is taken off once.",
+        "At 0 or below it is over, and the result is 0."
+      ],
+      "examples": [
+        "Two hits on double 1: 27 becomes 31.",
+        "No hit on double 1: 25 remain."
+      ],
+      "options": []
+    },
+    "jdc": {
+      "goal": "A fixed course of 19 visits: numbers, all doubles, numbers again. It lets you compare your level over time.",
+      "steps": [
+        "First one visit each at 10, 11, 12, 13, 14 and 15. Hits score their value.",
+        "Then double 1 to 20 and the inner bull, with a single dart for each. Every hit scores 50 points.",
+        "Finally one visit each at 15, 16, 17, 18, 19 and 20.",
+        "Single, double and triple of the same number in one visit score 100 points extra."
+      ],
+      "examples": [
+        "Single, double and triple 10: 60 points and 100 extra, 160 together.",
+        "Double 1 and double 3 are in, double 2 is not: 100 points."
+      ],
+      "options": []
+    },
+    "targets": {
+      "goal": "All darts at a target of your choice. The hits are counted.",
+      "steps": [
+        "Choose one field, all numbers in turn or a list of your own.",
+        "All three darts of a visit go at the same target. With several targets the next visit is at the next one, and after the last it starts again.",
+        "Every hit is one point, whatever the field is worth."
+      ],
+      "examples": [
+        "Target triple 20: one hit, the two singles do not count."
+      ],
+      "options": [
+        [
+          "Every hit",
+          "Single, double and triple of the number count the same."
+        ],
+        [
+          "Double or Triple",
+          "Only this ring counts."
+        ],
+        [
+          "Visits",
+          "How long the exercise takes."
+        ]
+      ]
+    },
+    "catch40": {
+      "goal": "Finish every rest from 61 to 100 in two visits at most. The fewer darts, the more points.",
+      "steps": [
+        "You start with 61 left, then comes 62 and so on up to 100.",
+        "You have six darts for each. The last one has to hit a double.",
+        "If you score too much, the whole visit does not count and the rest is what it was before.",
+        "Two darts or fewer score 3 points, three darts 2, more darts 1. Without a checkout there is none."
+      ],
+      "examples": [
+        "61 left: triple 15 leaves 16, double 8 finishes. Two darts, 3 points."
+      ],
+      "options": []
+    },
+    "ladder": {
+      "goal": "Every checkout raises the rest by 1, every failed attempt lowers it. The highest checkout counts.",
+      "steps": [
+        "Finish the rest that is shown within the visits allowed.",
+        "If you do, the next rest is 1 higher.",
+        "If you do not, it is 1 lower, but never lower than at the start.",
+        "If you score too much, the whole visit does not count and the rest is what it was before."
+      ],
+      "examples": [
+        "41 left: 9 and double 16. Next comes 42."
+      ],
+      "options": [
+        [
+          "Starting score",
+          "The first rest. It never goes below."
+        ],
+        [
+          "Attempts",
+          "How many rests you play in all."
+        ],
+        [
+          "Visits per attempt",
+          "How many visits you have for the same rest."
+        ],
+        [
+          "Straight Out",
+          "The last dart may be anywhere."
+        ],
+        [
+          "Double Out",
+          "The last dart has to hit a double. The inner bull counts as double 25."
+        ],
+        [
+          "Master Out",
+          "The last dart has to hit a double or a triple."
+        ]
+      ]
+    },
+    "fixed": {
+      "goal": "The same rest again and again. The checkouts are counted.",
+      "steps": [
+        "Choose a rest you would like to practise.",
+        "Finish it within the visits allowed. Then it starts again, whether it worked or not.",
+        "If you score too much, the whole visit does not count and the rest is what it was before.",
+        "Every checkout is one point."
+      ],
+      "examples": [
+        "121 left: triple 20, triple 11 and double 14. One point."
+      ],
+      "options": [
+        [
+          "Attempts",
+          "How often you play the rest."
+        ],
+        [
+          "Visits per attempt",
+          "How many visits you have for one attempt."
+        ],
+        [
+          "Straight Out",
+          "The last dart may be anywhere."
+        ],
+        [
+          "Double Out",
+          "The last dart has to hit a double. The inner bull counts as double 25."
+        ],
+        [
+          "Master Out",
+          "The last dart has to hit a double or a triple."
+        ]
+      ]
+    },
+    "random": {
+      "goal": "Every attempt has another rest, drawn by lot. The checkouts are counted.",
+      "steps": [
+        "The rests from 2 to 170 are drawn at the start.",
+        "Finish each of them within the visits allowed. Then comes the next, whether it worked or not.",
+        "If you score too much, the whole visit does not count and the rest is what it was before.",
+        "Every checkout is one point."
+      ],
+      "examples": [
+        "87 left: triple 17 leaves 36, double 18 finishes. One point."
+      ],
+      "options": [
+        [
+          "Attempts",
+          "How many rests you play in all."
+        ],
+        [
+          "Visits per attempt",
+          "How many visits you have for each rest."
+        ],
+        [
+          "Straight Out",
+          "The last dart may be anywhere."
+        ],
+        [
+          "Double Out",
+          "The last dart has to hit a double. The inner bull counts as double 25."
+        ],
+        [
+          "Master Out",
+          "The last dart has to hit a double or a triple."
+        ]
+      ]
+    }
   }
 }

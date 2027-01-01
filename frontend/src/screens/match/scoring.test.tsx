@@ -143,7 +143,7 @@ describe('DetailedInput', () => {
     const onCommit = vi.fn()
 
     render(
-      <DetailedInput
+      <DetailedInput onBoard={false} onSwitch={vi.fn()}
         participant="p1"
         before={40}
         opened
@@ -176,7 +176,7 @@ describe('DetailedInput', () => {
     const onCommit = vi.fn()
 
     render(
-      <DetailedInput
+      <DetailedInput onBoard={false} onSwitch={vi.fn()}
         participant="p1"
         before={501}
         opened
@@ -204,7 +204,7 @@ describe('DetailedInput', () => {
     const user = userEvent.setup()
     const onUndo = vi.fn()
     render(
-      <DetailedInput participant="p1" before={501} opened config={x01Double} canUndo onCommit={vi.fn()} onUndo={onUndo} />,
+      <DetailedInput onBoard={false} onSwitch={vi.fn()} participant="p1" before={501} opened config={x01Double} canUndo onCommit={vi.fn()} onUndo={onUndo} />,
       { wrapper: ToastProvider },
     )
     await user.click(screen.getByRole('button', { name: '5' }))
@@ -221,7 +221,7 @@ describe('DetailedInput', () => {
     const user = userEvent.setup()
     const onCommit = vi.fn()
     render(
-      <DetailedInput participant="p1" before={501} opened config={x01Double} canUndo={false} onCommit={onCommit} onUndo={vi.fn()} />,
+      <DetailedInput onBoard={false} onSwitch={vi.fn()} participant="p1" before={501} opened config={x01Double} canUndo={false} onCommit={onCommit} onUndo={vi.fn()} />,
       { wrapper: ToastProvider },
     )
     await user.keyboard('120{Enter}t25{Enter}')

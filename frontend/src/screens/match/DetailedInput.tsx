@@ -5,7 +5,7 @@ import { Dartboard } from '../../ui/Dartboard'
 import { dartShort, formatDartLabel } from '../../ui/format'
 import { IconKeypad, IconPlay } from '../../ui/icons'
 import { useToast } from '../../ui/Toast'
-import { DartSlots } from './DartSlots'
+import { DartSlots, type Redo } from './DartSlots'
 import { BIG_TREBLES, dartFromKeys, previewX01Darts, shortcutKeys } from './visitLogic'
 
 const SEGMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const
@@ -17,7 +17,11 @@ interface DetailedInputProps {
   opened: boolean
   config: X01Config
   canUndo: boolean
+  redo?: Redo
   disabled?: boolean
+  /** The dartboard instead of the keys. It stays for the whole match. */
+  onBoard: boolean
+  onSwitch: (onBoard: boolean) => void
   /** Suggested way out for the darts in hand. */
   route?: DartCode[]
   onCommit: (visit: DartsVisitInput) => void
@@ -32,7 +36,10 @@ export function DetailedInput({
   opened,
   config,
   canUndo,
+  redo,
   disabled = false,
+  onBoard,
+  onSwitch,
   route = NO_ROUTE,
   onCommit,
   onUndo,
@@ -44,7 +51,6 @@ export function DetailedInput({
   const [darts, setDarts] = useState<DartCode[]>([])
   const [mod, setMod] = useState<'S' | 'D' | 'T'>('S')
   const [typed, setTyped] = useState('')
-  const [view, setView] = useState<'keys' | 'board'>('keys')
   const [places, setPlaces] = useState(BIG_TREBLES)
   const shortcuts = shortcutKeys(route, places)
   // Every dart brings a new route. What stays on it must not move under the finger.
@@ -117,9 +123,9 @@ export function DetailedInput({
 
   return (
     <div className="score-input keys-detailed">
-      <DartSlots darts={darts} typed={typed && `${mod === 'S' ? '' : mod}${typed}`} disabled={disabled} canUndo={canUndo} onRemove={removeAt} onClearTyped={() => setTyped('')} onUndo={onUndo} />
+      <DartSlots darts={darts} typed={typed && `${mod === 'S' ? '' : mod}${typed}`} disabled={disabled} canUndo={canUndo} redo={redo} onRemove={removeAt} onClearTyped={() => setTyped('')} onUndo={onUndo} />
 
-      {view === 'keys' ? (
+      {!onBoard ? (
         <>
           <div className="keys keys-shortcuts">
             {shortcuts.map((code, i) => (
@@ -149,9 +155,6 @@ export function DetailedInput({
                 {m === 'S' ? t('match.single') : m === 'D' ? t('match.double') : t('match.triple')}
               </button>
             ))}
-            <button type="button" className="key key-icon key-flat" aria-label={t('match.boardView')} onClick={() => setView('board')}>
-              <IconPlay size={22} />
-            </button>
           </div>
 
           <div className={`keys keys-segments ${mod === 'S' ? '' : 'keys-marked'}`}>
@@ -161,7 +164,7 @@ export function DetailedInput({
               </button>
             ))}
           </div>
-          <div className="keys keys-three">
+          <div className="keys keys-rest">
             <button type="button" className="key" disabled={disabled} onClick={() => addDart('SB')}>
               {t('match.outerBull')}
             </button>
@@ -171,12 +174,26 @@ export function DetailedInput({
             <button type="button" className="key key-word key-miss" disabled={disabled} onClick={() => addDart('M')}>
               {t('match.miss')}
             </button>
+            <BoardKey onClick={() => onSwitch(true)} />
           </div>
         </>
       ) : (
-        <BoardInput disabled={disabled} onSelect={addDart} onClose={() => setView('keys')} />
+        <BoardInput disabled={disabled} onSelect={addDart} onClose={() => onSwitch(false)} />
       )}
     </div>
+  )
+}
+
+/**
+ * Changes from the keys to the board. Always the last key at the bottom, where the key that leads back
+ * is as well: touching the same place twice changes nothing, and the key that takes back is far away.
+ */
+export function BoardKey({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <button type="button" className="key key-icon key-flat key-switch" aria-label={t('match.boardView')} onClick={onClick}>
+      <IconPlay size={22} />
+    </button>
   )
 }
 
@@ -200,7 +217,7 @@ export function BoardInput({
         <button type="button" className="key key-word" disabled={disabled} onClick={() => onSelect('M')}>
           {t('match.miss')}
         </button>
-        <button type="button" className="key key-icon key-flat" aria-label={t('match.keysView')} onClick={onClose}>
+        <button type="button" className="key key-icon key-flat key-switch" aria-label={t('match.keysView')} onClick={onClose}>
           <IconKeypad size={22} />
         </button>
       </div>

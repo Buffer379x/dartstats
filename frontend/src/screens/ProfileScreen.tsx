@@ -14,6 +14,7 @@ import { PageHeader } from '../ui/PageHeader'
 import { Block, Button, Field, OfflineBanner, Section, SegmentedControl, SelectInput, Setting, TextInput } from '../ui/primitives'
 import { applyTheme } from '../ui/theme'
 import { useToast } from '../ui/Toast'
+import { ChangeUsername } from './ChangeUsername'
 import { ResetPlayerDialog } from './PlayerData'
 import './ProfileScreen.css'
 
@@ -29,6 +30,7 @@ export function ProfileScreen() {
   const offline = state.status === 'ready' && state.offline
 
   const [name, setName] = useState(me.name)
+  const [renaming, setRenaming] = useState(false)
 
   const [pwOpen, setPwOpen] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
@@ -199,9 +201,11 @@ export function ProfileScreen() {
                   ) : null}
                 </form>
               </Setting>
-              <Setting label={t('profile.username')}>
-                <span className="muted">{me.username}</span>
-              </Setting>
+              <button type="button" className="menu-row" disabled={offline} onClick={() => setRenaming(true)}>
+                <span>{t('profile.username')}</span>
+                <span className="muted truncate menu-row-value">{me.username}</span>
+                <IconChevronRight size={18} />
+              </button>
               <button type="button" className="menu-row" disabled={offline} onClick={() => setPwOpen(true)}>
                 {t('profile.changePassword')}
                 <IconChevronRight size={18} />
@@ -404,6 +408,7 @@ export function ProfileScreen() {
         </form>
       </Modal>
 
+      <ChangeUsername open={renaming} onClose={() => setRenaming(false)} />
       <ResetPlayerDialog own player={emptying ? { id: me.playerId, name: me.name } : null} onClose={() => setEmptying(false)} />
 
       <Modal

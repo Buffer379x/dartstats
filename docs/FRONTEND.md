@@ -41,6 +41,8 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Heatmap mit Trefferverteilung | `<HeatmapSection players>`, ein oder zwei Spieler. Zählen in `src/screens/stats/heat.ts` |
 | Werte über die Zeit | `trendPoints()`, `trainingPeriods()` in `src/screens/stats/periods.ts`, Diagramme in `src/ui/Charts.tsx` |
 | Match laden, auch offline | `useMatchDetail(id, offline)` |
+| Änderungen von anderen Geräten | `useLiveData()` in der `Shell` lädt neu, was sich geändert hat. Neue Abfragen brauchen einen Schlüssel aus `QUERIES` dort, sonst bleiben sie stehen |
+| Spielanleitung | `<GuideDialog guide={guideOf(config)}>`, Beispiele in `src/ui/guides.ts`, Texte unter `guide` in `src/i18n` |
 | lokale Matches in Listen | `loadAllLocal()`, `toListItem()` |
 | neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()`, nur wenn das `true` ergibt |
 | Seitentitel, Zurück, Aktion der Seite | `<PageHeader title sub back>`, Aktionen als Kinder |

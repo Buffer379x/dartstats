@@ -17,6 +17,7 @@
     "maintenance": "DartStats wird gerade aktualisiert.",
     "version_conflict": "Auf dem Server liegen neuere Eingaben.",
     "lease_lost": "Ein anderes Gerät hat die Eingabe übernommen.",
+    "username_taken": "Diesen Benutzernamen gibt es schon.",
     "id_conflict": "Diese Daten gibt es bereits mit anderem Inhalt.",
     "match_closed": "Dieses Match nimmt keine Eingaben mehr an.",
     "claim_conflict": "Beide Profile kommen im selben Match oder Turnier vor und lassen sich nicht zusammenführen.",
@@ -181,8 +182,10 @@
     "starting": "Starte …",
     "game": "Spiel",
     "addToTeam": "Hinzufügen zu {{team}}",
-    "remote": "Jeder gibt selbst ein",
-    "remoteHint": "Für Matches an verschiedenen Orten. Die Eingabe wechselt mit dem Werfer auf sein Gerät."
+    "remote": "Remote-Match",
+    "remoteHint": "Jeder wirft bei sich zu Hause und gibt auf dem eigenen Gerät ein.",
+    "remoteOn": "Bei den anderen erscheint das Match auf der Startseite. Eingeben kann immer, wer gerade wirft.",
+    "remoteNeeds": "Ein Remote-Match braucht mindestens zwei Spieler mit eigenem Konto. Füge noch jemanden hinzu, oder lade mit einem Code ein."
   },
   "bot": {
     "strength": "Stärke des Dart Bots",
@@ -227,6 +230,7 @@
     "keysView": "Tasten",
     "bust": "Bust",
     "undo": "Rückgängig",
+    "redo": "{{visit}} wieder eintragen",
     "submit": "OK",
     "clear": "Löschen",
     "miss": "Miss",
@@ -551,20 +555,7 @@
     "best": "Bestwert: {{best}}",
     "bestOn": "Bestwert: {{best}} ({{date}})",
     "newBest": "Neuer Bestwert, bisher {{best}}",
-    "shortcuts": "Tastatur: S, D und T tragen einen Treffer ein, 0 ist daneben, U nimmt die letzte Aufnahme zurück.",
-    "hint_shanghai": "Runde für Runde auf 1, 2, 3 und so weiter. Single, Double und Triple in einer Aufnahme gewinnen sofort.",
-    "hint_clock": "Von 1 bis 20 und dann Bull, in dieser Reihenfolge. Wer zuerst fertig ist, gewinnt.",
-    "hint_highscore": "Alles zählt. Nach der letzten Runde gewinnt die höchste Summe.",
-    "hint_halveit": "Neun Ziele. Wer eine Aufnahme lang nicht trifft, verliert die Hälfte seiner Punkte.",
-    "hint_baseball": "Neun Innings auf 1 bis 9. Single, Double und Triple sind 1, 2 und 3 Runs.",
-    "hint_killer": "Triff das Double deiner Zahl und du bist Killer. Dann kosten die Doubles der anderen sie ein Leben. Die Zahlen werden beim Start ausgelost.",
-    "hint_bobs27": "Start mit 27, dann je eine Aufnahme auf Double 1 bis 20 und Bull. Ohne Treffer gehen Punkte verloren.",
-    "hint_jdc": "10 bis 15, dann alle Doubles mit je einem Dart, dann 15 bis 20.",
-    "hint_targets": "Alle Darts auf ein Ziel, bei mehreren Zielen Aufnahme für Aufnahme auf das nächste. Gezählt werden die Treffer.",
-    "hint_catch40": "Jeden Rest von 61 bis 100 in zwei Aufnahmen beenden. Je weniger Darts, desto mehr Punkte.",
-    "hint_ladder": "Jeder Checkout hebt den Rest um 1, jeder Fehlversuch senkt ihn. Es zählt der höchste Checkout.",
-    "hint_fixed": "Immer derselbe Rest. Gezählt werden die Checkouts.",
-    "hint_random": "Reste von 2 bis 170, beim Start ausgelost. Gezählt werden die Checkouts."
+    "shortcuts": "Tastatur: S, D und T tragen einen Treffer ein, 0 ist daneben, U nimmt die letzte Aufnahme zurück."
   },
   "stats": {
     "title": "Statistik",
@@ -789,6 +780,12 @@
     "visibilityMembers": "Mitglieder",
     "visibilityPrivate": "Nur mich",
     "currentPassword": "Aktuelles Passwort",
+    "wrongPassword": "Das aktuelle Passwort stimmt nicht.",
+    "changeUsername": "Benutzername ändern",
+    "newUsername": "Neuer Benutzername",
+    "usernameRules": "Buchstaben ohne Umlaute, Ziffern, Punkt, Binde- und Unterstrich. Groß und klein ist egal.",
+    "usernameHint": "Damit meldest du dich an. Im Spiel steht weiter dein Anzeigename, Matches und Statistiken bleiben.",
+    "usernameChanged": "Ab jetzt meldest du dich als {{username}} an.",
     "newPassword": "Neues Passwort",
     "confirmPassword": "Neues Passwort wiederholen",
     "changePassword": "Passwort ändern",
@@ -1089,5 +1086,378 @@
     "previousYear": "Ein Jahr zurück",
     "nextYear": "Ein Jahr vor",
     "chooseMonth": "Monat wählen"
+  },
+  "guide": {
+    "title": "Spielanleitung",
+    "open": "Spielanleitung",
+    "steps": "So geht es",
+    "example": "Beispiel",
+    "examples": "Beispiele",
+    "options": "Einstellungen",
+    "format": [
+      [
+        "First to",
+        "Wer zuerst so viele Legs gewonnen hat, gewinnt das Match."
+      ],
+      [
+        "Best of",
+        "Es werden höchstens so viele Legs gespielt, die Mehrheit gewinnt. Das geht nur zu zweit oder mit zwei Teams."
+      ],
+      [
+        "Sätze",
+        "Bei mehr als einem Satz gewinnen die Legs erst einen Satz, und die Sätze das Match."
+      ]
+    ],
+    "places": [
+      [
+        "Plätze ausspielen",
+        "Ab drei Seiten. Nach dem Sieg werfen die anderen weiter, bis auch die übrigen Plätze vergeben sind."
+      ]
+    ],
+    "x01": {
+      "goal": "Alle zählen von derselben Punktzahl herunter. Wer als Erster genau auf null kommt, gewinnt das Leg.",
+      "steps": [
+        "Jeder wirft reihum eine Aufnahme mit drei Darts.",
+        "Was du triffst, wird von deinem Rest abgezogen. Double zählt doppelt, Triple dreifach, Bull außen 25 und innen 50.",
+        "Der letzte Dart muss den Rest genau auf null bringen. Bei Double Out muss er dabei ein Double treffen.",
+        "Triffst du zu viel, ist das ein Bust: Die ganze Aufnahme zählt nicht, und dein Rest ist wieder wie vor ihr. Bei Double Out und Master Out gilt das auch, wenn genau 1 übrig bleibt."
+      ],
+      "examples": [
+        "Rest 100: Triple 20 lässt 40, Double 20 beendet das Leg.",
+        "Rest 32: 20 und 12 ergeben null, aber ohne Double. Bust, es bleibt bei 32."
+      ],
+      "options": [
+        [
+          "Straight In",
+          "Jeder Dart zählt vom ersten an."
+        ],
+        [
+          "Double In",
+          "Erst ein Double eröffnet. Vorher zählt nichts."
+        ],
+        [
+          "Master In",
+          "Ein Double oder Triple eröffnet."
+        ],
+        [
+          "Straight Out",
+          "Der letzte Dart darf überall stecken."
+        ],
+        [
+          "Double Out",
+          "Der letzte Dart muss ein Double treffen. Das innere Bull gilt als Double 25."
+        ],
+        [
+          "Master Out",
+          "Der letzte Dart muss ein Double oder Triple treffen."
+        ]
+      ]
+    },
+    "cricket": {
+      "goal": "Schließe 15 bis 20 und Bull mit je drei Marks. Wer alles geschlossen hat und nach Punkten nicht zurückliegt, gewinnt das Leg.",
+      "steps": [
+        "Es zählen nur 15, 16, 17, 18, 19, 20 und Bull.",
+        "Ein Single ist eine Mark, ein Double sind zwei, ein Triple drei. Beim Bull zählt außen eine, innen zwei.",
+        "Mit drei Marks hast du das Feld geschlossen.",
+        "Was du danach darauf triffst, bringt dir seinen Wert als Punkte, solange es noch jemand anderes offen hat."
+      ],
+      "examples": [
+        "Triple 20 schließt die 20. Das Single danach bringt 20 Punkte, die 5 zählt nicht."
+      ],
+      "options": [
+        [
+          "Standard",
+          "Punkte sind gut, wie oben beschrieben."
+        ],
+        [
+          "Cut-Throat",
+          "Die Punkte bekommen alle, die das Feld noch offen haben. Hier sind wenige Punkte gut."
+        ],
+        [
+          "No-Score",
+          "Es gibt keine Punkte. Wer zuerst alles schließt, gewinnt."
+        ]
+      ]
+    },
+    "shanghai": {
+      "goal": "In jeder Runde zählt nur eine Zahl. Am Ende gewinnt, wer die meisten Punkte hat.",
+      "steps": [
+        "Runde 1 geht auf die 1, Runde 2 auf die 2 und so weiter.",
+        "Treffer auf diese Zahl zählen mit ihrem Wert, alles andere zählt nicht.",
+        "Single, Double und Triple der Zahl in einer Aufnahme sind ein Shanghai. Damit gewinnst du das Leg sofort.",
+        "Steht es an der Spitze gleich, geht es mit der nächsten Zahl weiter, bis jemand allein führt."
+      ],
+      "examples": [
+        "Runde 5: 5 und Triple 5 ergeben 20 Punkte, die 12 zählt nicht.",
+        "Runde 5: Single, Double und Triple 5. Shanghai, das Leg ist gewonnen."
+      ],
+      "options": [
+        [
+          "Runden",
+          "So viele Zahlen werden gespielt. Mit 7 Runden geht es bis zur 7."
+        ]
+      ]
+    },
+    "clock": {
+      "goal": "Triff der Reihe nach 1 bis 20 und zum Schluss Bull. Wer zuerst fertig ist, gewinnt das Leg.",
+      "steps": [
+        "Alle beginnen bei der 1. Die nächste Zahl ist erst dran, wenn du die vorige getroffen hast.",
+        "Jeder Treffer bringt dich eine Zahl weiter, auch mehrmals in einer Aufnahme. Double und Triple überspringen nichts.",
+        "Nach der 20 kommt Bull. Wer es trifft, hat sofort gewonnen."
+      ],
+      "examples": [
+        "Die 1 sitzt, ein Dart geht daneben, Double 2 sitzt. Weiter geht es mit der 3."
+      ],
+      "options": [
+        [
+          "Jeder Treffer",
+          "Single, Double und Triple zählen gleich."
+        ],
+        [
+          "Double",
+          "Nur Doubles zählen, zum Schluss das innere Bull."
+        ],
+        [
+          "Triple",
+          "Nur Triples zählen, zum Schluss genügt jedes Bull."
+        ]
+      ]
+    },
+    "highscore": {
+      "goal": "Alles zählt. Nach der letzten Runde gewinnt die höchste Summe.",
+      "steps": [
+        "Jeder Dart zählt mit seinem Wert, egal wo er steckt.",
+        "Alle werfen gleich viele Aufnahmen.",
+        "Steht es an der Spitze gleich, folgt eine weitere Runde, bis jemand allein führt."
+      ],
+      "examples": [
+        "Zweimal Triple 20 und eine 1 ergeben 121 Punkte."
+      ],
+      "options": [
+        [
+          "Runden",
+          "So viele Aufnahmen wirft jeder."
+        ]
+      ]
+    },
+    "halveit": {
+      "goal": "Neun Ziele nacheinander. Wer eine Aufnahme lang nicht trifft, verliert die Hälfte seiner Punkte.",
+      "steps": [
+        "Alle starten mit 40 Punkten.",
+        "Die Ziele sind 15, 16, ein beliebiges Double, 17, 18, ein beliebiges Triple, 19, 20 und Bull. Für jedes gibt es eine Aufnahme.",
+        "Jeder Treffer auf das Ziel zählt mit seinem Wert dazu.",
+        "Geht die ganze Aufnahme daneben, wird dein Stand halbiert und aufgerundet.",
+        "Danach gewinnt der höchste Stand. Steht es an der Spitze gleich, geht es auf Bull weiter."
+      ],
+      "examples": [
+        "Ziel 15: 15 und Triple 15 bringen 60 Punkte. Aus 40 werden 100.",
+        "Kein Treffer bei einem Stand von 55: Es bleiben 28."
+      ],
+      "options": []
+    },
+    "baseball": {
+      "goal": "Neun Innings, in jedem zählt nur eine Zahl. Wer die meisten Runs holt, gewinnt.",
+      "steps": [
+        "Inning 1 geht auf die 1, Inning 9 auf die 9. Jeder hat je Inning eine Aufnahme.",
+        "Ein Single ist ein Run, ein Double sind zwei, ein Triple drei. Der Wert der Zahl spielt keine Rolle.",
+        "Steht es an der Spitze gleich, geht es mit der 10 weiter, bis jemand allein führt."
+      ],
+      "examples": [
+        "Inning 3: 3 und Triple 3 sind 4 Runs, die 17 zählt nicht."
+      ],
+      "options": []
+    },
+    "killer": {
+      "goal": "Nimm den anderen mit Doubles ihre Leben. Wer als Letzter noch welche hat, gewinnt.",
+      "steps": [
+        "Beim Start bekommt jeder eine Zahl ausgelost. Sie steht auf der Tafel. Es zählen nur Doubles.",
+        "Triff zuerst das Double deiner eigenen Zahl. Damit bist du Killer.",
+        "Als Killer nimmst du mit jedem Double einer anderen Zahl der Person, der sie gehört, ein Leben.",
+        "Triffst du als Killer noch einmal dein eigenes Double, verlierst du selbst eines.",
+        "Ohne Leben scheidest du aus."
+      ],
+      "examples": [
+        "Deine Zahl ist die 8: Double 8 macht dich zum Killer, Double 14 kostet die 14 ein Leben. Die 3 zählt nicht."
+      ],
+      "options": [
+        [
+          "Leben",
+          "So oft muss jemand getroffen werden, bis er ausscheidet."
+        ]
+      ]
+    },
+    "bobs27": {
+      "goal": "Je eine Aufnahme auf jedes Double. Treffer bringen Punkte, Aufnahmen ohne Treffer kosten welche.",
+      "steps": [
+        "Du startest mit 27 Punkten.",
+        "Die erste Aufnahme geht auf Double 1, die nächste auf Double 2 und so weiter bis Double 20. Die letzte geht auf das innere Bull.",
+        "Jeder Treffer zählt den Wert des Doubles dazu, bei Double 10 also 20 Punkte.",
+        "Triffst du gar nicht, wird dieser Wert einmal abgezogen.",
+        "Bei 0 oder weniger ist Schluss, das Ergebnis ist dann 0."
+      ],
+      "examples": [
+        "Zwei Treffer auf Double 1: Aus 27 werden 31.",
+        "Kein Treffer auf Double 1: Es bleiben 25."
+      ],
+      "options": []
+    },
+    "jdc": {
+      "goal": "Ein fester Ablauf aus 19 Aufnahmen: Zahlen, alle Doubles, wieder Zahlen. So lässt sich dein Stand über die Zeit vergleichen.",
+      "steps": [
+        "Zuerst je eine Aufnahme auf 10, 11, 12, 13, 14 und 15. Treffer zählen mit ihrem Wert.",
+        "Dann Double 1 bis 20 und das innere Bull, mit nur einem Dart für jedes. Jeder Treffer bringt 50 Punkte.",
+        "Zum Schluss je eine Aufnahme auf 15, 16, 17, 18, 19 und 20.",
+        "Single, Double und Triple derselben Zahl in einer Aufnahme bringen 100 Punkte extra."
+      ],
+      "examples": [
+        "Single, Double und Triple 10: 60 Punkte und 100 extra, zusammen 160.",
+        "Double 1 und Double 3 sitzen, Double 2 nicht: 100 Punkte."
+      ],
+      "options": []
+    },
+    "targets": {
+      "goal": "Alle Darts auf ein Ziel, das du wählst. Gezählt werden die Treffer.",
+      "steps": [
+        "Wähle ein Feld, alle Zahlen der Reihe nach oder eine eigene Liste.",
+        "Alle drei Darts einer Aufnahme gehen auf dasselbe Ziel. Bei mehreren Zielen ist in der nächsten Aufnahme das nächste dran, nach dem letzten wieder das erste.",
+        "Jeder Treffer ist ein Punkt, egal wie viel das Feld wert ist."
+      ],
+      "examples": [
+        "Ziel Triple 20: Ein Treffer, die beiden Singles zählen nicht."
+      ],
+      "options": [
+        [
+          "Jeder Treffer",
+          "Single, Double und Triple der Zahl zählen gleich."
+        ],
+        [
+          "Double oder Triple",
+          "Nur dieser Ring zählt."
+        ],
+        [
+          "Aufnahmen",
+          "So lange dauert die Übung."
+        ]
+      ]
+    },
+    "catch40": {
+      "goal": "Beende jeden Rest von 61 bis 100 in höchstens zwei Aufnahmen. Je weniger Darts, desto mehr Punkte.",
+      "steps": [
+        "Du beginnst mit Rest 61, danach kommt 62 und so weiter bis 100.",
+        "Für jeden Rest hast du sechs Darts. Der letzte muss ein Double treffen.",
+        "Triffst du zu viel, zählt die ganze Aufnahme nicht, und der Rest ist wieder wie vor ihr.",
+        "Mit höchstens zwei Darts gibt es 3 Punkte, mit drei Darts 2, mit mehr 1. Ohne Checkout gibt es keinen."
+      ],
+      "examples": [
+        "Rest 61: Triple 15 lässt 16, Double 8 beendet. Zwei Darts, 3 Punkte."
+      ],
+      "options": []
+    },
+    "ladder": {
+      "goal": "Jeder Checkout hebt den Rest um 1, jeder Fehlversuch senkt ihn. Es zählt der höchste Checkout.",
+      "steps": [
+        "Beende den angezeigten Rest in den erlaubten Aufnahmen.",
+        "Gelingt es, ist der nächste Rest um 1 höher.",
+        "Gelingt es nicht, ist er um 1 niedriger, aber nie niedriger als beim Start.",
+        "Triffst du zu viel, zählt die ganze Aufnahme nicht, und der Rest ist wieder wie vor ihr."
+      ],
+      "examples": [
+        "Rest 41: 9 und Double 16. Als Nächstes kommt 42."
+      ],
+      "options": [
+        [
+          "Startwert",
+          "Der erste Rest. Darunter geht es nie."
+        ],
+        [
+          "Versuche",
+          "So viele Reste spielst du insgesamt."
+        ],
+        [
+          "Aufnahmen je Versuch",
+          "So oft darfst du es mit demselben Rest versuchen."
+        ],
+        [
+          "Straight Out",
+          "Der letzte Dart darf überall stecken."
+        ],
+        [
+          "Double Out",
+          "Der letzte Dart muss ein Double treffen. Das innere Bull gilt als Double 25."
+        ],
+        [
+          "Master Out",
+          "Der letzte Dart muss ein Double oder Triple treffen."
+        ]
+      ]
+    },
+    "fixed": {
+      "goal": "Immer wieder derselbe Rest. Gezählt werden die Checkouts.",
+      "steps": [
+        "Wähle einen Rest, den du üben möchtest.",
+        "Beende ihn in den erlaubten Aufnahmen. Danach beginnt er von vorn, ob es geklappt hat oder nicht.",
+        "Triffst du zu viel, zählt die ganze Aufnahme nicht, und der Rest ist wieder wie vor ihr.",
+        "Jeder Checkout ist ein Punkt."
+      ],
+      "examples": [
+        "Rest 121: Triple 20, Triple 11 und Double 14. Ein Punkt."
+      ],
+      "options": [
+        [
+          "Versuche",
+          "So oft spielst du den Rest."
+        ],
+        [
+          "Aufnahmen je Versuch",
+          "So viele Aufnahmen hast du für einen Versuch."
+        ],
+        [
+          "Straight Out",
+          "Der letzte Dart darf überall stecken."
+        ],
+        [
+          "Double Out",
+          "Der letzte Dart muss ein Double treffen. Das innere Bull gilt als Double 25."
+        ],
+        [
+          "Master Out",
+          "Der letzte Dart muss ein Double oder Triple treffen."
+        ]
+      ]
+    },
+    "random": {
+      "goal": "Jeder Versuch hat einen anderen, ausgelosten Rest. Gezählt werden die Checkouts.",
+      "steps": [
+        "Die Reste von 2 bis 170 werden beim Start ausgelost.",
+        "Beende jeden in den erlaubten Aufnahmen. Dann kommt der nächste, ob es geklappt hat oder nicht.",
+        "Triffst du zu viel, zählt die ganze Aufnahme nicht, und der Rest ist wieder wie vor ihr.",
+        "Jeder Checkout ist ein Punkt."
+      ],
+      "examples": [
+        "Rest 87: Triple 17 lässt 36, Double 18 beendet. Ein Punkt."
+      ],
+      "options": [
+        [
+          "Versuche",
+          "So viele Reste spielst du insgesamt."
+        ],
+        [
+          "Aufnahmen je Versuch",
+          "So viele Aufnahmen hast du für jeden Rest."
+        ],
+        [
+          "Straight Out",
+          "Der letzte Dart darf überall stecken."
+        ],
+        [
+          "Double Out",
+          "Der letzte Dart muss ein Double treffen. Das innere Bull gilt als Double 25."
+        ],
+        [
+          "Master Out",
+          "Der letzte Dart muss ein Double oder Triple treffen."
+        ]
+      ]
+    }
   }
 }

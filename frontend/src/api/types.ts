@@ -54,6 +54,19 @@ export interface Me {
   settings: UserSettings
 }
 
+/** Marks without a meaning of their own, compared with the ones before to notice changes made on other devices. */
+export interface Pulse {
+  /** Matches I may see, running ones included. */
+  matches: string
+  /** Finished matches of everybody, as the rankings show them. */
+  results: string
+  /** Profiles and open claims. */
+  players: string
+  tournaments: string
+  /** My account with its settings, and my sets of darts. */
+  account: string
+}
+
 export interface Session {
   user: Me | null
   /** Base64, 32 bytes. Encrypts offline data on this device. null when signed out. */

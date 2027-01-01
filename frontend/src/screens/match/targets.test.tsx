@@ -84,7 +84,7 @@ describe('TargetInput', () => {
     const user = userEvent.setup()
     const onCommit = vi.fn()
     const meta = metaOf({ mode: 'clock', hit: 'double', format: once }, 'a')
-    render(<TargetInput meta={meta} events={[]} state={stateOf(meta, [])} participant="a" canUndo={false} onCommit={onCommit} onUndo={vi.fn()} />)
+    render(<TargetInput onBoard={false} onSwitch={vi.fn()} meta={meta} events={[]} state={stateOf(meta, [])} participant="a" canUndo={false} onCommit={onCommit} onUndo={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'D1' }))
     await user.click(screen.getByRole('button', { name: 'D2' }))
     await user.keyboard('0')

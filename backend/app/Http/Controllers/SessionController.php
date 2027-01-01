@@ -7,7 +7,9 @@ use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
+use App\Services\Pulse;
 use App\Services\UpdateStatus;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -107,6 +109,39 @@ final class SessionController extends Controller
         session(['confirmed' => ['user' => Auth::id(), 'time' => now()->timestamp]]);
 
         return response()->noContent();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function pulse(): array
+    {
+        return Pulse::marks(Auth::user());
+    }
+
+    /**
+     * The name for signing in. Sessions and matches hang on the account itself and go on.
+     *
+     * @return array<mixed>
+     */
+    public function username(): array
+    {
+        $d = Input::read(['username' => Input::USERNAME, 'password' => 'required|string|max:1024']);
+        $name = strtolower($d['username']);
+        $user = Auth::user();
+        try {
+            DB::transaction(function () use ($user, $d, $name) {
+                $locked = User::lockForUpdate()->findOrFail($user->id);
+                ApiError::ensure(Hash::check($d['password'], $locked->password), 'invalid_credentials', 401);
+                ApiError::ensure(! User::where('username', $name)->where('id', '!=', $user->id)->exists(), 'username_taken', 409);
+                $locked->username = $name;
+                $locked->save();
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw new ApiError('username_taken', 409);
+        }
+
+        return $user->refresh()->me();
     }
 
     public function password(): Response

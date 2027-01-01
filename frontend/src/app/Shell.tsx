@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useQuery, useQueryClient, type Query } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router'
-import { forgetDeleted } from '../match/background'
 import { useMe, useSession } from './session'
 import { usePwaUpdate } from './pwaContext'
+import { useLiveData } from './useLiveData'
 import {
   BrandMark,
   IconAdmin,
@@ -34,22 +33,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const hasTabbar = layout === 'phone' && !inMatch && pathname !== '/play' && pathname !== '/tournaments/new'
   const offline = state.status === 'ready' && state.offline
 
-  // Matches can be deleted from another device. Looked up on the way to another screen and on coming back.
-  const queries = useQueryClient()
-  useQuery({
-    queryKey: ['deleted-matches', pathname],
-    queryFn: async () => {
-      const dropped = await forgetDeleted()
-      if (dropped > 0) {
-        const others = { predicate: (q: Query) => q.queryKey[0] !== 'deleted-matches' }
-        // What is not on the screen must not come back from the cache.
-        queries.removeQueries({ ...others, type: 'inactive' })
-        void queries.invalidateQueries(others)
-      }
-      return dropped
-    },
-    enabled: !offline && !inMatch,
-  })
+  // In a match the screen asks for itself.
+  useLiveData(!offline && !inMatch, pathname)
 
   useEffect(() => {
     document.documentElement.classList.toggle('match-lock', inMatch)

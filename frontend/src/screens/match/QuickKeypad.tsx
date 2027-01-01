@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TotalVisitInput, X01Config } from '../../engine'
 import { IconBackspace, IconUndo } from '../../ui/icons'
+import { RedoKey, type Redo } from './DartSlots'
 import { VisitDetailsSheet } from './VisitDetailsSheet'
 import { evaluateQuickTotal, getQuickVisitPrompt, type QuickVisitPrompt } from './visitLogic'
 
@@ -15,6 +16,7 @@ interface QuickKeypadProps {
   /** Points so far in a mode that counts up. Then there is no rest and no bust. */
   collected?: number
   canUndo: boolean
+  redo?: Redo
   disabled?: boolean
   onCommit: (visit: TotalVisitInput) => void
   onUndo: () => void
@@ -34,6 +36,7 @@ export function QuickKeypad({
   config,
   collected,
   canUndo,
+  redo,
   disabled = false,
   onCommit,
   onUndo,
@@ -141,10 +144,14 @@ export function QuickKeypad({
         <span className={`entry-value fig ${digits === '' ? 'entry-empty' : ''}`} data-testid="quick-display">
           {digits === '' ? '0' : digits}
         </span>
-        <span className={`entry-remark tag-${remark?.tone ?? 'neutral'}`} role="status">
-          {remark?.text}
-          {remark?.rest !== undefined ? <span className="fig"> {remark.rest}</span> : null}
-        </span>
+        {redo && digits === '' ? (
+          <RedoKey redo={redo} disabled={disabled} />
+        ) : (
+          <span className={`entry-remark tag-${remark?.tone ?? 'neutral'}`} role="status">
+            {remark?.text}
+            {remark?.rest !== undefined ? <span className="fig"> {remark.rest}</span> : null}
+          </span>
+        )}
         {/* One key takes back: digits as long as there are some, then the previous visit. */}
         {digits !== '' ? (
           <button type="button" className="key key-icon" aria-label={t('match.clear')} disabled={disabled} onClick={pressBackspace}>

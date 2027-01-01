@@ -2,6 +2,8 @@
 
 Diese Datei ist die fachliche Vorgabe für beide Engines: `frontend/src/engine` (TypeScript, rechnet offline auf dem Gerät) und `backend/app/Game` (PHP, entscheidet verbindlich). `shared/conformance/generated.json` enthält Spielverläufe mit erwartetem Ergebnis, die beide bestehen müssen. Nach einer Regeländerung: `npm run fixtures` im Ordner `frontend`.
 
+Die Spielanleitungen in der App stehen unter `guide` in `frontend/src/i18n`. `guides.test.ts` rechnet ihre Beispiele mit der Engine nach, den übrigen Text prüft niemand von selbst: Wer eine Regel ändert, ändert ihn mit.
+
 ## Darts
 
 `S1`–`S20`, `D1`–`D20`, `T1`–`T20`, `SB` (25), `DB` (50), `M` (daneben). Bull zählt als Doppel. Inneres und äußeres Single werden nicht unterschieden.

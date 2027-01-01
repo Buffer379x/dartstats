@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { parseDart, type DartCode, type MatchState } from '../../engine'
 import { dartShort, formatDartLabel } from '../../ui/format'
-import { IconPlay } from '../../ui/icons'
 import { sideDisplayName } from '../../ui/matchHelpers'
 import type { DartInputProps } from './CricketView'
 import { DartSlots } from './DartSlots'
-import { BoardInput } from './DetailedInput'
+import { BoardInput, BoardKey } from './DetailedInput'
 import { isComplete, targetKeys } from './visitLogic'
 
 /** Every dart has a target: a key for each field that counts, and one for a miss. */
@@ -16,7 +15,10 @@ export function TargetInput({
   state,
   participant,
   canUndo,
+  redo,
   disabled = false,
+  onBoard,
+  onSwitch,
   onCommit,
   onUndo,
   onPreviewChange,
@@ -24,7 +26,6 @@ export function TargetInput({
 }: DartInputProps & { state: MatchState }) {
   const { t } = useTranslation()
   const [darts, setDarts] = useState<DartCode[]>([])
-  const [view, setView] = useState<'keys' | 'board'>('keys')
 
   useEffect(() => {
     onBusyChange?.(darts.length > 0)
@@ -80,16 +81,17 @@ export function TargetInput({
         darts={darts}
         disabled={disabled}
         canUndo={canUndo}
+        redo={redo}
         onRemove={(index) => setDarts((prev) => prev.filter((_, i) => i !== index))}
         onUndo={onUndo}
       />
 
-      {view === 'board' ? (
+      {onBoard ? (
         <BoardInput
           highlight={[...new Set(keys.map(({ code }) => parseDart(code).segment))]}
           disabled={disabled}
           onSelect={addDart}
-          onClose={() => setView('keys')}
+          onClose={() => onSwitch(false)}
         />
       ) : (
         <>
@@ -115,9 +117,7 @@ export function TargetInput({
             <button type="button" className="key key-word" disabled={disabled} onClick={() => addDart('M')}>
               {t('modes.missed')}
             </button>
-            <button type="button" className="key key-icon key-flat" aria-label={t('match.boardView')} onClick={() => setView('board')}>
-              <IconPlay size={22} />
-            </button>
+            <BoardKey onClick={() => onSwitch(true)} />
           </div>
         </>
       )}

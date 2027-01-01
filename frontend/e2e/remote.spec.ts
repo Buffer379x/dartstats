@@ -11,9 +11,12 @@ test('two people in different places take turns on their own devices', async ({ 
     const remove = page.getByRole('button', { name: `${name} entfernen` })
     if (await remove.isVisible()) await remove.click()
   }
-  await expect(page.getByLabel('Jeder gibt selbst ein')).toBeHidden()
+  // Found before anybody has been chosen, and it says what is missing.
+  await page.getByLabel('Remote-Match').click()
+  await expect(page.getByText(/braucht mindestens zwei Spieler mit eigenem Konto/).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Match starten' })).toBeDisabled()
   await page.locator('.player-pool').getByRole('button', { name: /^Ben/ }).click()
-  await page.getByLabel('Jeder gibt selbst ein').click()
+  await expect(page.getByLabel('Remote-Match')).toBeChecked()
   await expectNoSidewaysScroll(page)
   for (let i = 3; i > 1; i--) await page.getByRole('button', { name: 'Legs -' }).click()
   await page.getByRole('button', { name: 'Match starten' }).click()

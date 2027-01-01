@@ -4,6 +4,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Spielanleitung für jedes Spiel und jedes Trainingsprogramm: worum es geht, Schritt für Schritt, mit Beispielen und einer Erklärung der Einstellungen. Zu finden unter der Auswahl des Spiels und während des Matches im Menü
+- Was auf einem anderen Gerät geschieht, erscheint nach wenigen Sekunden von selbst: neue, beendete, abgebrochene und gelöschte Matches, Spielstände, Anfragen, Spieler und Turniere
+- Der Benutzername für die Anmeldung lässt sich im Profil ändern
+- Eine zurückgenommene Aufnahme lässt sich mit einem Tipp wieder eintragen, solange noch nichts anderes eingegeben wurde
+
+### Geändert
+
+- Der Wechsel zwischen Tasten und Board liegt jetzt in beiden Ansichten an derselben Stelle unten rechts, weit weg von „Rückgängig“. Das Board bleibt danach für das ganze Match
+- „Jeder gibt selbst ein“ heißt jetzt „Remote-Match“ und steht immer bei den Spielern. Fehlt jemand mit eigenem Konto, sagt die App das
+
+### Behoben
+
+- Ein Match, das auf einem anderen Gerät beendet oder abgebrochen wurde, stand weiter als laufend auf der Startseite
+- Auf dem Handy im Querformat war die Taste „Miss“ neben dem Board nur halb so hoch wie eine Fingerkuppe
+
 ## [0.10.0] - 2027-01-01
 
 ### Neu

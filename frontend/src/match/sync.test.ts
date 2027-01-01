@@ -4,8 +4,8 @@ import type { Me, Player } from '../api/types'
 import { deviceId } from '../offline/device'
 import * as vault from '../offline/vault'
 import { FakeServer } from '../test/fakeServer'
-import { countUnsynced, forgetDeleted, uploadPending } from './background'
-import { loadAllLocal, newLocalMatch, removeLocal, saveLocal } from './localMatch'
+import { countUnsynced, refreshCopies, uploadPending } from './background'
+import { loadAllLocal, loadLocal, newLocalMatch, removeLocal, saveLocal } from './localMatch'
 import { ghostPlayer } from './bots'
 import { GhostMovedError, MatchSession } from './session'
 import { startMatch as begin } from './startMatch'
@@ -166,10 +166,35 @@ describe('match sync', () => {
     const never = await startMatch()
     server.current.matches.delete(gone)
     server.current.matches.delete(unsent)
-    await vi.waitFor(async () => expect(await forgetDeleted()).toBe(1))
+    await vi.waitFor(async () => expect((await refreshCopies()).dropped).toBe(1))
     expect((await loadAllLocal()).map((m) => m.id).sort()).toEqual([kept, unsent, never].sort())
     server.current.online = false
-    await expect(forgetDeleted()).rejects.toThrow()
+    await expect(refreshCopies()).rejects.toThrow()
+  })
+
+  it('fetches what was finished or aborted elsewhere, but leaves input of its own alone', async () => {
+    const [over, unsent] = [await startMatch(), await startMatch()]
+    for (const id of [over, unsent]) {
+      const session = await openSession(id)
+      await synced(session)
+      if (id === unsent) {
+        server.current.online = false
+        total(session, 60)
+        await session.settled()
+      }
+      session.stop()
+    }
+    server.current.online = true
+    for (const id of [over, unsent]) {
+      const match = server.current.matches.get(id)!
+      Object.assign(match, { status: 'aborted', revision: match.revision + 1 })
+    }
+    await vi.waitFor(async () => expect((await refreshCopies()).renewed).toBe(1))
+    expect((await loadLocal(over))?.meta.status).toBe('aborted')
+    expect((await loadLocal(unsent))?.meta.status).toBe('live')
+    expect((await loadLocal(unsent))?.outbox).toHaveLength(1)
+    // Nothing is fetched twice.
+    expect(await refreshCopies()).toEqual({ dropped: 0, renewed: 0 })
   })
 
   it('keeps input that was made while the server said the match is gone', async () => {

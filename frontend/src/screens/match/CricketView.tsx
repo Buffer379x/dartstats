@@ -8,10 +8,9 @@ import {
   type MatchEvent,
   type MatchState,
 } from '../../engine'
-import { IconPlay } from '../../ui/icons'
 import { sideDisplayName } from '../../ui/matchHelpers'
-import { DartSlots } from './DartSlots'
-import { BoardInput } from './DetailedInput'
+import { DartSlots, type Redo } from './DartSlots'
+import { BoardInput, BoardKey } from './DetailedInput'
 import { isComplete } from './visitLogic'
 
 /** One, two, three hits as on a chalkboard: a stroke, a cross, a cross in a circle. */
@@ -89,7 +88,11 @@ export interface DartInputProps {
   events: MatchEvent[]
   participant: string
   canUndo: boolean
+  redo?: Redo
   disabled?: boolean
+  /** The dartboard instead of the keys. */
+  onBoard: boolean
+  onSwitch: (onBoard: boolean) => void
   onCommit: (visit: DartsVisitInput) => void
   onUndo: () => void
   onPreviewChange?: (darts: DartCode[]) => void
@@ -101,7 +104,10 @@ export function CricketInput({
   events,
   participant,
   canUndo,
+  redo,
   disabled = false,
+  onBoard,
+  onSwitch,
   onCommit,
   onUndo,
   onPreviewChange,
@@ -109,7 +115,6 @@ export function CricketInput({
 }: DartInputProps) {
   const { t } = useTranslation()
   const [darts, setDarts] = useState<DartCode[]>([])
-  const [view, setView] = useState<'keys' | 'board'>('keys')
 
   useEffect(() => {
     onBusyChange?.(darts.length > 0)
@@ -139,12 +144,13 @@ export function CricketInput({
         darts={darts}
         disabled={disabled}
         canUndo={canUndo}
+        redo={redo}
         onRemove={(index) => setDarts((prev) => prev.filter((_, i) => i !== index))}
         onUndo={onUndo}
       />
 
-      {view === 'board' ? (
-        <BoardInput highlight={CRICKET_TARGETS} disabled={disabled} onSelect={addDart} onClose={() => setView('keys')} />
+      {onBoard ? (
+        <BoardInput highlight={CRICKET_TARGETS} disabled={disabled} onSelect={addDart} onClose={() => onSwitch(false)} />
       ) : (
         <>
           {/* Every field that counts has its own key, so each dart is one touch. */}
@@ -173,9 +179,7 @@ export function CricketInput({
             <button type="button" className="key key-word" disabled={disabled} onClick={() => addDart('M')}>
               {t('match.miss')}
             </button>
-            <button type="button" className="key key-icon key-flat" aria-label={t('match.boardView')} onClick={() => setView('board')}>
-              <IconPlay size={22} />
-            </button>
+            <BoardKey onClick={() => onSwitch(true)} />
           </div>
         </>
       )}

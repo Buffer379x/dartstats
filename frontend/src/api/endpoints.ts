@@ -1,7 +1,7 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
   Achievement, AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
-  Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, RestoreResult, Role,
+  Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Pulse, RankingEntry, RestoreResult, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
 
@@ -32,6 +32,9 @@ export const api = {
     post<Session>('/register', body),
   resetPassword: (body: { token: string; password: string }) => post<void>('/password-reset', body),
   updateMe: (body: { name?: string; settings?: Partial<UserSettings> }) => patch<Me>('/me', body),
+  /** One mark for each part of the app. Another one than before means that something has changed there. */
+  pulse: (signal?: AbortSignal) => get<Pulse>('/pulse', signal),
+  changeUsername: (body: { username: string; password: string }) => put<Me>('/me/username', body),
   changePassword: (body: { currentPassword: string; password: string }) => put<void>('/me/password', body),
   confirmPassword: (password: string) => post<void>('/me/confirm-password', { password }),
   exportUrl: (format: 'json' | 'csv') => `${API_BASE}/me/export?format=${format}`,
@@ -62,8 +65,8 @@ export const api = {
 
   matches: (filter: MatchFilter, signal?: AbortSignal) =>
     get<Page<MatchListItem>>(`/matches${query({ ...filter })}`, signal),
-  /** Those of the ids that still exist. */
-  knownMatches: (ids: string[]) => post<string[]>('/matches/known', { ids }),
+  /** The revision of those that still exist. */
+  matchRevisions: (ids: string[]) => post<Record<string, number>>('/matches/revisions', { ids }),
   match: (id: string) => get<MatchDetail>(`/matches/${id}`),
   /** undefined = nothing changed. */
   matchChanges: (id: string, revision: number, version: number, signal?: AbortSignal) =>

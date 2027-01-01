@@ -67,11 +67,15 @@ Handy hoch      iPad hoch            iPad quer, Desktop        Handy quer
                 └───────────────┘
 ```
 
-Neben der Tafel teilen sich die Tasten die Höhe der Spalte. Im Hellen liegen sie auf einem dunkleren Grund (`--keypad`), wie bei der Tastatur des Systems. Auf dem Handy im Querformat stehen alle Tasten der Einzeldarts in sieben Spalten.
+Neben der Tafel teilen sich die Tasten die Höhe der Spalte. Im Hellen liegen sie auf einem dunkleren Grund (`--keypad`), wie bei der Tastatur des Systems. Auf dem Handy im Querformat stehen die Zahlen der Einzeldarts in sieben Spalten.
 
 Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt auf dem Handy die Spalte „zuletzt“. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
 
 Die Startseite zeigt ihren Inhalt erst, wenn alles geladen ist, was ihn nach unten schieben kann (laufendes Match, Turniere, offene Anfragen), höchstens 0,8 Sekunden später. Sonst rutschen Knöpfe und Links unter dem Finger weg.
+
+Später verschiebt sich dort nur etwas, wenn auf einem anderen Gerät etwas geschehen ist.
+
+Die Spielanleitung (`<GuideDialog>`) ist für alle Spiele gleich gebaut: worum es geht neben einem Board, auf dem die Felder des Beispiels leuchten, dann nummerierte Schritte, ein oder zwei Aufnahmen mit Ergebnis und zuletzt die Einstellungen. In der Auswahl des Spiels steht nur die Zeile, die sie öffnet.
 
 Im Turnier liegt auf einer Fläche, was sich öffnen oder spielen lässt. Begegnungen, auf die noch gewartet wird, haben nur eine Linie. Der Sieger steht kräftig, der Verlierer tritt zurück.
 
@@ -87,7 +91,8 @@ Mit der Tastatur: Pfeile für Tage und Wochen, Pos1 und Ende für die Woche, Bil
 
 - Einzeldarts: Über den Feldern liegen immer drei gleich breite Tasten, T20, T19 und T18. Führt der vorgeschlagene Checkout über andere Felder, ersetzen sie die Tasten von rechts. Felder, die bleiben, behalten ihren Platz. Eine 180 sind drei Berührungen.
 - Der Rest zählt mit jedem Dart herunter, im Cricket erscheinen die Marks mit jedem Dart. Bei der Summe bleibt der bestätigte Rest stehen, der neue steht in der Eingabezeile, solange noch Ziffern fehlen können.
-- Eine Taste nimmt zurück: erst den letzten Dart oder die letzte Ziffer, dann die vorige Aufnahme.
+- Eine Taste nimmt zurück: erst den letzten Dart oder die letzte Ziffer, dann die vorige Aufnahme. Danach steht dort, wo die nächsten Darts erscheinen, die zurückgenommene Aufnahme zum Wiedereintragen. Mit der ersten neuen Eingabe verschwindet sie.
+- Wer zweimal dieselbe Stelle berührt, darf nichts verlieren: Was eine Ansicht wechselt, liegt in beiden Ansichten an derselben Stelle. Die Taste zwischen Feldern und Board ist deshalb immer die letzte unten rechts, „Rückgängig“ immer die oberste rechts.
 - Während einer Aufnahme lässt sich die Eingabeart nicht wechseln, damit keine Darts verloren gehen.
 - Cricket: Jedes Feld hat eigene Tasten für Triple, Double und Single.
 - Spiele mit Ziel (Shanghai, Halve-It, Bob's 27 und andere): Es gibt nur Tasten für Felder, die gerade zählen, und eine große für „Daneben“. Das Ziel steht auf der Tafel im selben Streifen wie sonst der Checkout-Weg. Punktabzug für eine Aufnahme ohne Treffer erscheint erst, wenn sie vorbei ist, und färbt die Fläche rot wie ein Bust.

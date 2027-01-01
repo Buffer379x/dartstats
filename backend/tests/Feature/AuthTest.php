@@ -52,6 +52,27 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/login', ['username' => 'unknown'] + $d)->assertStatus(429);
     }
 
+    public function test_the_username_can_be_changed_with_the_password(): void
+    {
+        $user = User::factory()->create(['username' => 'tester']);
+        User::factory()->create(['username' => 'taken']);
+        $this->putJson('/api/v1/me/username', ['username' => 'neu', 'password' => 'password123'])->assertUnauthorized();
+        $this->actingAs($user);
+        $change = fn (string $name, string $password = 'password123') => $this->putJson('/api/v1/me/username', ['username' => $name, 'password' => $password]);
+        $change('neu', 'wrong')->assertUnauthorized()->assertJsonPath('code', 'invalid_credentials');
+        $change('Taken')->assertConflict()->assertJsonPath('code', 'username_taken');
+        $change('mit Leerzeichen')->assertUnprocessable();
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'username' => 'tester']);
+        $change('Neu.Er')->assertOk()->assertJsonPath('username', 'neu.er')->assertJsonPath('id', $user->id);
+        // The same again is no mistake.
+        $change('neu.er')->assertOk();
+        $this->getJson('/api/v1/session')->assertJsonPath('user.username', 'neu.er');
+        $this->postJson('/api/v1/logout')->assertNoContent();
+        $d = ['password' => 'password123', 'remember' => false];
+        $this->postJson('/api/v1/login', ['username' => 'tester'] + $d)->assertUnauthorized();
+        $this->postJson('/api/v1/login', ['username' => 'NEU.er'] + $d)->assertOk()->assertJsonPath('user.id', $user->id);
+    }
+
     public function test_a_slow_request_does_not_undo_signing_out(): void
     {
         config(['session.driver' => 'database']);

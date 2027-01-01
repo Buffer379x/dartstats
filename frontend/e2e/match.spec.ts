@@ -270,3 +270,62 @@ test('scores and keys are both visible on a phone in landscape', async ({ page }
   await page.getByRole('button', { name: 'Miss' }).click()
   await expect(page.getByRole('button', { name: /^Dart entfernen/ })).toHaveCount(1)
 })
+
+test('the key to the board and the one back are the same, and taking back is undone with one touch', async ({ page }) => {
+  await signIn(page)
+  await startMatch(page, '301', 1, null)
+  await inputMode(page, 'Einzeldarts')
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await press('T20 direkt eingeben')
+  await press('T20 direkt eingeben')
+  await press('20')
+  await expect(score(page, 0)).toHaveText('161')
+
+  const toBoard = page.getByRole('button', { name: 'Board', exact: true })
+  const there = (await toBoard.boundingBox())!
+  await toBoard.click()
+  const back = (await page.getByRole('button', { name: 'Tasten', exact: true }).boundingBox())!
+  const undo = (await page.getByRole('button', { name: 'Rückgängig' }).boundingBox())!
+  const [x, y] = [there.x + there.width / 2, there.y + there.height / 2]
+  const holds = (box: typeof back) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height
+  expect(holds(back)).toBe(true)
+  expect(holds(undo)).toBe(false)
+  // Touching the same place once more leads back and changes no score.
+  await page.mouse.click(x, y)
+  await expect(toBoard).toBeVisible()
+  await expect(score(page, 0)).toHaveText('161')
+
+  // Taken back by mistake: what was thrown is offered again until something else is entered.
+  await press('Rückgängig')
+  await expect(score(page, 0)).toHaveText('301')
+  await press('T20 T20 20 wieder eintragen')
+  await expect(score(page, 0)).toHaveText('161')
+  await press('Rückgängig')
+  await press('5')
+  await expect(page.getByRole('button', { name: /wieder eintragen/ })).toBeHidden()
+
+  // The board stays for the next visit.
+  await press('Board')
+  await press('Miss')
+  await press('Miss')
+  await expect(score(page, 0)).toHaveText('296')
+  await expect(page.getByRole('button', { name: 'Tasten', exact: true })).toBeVisible()
+})
+
+test('every game comes with its guide, before and during the match', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/play')
+  for (const game of ['Killer', 'Cricket', '301']) {
+    await page.getByRole('button', { name: game, exact: true }).click()
+    await page.getByRole('button', { name: /^Spielanleitung/ }).click()
+    const guide = page.getByRole('dialog', { name: game })
+    await expect(guide.getByRole('listitem').first()).toBeVisible()
+    await expect(guide.getByText('Best of', { exact: true })).toBeVisible()
+    await expectNoSidewaysScroll(page)
+    await page.keyboard.press('Escape')
+  }
+  await startMatch(page)
+  await page.getByRole('button', { name: 'Weitere Aktionen' }).click()
+  await page.getByRole('button', { name: 'Spielanleitung' }).click()
+  await expect(page.getByRole('dialog', { name: 'X01' }).getByText('Double Out', { exact: true })).toBeVisible()
+})

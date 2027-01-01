@@ -46,4 +46,14 @@ Was ein Abgleich mit dem Projektauftrag und die offenen Punkte der früheren Pha
 | Ansagen ohne Spielernamen | umgesetzt |
 | „Alles zurücksetzen“ bemerkt auch neue Zuordnungswünsche und Namen | umgesetzt |
 
+## Wünsche nach 0.10.0
+
+| Paket | Stand |
+|---|---|
+| Wechsel zum Board und „Rückgängig“ lassen sich nicht mehr verwechseln, Zurückgenommenes lässt sich wieder eintragen | umgesetzt |
+| Remote-Match ist leichter zu finden | umgesetzt |
+| Spielanleitung für jedes Spiel und Trainingsprogramm | umgesetzt |
+| Änderungen von anderen Geräten erscheinen von selbst | umgesetzt |
+| Benutzername ändern | umgesetzt |
+
 Die App zeigt keine Platzhalter für fehlende Funktionen.

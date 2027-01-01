@@ -1,7 +1,25 @@
 import { useTranslation } from 'react-i18next'
 import type { DartCode } from '../../engine'
 import { dartShort, formatDartLabel } from '../../ui/format'
-import { IconUndo } from '../../ui/icons'
+import { IconRedo, IconUndo } from '../../ui/icons'
+
+/** The visit that has just been taken back, as long as nothing else has been entered. */
+export interface Redo {
+  /** What was thrown, in short. */
+  visit: string
+  onRedo: () => void
+}
+
+/** Lies where the next darts go and leaves with the first of them, so a visit taken back by mistake is one touch away. */
+export function RedoKey({ redo, disabled }: { redo: Redo; disabled: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <button type="button" className="key key-word key-redo" disabled={disabled} onClick={redo.onRedo}>
+      <IconRedo size={20} />
+      <span className="truncate">{t('match.redo', { visit: redo.visit })}</span>
+    </button>
+  )
+}
 
 /** The three darts of the visit. Touching one takes it out again. */
 export function DartSlots({
@@ -10,6 +28,7 @@ export function DartSlots({
   disabled = false,
   fixed = false,
   canUndo,
+  redo,
   onRemove,
   onClearTyped,
   onUndo,
@@ -21,6 +40,7 @@ export function DartSlots({
   /** Thrown by a bot: nothing can be taken out, but the previous visit can be taken back. */
   fixed?: boolean
   canUndo?: boolean
+  redo?: Redo
   onRemove?: (index: number) => void
   onClearTyped?: () => void
   /** Takes back the previous visit. The same key first drops what is being typed, then the darts in hand, the last one first. */
@@ -34,7 +54,7 @@ export function DartSlots({
   }
   return (
     <div className={`slots ${onUndo ? '' : 'slots-plain'}`}>
-      {[0, 1, 2].map((idx) => {
+      {redo && darts.length === 0 && !typed ? <RedoKey redo={redo} disabled={disabled} /> : [0, 1, 2].map((idx) => {
         const code = darts[idx]
         return (
           <button

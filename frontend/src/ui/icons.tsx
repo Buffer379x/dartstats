@@ -113,6 +113,24 @@ export function IconAdmin({ size = 20, ...p }: IconProps) {
   )
 }
 
+export function IconBook({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <path d="M12 6.5C10.3 5 7.6 4.5 4 4.5v13.5c3.6 0 6.3.5 8 2 1.7-1.5 4.4-2 8-2V4.5c-3.6 0-6.3.5-8 2z" />
+      <path d="M12 6.5V20" />
+    </svg>
+  )
+}
+
+export function IconRedo({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <path d="M15 14l5-5-5-5" />
+      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+    </svg>
+  )
+}
+
 export function IconUndo({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>

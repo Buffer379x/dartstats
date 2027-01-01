@@ -69,6 +69,16 @@ final class MatchController extends Controller
     }
 
     /**
+     * The same with the revision of each, so that a device can also renew the copies that are out of date.
+     */
+    public function revisions(): Response
+    {
+        $ids = Input::read(['ids' => 'present|array|list|max:500', 'ids.*' => Input::UUID])['ids'];
+
+        return response()->json((object) MatchPolicy::visible(Auth::user())->whereIn('id', $ids)->pluck('revision', 'id')->all());
+    }
+
+    /**
      * @return array<mixed>
      */
     public function show(string $id): array

@@ -1,6 +1,9 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SegmentRule } from '../../engine'
+import { GuideDialog } from '../../ui/Guide'
+import type { GuideId } from '../../ui/guides'
+import { IconBook, IconChevronRight } from '../../ui/icons'
 import { modeName } from '../../ui/modes'
 import { Block, Choices, Field, Section, SegmentedControl, SelectInput, Stepper, TextInput, Toggle } from '../../ui/primitives'
 import { TargetList } from './TargetList'
@@ -24,6 +27,7 @@ export function GameFields({
   legGames?: boolean
 }) {
   const { t } = useTranslation()
+  const [guideOpen, setGuideOpen] = useState(false)
   const bestOf = sideCount <= 2
   const places = !solo && placesPossible(game.mode, sideCount)
   const odd = game.formatType === 'best_of'
@@ -55,6 +59,8 @@ export function GameFields({
     </Field>
   )
   const legGame = isLegGame(game.mode)
+  const guide: GuideId = game.mode === 'checkout' ? game.program : game.mode === 'cricket' || !legGame ? (game.mode as GuideId) : 'x01'
+  const guideName = game.mode === 'checkout' ? t(`modes.${game.program}`) : label(game.mode)
   const nextOdd = (value: number) => (value % 2 === 0 ? Math.min(99, value + 1) : value)
 
   const details = [
@@ -133,11 +139,22 @@ export function GameFields({
         <Choices ariaLabel={t('newMatch.mode')} value={game.mode} onChange={(mode) => onChange({ mode })} options={modes(legGames ? MATCH_MODES.filter(isLegGame) : MATCH_MODES)} />
       )}
 
-      {legGame ? null : (
-        <p className="muted" data-testid="mode-hint">
-          {t(game.mode === 'checkout' ? `modes.hint_${game.program}` : `modes.hint_${game.mode}`)}
-        </p>
-      )}
+      <Block className="block-rows">
+        <button type="button" className="menu-row" onClick={() => setGuideOpen(true)}>
+          <IconBook size={22} />
+          <span className="grow">{t('guide.open')}</span>
+          <span className="muted">{guideName}</span>
+          <IconChevronRight size={18} />
+        </button>
+      </Block>
+      <GuideDialog
+        guide={guide}
+        name={guideName}
+        solo={solo}
+        places={places}
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+      />
 
       {game.mode === 'checkout' ? (
         <Field label={t('modes.program')} htmlFor="checkout-program">

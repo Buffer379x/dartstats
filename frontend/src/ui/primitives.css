@@ -266,6 +266,10 @@
   border: 0;
 }
 
+.menu-row-value {
+  margin-left: auto;
+}
+
 .menu-row svg {
   color: var(--text-muted);
 }

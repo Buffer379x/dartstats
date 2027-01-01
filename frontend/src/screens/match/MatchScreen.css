@@ -628,12 +628,11 @@
   grid-auto-columns: minmax(0, 1fr);
 }
 
-.keys-ring { grid-template-columns: repeat(3, minmax(0, 1fr)) 48px; }
 .keys-segments { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.keys-three, .keys-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.keys-three, .keys-ring, .keys-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .keys-presets { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .keys-cricket { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.keys-cricket-rest { grid-template-columns: repeat(3, minmax(0, 1fr)) 48px; }
+.keys-cricket-rest, .keys-rest { grid-template-columns: repeat(3, minmax(0, 1fr)) 48px; }
 .keys-board { grid-template-columns: minmax(0, 1fr) 48px; }
 
 .keys-numbers .key {
@@ -645,7 +644,7 @@
   font-size: var(--text-base);
 }
 
-.keys-cricket-rest .key-icon,
+.key-switch,
 .keys-board .key {
   height: var(--key);
 }
@@ -700,6 +699,20 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) 48px;
   gap: 6px;
+}
+
+/* Takes the place of what comes next, so nothing moves when it leaves. */
+.key-redo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: 44px;
+  padding: 0 var(--sp-3);
+}
+
+.slots .key-redo {
+  grid-column: span 3;
 }
 
 .slots-plain {
@@ -1011,10 +1024,18 @@
     padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + var(--safe-bottom));
   }
 
-  /* All keys in seven columns: trebles and rings, three rows of numbers with the 25, bull and miss. */
+  /* Trebles and rings, three rows of seven numbers with the 25, then bull, miss and the board. */
   .match-phone .keys-detailed {
     display: grid;
-    grid-template: 44px repeat(5, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr));
+    grid-template: 44px repeat(5, minmax(0, 1fr)) / repeat(42, minmax(0, 1fr));
+  }
+
+  .match-phone .keys-detailed .keys > * {
+    grid-column: span 6;
+  }
+
+  .match-phone .keys-detailed :is(.keys-shortcuts, .keys-ring) > * {
+    grid-column: span 7;
   }
 
   .match-phone .keys-detailed > .slots,
@@ -1031,11 +1052,11 @@
   }
 
   .match-phone .keys-detailed .key-dbull {
-    grid-column: span 4;
+    grid-column: span 18;
   }
 
   .match-phone .keys-detailed .key-miss {
-    grid-column: span 3;
+    grid-column: span 18;
   }
 
   .match-phone .keys-detailed .keys :is(.key, .key-icon) {
@@ -1064,8 +1085,19 @@
     width: calc(100dvh - 104px - var(--safe-bottom));
   }
 
+  /* As many rows as the keys have, so that the last one lies where the key to the board was. */
   .match-phone .keys-board {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template: repeat(5, minmax(0, 1fr)) / minmax(0, 1fr);
+    align-self: stretch;
+  }
+
+  .match-phone .keys-board .key {
+    width: auto;
+    height: auto;
+  }
+
+  .match-phone .keys-board .key-word {
+    grid-row: span 4;
   }
 
   .match-phone .stage-cricket .stage-board > .board {
@@ -1121,13 +1153,13 @@
     grid-auto-rows: minmax(0, 1fr);
   }
 
-  .score-input > :is(.keys-three, .keys-cricket-rest, .keys-target-rest) {
+  .score-input > :is(.keys-three, .keys-rest, .keys-cricket-rest, .keys-target-rest) {
     flex: 1 1 0;
     max-height: var(--key-max);
     grid-auto-rows: minmax(0, 1fr);
   }
 
-  .score-input > :is(.keys-segments, .keys-numbers, .keys-cricket, .keys-three, .keys-cricket-rest, .keys-target, .keys-killer, .keys-target-rest) .key {
+  .score-input > :is(.keys-segments, .keys-numbers, .keys-cricket, .keys-three, .keys-rest, .keys-cricket-rest, .keys-target, .keys-killer, .keys-target-rest) .key {
     height: auto;
   }
 }
@@ -1317,7 +1349,7 @@
     align-items: stretch;
   }
 
-  .match:not(.match-phone) .score-input > :is(.slots, .entry) .key-icon {
+  .match:not(.match-phone) .score-input > :is(.slots, .entry) :is(.key-icon, .key-redo) {
     height: 100%;
     max-height: 72px;
     align-self: center;

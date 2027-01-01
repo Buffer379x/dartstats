@@ -1,0 +1,108 @@
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+}
+
+.guide h3 {
+  margin-bottom: var(--sp-2);
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+/* What it is about beside where the darts go. */
+.guide-goal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.guide-goal p {
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+  font-weight: 600;
+}
+
+.guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.guide-steps li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  counter-increment: step;
+}
+
+.guide-steps li::before {
+  content: counter(step);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+/* The darts look as they do in a match. */
+.guide-example {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-radius: var(--r-control);
+  background: var(--surface);
+}
+
+.guide-example + .guide-example {
+  margin-top: var(--sp-2);
+}
+
+.guide-darts {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  gap: 6px;
+  font-size: var(--fig-md);
+  line-height: 1;
+}
+
+.guide-darts span {
+  padding: var(--sp-1) 0;
+  border-bottom: 2px solid var(--text);
+  text-align: center;
+}
+
+.guide-terms {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.guide-terms dt {
+  font-weight: 600;
+}
+
+.guide-terms dd {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 744px) {
+  .guide-goal {
+    grid-template-columns: minmax(0, 1fr) 200px;
+    gap: var(--sp-8);
+  }
+
+  .guide-example {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--sp-5);
+  }
+
+  .guide-terms > div {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+}

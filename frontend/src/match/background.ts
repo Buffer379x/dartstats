@@ -1,7 +1,7 @@
 import { api } from '../api/endpoints'
 import * as vault from '../offline/vault'
 import { tryLockMatch } from './lock'
-import { isUnsynced, loadAllLocal, loadLocal, removeLocal, saveLocal } from './localMatch'
+import { fromDetail, isUnsynced, loadAllLocal, loadLocal, removeLocal, saveLocal } from './localMatch'
 import { uploadStep } from './upload'
 
 /**
@@ -49,21 +49,39 @@ export async function dropCopy(id: string): Promise<boolean> {
   return done === true
 }
 
+/** Replaces the copy of a match by what the server holds, unless this device has gone on with it since. */
+async function renewCopy(id: string): Promise<boolean> {
+  const server = await api.match(id)
+  const done = await tryLockMatch(id, async () => {
+    const match = await loadLocal(id)
+    if (!match || isUnsynced(match) || match.meta.revision >= server.revision) return false
+    await saveLocal({ ...fromDetail(server), claimed: match.claimed })
+    return true
+  })
+  return done === true
+}
+
 /**
- * Drops the copies of matches that were deleted elsewhere and returns how many. Input the server
- * has not got is never touched, nor is a match that is open right now.
+ * Brings the copies on this device up to date with what happened elsewhere: what was deleted goes,
+ * what was played on, finished or aborted is fetched again. Input the server has not got is never
+ * touched, nor is a match that is open right now.
  */
-export async function forgetDeleted(): Promise<number> {
-  const ids = (await loadAllLocal()).filter((m) => !isUnsynced(m)).map((m) => m.id)
+export async function refreshCopies(): Promise<{ dropped: number; renewed: number }> {
+  const owner = vault.owner()
+  const copies = (await loadAllLocal()).filter((m) => !isUnsynced(m))
   let dropped = 0
-  for (let i = 0; i < ids.length; i += 500) {
-    const part = ids.slice(i, i + 500)
-    const known = new Set(await api.knownMatches(part))
-    for (const id of part.filter((one) => !known.has(one))) {
-      if (await dropCopy(id)) dropped++
+  let renewed = 0
+  for (let i = 0; i < copies.length; i += 500) {
+    const part = copies.slice(i, i + 500)
+    const revisions = await api.matchRevisions(part.map((m) => m.id))
+    for (const { id, meta } of part) {
+      if (vault.takenOver(owner)) return { dropped, renewed }
+      if (!(id in revisions)) {
+        if (await dropCopy(id)) dropped++
+      } else if (revisions[id] > meta.revision && (await renewCopy(id))) renewed++
     }
   }
-  return dropped
+  return { dropped, renewed }
 }
 
 export async function countUnsynced(): Promise<number> {

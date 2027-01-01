@@ -12,6 +12,8 @@ Route::post('boards/view', [Controllers\BoardController::class, 'view']);
 Route::middleware('access')->group(function () {
     Route::post('logout', [Controllers\SessionController::class, 'logout']);
     Route::patch('me', [Controllers\SessionController::class, 'update']);
+    Route::get('pulse', [Controllers\SessionController::class, 'pulse']);
+    Route::put('me/username', [Controllers\SessionController::class, 'username'])->middleware('throttle:10,1,username');
     Route::put('me/password', [Controllers\SessionController::class, 'password'])->middleware('throttle:10,1,password');
     Route::post('me/confirm-password', [Controllers\SessionController::class, 'confirm'])->middleware('throttle:5,1,confirm');
     Route::get('me/export', [Controllers\ExportController::class, 'download']);
@@ -34,6 +36,7 @@ Route::middleware('access')->group(function () {
     Route::get('matches', [Controllers\MatchController::class, 'index']);
     Route::post('matches', [Controllers\MatchController::class, 'store']);
     Route::post('matches/known', [Controllers\MatchController::class, 'known']);
+    Route::post('matches/revisions', [Controllers\MatchController::class, 'revisions']);
     Route::get('matches/{id}', [Controllers\MatchController::class, 'show'])->whereUuid('id');
     Route::get('matches/{id}/changes', [Controllers\MatchController::class, 'changes'])->whereUuid('id');
     Route::post('matches/{id}/events', [Controllers\MatchController::class, 'append'])->whereUuid('id');

@@ -119,6 +119,7 @@ export function NewMatchScreen() {
   const ghost = withGhost ? ghostOf(ownGhosts, ghostKind) : null
 
   const validationError = useMemo<string | null>(() => {
+    if (remoteWanted && !offline && !canBeRemote) return t('newMatch.remoteNeeds')
     if (teamsEnabled) {
       if (validTeams.length < 2) return t('newMatch.equalTeamsHint')
       const firstLen = validTeams[0].playerIds.length
@@ -138,7 +139,7 @@ export function NewMatchScreen() {
       if (err instanceof EngineError) return errorText(err)
       return t('errors.invalid_config')
     }
-  }, [teamsEnabled, validTeams, validSoloIds, config, t])
+  }, [teamsEnabled, validTeams, validSoloIds, config, remoteWanted, offline, canBeRemote, t])
 
   const addPlayer = (id: string) => {
     if (selectedSet.has(id)) return
@@ -313,6 +314,16 @@ export function NewMatchScreen() {
                       }
                     }}
                   />
+                  {/* Always there, so that it is found before somebody to play with has been chosen. */}
+                  {offline ? null : (
+                    <Toggle
+                      id="remote-toggle"
+                      label={t('newMatch.remote')}
+                      hint={t(!remoteWanted ? 'newMatch.remoteHint' : canBeRemote ? 'newMatch.remoteOn' : 'newMatch.remoteNeeds')}
+                      checked={remoteWanted}
+                      onChange={setRemoteWanted}
+                    />
+                  )}
                   {teamsEnabled ? (
                     <Stepper
                       label={t('newMatch.sideCount')}
@@ -460,13 +471,6 @@ export function NewMatchScreen() {
                     {t('newMatch.addGuest')}
                   </Button>
                 </form>
-
-                {canBeRemote ? (
-                  <Block>
-                    <Toggle id="remote-toggle" label={t('newMatch.remote')} checked={remoteWanted} onChange={setRemoteWanted} />
-                    <p className="small muted">{t('newMatch.remoteHint')}</p>
-                  </Block>
-                ) : null}
 
                 {offline ? null : (
                   <Button

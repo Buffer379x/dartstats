@@ -11,18 +11,20 @@ import { usePwaUpdate } from '../app/pwaContext'
 import { useMe, useSession } from '../app/session'
 import { CallerToggle } from '../caller/CallerToggle'
 import { useCaller } from '../caller/useCaller'
-import type { DartCode, VisitInput, VisitRecord } from '../engine'
+import { effectiveVisits, type DartCode, type VisitInput, type VisitRecord } from '../engine'
 import { botsIn, undoSteps } from '../match/bots'
 import { botVisit } from '../match/botThrow'
 import { ghostOf, ghostRules, ghostVisit, nextGhost } from '../match/ghost'
 import { eventsOf } from '../match/localMatch'
 import { rematchSides, startMatch } from '../match/startMatch'
 import { useMatch } from '../match/useMatch'
-import { errorText, fmtDate } from '../ui/format'
+import { dartShort, errorText, fmtDate } from '../ui/format'
 import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore, IconUndo } from '../ui/icons'
+import { GuideDialog } from '../ui/Guide'
+import { guideOf } from '../ui/guides'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, formatRules, latestVisits, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
-import { formatPlace, isDecidedByPoints, matchProgress, pointsLabel, targetLabel } from '../ui/modes'
+import { formatPlace, isDecidedByPoints, matchProgress, modeName, pointsLabel, targetLabel } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import {
   Block,
@@ -78,6 +80,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   const [abortOpen, setAbortOpen] = useState(false)
   const [scorekeepersOpen, setScorekeepersOpen] = useState(false)
   const [boardOpen, setBoardOpen] = useState(false)
@@ -87,6 +90,9 @@ function MatchScreenInner({ id }: { id: string }) {
   /** What just happened on the board. It goes away by itself. */
   const [event, setEvent] = useState<{ legWon?: string; bustSide?: number } | null>(null)
   const [busyAction, setBusyAction] = useState(false)
+  const [onBoard, setOnBoard] = useState(false)
+  /** What has been taken back since the last entry, the latest at the end, and the visit it came after. */
+  const [takenBack, setTakenBack] = useState<{ after: string | undefined; visits: VisitInput[] }[]>([])
 
   useCaller(view.match?.meta, view.state)
 
@@ -121,6 +127,7 @@ function MatchScreenInner({ id }: { id: string }) {
       try {
         const beforeLegs = view.state?.legs.length ?? 0
         const nextState = session.score(visit)
+        setTakenBack([])
         setPreview(null)
         // The keys may be gone before they can say so themselves.
         setEntering(false)
@@ -147,16 +154,47 @@ function MatchScreenInner({ id }: { id: string }) {
 
   /** How many visits go when the last one of a person is taken back. 0 if there is none. */
   const undoable = useMemo(() => (view.match ? undoSteps(view.match) : 0), [view.match])
+  /** To be asked for before taking back. Ending a match early is not a visit, so that is not offered again. */
+  const remember = useCallback(() => {
+    if (!view.match) return () => undefined
+    const all = effectiveVisits(eventsOf(view.match))
+    const gone = all.slice(-undoable).flatMap(({ input }) => (input === 'stop' ? [] : [input]))
+    const after = all.at(-undoable - 1)?.id
+    return () => setTakenBack((prev) => (gone.length === undoable ? [...prev, { after, visits: gone }] : []))
+  }, [view.match, undoable])
   const handleUndo = useCallback(() => {
     if (undoable === 0) return
     try {
+      const keep = remember()
       session.undo(undoable)
+      keep()
       setPreview(null)
       setEvent(null)
     } catch (err) {
       toast.show(errorText(err), 'danger')
     }
-  }, [session, toast, undoable])
+  }, [session, toast, undoable, remember])
+
+  const lastId = view.state?.visits.at(-1)?.eventId
+  const again = takenBack.at(-1)
+  const redo = useMemo(() => {
+    if (!again || again.after !== lastId) return undefined
+    const [first] = again.visits
+    return {
+      visit: first.kind === 'darts' ? first.darts.map(dartShort).join(' ') : first.bust ? t('match.bust') : String(first.total),
+      onRedo: () => {
+        try {
+          let after = lastId
+          for (const visit of again.visits) after = session.score(visit).visits.at(-1)?.eventId
+          setTakenBack((prev) => prev.slice(0, -1).map((one, i, rest) => (i === rest.length - 1 ? { ...one, after } : one)))
+          setPreview(null)
+        } catch (err) {
+          setTakenBack([])
+          toast.show(errorText(err), 'danger')
+        }
+      },
+    }
+  }, [again, lastId, session, toast, t])
 
   const handleStop = () => {
     setMenuOpen(false)
@@ -173,6 +211,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const handleAmend = useCallback(
     (eventId: string, visit: VisitInput) => {
       session.amend(eventId, visit)
+      setTakenBack([])
       setPreview(null)
       setAmended((n) => n + 1)
       setEvent(null)
@@ -235,7 +274,9 @@ function MatchScreenInner({ id }: { id: string }) {
   })
   const handleTakeBack = () => act(async () => {
     setEvent(null)
-    if (!(await session.takeBack(undoable))) toast.show(t('match.playedOn'))
+    const keep = remember()
+    if (await session.takeBack(undoable)) keep()
+    else toast.show(t('match.playedOn'))
   })
 
   const handleClaim = async () => {
@@ -466,12 +507,13 @@ function MatchScreenInner({ id }: { id: string }) {
   const waiting = isLive && view.turn !== null && !view.canScore && !view.otherTab && conflict === null
   const entry = {
     canUndo,
+    redo,
     disabled: locked || waiting,
     onCommit: handleScore,
     onUndo: handleUndo,
     onBusyChange: locked || waiting ? undefined : setEntering,
   }
-  const forDarts = { ...entry, meta, events: eventsOf(match), onPreviewChange: locked || waiting ? undefined : handleDartsPreview }
+  const forDarts = { ...entry, onBoard, onSwitch: setOnBoard, meta, events: eventsOf(match), onPreviewChange: locked || waiting ? undefined : handleDartsPreview }
   const input =
     isLive && (view.canScore || waiting) && state.thrower ? (
       scoring ? (
@@ -493,6 +535,8 @@ function MatchScreenInner({ id }: { id: string }) {
             opened={scoring.opened}
             config={scoring.rules}
             {...entry}
+            onBoard={onBoard}
+            onSwitch={setOnBoard}
             route={route}
             onPreviewChange={locked || waiting ? undefined : handlePreview}
           />
@@ -513,7 +557,7 @@ function MatchScreenInner({ id }: { id: string }) {
     const { points, opened } = previewX01Darts(scoring.before, scoring.opened, darts, scoring.rules)
     handlePreview(points, Math.max(1, 3 - darts.length), opened)
   }
-  const dialogOpen = menuOpen || historyOpen || statsOpen || abortOpen || scorekeepersOpen || boardOpen || amending !== null
+  const dialogOpen = menuOpen || historyOpen || statsOpen || guideOpen || abortOpen || scorekeepersOpen || boardOpen || amending !== null
   const active = state.throwerSide === null ? null : state.sides[state.throwerSide]
   const aims = aimsOf(meta.config, state, [])
 
@@ -756,6 +800,17 @@ function MatchScreenInner({ id }: { id: string }) {
             {t('match.summary')}
             <IconChevronRight size={18} />
           </button>
+          <button
+            type="button"
+            className="menu-row"
+            onClick={() => {
+              setMenuOpen(false)
+              setGuideOpen(true)
+            }}
+          >
+            {t('guide.open')}
+            <IconChevronRight size={18} />
+          </button>
           <CallerToggle id="match-caller" />
           {layout !== 'phone' ? (
             <button
@@ -815,6 +870,15 @@ function MatchScreenInner({ id }: { id: string }) {
           ) : null}
         </Block>
       </Modal>
+
+      <GuideDialog
+        guide={guideOf(meta.config)}
+        name={meta.config.mode === 'checkout' ? t(`modes.${meta.config.program}`) : modeName(meta.config.mode)}
+        solo={meta.sides.length === 1}
+        places={meta.config.format.places === true}
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+      />
 
       {/* Statistics while the match is running */}
       <Modal open={statsOpen} wide title={t('match.summary')} onClose={() => setStatsOpen(false)}>

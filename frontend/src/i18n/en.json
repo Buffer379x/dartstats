@@ -342,7 +342,8 @@
     "minutes": "Minutes",
     "history": "Past training",
     "emptyHistory": "Training sessions appear here.",
-    "finished": "Training finished"
+    "finished": "Training finished",
+    "choose": "Choose a training"
   },
   "programs": {
     "title": "Own programs",
@@ -379,6 +380,7 @@
     "grams": "{{weight}} g",
     "useNow": "Use from now on",
     "inUse": "In use since {{date}}",
+    "inUseNow": "In use",
     "notInUse": "Not in use",
     "stop": "No longer in use",
     "since": "In use from",
@@ -391,7 +393,8 @@
     "stats": "All statistics with these darts",
     "allSets": "All",
     "deleteTitle": "Delete these darts?",
-    "deleteDesc": "The matches stay. They then belong to no darts."
+    "deleteDesc": "The matches stay. They then belong to no darts.",
+    "sets": "My dart sets"
   },
   "goals": {
     "title": "Goals",
@@ -574,12 +577,10 @@
     "rangeToday": "Today",
     "range7d": "7 days",
     "range30d": "30 days",
-    "rangeMonth": "Month",
-    "rangeYear": "Year",
+    "rangeMonth": "This month",
+    "rangeLastMonth": "Last month",
+    "rangeYear": "This year",
     "rangeAll": "All time",
-    "rangeCustom": "Custom",
-    "from": "From",
-    "to": "To",
     "mode": "Mode",
     "context": "Type",
     "contextMatch": "Match",
@@ -694,7 +695,8 @@
     "ringBull": "Bull and 25",
     "field": "Field",
     "share": "Share",
-    "wholeNumber": "Whole number"
+    "wholeNumber": "Whole number",
+    "compared": "Side by side"
   },
   "ranking": {
     "by": "Ranked by",
@@ -771,7 +773,6 @@
     "account": "Account",
     "displayName": "Display name",
     "username": "Username",
-    "preferences": "Display and input",
     "language": "Language",
     "langDe": "Deutsch",
     "langEn": "English",
@@ -804,7 +805,11 @@
     "signOutWarnDesc_other": "{{count}} matches have not been uploaded to the server yet and will be deleted from this device when you sign out.",
     "signOutConfirm": "Sign out anyway",
     "consentHint": "Applies to matches that others enter with you.",
-    "own": "Training and equipment"
+    "own": "Training and equipment",
+    "display": "Display",
+    "atTheBoard": "At the board",
+    "inputModeHint": "What a match starts with. It can be switched at any time.",
+    "visibilityHint": "Who sees your statistics and achievements."
   },
   "admin": {
     "title": "Administration",
@@ -888,7 +893,7 @@
     "previously": "before {{version}}",
     "data": "Data",
     "resetAll": "Reset everything",
-    "resetAllHint": "Empties DartStats, for example after trying it out. Accounts stay.",
+    "resetAllHint": "For example after trying it out. Accounts stay.",
     "resetAllTitle": "Really reset everything?",
     "resetAllGone": "All matches, training sessions, tournaments and statistics of all players will be deleted, including running matches.",
     "resetAllGuests": "Delete all guests too",
@@ -896,11 +901,31 @@
     "resetAllConfirm": "Delete everything",
     "resetAllBusy": "Deleting …",
     "resetAllDone": "Everything has been reset",
-    "backupReasonPreReset": "Before a reset"
+    "backupReasonPreReset": "Before a reset",
+    "invitationsEnabledHint": "When off, nobody new can sign up.",
+    "membersMayInviteHint": "Otherwise only administrators invite.",
+    "automaticBackupsHint": "A copy of the database every night.",
+    "backupKeepDaysHint": "Older ones are deleted, the latest three always stay.",
+    "version": "Version",
+    "empty": "Empty DartStats"
   },
   "caller": {
     "title": "Call the scores",
     "hint": "Only on this device.",
+    "voice": "Voice",
+    "voiceHint": "On an iPhone the mute switch must be off.",
+    "deviceHint": "It sounds different from device to device.",
+    "loading": "Loading the voice.",
+    "failed": "The voice could not be loaded.",
+    "listen": "Listen",
+    "namesByDevice": "Names are spoken by the voice of the device.",
+    "namesMissing": "This device has no voice for names.",
+    "voices": {
+      "caller": "Caller",
+      "ruhig": "Calm",
+      "klar": "Clear",
+      "device": "Voice of the device"
+    },
     "names": "Call the names",
     "requiresPlain": "You require {{points}}",
     "legPlain": "Game shot, leg {{leg}}",
@@ -1038,7 +1063,8 @@
     "wonSeason": "{{name}} wins the season",
     "notPlayed": "Not played",
     "startSeason": "Begin season",
-    "deleteSeason": "Delete season"
+    "deleteSeason": "Delete season",
+    "single": "Tournament"
   },
   "restore": {
     "action": "Restore {{name}}",
@@ -1054,5 +1080,16 @@
     "restored": "The backup from {{backup}} was restored on {{date}}.",
     "returned": "The backup from {{backup}} could not be restored on {{date}}. The data from before is back.",
     "failed": "The backup from {{backup}} could not be restored on {{date}}. Nothing was changed."
+  },
+  "calendar": {
+    "own": "Own period",
+    "usual": "Common periods",
+    "first": "Or choose two days, from and to.",
+    "last": "From {{date}}. Now choose the last day.",
+    "previousMonth": "One month back",
+    "nextMonth": "One month on",
+    "previousYear": "One year back",
+    "nextYear": "One year on",
+    "chooseMonth": "Choose month"
   }
 }

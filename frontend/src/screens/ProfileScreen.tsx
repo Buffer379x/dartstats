@@ -10,7 +10,8 @@ import { errorText, formatDoubleLabel } from '../ui/format'
 import { IconAdmin, IconArrowUp, IconChevronRight, IconClose, IconDownload, IconPlayers } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { Modal } from '../ui/Modal'
-import { Block, Button, Field, OfflineBanner, Section, SegmentedControl, SelectInput, TextInput } from '../ui/primitives'
+import { PageHeader } from '../ui/PageHeader'
+import { Block, Button, Field, OfflineBanner, Section, SegmentedControl, SelectInput, Setting, TextInput } from '../ui/primitives'
 import { applyTheme } from '../ui/theme'
 import { useToast } from '../ui/Toast'
 import { ResetPlayerDialog } from './PlayerData'
@@ -143,23 +144,26 @@ export function ProfileScreen() {
     value: T,
     options: { value: T; label: string }[],
     onChange: (value: T) => void,
+    hint?: string,
   ) => (
-    <div className="option-row">
-      <span>{label}</span>
+    <Setting label={label} hint={hint} wide>
       <SegmentedControl<T>
+        full
         ariaLabel={label}
         value={value}
         onChange={onChange}
         options={options.map((o) => ({ ...o, disabled: offline }))}
       />
-    </div>
+    </Setting>
   )
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">{t('profile.title')}</h1>
-      </div>
+      <PageHeader title={t('profile.title')}>
+        <Button disabled={signingOut} onClick={requestSignOut}>
+          {t('profile.signOut')}
+        </Button>
+      </PageHeader>
 
       {offline ? <OfflineBanner /> : null}
 
@@ -184,26 +188,20 @@ export function ProfileScreen() {
       <div className="columns">
         <div className="profile-column">
           <Section title={t('profile.account')}>
-            <form className="row" onSubmit={saveName}>
-              <Field label={t('profile.displayName')} htmlFor="profile-name">
-                <TextInput
-                  id="profile-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={offline || savingName}
-                />
-              </Field>
-              {name.trim() && name.trim() !== me.name ? (
-                <Button type="submit" variant="primary" className="profile-save" disabled={offline || savingName}>
-                  {t('common.save')}
-                </Button>
-              ) : null}
-            </form>
             <Block className="block-rows">
-              <div className="option-row">
-                <span>{t('profile.username')}</span>
+              <Setting label={t('profile.displayName')} htmlFor="profile-name" wide>
+                <form className="row" onSubmit={saveName}>
+                  <TextInput id="profile-name" value={name} onChange={(e) => setName(e.target.value)} disabled={offline || savingName} />
+                  {name.trim() && name.trim() !== me.name ? (
+                    <Button type="submit" variant="primary" disabled={offline || savingName}>
+                      {t('common.save')}
+                    </Button>
+                  ) : null}
+                </form>
+              </Setting>
+              <Setting label={t('profile.username')}>
                 <span className="muted">{me.username}</span>
-              </div>
+              </Setting>
               <button type="button" className="menu-row" disabled={offline} onClick={() => setPwOpen(true)}>
                 {t('profile.changePassword')}
                 <IconChevronRight size={18} />
@@ -211,7 +209,7 @@ export function ProfileScreen() {
             </Block>
           </Section>
 
-          <Section title={t('profile.preferences')}>
+          <Section title={t('profile.display')}>
             <Block className="block-rows">
               {option<ThemeChoice>(
                 t('profile.theme'),
@@ -232,6 +230,11 @@ export function ProfileScreen() {
                 ],
                 (locale) => patchSettings({ locale }),
               )}
+            </Block>
+          </Section>
+
+          <Section title={t('profile.atTheBoard')}>
+            <Block className="block-rows">
               {option<'quick' | 'detailed'>(
                 t('profile.inputMode'),
                 settings.inputMode,
@@ -240,10 +243,69 @@ export function ProfileScreen() {
                   { value: 'quick', label: t('match.quickMode') },
                 ],
                 (inputMode) => patchSettings({ inputMode }),
+                t('profile.inputModeHint'),
               )}
               <CallerToggle id="profile-caller" />
+              <Setting label={t('profile.preferredDoubles')} hint={t('profile.preferredDoublesHint')} wide>
+                {availableDoubles.length > 0 ? (
+                  <SelectInput
+                    aria-label={t('profile.addDouble')}
+                    value=""
+                    onChange={(e) => updateDoubles([...doubles, Number(e.target.value)])}
+                    disabled={offline}
+                  >
+                    <option value="" disabled>
+                      {t('profile.addDouble')}
+                    </option>
+                    {availableDoubles.map((seg) => (
+                      <option key={seg} value={seg}>
+                        {formatDoubleLabel(seg)}
+                      </option>
+                    ))}
+                  </SelectInput>
+                ) : null}
+              </Setting>
+              {doubles.map((seg, idx) => (
+                <div key={seg} className="double-choice">
+                  <span className="strong grow">{`${idx + 1}. ${formatDoubleLabel(seg)}`}</span>
+                  {idx > 0 ? (
+                    <Button
+                      variant="ghost"
+                      iconOnly
+                      aria-label={t('newMatch.moveUp', { name: formatDoubleLabel(seg) })}
+                      disabled={offline}
+                      onClick={() => moveUp(idx)}
+                    >
+                      <IconArrowUp size={20} />
+                    </Button>
+                  ) : null}
+                  <Button
+                    variant="ghost"
+                    iconOnly
+                    aria-label={t('newMatch.remove', { name: formatDoubleLabel(seg) })}
+                    disabled={offline}
+                    onClick={() => updateDoubles(doubles.filter((d) => d !== seg))}
+                  >
+                    <IconClose size={20} />
+                  </Button>
+                </div>
+              ))}
             </Block>
-            <p className="small muted">{t('caller.title')}: {t('caller.hint')}</p>
+          </Section>
+        </div>
+
+        <div className="profile-column">
+          <Section title={t('profile.own')}>
+            <Block className="block-rows">
+              <Link to="/achievements" className="nav-row">
+                <span className="grow">{t('achievements.titleOwn')}</span>
+                <IconChevronRight size={18} />
+              </Link>
+              <Link to="/equipment" className="nav-row">
+                <span className="grow">{t('equipment.manage')}</span>
+                <IconChevronRight size={18} />
+              </Link>
+            </Block>
           </Section>
 
           <Section title={t('profile.privacy')}>
@@ -256,6 +318,7 @@ export function ProfileScreen() {
                   { value: 'confirm', label: t('profile.consentConfirm') },
                 ],
                 (consentMode) => patchSettings({ consentMode }),
+                t('profile.consentHint'),
               )}
               {option<'members' | 'private'>(
                 t('profile.statsVisibility'),
@@ -265,73 +328,8 @@ export function ProfileScreen() {
                   { value: 'private', label: t('profile.visibilityPrivate') },
                 ],
                 (statsVisibility) => patchSettings({ statsVisibility }),
+                t('profile.visibilityHint'),
               )}
-            </Block>
-            <p className="small muted">{t('profile.consentHint')}</p>
-          </Section>
-        </div>
-
-        <div className="profile-column">
-          <Section title={t('profile.preferredDoubles')}>
-            <p className="small muted">{t('profile.preferredDoublesHint')}</p>
-            {doubles.length > 0 ? (
-              <Block className="block-rows">
-                {doubles.map((seg, idx) => (
-                  <div key={seg} className="double-choice">
-                    <span className="fig fig-md grow">{formatDoubleLabel(seg)}</span>
-                    {idx > 0 ? (
-                      <Button
-                        variant="ghost"
-                        iconOnly
-                        aria-label={t('newMatch.moveUp', { name: formatDoubleLabel(seg) })}
-                        disabled={offline}
-                        onClick={() => moveUp(idx)}
-                      >
-                        <IconArrowUp size={20} />
-                      </Button>
-                    ) : null}
-                    <Button
-                      variant="ghost"
-                      iconOnly
-                      aria-label={t('newMatch.remove', { name: formatDoubleLabel(seg) })}
-                      disabled={offline}
-                      onClick={() => updateDoubles(doubles.filter((d) => d !== seg))}
-                    >
-                      <IconClose size={20} />
-                    </Button>
-                  </div>
-                ))}
-              </Block>
-            ) : null}
-            {availableDoubles.length > 0 ? (
-              <SelectInput
-                aria-label={t('profile.addDouble')}
-                value=""
-                onChange={(e) => updateDoubles([...doubles, Number(e.target.value)])}
-                disabled={offline}
-              >
-                <option value="" disabled>
-                  {t('profile.addDouble')}
-                </option>
-                {availableDoubles.map((seg) => (
-                  <option key={seg} value={seg}>
-                    {formatDoubleLabel(seg)}
-                  </option>
-                ))}
-              </SelectInput>
-            ) : null}
-          </Section>
-
-          <Section title={t('profile.own')}>
-            <Block className="block-rows">
-              <Link to="/achievements" className="nav-row">
-                <span className="grow">{t('achievements.titleOwn')}</span>
-                <IconChevronRight size={18} />
-              </Link>
-              <Link to="/equipment" className="nav-row">
-                <span className="grow">{t('equipment.manage')}</span>
-                <IconChevronRight size={18} />
-              </Link>
             </Block>
           </Section>
 
@@ -358,12 +356,7 @@ export function ProfileScreen() {
             </Block>
           </Section>
 
-          <Section>
-            <Button full disabled={signingOut} onClick={requestSignOut}>
-              {t('profile.signOut')}
-            </Button>
-            <p className="small muted">{`DartStats ${__APP_VERSION__}`}</p>
-          </Section>
+          <p className="small muted profile-version">{`DartStats ${__APP_VERSION__}`}</p>
         </div>
       </div>
 

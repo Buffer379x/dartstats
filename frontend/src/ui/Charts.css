@@ -26,10 +26,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Points lie on the line, a ring in the colour of the ground sets them apart. */
+/* Points lie on the line, a ring in the colour of the panel sets them apart. */
 .chart-point {
-  stroke: var(--bg);
+  stroke: var(--panel);
   stroke-width: 2;
+}
+
+/* Time spent, not points scored. */
+.chart-training {
+  --chart-1: var(--topic-training);
 }
 
 .chart-legend {

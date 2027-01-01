@@ -18,6 +18,7 @@ import { errorText, fmtDay, fmtDec, fmtInt } from '../ui/format'
 import { mergeMatchLists } from '../ui/matchHelpers'
 import { formatResult, isSameSetup, programKey } from '../ui/modes'
 import { Button, ErrorState, Figure, LoadingState, OfflineBanner, Section } from '../ui/primitives'
+import { PageHeader } from '../ui/PageHeader'
 import { useToast } from '../ui/Toast'
 import { useWaited } from '../ui/useWaited'
 import { MatchRow } from './MatchRow'
@@ -127,9 +128,7 @@ export function TrainingScreen() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">{t('training.title')}</h1>
-      </div>
+      <PageHeader title={t('training.title')} />
 
       {offline ? <OfflineBanner /> : null}
 
@@ -146,6 +145,7 @@ export function TrainingScreen() {
             />
           ) : null}
           {late ? null : advice}
+          <Section title={t('training.choose')} topic="training">
           <GameFields solo game={game} onChange={change} />
           {before && before.best !== null ? (
             <p data-testid="program-best">
@@ -160,10 +160,11 @@ export function TrainingScreen() {
               {t(known ? 'programs.edit' : 'programs.save')}
             </Button>
           )}
+          </Section>
           {late ? advice : null}
         </div>
 
-        <Section title={t('training.history')}>
+        <Section title={t('training.history')} topic="training">
           {stats && stats.training.sessions > 0 ? (
             <div className="figures">
               <Figure label={t('training.sessions')} value={fmtInt(stats.training.sessions)} />

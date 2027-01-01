@@ -6,7 +6,7 @@
     var dark =
       choice === 'dark' || (choice !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#151716' : '#F3F4F2')
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#151716' : '#EDEFEC')
   } catch (e) {
     // The app applies the theme itself a moment later.
   }

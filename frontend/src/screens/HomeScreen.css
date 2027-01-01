@@ -1,19 +1,18 @@
 .home {
   display: grid;
-  gap: var(--sp-8);
+  gap: var(--gap);
 }
 
 .home-column {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-8);
+  gap: var(--gap);
   min-width: 0;
 }
 
 @media (min-width: 900px) {
   .home {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-12);
     align-items: start;
   }
 }
@@ -24,43 +23,58 @@
   gap: var(--sp-2);
 }
 
+/* Everything to begin with, equally large, the picture first. */
+.home-tile,
 .home-last {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--sp-3);
   min-height: 60px;
-  padding: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) var(--pad);
   border: 0;
-  border-radius: var(--r-control);
-  background: var(--surface);
+  border-radius: var(--r-block);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+  line-height: var(--leading-tight);
   text-align: left;
+}
+
+.home-tile svg,
+.home-last svg {
+  flex-shrink: 0;
+  color: var(--green);
+}
+
+.home-tile-main,
+.home-tile-main svg {
+  color: var(--turn-ink);
+}
+
+.home-tile-main {
+  background: var(--turn);
+}
+
+.home-last {
+  grid-column: 1 / -1;
 }
 
 .home-last .grow > span {
   display: block;
 }
 
-.home-last svg {
-  color: var(--green);
-}
-
 @media (hover: hover) {
+  .home-tile:hover,
   .home-last:hover {
-    background: var(--surface-hover);
+    background: var(--fill-hover);
+  }
+
+  .home-tile-main:hover {
+    background: var(--turn-hover);
   }
 }
 
 /* ---- Running match: the board in small ------------------------------------------ */
-
-.running {
-  padding: 0;
-  overflow: hidden;
-}
-
-.running .btn {
-  border-radius: 0;
-}
 
 .running-sides {
   display: grid;
@@ -72,11 +86,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  padding: var(--sp-4);
+  padding: var(--sp-2) 0 var(--sp-3);
   min-width: 0;
 }
 
 .running-side + .running-side {
+  padding-left: var(--pad);
   border-left: 1px solid var(--border);
 }
 
@@ -89,8 +104,14 @@
   flex-direction: row;
   align-items: center;
   gap: var(--sp-3);
-  padding: var(--sp-2) var(--sp-4);
+  min-height: 46px;
+  padding: var(--sp-1) 0;
   border: 0;
+}
+
+.running-many .running-side + .running-side {
+  padding-left: 0;
+  border-top: 1px solid var(--border);
 }
 
 .running-many .running-side > :first-child {

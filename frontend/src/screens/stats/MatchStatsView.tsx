@@ -35,7 +35,9 @@ export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config'
 
   return (
     <div className="match-stats" data-testid="match-stats">
-      <Comparison meta={meta} state={state} full />
+      <Section title={t('stats.compared')} topic="games">
+        <Comparison meta={meta} state={state} full />
+      </Section>
 
       {participants.length > 3 ? (
         <SelectInput aria-label={t('stats.player')} value={current.id} onChange={(e) => setChosen(e.target.value)}>
@@ -60,10 +62,10 @@ export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config'
           <>
             <CheckoutSection checkout={stats.checkout} />
             <DoublesSection checkout={stats.checkout} />
-            <Section title={t('stats.rangesTitle')}>
+            <Section title={t('stats.rangesTitle')} topic="scoring">
               <RangeBarChart title={t('stats.rangesTitle')} series={[{ name: current.name, ranges: stats.x01.ranges }]} />
             </Section>
-            <Section title={t('stats.more')}>
+            <Section title={t('stats.more')} topic="games">
               <StatLines
                 lines={[
                   bestLeg,
@@ -74,7 +76,7 @@ export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config'
             </Section>
           </>
         ) : isClassic(meta.config) ? (
-          <Section title={t('stats.more')}>
+          <Section title={t('stats.more')} topic="games">
             <StatLines lines={[bestLeg]} />
           </Section>
         ) : null}

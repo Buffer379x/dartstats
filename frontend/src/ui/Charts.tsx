@@ -364,7 +364,7 @@ export function RangeBarChart({ title, series }: { title: string; series: { name
                 )
               })}
               <text x={groupW * (i + 0.5)} y={height - 6} textAnchor="middle" className="chart-text">
-                {groupW < 48 ? (bucket.from === bucket.to ? bucket.from : `${bucket.from}+`) : rangeLabel(bucket)}
+                {groupW < 62 ? (bucket.from === bucket.to ? bucket.from : `${bucket.from}+`) : rangeLabel(bucket)}
               </text>
             </g>
           ))}

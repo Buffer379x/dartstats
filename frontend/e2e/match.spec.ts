@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch, untilStored } from './helpers'
+import { choosePeriod, confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch, untilStored } from './helpers'
 
 test('quick scoring: score, undo, correct, finish, statistics', async ({ page }) => {
   await signIn(page)
@@ -146,7 +146,7 @@ test('the ranking leads to the statistics behind a place', async ({ page }) => {
   await signIn(page)
   await page.goto('/stats')
   await page.getByRole('button', { name: 'Rangliste' }).click()
-  await page.getByLabel('Zeitraum').selectOption('all')
+  await choosePeriod(page, 'Gesamt')
   const list = page.getByRole('list', { name: 'Rangliste' })
   await expect(list.getByRole('button').first()).toContainText('1.')
   await expect(list).toContainText('Ada (Du)')

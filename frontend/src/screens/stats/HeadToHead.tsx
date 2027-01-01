@@ -37,7 +37,7 @@ export function HeadToHead({
   const rows = latest.data?.data.slice(0, 5) ?? []
 
   return (
-    <Section title={t('stats.headToHead')}>
+    <Section title={t('stats.headToHead')} topic="games">
       <div className="duel">
         <span className="duel-name truncate">{name}</span>
         <span className="duel-score fig">

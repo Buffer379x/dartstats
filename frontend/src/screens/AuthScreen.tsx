@@ -79,7 +79,7 @@ export function AuthScreen({ bannerMessage }: { bannerMessage?: string | null })
           </Notice>
         ) : null}
 
-        <form className="stack" onSubmit={submit} noValidate>
+        <form className="stack block" onSubmit={submit} noValidate>
           <Field label={t('auth.username')} htmlFor="login-username">
             <TextInput
               id="login-username"

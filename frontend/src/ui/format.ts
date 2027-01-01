@@ -58,6 +58,37 @@ export function fmtMonth(iso: string): string {
   return new Intl.DateTimeFormat(localeTag(), { month: 'short', year: 'numeric' }).format(parse(iso))
 }
 
+export function fmtMonthLong(iso: string): string {
+  return new Intl.DateTimeFormat(localeTag(), { month: 'long', year: 'numeric' }).format(parse(iso))
+}
+
+/** With the weekday, for those who cannot see where in the month it stands. */
+export function fmtFullDay(iso: string): string {
+  return new Intl.DateTimeFormat(localeTag(), { dateStyle: 'full' }).format(parse(iso))
+}
+
+/** Two days, what they have in common only once. */
+export function fmtRange(from: string, to: string): string {
+  const format = new Intl.DateTimeFormat(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' })
+  return format.formatRange(parse(from), parse(to))
+}
+
+/** 0 is Sunday. */
+export const weekStart = (): 0 | 1 => (localeTag() === 'de-DE' ? 1 : 0)
+
+/** The days of a week in the order they are read. */
+export function weekdays(): { short: string; long: string }[] {
+  const name = (day: number, weekday: 'short' | 'long') =>
+    // The 1st of February 2026 was a Sunday.
+    new Intl.DateTimeFormat(localeTag(), { weekday }).format(new Date(2026, 1, 1 + day))
+  return Array.from({ length: 7 }, (_, i) => i + weekStart()).map((day) => ({ short: name(day, 'short').slice(0, 2), long: name(day, 'long') }))
+}
+
+export function monthNames(): string[] {
+  const format = new Intl.DateTimeFormat(localeTag(), { month: 'short' })
+  return Array.from({ length: 12 }, (_, i) => format.format(new Date(2026, i, 1)))
+}
+
 export function fmtShortDate(iso: string | null | undefined): string {
   if (!iso) return NULL_DISPLAY
   const date = parse(iso)

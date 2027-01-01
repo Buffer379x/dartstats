@@ -841,11 +841,21 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-6);
+  gap: var(--gap);
   width: 100%;
-  max-width: var(--content-width);
+  max-width: 920px;
   margin: 0 auto;
   padding: var(--sp-2) var(--gutter) calc(var(--sp-8) + var(--safe-bottom));
+}
+
+.summary > * {
+  flex-shrink: 0;
+}
+
+/* The result and what can be done next: one panel. */
+.summary-head {
+  display: grid;
+  gap: var(--sp-5);
 }
 
 .summary-result {
@@ -853,7 +863,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-4);
-  padding: var(--sp-4) 0;
 }
 
 .summary-result p {
@@ -927,6 +936,9 @@
 }
 
 .new-achievements {
+  padding: var(--sp-3) var(--pad);
+  border-radius: var(--r-block);
+  background: var(--panel);
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1203,10 +1215,16 @@
 
 .match:not(.match-phone) .stage-more {
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: var(--sp-3);
+  padding: var(--sp-3);
 }
 
+/* The visits and the figures of the match, each on a panel like on every other page. */
 .match:not(.match-phone) :is(.stage-visits, .stage-stats) {
   padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-block);
+  background: var(--panel);
+  --surface: var(--fill);
 }
 
 /* With many players the names need the room, and the table has more columns. */
@@ -1224,10 +1242,6 @@
 
 .match:not(.match-phone) .visit-darts {
   font-size: var(--text-md);
-}
-
-.match:not(.match-phone) .stage-stats {
-  border-left: 1px solid var(--border);
 }
 
 .match:not(.match-phone) .score-input {

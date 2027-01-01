@@ -7,7 +7,7 @@ import { engineSides } from '../../match/localMatch'
 import { IconUndo } from '../../ui/icons'
 import { formatConfigSummary, sideDisplayName } from '../../ui/matchHelpers'
 import { formatPlace, formatResult, isBetter, isDecidedByPoints, programKey, resultLabel, sideResult } from '../../ui/modes'
-import { Button } from '../../ui/primitives'
+import { Block, Button } from '../../ui/primitives'
 import { useMe } from '../../app/session'
 import { MatchStatsView } from '../stats/MatchStatsView'
 import { NewAchievements } from './NewAchievements'
@@ -76,56 +76,58 @@ export function MatchSummary({
 
   return (
     <div className="summary">
-      <div className="summary-result">
-        <div>
-          <h1 className="summary-title">
-            {alone && meta.context === 'training' ? t('training.finished') : alone || winner === null ? t('match.matchFinished') : t('match.matchWon', { name: sideDisplayName(meta.sides[winner]) })}
-          </h1>
-          <p>{formatConfigSummary(config)}</p>
-          {own !== null && best !== null ? (
-            <p>{record ? t('modes.newBest', { best: formatResult(config, best) }) : t('modes.best', { best: formatResult(config, best) })}</p>
+      <Block className="summary-head">
+        <div className="summary-result">
+          <div>
+            <h1 className="summary-title">
+              {alone && meta.context === 'training' ? t('training.finished') : alone || winner === null ? t('match.matchFinished') : t('match.matchWon', { name: sideDisplayName(meta.sides[winner]) })}
+            </h1>
+            <p>{formatConfigSummary(config)}</p>
+            {own !== null && best !== null ? (
+              <p>{record ? t('modes.newBest', { best: formatResult(config, best) }) : t('modes.best', { best: formatResult(config, best) })}</p>
+            ) : null}
+          </div>
+          {result ? <span className={`summary-score fig ${result.length > 5 ? 'summary-score-long' : ''}`}>{result}</span> : null}
+          {own !== null ? (
+            <span className="summary-own" data-testid="own-result">
+              <span className="summary-score fig">{formatResult(config, own)}</span>
+              <span>{resultLabel(config)}</span>
+            </span>
           ) : null}
         </div>
-        {result ? <span className={`summary-score fig ${result.length > 5 ? 'summary-score-long' : ''}`}>{result}</span> : null}
-        {own !== null ? (
-          <span className="summary-own" data-testid="own-result">
-            <span className="summary-score fig">{formatResult(config, own)}</span>
-            <span>{resultLabel(config)}</span>
-          </span>
-        ) : null}
-      </div>
 
-      {ranking ? (
-        <ol className="ranking" aria-label={t('match.places')}>
-          {ranking.map(({ side, place }) => (
-            <li key={side} className={place === null ? 'muted' : undefined}>
-              <span className="ranking-place fig">{formatPlace(place)}</span>
-              <span className="truncate">{sideDisplayName(meta.sides[side])}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-
-      <div className="summary-actions">
-        {onTournament ? (
-          <Button variant="primary" size="lg" onClick={onTournament}>
-            {t('tournament.back')}
-          </Button>
-        ) : (
-          <Button variant="primary" size="lg" disabled={rematchBusy} onClick={again}>
-            {alone ? t('match.again') : t(rematchBegun ? 'match.toRematch' : 'match.rematch')}
-          </Button>
-        )}
-        <Button size="lg" onClick={onBackHome}>
-          {t('match.backHome')}
-        </Button>
-        {canUndo ? (
-          <Button variant="ghost" size="lg" onClick={onUndo}>
-            <IconUndo size={20} />
-            {t('match.undo')}
-          </Button>
+        {ranking ? (
+          <ol className="ranking" aria-label={t('match.places')}>
+            {ranking.map(({ side, place }) => (
+              <li key={side} className={place === null ? 'muted' : undefined}>
+                <span className="ranking-place fig">{formatPlace(place)}</span>
+                <span className="truncate">{sideDisplayName(meta.sides[side])}</span>
+              </li>
+            ))}
+          </ol>
         ) : null}
-      </div>
+
+        <div className="summary-actions">
+          {onTournament ? (
+            <Button variant="primary" size="lg" onClick={onTournament}>
+              {t('tournament.back')}
+            </Button>
+          ) : (
+            <Button variant="primary" size="lg" disabled={rematchBusy} onClick={again}>
+              {alone ? t('match.again') : t(rematchBegun ? 'match.toRematch' : 'match.rematch')}
+            </Button>
+          )}
+          <Button size="lg" onClick={onBackHome}>
+            {t('match.backHome')}
+          </Button>
+          {canUndo ? (
+            <Button variant="ghost" size="lg" onClick={onUndo}>
+              <IconUndo size={20} />
+              {t('match.undo')}
+            </Button>
+          ) : null}
+        </div>
+      </Block>
 
       {/* Below the buttons: it comes in late and must not move them. */}
       {saved && meta.sides.some((side) => side.members.some((m) => m.playerId === me.playerId)) ? <NewAchievements matchId={meta.id} /> : null}

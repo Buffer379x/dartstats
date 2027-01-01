@@ -140,11 +140,11 @@ function TournamentSetup({ previous }: { previous?: Tournament }) {
       <PageHeader title={t(previous ? 'tournament.nextSeason' : 'tournament.new')} back={previous ? `/tournaments/${previous.id}` : '/tournaments'} />
       {offline ? <OfflineBanner message={t('tournament.needsConnection')} /> : null}
       <div className="setup">
-        <div className="stack">
+        <div className="setup-side">
+          <Section title={t('tournament.single')}>
           <Field label={t('tournament.name')} htmlFor="tournament-name">
             <TextInput id="tournament-name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Section title={t('tournament.kind')}>
             <div className="stack">
               {previous ? null : (
                 <SegmentedControl

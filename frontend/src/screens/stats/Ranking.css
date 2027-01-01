@@ -37,6 +37,16 @@
   min-width: 1.4em;
 }
 
+.ranking-list-who {
+  flex: 1;
+  min-width: 0;
+}
+
+/* How far apart they are, at a glance. Where there is room. */
+.ranking-list-bar {
+  display: none;
+}
+
 .ranking-list-name {
   display: block;
   font-weight: 600;
@@ -53,7 +63,29 @@
     grid-column: auto;
   }
 
-  .ranking-list {
-    max-width: 720px;
+  .ranking-list-who {
+    flex: 0 0 200px;
+  }
+
+  .ranking-list-bar {
+    display: block;
+    flex: 1;
+    height: 8px;
+  }
+
+  .ranking-list-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--topic);
+  }
+
+  .ranking-list-few .ranking-list-bar > span {
+    background: var(--border-strong);
+  }
+
+  .ranking-list .list-row > .fig:last-child {
+    min-width: 76px;
+    text-align: right;
   }
 }

@@ -5,6 +5,7 @@ import { api } from '../api/endpoints'
 import type { TournamentSummary } from '../api/types'
 import { useMe, useSession } from '../app/session'
 import { errorText, fmtDay } from '../ui/format'
+import { IconChevronRight } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort } from '../ui/matchHelpers'
 import { PageHeader } from '../ui/PageHeader'
@@ -27,14 +28,14 @@ export function TournamentsScreen() {
   })
   const list = query.data ?? []
   const create = (
-    <Button variant="primary" size="lg" disabled={offline} onClick={() => navigate('/tournaments/new')}>
+    <Button variant="primary" disabled={offline} onClick={() => navigate('/tournaments/new')}>
       {t('tournament.new')}
     </Button>
   )
 
   return (
     <div className="page">
-      <PageHeader title={t('tournament.title')} back={layout === 'phone' ? '/' : undefined} />
+      <PageHeader title={t('tournament.title')} back={layout === 'phone' ? '/' : undefined}>{list.length > 0 ? create : null}</PageHeader>
       {offline ? <OfflineBanner message={t('tournament.needsConnection')} /> : null}
       {query.isLoading ? (
         <LoadingState />
@@ -44,11 +45,10 @@ export function TournamentsScreen() {
         offline ? null : <EmptyState title={t('tournament.emptyTitle')} description={t('tournament.emptyDesc')} action={create} />
       ) : (
         <>
-          <div className="row">{create}</div>
           {([false, true] as const).map((finished) => {
             const part = list.filter((item) => item.finished === finished)
             return part.length > 0 ? (
-              <Section key={String(finished)} title={t(finished ? 'tournament.ended' : 'tournament.running')}>
+              <Section key={String(finished)} topic="games" title={t(finished ? 'tournament.ended' : 'tournament.running')}>
                 <div className="list">
                   {part.map((item) => <TournamentRow key={item.id} tournament={item} onClick={() => navigate(`/tournaments/${item.id}`)} />)}
                 </div>
@@ -80,6 +80,7 @@ export function TournamentRow({ tournament, onClick }: { tournament: TournamentS
         </span>
       </span>
       {winner !== null ? <span className="small strong truncate tournament-row-winner">{entrantName(tournament, winner)}</span> : null}
+      <IconChevronRight size={18} className="list-chevron" />
     </button>
   )
 }

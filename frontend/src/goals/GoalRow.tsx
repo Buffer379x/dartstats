@@ -4,6 +4,8 @@ import { IconCheck } from '../ui/icons'
 import type { GoalProgress } from './goals'
 import './GoalRow.css'
 
+const TOPIC = { matches: 'games', sessions: 'training', minutes: 'training', count180: 'scoring' } as const
+
 /** How far a goal is. Said in figures as well, the bar is only for the glance. */
 export function GoalRow({ goal, done }: GoalProgress) {
   const { t } = useTranslation()
@@ -21,7 +23,7 @@ export function GoalRow({ goal, done }: GoalProgress) {
         </>
       ) : null}
       <span className="fig fig-md">{`${fmtInt(done)}/${fmtInt(goal.target)}`}</span>
-      <span className="goal-bar" aria-hidden="true">
+      <span className={`goal-bar topic-${TOPIC[goal.kind]}`} aria-hidden="true">
         <span style={{ width: `${Math.min(1, (done ?? 0) / goal.target) * 100}%` }} />
       </span>
     </span>

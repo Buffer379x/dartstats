@@ -17,11 +17,12 @@ import { startMatch } from '../match/startMatch'
 import { TrendLineChart } from '../ui/Charts'
 import { trendPoints } from './stats/periods'
 import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
-import { IconPlay } from '../ui/icons'
+import { IconDart, IconPlay, IconQr, IconTraining, IconTrophy } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, mergeMatchLists, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace } from '../ui/modes'
 import { Block, Button, ErrorState, Figure, LoadingState, Notice, OfflineBanner, Section } from '../ui/primitives'
+import { PageHeader } from '../ui/PageHeader'
 import { useToast } from '../ui/Toast'
 import { SharedBoardNotice } from './codes/ShareBoardDialog'
 import { useSharedBoard } from './codes/useSharedBoard'
@@ -216,9 +217,7 @@ export function HomeScreen() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">{layout === 'phone' ? t('common.appName') : t('nav.home')}</h1>
-      </div>
+      <PageHeader title={layout === 'phone' ? t('common.appName') : t('nav.home')} />
 
       {offline ? <OfflineBanner /> : null}
 
@@ -237,12 +236,14 @@ export function HomeScreen() {
           {current ? <RunningMatch match={current} onResume={() => open(current)} /> : null}
 
           <div className="home-start">
-            <Button variant={current ? 'secondary' : 'primary'} size="lg" onClick={() => navigate('/play')}>
+            <button type="button" className={`home-tile ${current ? '' : 'home-tile-main'}`} onClick={() => navigate('/play')}>
+              <IconDart size={24} />
               {t('home.newMatch')}
-            </Button>
-            <Button size="lg" onClick={() => navigate('/training')}>
+            </button>
+            <button type="button" className="home-tile" onClick={() => navigate('/training')}>
+              <IconTraining size={24} />
               {t('nav.training')}
-            </Button>
+            </button>
             {resolvedLastSetup ? (
               <button type="button" className="home-last" disabled={quickBusy} onClick={handleQuickStart}>
                 <span className="grow">
@@ -255,16 +256,18 @@ export function HomeScreen() {
                 <IconPlay size={22} />
               </button>
             ) : null}
-            <Button variant="ghost" onClick={() => navigate('/lobby')}>
+            <button type="button" className="home-tile" onClick={() => navigate('/lobby')}>
+              <IconQr size={24} />
               {t('codes.joinTitle')}
-            </Button>
-            <Button variant="ghost" onClick={() => navigate('/tournaments')}>
+            </button>
+            <button type="button" className="home-tile" onClick={() => navigate('/tournaments')}>
+              <IconTrophy size={24} />
               {t('nav.tournaments')}
-            </Button>
+            </button>
           </div>
 
           {runningTournaments.length > 0 ? (
-            <Section title={t('tournament.running')}>
+            <Section title={t('tournament.running')} topic="games">
               <div className="list">
                 {runningTournaments.map((item) => (
                   <TournamentRow key={item.id} tournament={item} onClick={() => navigate(`/tournaments/${item.id}`)} />
@@ -340,6 +343,7 @@ export function HomeScreen() {
           ) : stats && (stats.x01.visits > 0 || stats.cricket.visits > 0) ? (
             <Section
               title={t('home.last30Days')}
+              topic="scoring"
               aside={
                 <Link to="/stats" className="section-link">
                   {t('nav.stats')}
@@ -366,6 +370,7 @@ export function HomeScreen() {
 
           <Section
             title={t('home.recentMatches')}
+            topic="games"
             aside={
               hasAnyMatches ? (
                 <Link to="/history" className="section-link">
@@ -399,8 +404,7 @@ function RunningMatch({ match, onResume }: { match: MatchListItem; onResume: () 
   const { t } = useTranslation()
   const sets = match.config.format.sets > 1
   return (
-    <Section title={t('home.running')} aside={<span className="small muted">{`${formatModeShort(match.config)}, ${fmtDay(match.startedAt)}`}</span>}>
-      <Block className="running">
+    <Section className="running" title={t('home.running')} topic="games" aside={<span className="small muted">{`${formatModeShort(match.config)}, ${fmtDay(match.startedAt)}`}</span>}>
         <div className={match.sides.length > 2 ? 'running-many' : 'running-sides'}>
           {match.sides.map((side, i) => (
             <div key={i} className="running-side">
@@ -418,7 +422,6 @@ function RunningMatch({ match, onResume }: { match: MatchListItem; onResume: () 
         <Button variant="primary" size="lg" full onClick={onResume}>
           {t('home.resume')}
         </Button>
-      </Block>
     </Section>
   )
 }

@@ -18,7 +18,7 @@ export function TrainingSection({ training, other, names }: { training: Training
   const perSession = (x: Training) => fmtDec(x.sessions > 0 ? x.days.reduce((sum, d) => sum + d.minutes, 0) / x.sessions : null, 1)
 
   return (
-    <Section title={t('stats.trainingTitle')}>
+    <Section title={t('stats.trainingTitle')} topic="training" className="chart-training">
       <StatLines
         names={names}
         lines={[

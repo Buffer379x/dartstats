@@ -3,7 +3,25 @@
  * What they mean and when to use them: docs/DESIGN.md
  */
 
-/* Only for figures. 1 and 7 stay apart from across the room, and three digits fill half a phone. */
+/* One family for everything that is read, the same on every device. Comes with the app, nothing is fetched. */
+@font-face {
+  font-family: "DartStats Text";
+  src: url("./fonts/sofia-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Names may have any letter of a Latin alphabet. */
+@font-face {
+  font-family: "DartStats Text";
+  src: url("./fonts/sofia-sans-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Its narrow sister, only for large figures. 1 and 7 stay apart from across the room, and three digits fill half a phone. */
 @font-face {
   font-family: "DartStats Figures";
   src: url("./fonts/sofia-sans-extra-condensed-latin-700-normal.woff2") format("woff2");
@@ -13,7 +31,7 @@
 
 :root {
   /* Type */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: "DartStats Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-figures: "DartStats Figures", "Avenir Next Condensed", "Arial Narrow", sans-serif;
 
   --text-xs: 0.75rem;     /* 12 */
@@ -22,6 +40,10 @@
   --text-base: 1.0625rem; /* 17 */
   --text-lg: 1.25rem;     /* 20 */
   --text-xl: 1.75rem;     /* 28 */
+
+  /* Figures in lines and tables: the text face, strong, all digits equally wide. */
+  --num-sm: var(--text-md);
+  --num-md: 1.125rem;     /* 18 */
 
   /* The figures face is narrow and small on its body, so its steps are larger. */
   --fig-sm: 1.25rem;
@@ -43,12 +65,15 @@
   --sp-10: 40px;
   --sp-12: 48px;
   /* Between the edge of the window and the content */
-  --gutter: 16px;
+  --gutter: 12px;
+  /* Inside a panel, and from one panel to the next */
+  --pad: 16px;
+  --gap: 12px;
 
   /* Radii: controls, blocks, sheets */
   --r-control: 10px;
-  --r-block: 12px;
-  --r-sheet: 16px;
+  --r-block: 14px;
+  --r-sheet: 18px;
   --r-full: 9999px;
 
   /* Dimensions */
@@ -56,7 +81,7 @@
   --tabbar-height: 52px;
   --rail-width: 88px;
   --sidebar-width: 212px;
-  --content-width: 1240px;
+  --content-width: 1200px;
 
   /* Safe areas */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -93,6 +118,8 @@
 @media (min-width: 744px) {
   :root {
     --gutter: 28px;
+    --pad: 20px;
+    --gap: 20px;
   }
 }
 
@@ -107,8 +134,15 @@
   --surface-hover: #2E3230;
   --surface-raised: #414643;
   --surface-sunken: #1E2120;
-  --sheet: #1E2120;
   --keypad: #151716;
+
+  /* What belongs together lies on a panel. On it, what can be touched is lighter. */
+  --panel: #1F2221;
+  --fill: #2B2F2D;
+  --fill-hover: #343936;
+  --fill-track: #171A19;
+  --field: #171A19;
+  --field-border: #5F6762;
 
   --border: #313533;
   --border-strong: #565C58;
@@ -126,6 +160,12 @@
   /* The same green as text on the ground */
   --green: #54C795;
   --green-soft: #1B3A2D;
+
+  /* Results: won and lost. Always with the word. */
+  --won: #7FDCB4;
+  --won-soft: #1D3A2E;
+  --lost: #F2A69D;
+  --lost-soft: #41292A;
 
   --danger: #FF8A7D;
   --danger-fill: #C23A2B;
@@ -147,23 +187,35 @@
   --board-number: #D8DBD8;
   --board-hit: #FFCB45;
 
+  /* What it is about, the same everywhere: scoring, finishing, training. */
+  --topic-scoring: #2FA877;
+  --topic-finish: #D08A1E;
+  --topic-training: #DB6BA6;
+  --topic-games: #A9AFAB;
+
   --chart-1: #2FA877;
   --chart-2: #6E9BE8;
   --chart-grid: #2C302E;
-  --chart-empty: #262928;
+  --chart-empty: #343836;
 }
 
 /* Light: paper white on a cool ground, the same green carries the turn. */
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg: #F3F4F2;
+  --bg: #EDEFEC;
   --surface: #FFFFFF;
   --surface-hover: #F8F9F7;
   --surface-raised: #FFFFFF;
   --surface-sunken: #E6E9E5;
-  --sheet: #F3F4F2;
   --keypad: #E6E9E5;
+
+  --panel: #FFFFFF;
+  --fill: #EEF1ED;
+  --fill-hover: #E5E9E4;
+  --fill-track: #E6EAE5;
+  --field: #FFFFFF;
+  --field-border: #98A29B;
 
   --border: #DADEDA;
   --border-strong: #AEB6B0;
@@ -179,6 +231,11 @@
   --turn-ink-soft: #D8EDE3;
   --green: #0A6544;
   --green-soft: #DCECE4;
+
+  --won: #0A6544;
+  --won-soft: #DCEEE5;
+  --lost: #9C3026;
+  --lost-soft: #F8E6E3;
 
   --danger: #B3291E;
   --danger-fill: #B3291E;
@@ -199,10 +256,15 @@
   --board-number: #F0F1EE;
   --board-hit: #FFCB45;
 
+  --topic-scoring: #0E7A53;
+  --topic-finish: #C77700;
+  --topic-training: #B8407F;
+  --topic-games: #525954;
+
   --chart-1: #0E7A53;
   --chart-2: #2F62B8;
   --chart-grid: #DDE1DD;
-  --chart-empty: #E3E6E2;
+  --chart-empty: #E3E7E2;
 }
 
 @media (prefers-reduced-motion: reduce) {

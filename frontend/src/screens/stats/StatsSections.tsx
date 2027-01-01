@@ -67,7 +67,7 @@ export function CheckoutSection({
   })
 
   return (
-    <Section title={t('stats.checkoutTitle')}>
+    <Section title={t('stats.checkoutTitle')} topic="finish">
       <StatLines
         names={names}
         lines={[
@@ -101,7 +101,7 @@ export function DoublesSection({ checkout }: { checkout: Checkout }) {
   const { t } = useTranslation()
   const doubles = checkout.doubles.toSorted((a, b) => b.attempts - a.attempts).slice(0, 10)
   return (
-    <Section title={t('stats.doublesTitle')}>
+    <Section title={t('stats.doublesTitle')} topic="finish" className="doubles">
       {doubles.length > 0 ? (
         <ul>
           {doubles.map((d) => (

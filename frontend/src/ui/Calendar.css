@@ -1,0 +1,219 @@
+.calendar {
+  width: 100%;
+  max-width: 340px;
+}
+
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar-title {
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  font-weight: 700;
+}
+
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.calendar-weekday {
+  padding: var(--sp-1) 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* The days of a stretch form one band, its ends are filled. */
+.calendar-day {
+  display: grid;
+  height: 42px;
+  padding: 2px 0;
+}
+
+.calendar-day.inside {
+  background: linear-gradient(var(--green-soft), var(--green-soft)) center / 100% 38px no-repeat;
+}
+
+.calendar-day.low {
+  border-radius: var(--r-control) 0 0 var(--r-control);
+}
+
+.calendar-day.high {
+  border-radius: 0 var(--r-control) var(--r-control) 0;
+}
+
+.calendar-day.low.high {
+  border-radius: var(--r-control);
+}
+
+.calendar-day button,
+.calendar-month {
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  font-size: var(--text-md);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-day button:disabled,
+.calendar-month:disabled {
+  color: var(--text-muted);
+  opacity: 0.45;
+}
+
+.calendar-day button[aria-current="date"] {
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.calendar-day:is(.low, .high) button,
+.calendar-month[aria-pressed="true"] {
+  background: var(--turn);
+  color: var(--turn-ink);
+  font-weight: 700;
+}
+
+.calendar-months {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  padding-top: var(--sp-2);
+}
+
+.calendar-month {
+  min-height: 52px;
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .calendar-title:hover,
+  .calendar-day:not(.low, .high) button:hover:not(:disabled) {
+    background: var(--surface);
+  }
+
+  .calendar-month:hover:not(:disabled, [aria-pressed="true"]) {
+    background: var(--surface-hover);
+  }
+}
+
+/* ---- The field that opens it ------------------------------------------------------- */
+
+.picker {
+  position: relative;
+}
+
+.picker-field {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: left;
+}
+
+.picker-field svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.picker-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: var(--z-modal);
+  border: 1px solid var(--border);
+  border-radius: var(--r-block);
+  background: var(--panel);
+  box-shadow: var(--shadow-sheet);
+  --surface: var(--fill);
+  --surface-hover: var(--fill-hover);
+}
+
+.picker-panel.at-end {
+  right: 0;
+  left: auto;
+}
+
+.picker-body {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.picker-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+
+.picker-presets button {
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.picker-presets button[aria-pressed="true"] {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.picker-hint {
+  min-height: 20px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.picker-body .calendar {
+  margin: 0 auto;
+}
+
+/* Next to the days the presets are a list. */
+.picker-panel .picker-body {
+  grid-template-columns: auto 308px;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+}
+
+.picker-panel .picker-presets {
+  grid-template-columns: 152px;
+  align-content: start;
+  gap: 2px;
+  padding-right: var(--sp-4);
+  border-right: 1px solid var(--border);
+}
+
+.picker-panel .picker-presets button {
+  min-height: 40px;
+  font-weight: 500;
+}
+
+.picker-panel .picker-presets button:not([aria-pressed="true"]) {
+  background: transparent;
+}
+
+.picker-panel .picker-presets button[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .picker-presets button:hover:not([aria-pressed="true"]),
+  .picker-panel .picker-presets button:hover:not([aria-pressed="true"]) {
+    background: var(--surface-hover);
+  }
+}
+
+/* In a dialog the days open below the field instead of over it. */
+.date-field .calendar {
+  margin: var(--sp-2) auto 0;
+}

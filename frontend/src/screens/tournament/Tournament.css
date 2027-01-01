@@ -7,6 +7,13 @@
 }
 
 .tournament-winner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--pad);
+  border-radius: var(--r-block);
+  background: var(--won-soft);
+  color: var(--won);
   font-size: var(--text-lg);
   font-weight: 600;
 }
@@ -49,7 +56,8 @@ button.fixture {
 }
 
 .fixture-side .fig {
-  font-size: var(--fig-sm);
+  font-family: var(--font-sans);
+  font-size: var(--num-md);
   line-height: 1.1;
 }
 
@@ -136,7 +144,7 @@ button.fixture {
 }
 
 .bracket-third {
-  max-width: 280px;
+  max-width: calc(280px + 2 * var(--pad));
 }
 
 /* ---- Everybody against everybody ------------------------------------------------ */
@@ -144,7 +152,7 @@ button.fixture {
 .league,
 .league-lists {
   display: grid;
-  gap: var(--sp-8);
+  gap: var(--gap);
 }
 
 .league-rounds {
@@ -155,7 +163,6 @@ button.fixture {
 @media (min-width: 1100px) {
   .league {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-12);
     align-items: start;
   }
 }

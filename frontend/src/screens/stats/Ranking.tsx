@@ -5,7 +5,7 @@ import { api, type StatsFilter } from '../../api/endpoints'
 import { useMe } from '../../app/session'
 import { errorText } from '../../ui/format'
 import { formatPlace } from '../../ui/modes'
-import { EmptyState, ErrorState, Field, LoadingState, SelectInput, Toggle } from '../../ui/primitives'
+import { Block, EmptyState, ErrorState, Field, LoadingState, Section, SelectInput, Toggle } from '../../ui/primitives'
 import { MEASURES, rank } from './measures'
 import './Ranking.css'
 
@@ -30,10 +30,11 @@ export function Ranking({ period, periodFilter, onPlayer }: {
     gcTime: 0,
   })
   const list = rank(query.data ?? [], measure)
+  const top = Math.max(...list.map(({ value }) => value)) || 1
 
   return (
     <>
-      <div className="ranking-filters">
+      <Block className="ranking-filters">
         {periodFilter}
         <Field label={t('ranking.by')} htmlFor="ranking-measure">
           <SelectInput id="ranking-measure" value={chosen} onChange={(e) => setChosen(e.target.value)}>
@@ -47,7 +48,7 @@ export function Ranking({ period, periodFilter, onPlayer }: {
         {measure.competitive ? null : (
           <Toggle id="ranking-training" label={t('ranking.withTraining')} checked={training} onChange={setTraining} />
         )}
-      </div>
+      </Block>
 
       {query.isLoading ? (
         <LoadingState />
@@ -56,9 +57,9 @@ export function Ranking({ period, periodFilter, onPlayer }: {
       ) : list.length === 0 ? (
         <EmptyState title={t('ranking.emptyTitle')} description={t('ranking.emptyDesc')} />
       ) : (
-        <section>
+        <Section title={t(measure.label)} topic={measure.topic}>
           {measure.leastText ? <p className="small muted">{t(measure.leastText, { count: measure.least })}</p> : null}
-          <ol className="list ranking-list" aria-label={t('stats.scopeRanking')}>
+          <ol className={`list ranking-list topic-${measure.topic}`} aria-label={t('stats.scopeRanking')}>
             {list.map(({ entry, value, place }) => (
               <li key={entry.playerId}>
                 <button
@@ -67,12 +68,15 @@ export function Ranking({ period, periodFilter, onPlayer }: {
                   onClick={() => onPlayer(entry.playerId, measure.competitive || !training ? 'match' : '')}
                 >
                   <span className="ranking-list-place fig fig-md">{formatPlace(place)}</span>
-                  <span className="grow">
+                  <span className="ranking-list-who">
                     <span className="ranking-list-name truncate">
                       {entry.name}
                       {entry.playerId === me.playerId ? <span className="muted"> ({t('common.you')})</span> : null}
                     </span>
                     <span className="small muted">{measure.note(entry)}</span>
+                  </span>
+                  <span className="ranking-list-bar" aria-hidden="true">
+                    <span style={{ width: `${(value / top) * 100}%` }} />
                   </span>
                   <span className="fig fig-md">{measure.format(value)}</span>
                 </button>
@@ -82,7 +86,7 @@ export function Ranking({ period, periodFilter, onPlayer }: {
           {me.settings.statsVisibility === 'private' && list.some((r) => r.entry.playerId === me.playerId) ? (
             <p className="small muted">{t('ranking.private')}</p>
           ) : null}
-        </section>
+        </Section>
       )}
     </>
   )

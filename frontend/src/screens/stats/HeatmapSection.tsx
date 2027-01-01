@@ -49,7 +49,7 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
 
   if (players.every((p) => totalOf(p.darts) === 0)) {
     return (
-      <Section title={t('stats.heatmapTitle')}>
+      <Section title={t('stats.heatmapTitle')} topic="scoring">
         {players.every((p) => p.offTarget === 0) ? <p className="small muted">{t('stats.heatmapEmpty')}</p> : <OffTarget players={players} />}
       </Section>
     )
@@ -76,6 +76,7 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
   return (
     <Section
       title={t('stats.heatmapTitle')}
+      topic="scoring"
       className="heatmap-section"
       aside={<span className="small muted">{t('stats.heatmapTotal', { count: total })}</span>}
     >

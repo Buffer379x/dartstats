@@ -1,12 +1,12 @@
 .setup {
   display: grid;
-  gap: var(--sp-8);
+  gap: var(--gap);
 }
 
 .setup-side {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-6);
+  gap: var(--gap);
   min-width: 0;
 }
 
@@ -25,7 +25,6 @@
 @media (min-width: 900px) {
   .setup {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sp-12);
     align-items: start;
   }
 }
@@ -41,7 +40,7 @@
 }
 
 .block-rows > .lineup-row {
-  padding-right: var(--sp-1);
+  margin-right: calc(-1 * var(--sp-3));
 }
 
 .lineup-name {
@@ -62,7 +61,7 @@
   gap: 6px;
   max-width: 100%;
   min-height: var(--touch);
-  padding: 0 var(--sp-3);
+  padding: var(--sp-1) var(--sp-3);
   border: 0;
   border-radius: var(--r-control);
   background: var(--surface);
@@ -76,11 +75,7 @@ ol.chips {
   list-style: none;
 }
 
-.block .chip {
-  background: var(--surface-sunken);
-}
-
-.block .chip-plain {
+.team .chip-plain {
   background: transparent;
   color: var(--text-secondary);
 }
@@ -96,6 +91,22 @@ ol.chips {
   text-align: left;
 }
 
+/* What somebody is stands below the name, where there is no room beside it. */
+.chip-who {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--sp-2);
+  min-width: 0;
+  line-height: var(--leading-tight);
+}
+
+.chip-who > :first-child {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+
 .chip svg {
   color: var(--text-muted);
   flex-shrink: 0;
@@ -105,7 +116,16 @@ ol.chips {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+}
+
+.section .team {
   padding: var(--sp-3);
+  border-radius: var(--r-control);
+  background: var(--surface);
+}
+
+.team .chip {
+  background: var(--panel);
 }
 
 .team-active {
@@ -133,5 +153,11 @@ ol.chips {
     padding: var(--sp-3) var(--gutter) calc(var(--sp-3) + var(--safe-bottom));
     background: var(--bg);
     border-top: 1px solid var(--border);
+  }
+}
+
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--surface-hover);
   }
 }

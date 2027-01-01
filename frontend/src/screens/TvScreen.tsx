@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router'
 import type { BoardMatch, StoredEvent } from '../api/types'
 import { usePwaUpdate } from '../app/pwaContext'
-import { setCaller, setCallerNames, useCaller, useCallerSetting } from '../caller/useCaller'
+import { CallerToggle } from '../caller/CallerToggle'
+import { useCaller, useCallerSetting } from '../caller/useCaller'
 import { bestResult, replay } from '../engine'
 import { useBoard } from '../match/board'
 import { engineSides } from '../match/localMatch'
-import { BrandMark, IconExpand, IconPlayers, IconSpeaker } from '../ui/icons'
+import { BrandMark, IconExpand, IconSpeaker } from '../ui/icons'
+import { Modal } from '../ui/Modal'
 import { formatModeShort, formatRules, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace, formatResult, isDecidedByPoints, matchProgress, resultLabel, sideResult, visitResult } from '../ui/modes'
-import { Button, LoadingState, Notice, Tag } from '../ui/primitives'
+import { Block, Button, LoadingState, Notice, Tag } from '../ui/primitives'
 import { useWakeLock } from '../ui/useWakeLock'
 import { codeInHash } from './codes/code'
 import { CodeForm } from './codes/CodeForm'
@@ -54,8 +56,10 @@ function Entry({ ended = false }: { ended?: boolean }) {
             <span>{t('codes.boardEnded')}</span>
           </Notice>
         ) : null}
-        <p className="muted">{t('codes.tvDesc')}</p>
-        <CodeForm submit={t('codes.tvShow')} length={CODE_LENGTH} onCode={(code) => navigate(`/tv#${code}`, { replace: true })} />
+        <Block className="stack">
+          <p className="muted">{t('codes.tvDesc')}</p>
+          <CodeForm submit={t('codes.tvShow')} length={CODE_LENGTH} onCode={(code) => navigate(`/tv#${code}`, { replace: true })} />
+        </Block>
         <Link to="/" className="btn btn-ghost btn-full">
           {t('auth.backToSignIn')}
         </Link>
@@ -159,18 +163,19 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
 
 function CallerButton() {
   const { t } = useTranslation()
-  const { enabled, available, withNames } = useCallerSetting()
+  const { enabled, available } = useCallerSetting()
+  const [open, setOpen] = useState(false)
   if (!available) return null
   return (
     <>
-      <Button variant="ghost" iconOnly aria-label={t('caller.title')} aria-pressed={enabled} onClick={() => setCaller(!enabled)}>
+      <Button variant="ghost" iconOnly aria-label={t('caller.title')} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <IconSpeaker size={24} off={!enabled} />
       </Button>
-      {enabled ? (
-        <Button variant="ghost" iconOnly aria-label={t('caller.names')} aria-pressed={withNames} onClick={() => setCallerNames(!withNames)}>
-          <IconPlayers size={24} off={!withNames} />
-        </Button>
-      ) : null}
+      <Modal open={open} title={t('caller.title')} onClose={() => setOpen(false)}>
+        <Block className="block-rows">
+          <CallerToggle id="tv-caller" />
+        </Block>
+      </Modal>
     </>
   )
 }

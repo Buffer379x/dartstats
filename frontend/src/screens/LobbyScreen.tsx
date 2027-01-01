@@ -30,7 +30,7 @@ export function LobbyScreen() {
       {code.length === CODE_LENGTH ? (
         <Waiting key={code} code={code} />
       ) : (
-        <div className="stack">
+        <div className="stack block">
           {code ? (
             <Notice role="alert">
               <span>{t('codes.ended')}</span>
@@ -87,7 +87,7 @@ function Waiting({ code }: { code: string }) {
   if (query.error && (!lobby || (query.error instanceof ApiError && query.error.status === 404))) {
     const ended = query.error instanceof ApiError && query.error.status === 404
     return (
-      <div className="stack">
+      <div className="stack block">
         <Notice tone={ended ? 'neutral' : 'warning'} role="alert">
           <span>{ended ? t('codes.ended') : errorText(query.error)}</span>
         </Notice>
@@ -98,7 +98,7 @@ function Waiting({ code }: { code: string }) {
   if (!lobby || target) return <LoadingState />
 
   return (
-    <div className="stack">
+    <div className="stack block">
       <p role="status">
         {t(lobby.started ? 'codes.startedWithout' : lobby.joined ? 'codes.waiting' : 'codes.invitedBy', { name: lobby.host })}
       </p>

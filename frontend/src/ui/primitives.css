@@ -77,16 +77,6 @@
   color: var(--text);
 }
 
-.block .btn-secondary,
-.modal-panel .btn-secondary {
-  background: var(--surface-sunken);
-}
-
-[data-theme="dark"] .modal-panel .btn-secondary,
-[data-theme="light"] .modal-panel .btn-secondary {
-  background: var(--surface);
-}
-
 .btn-ghost {
   background: transparent;
   color: var(--text);
@@ -111,25 +101,62 @@
 
 /* ---- Blocks and lists ---------------------------------------------------- */
 
+/* A panel without a heading. Inside another one it only holds its rows together. */
 .block {
-  background: var(--surface);
+  background: var(--panel);
   border-radius: var(--r-block);
-  padding: var(--sp-4);
+  padding: var(--pad);
 }
 
-/* Rows with a control or a link, divided by a line that starts at the text. */
+.section .block,
+.modal-panel .block {
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+}
+
+/* Rows with a control or a link, divided by a line as long as the text may be. */
+.block-rows,
+.section .block-rows,
+.modal-panel .block-rows {
+  padding: 0 var(--pad);
+}
+
 .block-rows {
-  padding: 0 0 0 var(--sp-4);
+  overflow: hidden;
+}
+
+.section .block-rows,
+.modal-panel .block-rows {
+  margin-inline: calc(-1 * var(--pad));
+}
+
+.section > .block-rows:last-child {
+  margin-bottom: calc(-1 * var(--pad));
+  border-radius: 0 0 var(--r-block) var(--r-block);
+}
+
+.section > .section-head + .block-rows {
+  margin-top: calc(-1 * var(--sp-1));
 }
 
 .block-rows > * {
-  min-height: 52px;
-  padding: var(--sp-1) var(--sp-4) var(--sp-1) 0;
+  min-height: 54px;
+  padding: 6px 0;
   border-bottom: 1px solid var(--border);
 }
 
 .block-rows > *:last-child {
   border-bottom: 0;
+}
+
+/* The highlight covers the row up to both edges of the panel. */
+@media (hover: hover) {
+  .block-rows > :is(.nav-row, .menu-row):hover:not(:disabled) {
+    background: var(--surface);
+    box-shadow: calc(-1 * var(--pad)) 0 0 var(--surface), var(--pad) 0 0 var(--surface);
+    text-decoration: none;
+  }
 }
 
 .nav-row {
@@ -153,6 +180,50 @@
   gap: var(--sp-1) var(--sp-3);
 }
 
+/* A setting: what it does stands with it, and all controls of a panel begin at the same line. */
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2) var(--sp-5);
+}
+
+.block-rows > .setting,
+.block-rows > .toggle-row:has(.setting-hint) {
+  padding-block: 10px;
+}
+
+/* Beside the text the control keeps its width, below it the control takes the whole line. */
+.setting-text {
+  flex: 999 1 200px;
+  min-width: 0;
+}
+
+.setting-hint {
+  display: block;
+  max-width: 56ch;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.setting-control {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+@media (min-width: 744px) {
+  .setting-wide {
+    flex: 1 0 300px;
+  }
+}
+
+@media (max-width: 743px) {
+  .setting-wide {
+    flex: 1 1 100%;
+  }
+}
+
 @media (max-width: 419px) {
   .option-row .segmented:not(.segmented-full) .segmented-btn {
     padding: 0 10px;
@@ -163,9 +234,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--sp-3);
   width: 100%;
   background: transparent;
   text-align: left;
+}
+
+/* The word ends where the other controls end, the highlight reaches beyond it. */
+.block-rows .btn-danger-soft {
+  margin-right: calc(-1 * var(--sp-4));
 }
 
 /* Weaker than the line between the rows of a block. */
@@ -181,9 +258,14 @@
   color: var(--danger);
 }
 
-/* Rows that are read. The highlight reaches beyond the text, the text keeps the edge of the page. */
+/* Rows that are read and lead somewhere. The highlight reaches beyond the text, the text keeps the edge of the panel. */
 .list {
+  container-type: inline-size;
   margin: 0 calc(-1 * var(--sp-3));
+}
+
+.section > .list:last-child {
+  margin-bottom: calc(-1 * var(--sp-2));
 }
 
 .list-row {
@@ -193,7 +275,7 @@
   justify-content: space-between;
   gap: var(--sp-3);
   width: 100%;
-  min-height: 60px;
+  min-height: 58px;
   padding: var(--sp-2) var(--sp-3);
   border: 0;
   border-radius: var(--r-control);
@@ -220,7 +302,7 @@ button.list-row:active {
 }
 
 .list-row.selected {
-  background: var(--surface);
+  background: var(--green-soft);
 }
 
 .list-row.selected::before,
@@ -230,6 +312,12 @@ button.list-row:hover + .list-row::before {
   border-color: transparent;
 }
 
+/* A row that leads to a page of its own, not to what stands beside it. */
+.list-chevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
 /* ---- Tags ----------------------------------------------------------------- */
 
 .tag {
@@ -237,6 +325,34 @@ button.list-row:hover + .list-row::before {
   font-weight: 500;
   white-space: nowrap;
   color: var(--text-secondary);
+}
+
+/* How it ended, seen from the own side. The colour repeats what the word says. */
+.outcome {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.outcome-won {
+  background: var(--won-soft);
+  color: var(--won);
+}
+
+.outcome-lost {
+  background: var(--lost-soft);
+  color: var(--lost);
+}
+
+.outcome-live {
+  background: var(--turn);
+  color: var(--turn-ink);
 }
 
 .tag-green { color: var(--green); }
@@ -291,6 +407,7 @@ button.list-row:hover + .list-row::before {
 
 .field-label {
   font-size: var(--text-sm);
+  font-weight: 600;
   color: var(--text-secondary);
 }
 
@@ -309,15 +426,10 @@ button.list-row:hover + .list-row::before {
   min-width: 0;
   min-height: var(--touch);
   padding: 0 var(--sp-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: var(--r-control);
-  background: var(--surface);
+  background: var(--field);
   color: var(--text);
-}
-
-.block .input {
-  background: var(--surface-sunken);
-  border-color: transparent;
 }
 
 .input::placeholder {
@@ -436,7 +548,13 @@ button.list-row:hover + .list-row::before {
 .segmented-btn[aria-pressed="true"] {
   background: var(--surface-raised);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .segmented-btn:hover:not(:disabled) {
+    color: var(--text);
+  }
 }
 
 .segmented-btn:disabled {
@@ -458,21 +576,23 @@ button.list-row:hover + .list-row::before {
   border: 0;
   border-radius: var(--r-control);
   background: var(--surface);
-  font-family: var(--font-figures);
-  font-size: var(--fig-md);
-  font-weight: 700;
-  line-height: 1;
-}
-
-.choice-word {
-  font-family: var(--font-sans);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
 }
 
+@media (hover: hover) {
+  .choice:hover:not([aria-pressed="true"]) {
+    background: var(--surface-hover);
+  }
+}
+
+/* What is chosen is tinted green, here as in lists and with periods. */
 .choice[aria-pressed="true"] {
-  background: var(--text);
-  color: var(--bg);
+  background: var(--green-soft);
+  color: var(--green);
+  box-shadow: inset 0 0 0 2px var(--green);
 }
 
 .stepper-row {
@@ -530,7 +650,7 @@ button.list-row:hover + .list-row::before {
   gap: var(--sp-2) var(--sp-3);
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--r-control);
-  background: var(--surface);
+  background: var(--panel);
   font-size: var(--text-md);
 }
 
@@ -568,6 +688,15 @@ button.list-row:hover + .list-row::before {
   max-width: 46ch;
 }
 
+/* Nothing there yet, or it did not work: on a panel like everything else. */
+.page > .state-box:has(h2, .state-error) {
+  padding: var(--sp-8) var(--pad);
+  border-radius: var(--r-block);
+  background: var(--panel);
+  --surface: var(--fill);
+  --surface-hover: var(--fill-hover);
+}
+
 .state-box h2 {
   color: var(--text);
   font-size: var(--text-base);
@@ -595,16 +724,11 @@ button.list-row:hover + .list-row::before {
 
 /* ---- Tables --------------------------------------------------------------------- */
 
+/* Wider than the panel it moves sideways, up to both edges of it. */
 .table-wrap {
-  margin: 0 calc(-1 * var(--gutter));
-  padding: 0 var(--gutter);
+  margin: 0 calc(-1 * var(--pad));
+  padding: 0 var(--pad);
   overflow-x: auto;
-}
-
-.block .table-wrap,
-.modal-body .table-wrap {
-  margin: 0;
-  padding: 0;
 }
 
 .data-table {
@@ -625,7 +749,7 @@ button.list-row:hover + .list-row::before {
 .data-table th {
   height: 34px;
   font-size: var(--text-sm);
-  font-weight: 400;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 
@@ -633,10 +757,6 @@ button.list-row:hover + .list-row::before {
 .data-table td:first-child {
   padding-left: 0;
   font-weight: 600;
-}
-
-.data-table th:first-child {
-  font-weight: 400;
 }
 
 .data-table th:last-child,
@@ -649,9 +769,7 @@ button.list-row:hover + .list-row::before {
 }
 
 .data-table td.num {
-  font-family: var(--font-figures);
-  font-weight: 700;
-  font-size: var(--fig-sm);
+  font-weight: 600;
 }
 
 .data-table tbody tr:last-child td {

@@ -68,11 +68,11 @@ button.visit:active {
 }
 
 .visit-result {
-  font-size: var(--fig-md);
+  font-family: var(--font-sans);
+  font-size: var(--num-md);
 }
 
 .visit-result.visit-word {
-  font-family: var(--font-sans);
   font-size: var(--text-md);
 }
 
@@ -83,7 +83,8 @@ button.visit:active {
 }
 
 .visit-rest {
-  font-size: var(--fig-sm);
+  font-family: var(--font-sans);
+  font-size: var(--num-sm);
   color: var(--text-secondary);
 }
 

@@ -121,14 +121,14 @@ export function JoinScreen({ onPasswordResetDone }: { onPasswordResetDone: (msg:
         {phase === 'loading' ? (
           <LoadingState />
         ) : phase === 'invalid' || !info ? (
-          <div className="stack">
+          <div className="stack block">
             <ErrorState message={loadError ?? t('auth.invalidLink')} />
             <Link to="/" className="btn btn-secondary btn-full">
               {t('auth.backToSignIn')}
             </Link>
           </div>
         ) : info.kind === 'register' ? (
-          <form className="stack" onSubmit={submitRegister} noValidate>
+          <form className="stack block" onSubmit={submitRegister} noValidate>
             <div className="stack-sm">
               <h2 className="auth-title">{t('auth.registerTitle')}</h2>
               <p className="small muted">
@@ -224,7 +224,7 @@ export function JoinScreen({ onPasswordResetDone }: { onPasswordResetDone: (msg:
             </Button>
           </form>
         ) : (
-          <form className="stack" onSubmit={submitReset} noValidate>
+          <form className="stack block" onSubmit={submitReset} noValidate>
             <div className="stack-sm">
               <h2 className="auth-title">{t('auth.resetTitle')}</h2>
               <p className="small muted">

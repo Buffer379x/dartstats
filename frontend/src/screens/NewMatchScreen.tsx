@@ -11,7 +11,6 @@ import { canHaveGhost, ghostOf, ghostRules } from '../match/ghost'
 import { drawn, startMatch } from '../match/startMatch'
 import { errorText, fmtInt } from '../ui/format'
 import { IconArrowUp, IconClose, IconPlus, IconQr, IconShuffle } from '../ui/icons'
-import { useLayout } from '../ui/layout'
 import { PageHeader } from '../ui/PageHeader'
 import {
   Block,
@@ -44,7 +43,6 @@ export function NewMatchScreen() {
   const me = useMe()
   const { state } = useSession()
   const navigate = useNavigate()
-  const layout = useLayout()
   const toast = useToast()
   const playersQuery = usePlayers()
   const createGuest = useCreateGuest()
@@ -270,7 +268,7 @@ export function NewMatchScreen() {
 
   return (
     <div className="page setup-page">
-      <PageHeader title={t('newMatch.title')} back={layout === 'phone' ? '/' : undefined} />
+      <PageHeader title={t('newMatch.title')} back="/" />
 
       {offline ? <OfflineBanner /> : null}
 
@@ -422,15 +420,19 @@ export function NewMatchScreen() {
                   <div className="player-pool">
                     {chosenBot ? null : (
                       <button type="button" className="chip" onClick={() => addPlayer(botPlayer(level).id)}>
-                        <span className="grow truncate">Dart Bot</span>
-                        <span className="small muted">{t('bot.computer')}</span>
+                        <span className="chip-who">
+                          <span className="grow truncate">Dart Bot</span>
+                          <span className="small muted">{t('bot.computer')}</span>
+                        </span>
                         <IconPlus size={16} />
                       </button>
                     )}
                     {withGhost || teamsEnabled || !canHaveGhost(config) ? null : (
                       <button type="button" className="chip" onClick={() => addPlayer(GHOST_ID)}>
-                        <span className="grow truncate">{ghostPlayer.name}</span>
-                        <span className="small muted truncate">{t('ghost.yourself')}</span>
+                        <span className="chip-who">
+                          <span className="grow truncate">{ghostPlayer.name}</span>
+                          <span className="small muted">{t('ghost.yourself')}</span>
+                        </span>
                         <IconPlus size={16} />
                       </button>
                     )}

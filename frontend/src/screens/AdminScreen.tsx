@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useSearchParams } from 'react-router'
@@ -27,6 +27,7 @@ import {
   Section,
   SegmentedControl,
   SelectInput,
+  Setting,
   Tag,
   TextInput,
   Toggle,
@@ -54,6 +55,8 @@ export function AdminScreen() {
 
   if (me.role !== 'admin') return <Navigate to="/" replace />
 
+  // The areas stand beside what they open as soon as there is room for both.
+  const beside = layout === 'desktop'
   const label: Record<AdminTab, string> = {
     users: t('admin.tabUsers'),
     invitations: t('admin.tabInvitations'),
@@ -68,7 +71,7 @@ export function AdminScreen() {
 
       {offline ? <OfflineBanner /> : null}
 
-      {phone ? null : (
+      {phone || beside ? null : (
         <SegmentedControl<AdminTab>
           scroll
           ariaLabel={t('admin.title')}
@@ -88,7 +91,17 @@ export function AdminScreen() {
           ))}
         </Block>
       ) : (
-        <div className="admin-area">
+        <div className={beside ? 'admin-beside' : ''}>
+          {beside ? (
+            <div className="admin-nav" role="group" aria-label={t('admin.title')}>
+              {TABS.map((area) => (
+                <button key={area} type="button" aria-pressed={area === tab} onClick={() => setParams({ area }, { replace: true })}>
+                  {label[area]}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="admin-area">
           {tab === 'users' ? (
             <UsersTab />
           ) : tab === 'invitations' ? (
@@ -100,6 +113,7 @@ export function AdminScreen() {
           ) : (
             <UpdatesTab />
           )}
+          </div>
         </div>
       )}
     </div>
@@ -168,21 +182,23 @@ function UsersTab() {
 
   return (
     <>
-      <Block className="block-rows">
-        {users.map((u) => (
-          <button key={u.id} type="button" className="menu-row" onClick={() => setOpenUser(u.id)}>
-            <span className="grow">
-              <span className="strong">{u.name}</span>
-              <span className="small muted admin-sub">
-                {u.username}, {u.lastLoginAt ? t('admin.seen', { date: fmtDay(u.lastLoginAt) }) : t('admin.neverSeen')}
+      <Section title={t('admin.tabUsers')} aside={<span className="small muted">{users.length}</span>}>
+        <Block className="block-rows">
+          {users.map((u) => (
+            <button key={u.id} type="button" className="menu-row" onClick={() => setOpenUser(u.id)}>
+              <span className="grow">
+                <span className="strong">{u.name}</span>
+                <span className="small muted admin-sub">
+                  {u.username}, {u.lastLoginAt ? t('admin.seen', { date: fmtDay(u.lastLoginAt) }) : t('admin.neverSeen')}
+                </span>
               </span>
-            </span>
-            {u.role === 'admin' ? <Tag>{t('common.admin')}</Tag> : null}
-            {u.active ? null : <Tag tone="danger">{t('admin.inactive')}</Tag>}
-            <IconMore size={20} />
-          </button>
-        ))}
-      </Block>
+              {u.role === 'admin' ? <Tag>{t('common.admin')}</Tag> : null}
+              {u.active ? null : <Tag tone="danger">{t('admin.inactive')}</Tag>}
+              <IconMore size={20} />
+            </button>
+          ))}
+        </Block>
+      </Section>
 
       <Modal open={user !== null} title={user?.name ?? ''} onClose={() => setOpenUser(null)}>
         {user ? (
@@ -406,85 +422,98 @@ function SettingsTab() {
   if (!query.data) return null
 
   return (
-    <div className="stack admin-system">
+    <>
       <AdminSettingsForm
-        initial={query.data}
+        saved={query.data}
         onSaved={(next) => {
           queries.setQueryData(['admin', 'settings'], next)
           toast.show(t('common.saved'), 'primary')
         }}
       />
       <ResetAllSection />
-    </div>
+    </>
   )
 }
 
-function AdminSettingsForm({
-  initial,
-  onSaved,
-}: {
-  initial: AdminSettings
-  onSaved: (next: AdminSettings) => void
-}) {
+/** Every change is saved at once, as in the profile. */
+function AdminSettingsForm({ saved, onSaved }: { saved: AdminSettings; onSaved: (next: AdminSettings) => void }) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [form, setForm] = useState<AdminSettings>(initial)
-  const [saving, setSaving] = useState(false)
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    try {
-      const saved = await api.admin.saveSettings({
-        ...form,
-        backupKeepDays: Math.min(3650, Math.max(1, Math.round(form.backupKeepDays))),
-      })
-      onSaved(saved)
-    } catch (err) {
+  const [days, setDays] = useState(String(saved.backupKeepDays))
+  const save = useMutation({
+    mutationFn: (part: Partial<AdminSettings>) => api.admin.saveSettings({ ...saved, ...part }),
+    onSuccess: (next) => {
+      setDays(String(next.backupKeepDays))
+      onSaved(next)
+    },
+    onError: (err) => {
+      setDays(String(saved.backupKeepDays))
       toast.show(errorText(err), 'danger')
-    } finally {
-      setSaving(false)
-    }
+    },
+  })
+  // What was chosen shows while it is on its way.
+  const form = { ...saved, ...(save.isPending ? save.variables : {}) }
+  const saveDays = () => {
+    const wanted = Math.min(3650, Math.max(1, Number.parseInt(days, 10) || saved.backupKeepDays))
+    setDays(String(wanted))
+    if (wanted !== saved.backupKeepDays) save.mutate({ backupKeepDays: wanted })
   }
 
   return (
-    <form className="stack admin-form" onSubmit={submit}>
-      <Block className="block-rows">
-        <Toggle
-          id="set-inv-enabled"
-          label={t('admin.invitationsEnabled')}
-          checked={form.invitationsEnabled}
-          onChange={(v) => setForm((f) => ({ ...f, invitationsEnabled: v }))}
-        />
-        <Toggle
-          id="set-members-invite"
-          label={t('admin.membersMayInvite')}
-          checked={form.membersMayInvite}
-          onChange={(v) => setForm((f) => ({ ...f, membersMayInvite: v }))}
-        />
-        <Toggle
-          id="set-auto-backup"
-          label={t('admin.automaticBackups')}
-          checked={form.automaticBackups}
-          onChange={(v) => setForm((f) => ({ ...f, automaticBackups: v }))}
-        />
-        <div className="option-row">
-          <label htmlFor="set-keep-days">{t('admin.backupKeepDays')}</label>
-          <TextInput
-            id="set-keep-days"
-            className="admin-number"
-            type="number"
-            min={1}
-            max={3650}
-            value={form.backupKeepDays}
-            onChange={(e) => setForm((f) => ({ ...f, backupKeepDays: Number.parseInt(e.target.value, 10) || 1 }))}
+    <>
+      <Section title={t('admin.tabInvitations')}>
+        <Block className="block-rows">
+          <Toggle
+            id="set-inv-enabled"
+            label={t('admin.invitationsEnabled')}
+            hint={t('admin.invitationsEnabledHint')}
+            checked={form.invitationsEnabled}
+            disabled={save.isPending}
+            onChange={(invitationsEnabled) => save.mutate({ invitationsEnabled })}
           />
-        </div>
-      </Block>
-      <Button type="submit" variant="primary" size="lg" disabled={saving}>
-        {t('common.save')}
-      </Button>
-    </form>
+          <Toggle
+            id="set-members-invite"
+            label={t('admin.membersMayInvite')}
+            hint={t('admin.membersMayInviteHint')}
+            checked={form.membersMayInvite}
+            disabled={save.isPending}
+            onChange={(membersMayInvite) => save.mutate({ membersMayInvite })}
+          />
+        </Block>
+      </Section>
+      <Section title={t('admin.tabBackups')}>
+        <Block className="block-rows">
+          <Toggle
+            id="set-auto-backup"
+            label={t('admin.automaticBackups')}
+            hint={t('admin.automaticBackupsHint')}
+            checked={form.automaticBackups}
+            disabled={save.isPending}
+            onChange={(automaticBackups) => save.mutate({ automaticBackups })}
+          />
+          <Setting label={t('admin.backupKeepDays')} hint={t('admin.backupKeepDaysHint')} htmlFor="set-keep-days">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                saveDays()
+              }}
+            >
+              <TextInput
+                id="set-keep-days"
+                className="admin-number"
+                type="number"
+                min={1}
+                max={3650}
+                value={days}
+                disabled={save.isPending}
+                onChange={(e) => setDays(e.target.value)}
+                onBlur={saveDays}
+              />
+            </form>
+          </Setting>
+        </Block>
+      </Section>
+    </>
   )
 }
 
@@ -552,17 +581,14 @@ function BackupsTab() {
   }
 
   return (
-    <div className="stack">
-      <Button
-        variant="primary"
-        size="lg"
-        className="admin-action"
-        disabled={createMutation.isPending}
-        onClick={() => createMutation.mutate()}
-      >
-        {createMutation.isPending ? t('admin.creatingBackup') : t('admin.createBackup')}
-      </Button>
-
+    <Section
+      title={t('admin.tabBackups')}
+      aside={
+        <Button variant="primary" disabled={createMutation.isPending} onClick={() => createMutation.mutate()}>
+          {createMutation.isPending ? t('admin.creatingBackup') : t('admin.createBackup')}
+        </Button>
+      }
+    >
       {last ? (
         <p className={last.result === 'restored' ? 'small muted' : 'small'}>
           {t(`restore.${last.result}`, { backup: takenAt(last.name), date: fmtDateTime(last.at) })}
@@ -635,7 +661,7 @@ function BackupsTab() {
       >
         <p className="muted">{t('admin.deleteBackupDesc', { name: deleteTarget?.name ?? '' })}</p>
       </Modal>
-    </div>
+    </Section>
   )
 }
 
@@ -698,8 +724,8 @@ function UpdatesTab() {
             : t('admin.updateUnknown')
 
   return (
-    <div className="columns">
-      <Section>
+    <>
+      <Section title={t('admin.version')}>
         <div className="versions">
           <Figure size="lg" label={t('admin.installedVersion')} value={installed.version} />
           {data.state === 'outdated' && latest ? (
@@ -798,7 +824,6 @@ function UpdatesTab() {
         <p className="muted">{t('admin.returnLimits', { version: installed.version })}</p>
       </Modal>
 
-      <div className="stack admin-updates">
         {latest?.notes ? (
           <Section title={t('admin.releaseNotes', { version: latest.version })}>
             <ReleaseNotes text={latest.notes} />
@@ -829,7 +854,6 @@ function UpdatesTab() {
             </Block>
           )}
         </Section>
-      </div>
-    </div>
+    </>
   )
 }

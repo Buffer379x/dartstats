@@ -2,7 +2,7 @@ import type { ThemeChoice } from '../api/types'
 
 const STORAGE_KEY = 'dartstats.theme'
 const DARK_COLOR = '#151716'
-const LIGHT_COLOR = '#F3F4F2'
+const LIGHT_COLOR = '#EDEFEC'
 
 export function readStoredTheme(): ThemeChoice {
   try {

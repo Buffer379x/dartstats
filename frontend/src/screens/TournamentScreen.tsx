@@ -10,12 +10,13 @@ import { useMe, useSession } from '../app/session'
 import { loadAllLocal } from '../match/localMatch'
 import { startMatch } from '../match/startMatch'
 import { errorText, fmtInt } from '../ui/format'
+import { IconTrophy } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatConfigSummary, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import { PageHeader } from '../ui/PageHeader'
-import { Button, ErrorState, LoadingState, OfflineBanner, Section, SegmentedControl } from '../ui/primitives'
+import { Block, Button, ErrorState, LoadingState, OfflineBanner, Section, SegmentedControl } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { FixtureBox } from './tournament/FixtureBox'
 import { FixtureDialog } from './tournament/FixtureDialog'
@@ -149,18 +150,24 @@ function TournamentView({ id }: { id: string }) {
   const open = tournament.finished ? 0 : openFixtures(tournament)
   return (
     <div className="page">
-      <PageHeader title={tournament.name} back={back} />
+      <PageHeader
+        title={tournament.name}
+        back={back}
+        sub={[t(`tournament.${tournament.kind}`), ...(tournament.season === null ? [] : [t('tournament.season', { season: tournament.season })]), formatConfigSummary(tournament.config), ...(open > 0 ? [t('tournament.open', { count: open })] : [])].join(', ')}
+      >
+        {tournament.canManage && tournament.latest && !offline ? (
+          <Button variant={tournament.finished ? 'primary' : 'secondary'} onClick={() => navigate(`/tournaments/new?previous=${tournament.id}`)}>
+            {t('tournament.nextSeason')}
+          </Button>
+        ) : null}
+      </PageHeader>
       {offline ? <OfflineBanner message={t('tournament.needsConnection')} /> : null}
-      <div>
         {tournament.finished ? (
           <p className="tournament-winner" role="status">
+            <IconTrophy size={24} />
             {tournament.winner === null ? t(tournament.season === null ? 'tournament.shared' : 'tournament.noWinner') : t(tournament.season === null ? 'tournament.won' : 'tournament.wonSeason', { name: entrantName(tournament, tournament.winner) })}
           </p>
         ) : null}
-        <p className="muted">
-          {[t(`tournament.${tournament.kind}`), ...(tournament.season === null ? [] : [t('tournament.season', { season: tournament.season })]), formatConfigSummary(tournament.config), ...(open > 0 ? [t('tournament.open', { count: open })] : [])].join(', ')}
-        </p>
-      </div>
 
       {tournament.season !== null && (tournament.season > 1 || !tournament.latest) ? (
         <div>
@@ -188,16 +195,11 @@ function TournamentView({ id }: { id: string }) {
       )}
 
       {tournament.canManage && !offline ? (
-        <div className="row">
-          {tournament.latest ? (
-            <Button variant={tournament.finished ? 'primary' : 'secondary'} onClick={() => navigate(`/tournaments/new?previous=${tournament.id}`)}>
-              {t('tournament.nextSeason')}
-            </Button>
-          ) : null}
-          <Button variant="danger-soft" onClick={() => setDeleting(true)}>
+        <Block className="block-rows">
+          <button type="button" className="menu-row menu-row-danger" onClick={() => setDeleting(true)}>
             {t(tournament.season === null ? 'tournament.delete' : 'tournament.deleteSeason')}
-          </Button>
-        </div>
+          </button>
+        </Block>
       ) : null}
 
       {fixture && !stale ? (
@@ -266,6 +268,7 @@ function Bracket({ tournament, box }: { tournament: Tournament; box: Box }) {
   const followed = new Set(tournament.rounds.flat().flatMap((f) => f.from.flatMap((s) => (s && 'winnerOf' in s ? [s.winnerOf] : []))))
   return (
     <>
+      <Section title={t('tournament.bracket')} topic="games">
       <div className="bracket" role="region" aria-label={t('tournament.bracket')} tabIndex={0} style={{ '--rounds': tournament.rounds.length } as React.CSSProperties}>
         {tournament.rounds.map((round, i) => (
           <section key={i} className="bracket-round">
@@ -287,8 +290,9 @@ function Bracket({ tournament, box }: { tournament: Tournament; box: Box }) {
           </section>
         ))}
       </div>
+      </Section>
       {third ? (
-        <Section title={t('tournament.third')} className="bracket-third">
+        <Section title={t('tournament.third')} topic="games" className="bracket-third">
           {box(third)}
         </Section>
       ) : null}
@@ -310,12 +314,12 @@ function League({ tournament, box }: { tournament: Tournament; box: Box }) {
   const played = rounds.filter(done)
   return (
     <div className="league">
-      <Section title={t('tournament.table')}>
+      <Section title={t('tournament.table')} topic="games">
         <Standings label={t('tournament.table')} rows={tournament.standings!.map((row) => ({ ...row, name: entrantName(tournament, row.entrant) }))} />
       </Section>
       <div className="league-lists">
-        {open.length > 0 ? <Section title={t(tournament.finished ? 'tournament.notPlayed' : 'tournament.next')}><div className="league-rounds">{list(open)}</div></Section> : null}
-        {played.length > 0 ? <Section title={t('tournament.done')}><div className="league-rounds">{list(played)}</div></Section> : null}
+        {open.length > 0 ? <Section title={t(tournament.finished ? 'tournament.notPlayed' : 'tournament.next')} topic="games"><div className="league-rounds">{list(open)}</div></Section> : null}
+        {played.length > 0 ? <Section title={t('tournament.done')} topic="games"><div className="league-rounds">{list(played)}</div></Section> : null}
       </div>
     </div>
   )
@@ -372,10 +376,10 @@ function Seasons({ id }: { id: string }) {
   if (!query.data) return query.isError ? <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} /> : <LoadingState />
   return (
     <div className="league">
-      <Section title={t('tournament.total')}>
+      <Section title={t('tournament.total')} topic="games">
         <Standings label={t('tournament.total')} rows={query.data.total.map((row) => ({ ...row, name: sideDisplayName(row) }))} />
       </Section>
-      <Section title={t('tournament.seasons')}>
+      <Section title={t('tournament.seasons')} topic="games">
         <div className="list">
           {query.data.seasons.map((season) => (
             <TournamentRow key={season.id} tournament={season} onClick={() => navigate(`/tournaments/${season.id}`)} />

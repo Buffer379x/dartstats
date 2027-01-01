@@ -1,6 +1,13 @@
+.achievements-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--sp-2) var(--sp-1) 0;
+}
+
 .achievements {
   display: grid;
-  column-gap: var(--sp-12);
+  gap: var(--gap);
 }
 
 @media (min-width: 900px) {
@@ -9,24 +16,14 @@
   }
 }
 
-.achievement {
-  display: grid;
-  align-content: start;
-  gap: var(--sp-3);
-  padding: var(--sp-4) 0;
-  border-top: 1px solid var(--border);
-}
-
 .achievement-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--sp-3);
 }
 
-.achievement-head > :first-child {
+.achievement-head > .grow {
   display: grid;
-  min-width: 0;
 }
 
 .tiers {
@@ -38,7 +35,7 @@
   list-style: none;
 }
 
-/* Still open: only a line. Reached: in full ink. With a match behind it: something to tap. */
+/* Still open: only a line. Reached: in the colour of what it is about. With a match behind it: something to tap. */
 .tier {
   display: grid;
   align-content: center;
@@ -54,12 +51,9 @@
 .tier-reached,
 .tier-link {
   color: var(--text);
-  border-color: var(--border-strong);
-}
-
-.tier-link {
-  background: var(--surface);
   border-color: transparent;
+  background: var(--surface);
+  background: color-mix(in srgb, var(--topic) 18%, var(--panel));
 }
 
 .tier-date {
@@ -74,6 +68,7 @@
 
 @media (hover: hover) {
   .tier-link:hover {
-    background: var(--surface-hover);
+    text-decoration: none;
+    background: color-mix(in srgb, var(--topic) 30%, var(--panel));
   }
 }

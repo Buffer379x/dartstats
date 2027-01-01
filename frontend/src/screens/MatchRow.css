@@ -3,17 +3,27 @@
   font-weight: 600;
 }
 
+/* Result and outcome each in a column of their own, so that the eye can run down them. */
 .match-row-result {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  max-width: 45%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+  max-width: 58%;
+  font-variant-numeric: tabular-nums;
 }
 
 .match-row-result > .small {
-  max-width: 100%;
+  max-width: 130px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@container (max-width: 380px) {
+  .match-row-result {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
 }

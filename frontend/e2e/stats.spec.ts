@@ -1,17 +1,15 @@
 import { expect, test } from '@playwright/test'
-import { expectNoSidewaysScroll, signIn } from './helpers'
+import { choosePeriod, expectNoSidewaysScroll, signIn } from './helpers'
 
 test('figures over time, darts at a double and the heatmap of two players', async ({ page }) => {
   await signIn(page)
   await page.goto('/stats')
-  const all = page.getByRole('button', { name: 'Gesamt', exact: true })
-  const lead = page.locator('.lead')
+  const lead = page.locator('.section').filter({ has: page.locator('.lead') })
   await expect(lead).toBeVisible()
-  if (await all.isVisible()) await all.click()
-  else await page.getByLabel('Zeitraum').selectOption('all')
+  await choosePeriod(page, 'Gesamt')
 
   await lead.getByRole('button', { name: 'Finish' }).click()
-  await expect(lead.getByText('Checkout-Quote', { exact: true })).toBeVisible()
+  await expect(lead.getByRole('heading', { name: 'Checkout-Quote' })).toBeVisible()
   // The demo matches cover months, a day has too few attempts for a rate.
   await expect(lead.getByText(/^Je (Woche|Monat) zusammengefasst$/)).toBeVisible()
   await expect(lead.locator('.lead-value')).toHaveText(/%$/)
@@ -37,6 +35,36 @@ test('figures over time, darts at a double and the heatmap of two players', asyn
   await heatmap.getByRole('button', { name: 'Ben' }).click()
   await expect(heatmap.locator('.ring').first().locator('.ring-rate')).toHaveCount(2)
   await expectNoSidewaysScroll(page)
+})
+
+test('two days make a period, with the pointer and with the keyboard', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/stats')
+  const field = page.getByRole('button', { name: /^Zeitraum: / })
+  await field.click()
+  const dialog = page.getByRole('dialog', { name: 'Zeitraum' })
+  await dialog.getByRole('button', { name: 'Ein Monat zurück' }).click()
+  const days = dialog.getByRole('gridcell').getByRole('button')
+  // The later one first: the order does not matter.
+  await days.nth(19).click()
+  await expect(dialog.getByRole('status')).toContainText('20.')
+  await expectNoSidewaysScroll(page)
+  await days.nth(9).click()
+  await expect(dialog).toBeHidden()
+  await expect(field).toHaveAccessibleName(/10\..*20\./)
+
+  await field.click()
+  // The keyboard begins at the last day of the period.
+  await days.nth(19).focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveAccessibleName(/21\..*28\./)
+  await expect(field).toBeFocused()
+  await field.click()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
 })
 
 test('a best value leads to its match', async ({ page }) => {

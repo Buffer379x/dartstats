@@ -7,7 +7,7 @@ import { forgetGhosts } from '../app/ghosts'
 import { errorText } from '../ui/format'
 import { Modal } from '../ui/Modal'
 import { usePasswordConfirm } from '../ui/PasswordConfirm'
-import { Block, Button, Field, Section, SelectInput, Toggle } from '../ui/primitives'
+import { Block, Button, Field, Section, SelectInput, Setting, Toggle } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 
 /** An action that cannot be taken back. Afterwards nothing on the screen is up to date any more. */
@@ -119,18 +119,18 @@ export function ResetAllSection() {
   const reset = useFinalAction((all: boolean) => api.admin.resetAll(all), t('admin.resetAllDone'), () => setOpen(false))
   return (
     <Section title={t('admin.data')}>
-      <p className="muted">{t('admin.resetAllHint')}</p>
       <Block className="block-rows">
-        <button
-          type="button"
-          className="menu-row menu-row-danger"
-          onClick={() => {
-            setGuests(false)
-            setOpen(true)
-          }}
-        >
-          {t('admin.resetAll')}
-        </button>
+        <Setting label={t('admin.empty')} hint={t('admin.resetAllHint')}>
+          <Button
+            variant="danger-soft"
+            onClick={() => {
+              setGuests(false)
+              setOpen(true)
+            }}
+          >
+            {t('admin.resetAll')}
+          </Button>
+        </Setting>
       </Block>
       <Modal
         open={open}

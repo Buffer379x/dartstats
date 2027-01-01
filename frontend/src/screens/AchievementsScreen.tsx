@@ -11,6 +11,7 @@ import { GoalDialog } from '../goals/GoalDialog'
 import { GoalRow } from '../goals/GoalRow'
 import { goalKey, useGoals } from '../goals/goals'
 import { errorText, fmtDate, fmtDec, fmtInt, fmtMonth } from '../ui/format'
+import { TopicMark, type Topic } from '../ui/icons'
 import { PageHeader } from '../ui/PageHeader'
 import { Block, Button, ErrorState, LoadingState, OfflineBanner, Section } from '../ui/primitives'
 import './AchievementsScreen.css'
@@ -49,25 +50,41 @@ export function AchievementsScreen() {
         // The statistics may have become private. An earlier answer is not shown any longer then.
         <ErrorState message={hidden && query.error instanceof ApiError && query.error.status === 404 ? t('stats.privateError') : errorText(query.error)} onRetry={() => void query.refetch()} />
       ) : (
-        <Section
-          title={t('achievements.title')}
-          aside={<span className="small muted">{t('achievements.count', { reached: tiers.filter((tier) => tier.reached).length, total: tiers.length })}</span>}
-        >
+        <>
+          <div className="achievements-head">
+            <h2 className="section-title">{t('achievements.title')}</h2>
+            <span className="small muted">{t('achievements.count', { reached: tiers.filter((tier) => tier.reached).length, total: tiers.length })}</span>
+          </div>
           <div className="achievements">
             {query.data?.map((a) => <Row key={a.kind} achievement={a} />)}
           </div>
-        </Section>
+        </>
       )}
     </div>
   )
 }
 
+const TOPIC: Record<Achievement['kind'], Topic> = {
+  wins: 'games',
+  streak: 'games',
+  titles: 'games',
+  matches: 'games',
+  count180: 'scoring',
+  average: 'scoring',
+  nineMarks: 'scoring',
+  checkout: 'finish',
+  leg: 'finish',
+  sessions: 'training',
+  bobs27: 'training',
+}
+
 function Row({ achievement: { kind, value, tiers } }: { achievement: Achievement }) {
   const { t } = useTranslation()
   return (
-    <div className="achievement" role="group" aria-label={t(`achievements.kinds.${kind}`)}>
+    <div className={`section achievement topic-${TOPIC[kind]}`} role="group" aria-label={t(`achievements.kinds.${kind}`)}>
       <div className="achievement-head">
-        <span>
+        <TopicMark topic={TOPIC[kind]} />
+        <span className="grow">
           <span className="strong">{t(`achievements.kinds.${kind}`)}</span>
           <span className="small muted">{t(`achievements.about.${kind}`)}</span>
         </span>
@@ -104,7 +121,7 @@ function Goals() {
   // null: closed, 'new': a further one.
   const [edited, setEdited] = useState<Goal | 'new' | null>(null)
   return (
-    <Section title={t('goals.title')}>
+    <Section title={t('goals.title')} aside={<Button size="sm" onClick={() => setEdited('new')}>{t('goals.add')}</Button>}>
       {progress.length === 0 ? (
         <p className="muted">{t('goals.none')}</p>
       ) : (
@@ -116,9 +133,6 @@ function Goals() {
           ))}
         </Block>
       )}
-      <div className="row">
-        <Button onClick={() => setEdited('new')}>{t('goals.add')}</Button>
-      </div>
       {edited ? <GoalDialog goals={progress.map((p) => p.goal)} known={edited === 'new' ? null : edited} onClose={() => setEdited(null)} /> : null}
     </Section>
   )

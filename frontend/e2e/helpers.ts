@@ -10,6 +10,13 @@ export async function signIn(page: Page, username = 'ada'): Promise<void> {
   await expect(page.getByRole('navigation')).toBeVisible()
 }
 
+/** One of the usual stretches of time. */
+export async function choosePeriod(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: /^Zeitraum: / }).click()
+  await page.getByRole('dialog', { name: 'Zeitraum' }).getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('button', { name: `Zeitraum: ${name}` })).toBeVisible()
+}
+
 /** A phone has one button that switches to the other mode, larger screens show both. */
 export async function inputMode(page: Page, mode: 'Summe' | 'Einzeldarts'): Promise<void> {
   const button = page.getByRole('button', { name: new RegExp(`^(${mode}|Auf ${mode} umschalten)$`) })

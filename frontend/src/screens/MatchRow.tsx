@@ -4,7 +4,7 @@ import { useMe } from '../app/session'
 import { fmtDay } from '../ui/format'
 import { formatModeShort, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace, isDecidedByPoints, resultLabel, sideResult } from '../ui/modes'
-import { Tag } from '../ui/primitives'
+import { OutcomeTag, Tag, type Outcome } from '../ui/primitives'
 import './MatchRow.css'
 
 /** A match in a list, told from the side of whoever is signed in: their own result comes first. */
@@ -62,6 +62,10 @@ export function MatchRow({
                 ? t('match.lost')
                 : t('match.wonBy', { name: names[match.winner] })
 
+  // Won or lost is only said of the own matches.
+  const tone: Outcome =
+    match.status === 'live' ? 'live' : match.status !== 'finished' || mine < 0 || match.sides.length < 2 || match.winner === null ? 'neutral' : match.winner === mine ? 'won' : match.sides.length === 2 ? 'lost' : 'neutral'
+
   return (
     <button type="button" className={`list-row match-row ${selected ? 'selected' : ''}`} aria-current={selected || undefined} onClick={onClick}>
       <span className="grow">
@@ -75,7 +79,7 @@ export function MatchRow({
       </span>
       <span className="match-row-result">
         {result ? <span className="fig fig-md">{result}</span> : null}
-        <span className={`small ${match.status === 'live' ? 'tag-green' : 'muted'}`}>{outcome}</span>
+        {!outcome ? null : tone === 'neutral' ? <span className="small muted">{outcome}</span> : <OutcomeTag outcome={tone}>{outcome}</OutcomeTag>}
       </span>
     </button>
   )

@@ -9,6 +9,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Zurück zur vorigen Version: Unter *Verwaltung → Softwareaktualisierung* genügt ein Knopf, falls eine neue Version nicht gefällt. Die Daten bleiben, vorher entsteht ein Backup
 - Spielernamen ansagen lässt sich abschalten: Dann sind nur noch Punkte, Reste, Legs und das Match zu hören, auch auf der Anzeige für den Fernseher
 
+### Geändert
+
+- Neue Gestaltung aller Ansichten: Was zusammengehört, liegt auf einem gemeinsamen Feld mit Überschrift. Eine Schrift für alles, auf jedem Gerät dieselbe. Scoring, Finish und Training haben eigene Farben, Siege und Niederlagen sind auf einen Blick zu unterscheiden
+- Zeiträume wählt man mit einem Tipp oder im Kalender statt in zwei Datumsfeldern, auch den vorigen Monat
+- Profil und Verwaltung sind neu geordnet. Jede Einstellung sagt, was sie bewirkt, und gilt sofort
+- Die Rangliste zeigt mit Balken, wie weit die Spieler auseinanderliegen
+
 ### Behoben
 
 - Ein offline gespieltes Match zwischen zwei Gästen, die inzwischen zusammengeführt wurden, ließ sich nicht mehr übertragen

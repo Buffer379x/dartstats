@@ -43,7 +43,11 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Match laden, auch offline | `useMatchDetail(id, offline)` |
 | lokale Matches in Listen | `loadAllLocal()`, `toListItem()` |
 | neue Version | `useUpdateAvailable()`, `applyUpdate()` nach `session.settled()`, nur wenn das `true` ergibt |
-| Seitentitel, Unterseite mit Zurück | `<PageHeader title back>` |
+| Seitentitel, Zurück, Aktion der Seite | `<PageHeader title sub back>`, Aktionen als Kinder |
+| Feld mit Überschrift, ohne | `<Section title topic aside>`, `<Block>` |
+| Zeile einer Einstellung | `<Setting label hint wide>`, für Schalter `<Toggle label hint>` |
+| Sieg, Niederlage, läuft | `<OutcomeTag outcome>` |
+| Zeitraum, einzelner Tag | `<PeriodPicker>` mit `instantsOf()` aus `src/ui/period.ts`, `<DateField>` |
 | Match in einer Liste | `<MatchRow match onClick>` |
 | Spielwerte nebeneinander | `<Comparison meta state full>` |
 | Aufnahmen eines Legs | `<VisitSheet meta visits>`, Aufteilung `visitsByLeg()` |

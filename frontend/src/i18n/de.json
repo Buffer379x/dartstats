@@ -339,7 +339,8 @@
     "minutes": "Minuten",
     "history": "Bisheriges Training",
     "emptyHistory": "Hier erscheinen die Trainingseinheiten.",
-    "finished": "Training beendet"
+    "finished": "Training beendet",
+    "choose": "Training wählen"
   },
   "programs": {
     "title": "Eigene Programme",
@@ -376,6 +377,7 @@
     "grams": "{{weight}} g",
     "useNow": "Ab jetzt benutzen",
     "inUse": "In Gebrauch seit {{date}}",
+    "inUseNow": "In Gebrauch",
     "notInUse": "Nicht in Gebrauch",
     "stop": "Nicht mehr benutzen",
     "since": "In Gebrauch ab",
@@ -388,7 +390,8 @@
     "stats": "Ganze Statistik mit diesem Dart-Set",
     "allSets": "Alle",
     "deleteTitle": "Dart-Set löschen?",
-    "deleteDesc": "Die Matches bleiben. Sie gehören danach zu keinem Dart-Set."
+    "deleteDesc": "Die Matches bleiben. Sie gehören danach zu keinem Dart-Set.",
+    "sets": "Meine Dart-Sets"
   },
   "goals": {
     "title": "Ziele",
@@ -571,12 +574,10 @@
     "rangeToday": "Heute",
     "range7d": "7 Tage",
     "range30d": "30 Tage",
-    "rangeMonth": "Monat",
-    "rangeYear": "Jahr",
+    "rangeMonth": "Dieser Monat",
+    "rangeLastMonth": "Voriger Monat",
+    "rangeYear": "Dieses Jahr",
     "rangeAll": "Gesamt",
-    "rangeCustom": "Zeitraum",
-    "from": "Von",
-    "to": "Bis",
     "mode": "Modus",
     "context": "Art",
     "contextMatch": "Wettkampf",
@@ -691,7 +692,8 @@
     "ringBull": "Bull und 25",
     "field": "Feld",
     "share": "Anteil",
-    "wholeNumber": "Zahl insgesamt"
+    "wholeNumber": "Zahl insgesamt",
+    "compared": "Im Vergleich"
   },
   "ranking": {
     "by": "Rangfolge nach",
@@ -768,7 +770,6 @@
     "account": "Konto",
     "displayName": "Anzeigename",
     "username": "Benutzername",
-    "preferences": "Darstellung und Eingabe",
     "language": "Sprache",
     "langDe": "Deutsch",
     "langEn": "English",
@@ -801,7 +802,11 @@
     "signOutWarnDesc_other": "{{count}} Matches wurden noch nicht an den Server übertragen und werden beim Abmelden von diesem Gerät gelöscht.",
     "signOutConfirm": "Trotzdem abmelden",
     "consentHint": "Gilt für Matches, die andere mit dir eintragen.",
-    "own": "Training und Ausrüstung"
+    "own": "Training und Ausrüstung",
+    "display": "Anzeige",
+    "atTheBoard": "Am Board",
+    "inputModeHint": "Womit ein Match beginnt. Umschalten geht jederzeit.",
+    "visibilityHint": "Wer deine Statistik und deine Erfolge sieht."
   },
   "admin": {
     "title": "Verwaltung",
@@ -885,7 +890,7 @@
     "previously": "vorher {{version}}",
     "data": "Daten",
     "resetAll": "Alles zurücksetzen",
-    "resetAllHint": "Leert DartStats, zum Beispiel nach dem Ausprobieren. Konten bleiben bestehen.",
+    "resetAllHint": "Zum Beispiel nach dem Ausprobieren. Konten bleiben bestehen.",
     "resetAllTitle": "Wirklich alles zurücksetzen?",
     "resetAllGone": "Alle Matches, Trainings, Turniere und Statistiken aller Spieler werden gelöscht, auch laufende Matches.",
     "resetAllGuests": "Auch alle Gäste löschen",
@@ -893,11 +898,31 @@
     "resetAllConfirm": "Alles löschen",
     "resetAllBusy": "Wird gelöscht …",
     "resetAllDone": "Alles zurückgesetzt",
-    "backupReasonPreReset": "Vor dem Zurücksetzen"
+    "backupReasonPreReset": "Vor dem Zurücksetzen",
+    "invitationsEnabledHint": "Ausgeschaltet kann sich niemand mehr neu anmelden.",
+    "membersMayInviteHint": "Sonst lädt nur die Verwaltung ein.",
+    "automaticBackupsHint": "Jede Nacht ein Abbild der Datenbank.",
+    "backupKeepDaysHint": "Ältere werden gelöscht, die letzten drei bleiben immer.",
+    "version": "Version",
+    "empty": "DartStats leeren"
   },
   "caller": {
     "title": "Ergebnisse ansagen",
     "hint": "Gilt nur für dieses Gerät.",
+    "voice": "Stimme",
+    "voiceHint": "Am iPhone darf der Stummschalter nicht an sein.",
+    "deviceHint": "Je nach Gerät klingt sie anders.",
+    "loading": "Die Stimme wird geladen.",
+    "failed": "Die Stimme ließ sich nicht laden.",
+    "listen": "Anhören",
+    "namesByDevice": "Namen spricht die Stimme des Geräts.",
+    "namesMissing": "Dieses Gerät hat keine Stimme für Namen.",
+    "voices": {
+      "caller": "Caller",
+      "ruhig": "Ruhig",
+      "klar": "Klar",
+      "device": "Stimme des Geräts"
+    },
     "names": "Spielernamen ansagen",
     "requiresPlain": "Noch {{points}}",
     "legPlain": "Game Shot. Leg {{leg}}",
@@ -1035,7 +1060,8 @@
     "wonSeason": "{{name}} gewinnt die Saison",
     "notPlayed": "Nicht gespielt",
     "startSeason": "Saison beginnen",
-    "deleteSeason": "Saison löschen"
+    "deleteSeason": "Saison löschen",
+    "single": "Turnier"
   },
   "restore": {
     "action": "{{name}} wiederherstellen",
@@ -1051,5 +1077,16 @@
     "restored": "Am {{date}} wurde der Stand vom {{backup}} wiederhergestellt.",
     "returned": "Der Stand vom {{backup}} ließ sich am {{date}} nicht wiederherstellen. Die Daten von vorher sind wieder da.",
     "failed": "Der Stand vom {{backup}} ließ sich am {{date}} nicht wiederherstellen. Es wurde nichts verändert."
+  },
+  "calendar": {
+    "own": "Eigener Zeitraum",
+    "usual": "Übliche Zeiträume",
+    "first": "Oder zwei Tage wählen, von und bis.",
+    "last": "Ab {{date}}. Jetzt den letzten Tag wählen.",
+    "previousMonth": "Ein Monat zurück",
+    "nextMonth": "Ein Monat vor",
+    "previousYear": "Ein Jahr zurück",
+    "nextYear": "Ein Jahr vor",
+    "chooseMonth": "Monat wählen"
   }
 }

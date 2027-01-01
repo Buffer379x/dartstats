@@ -84,14 +84,13 @@ export function IconTrophy({ size = 20, ...p }: IconProps) {
   )
 }
 
-export function IconPlayers({ size = 20, off = false, ...p }: IconProps & { off?: boolean }) {
+export function IconPlayers({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>
       <circle cx="9" cy="8" r="3.5" />
       <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
       <circle cx="17.5" cy="9.5" r="2.5" />
       <path d="M17.5 14.5a4.5 4.5 0 0 1 4 4.5" />
-      {off ? <path d="m4 4 16 16" /> : null}
     </svg>
   )
 }
@@ -305,6 +304,46 @@ export function IconFilter({ size = 20, ...p }: IconProps) {
 }
 
 /** Same drawing as public/brand/icon.svg. */
+export function IconCalendar({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+      <path d="M3.5 10h17M8 2.8v4M16 2.8v4" />
+    </svg>
+  )
+}
+
+export function IconChevronDown({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  )
+}
+
+export type Topic = 'scoring' | 'finish' | 'training' | 'games'
+
+const PARTS: Topic[] = ['scoring', 'finish', 'games', 'training']
+
+/** The ring of the logo with one part lit: scoring at the top, then clockwise finish, games and training. */
+export function TopicMark({ topic, size = 18 }: { topic: Topic; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" fill="none" strokeWidth={4.4} className={`topic topic-${topic}`} aria-hidden="true">
+      {PARTS.map((part, i) => (
+        <path
+          key={part}
+          d="M5.19 5.19a6.8 6.8 0 0 1 9.62 0"
+          transform={`rotate(${i * 90} 10 10)`}
+          stroke={part === topic ? 'currentColor' : 'var(--border-strong)'}
+          strokeOpacity={part === topic ? 1 : 0.45}
+          strokeDasharray="8.9 20"
+          strokeDashoffset={-0.9}
+        />
+      ))}
+    </svg>
+  )
+}
+
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true">

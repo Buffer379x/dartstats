@@ -31,7 +31,7 @@ export function ProgramsSection({ programs, other }: { programs: ProgramStats[];
   const { t } = useTranslation()
   const sorted = programs.toSorted((a, b) => b.sessions - a.sessions)
   return (
-    <Section title={t('modes.records')}>
+    <Section title={t('modes.records')} topic="training">
       <div className={`programs ${other ? 'programs-pair' : ''}`}>
         {sorted.map((p) => {
           const config = configOf(p)

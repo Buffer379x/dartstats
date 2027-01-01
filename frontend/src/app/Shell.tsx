@@ -92,7 +92,7 @@ export function Shell({ children }: { children: ReactNode }) {
       key={to}
       to={to}
       end={to === '/'}
-      className={({ isActive }) => `nav-item ${isActive || also?.some((path) => pathname.startsWith(path)) ? 'active' : ''}`}
+      className={({ isActive }) => `nav-item ${isActive || also?.some((path) => pathname === path || pathname.startsWith(`${path}/`)) ? 'active' : ''}`}
     >
       <Icon size={24} />
       <span className="truncate">{label}</span>

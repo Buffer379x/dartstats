@@ -9,7 +9,6 @@ import type { ModeName } from '../engine'
 import { useEquipment } from '../app/equipment'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
-import { dayEnd, dayOf, dayStart } from '../ui/dates'
 import { RangeBarChart } from '../ui/Charts'
 import i18n from '../i18n'
 import { errorText, fmtDate, fmtDec, fmtInt, fmtPct, NULL_DISPLAY } from '../ui/format'
@@ -17,6 +16,9 @@ import { IconChevronRight, IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { modeName, modeOptions } from '../ui/modes'
 import { Modal } from '../ui/Modal'
+import { instantsOf, type Period } from '../ui/period'
+import { PageHeader } from '../ui/PageHeader'
+import { PeriodPicker } from '../ui/PeriodPicker'
 import {
   Block,
   Button,
@@ -29,7 +31,6 @@ import {
   Section,
   SegmentedControl,
   SelectInput,
-  TextInput,
 } from '../ui/primitives'
 import { CheckoutSection, DoublesSection, StatLines, type StatLine } from './stats/StatsSections'
 import { HeatmapSection } from './stats/HeatmapSection'
@@ -40,30 +41,6 @@ import { ProgramsSection } from './stats/ProgramsSection'
 import { SingleMatchStats } from './stats/SingleMatchStats'
 import { TrainingSection } from './stats/TrainingSection'
 import './StatsScreen.css'
-
-type DatePreset = 'today' | '7d' | '30d' | 'month' | 'year' | 'all' | 'custom'
-
-function dateRangeFor(preset: DatePreset, customFrom: string, customTo: string): { from?: string; to?: string } {
-  const now = new Date()
-  if (preset === 'all') return {}
-  if (preset === 'custom') {
-    const out: { from?: string; to?: string } = {}
-    if (customFrom) out.from = dayStart(customFrom)
-    if (customTo) out.to = dayEnd(customTo)
-    return out
-  }
-  if (preset === 'today') {
-    return { from: dayStart(dayOf(now)) }
-  }
-  const start = new Date(now)
-  if (preset === '7d') start.setDate(start.getDate() - 6)
-  else if (preset === '30d') start.setDate(start.getDate() - 29)
-  else if (preset === 'month') start.setDate(1)
-  else if (preset === 'year') {
-    start.setMonth(0, 1)
-  }
-  return { from: dayStart(dayOf(start)) }
-}
 
 export function StatsScreen() {
   const { t } = useTranslation()
@@ -79,9 +56,7 @@ export function StatsScreen() {
   const [playerId, setPlayerId] = useState<string>(() => searchParams.get('player') || me.playerId)
   const [scope, setScope] = useState<'all' | 'match' | 'ranking'>('all')
   const [compareId, setCompareId] = useState<string>('')
-  const [preset, setPreset] = useState<DatePreset>(() => (searchParams.has('equipment') ? 'all' : '30d'))
-  const [customFrom, setCustomFrom] = useState('')
-  const [customTo, setCustomTo] = useState('')
+  const [period, setPeriod] = useState<Period>(() => ({ preset: searchParams.has('equipment') ? 'all' : '30d' }))
   const [mode, setMode] = useState<string>('')
   const [context, setContext] = useState<string>('')
   const [opponent, setOpponent] = useState<string>('')
@@ -107,15 +82,12 @@ export function StatsScreen() {
   }
 
   const filter = useMemo<StatsFilter>(() => {
-    const { from, to } = dateRangeFor(preset, customFrom, customTo)
-    const f: StatsFilter = {}
-    if (from) f.from = from
-    if (to) f.to = to
+    const f: StatsFilter = instantsOf(period)
     if (mode) f.mode = mode
     if (context) f.context = context
     if (opponent) f.opponent = opponent
     return f
-  }, [preset, customFrom, customTo, mode, context, opponent])
+  }, [period, mode, context, opponent])
   const ownFilter = useMemo<StatsFilter>(() => (equipment ? { ...filter, equipment } : filter), [filter, equipment])
 
   const primaryQuery = useQuery({
@@ -145,15 +117,6 @@ export function StatsScreen() {
       (s.matches.played > 0 || s.x01.visits > 0 || s.cricket.visits > 0 || s.programs.length > 0 || s.training.sessions > 0),
   )
 
-  const periods: { value: DatePreset; label: string }[] = [
-    { value: 'today', label: t('stats.rangeToday') },
-    { value: '7d', label: t('stats.range7d') },
-    { value: '30d', label: t('stats.range30d') },
-    { value: 'month', label: t('stats.rangeMonth') },
-    { value: 'year', label: t('stats.rangeYear') },
-    { value: 'all', label: t('stats.rangeAll') },
-    { value: 'custom', label: t('stats.rangeCustom') },
-  ]
   const others = players.filter((p) => p.id !== playerId)
 
   const select = (
@@ -210,89 +173,58 @@ export function StatsScreen() {
     ownEquipment.find((e) => e.id === equipment)?.name ?? '',
   ].filter(Boolean)
 
-  const customRange =
-    preset === 'custom' ? (
-      <div className="grid-2">
-        <Field label={t('stats.from')} htmlFor="stats-from">
-          <TextInput id="stats-from" type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
-        </Field>
-        <Field label={t('stats.to')} htmlFor="stats-to">
-          <TextInput id="stats-to" type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
-        </Field>
-      </div>
-    ) : null
+  const periodPicker = <PeriodPicker label={t('stats.range')} value={period} onChange={setPeriod} />
 
   return (
     <div className="page">
-      <div className="stats-top">
-        <div className="page-header wrap">
-          <h1 className="page-title">{t('stats.title')}</h1>
-          <SegmentedControl
-            full={layout === 'phone'}
-            ariaLabel={t('stats.scope')}
-            value={scope}
-            onChange={setScope}
-            options={[
-              { value: 'all', label: t('stats.scopeAll') },
-              { value: 'match', label: t('stats.scopeMatch') },
-              { value: 'ranking', label: t('stats.scopeRanking') },
-            ]}
-          />
-        </div>
+      <PageHeader title={t('stats.title')}>
+        <SegmentedControl
+          full={layout === 'phone'}
+          ariaLabel={t('stats.scope')}
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: 'all', label: t('stats.scopeAll') },
+            { value: 'match', label: t('stats.scopeMatch') },
+            { value: 'ranking', label: t('stats.scopeRanking') },
+          ]}
+        />
+      </PageHeader>
 
-        {offline ? <OfflineBanner /> : null}
+      {offline ? <OfflineBanner /> : null}
 
-        {scope !== 'all' || offline ? null : layout === 'phone' ? (
-          <>
-            <div className="row">
-              <SelectInput
-                className="grow"
-                aria-label={t('stats.range')}
-                value={preset}
-                onChange={(e) => setPreset(e.target.value as DatePreset)}
-              >
-                {periods.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </SelectInput>
-              <Button onClick={() => setFilterOpen(true)}>
-                <IconFilter size={20} />
-                {t('stats.filter')}
+      {scope !== 'all' || offline ? null : layout === 'phone' ? (
+        <Block className="filter-panel">
+          <div className="filter-short">
+            {periodPicker}
+            <Button onClick={() => setFilterOpen(true)}>
+              <IconFilter size={20} />
+              {t('stats.filter')}
+            </Button>
+          </div>
+          {chosen.length > 0 ? <p className="small muted">{chosen.join(', ')}</p> : null}
+          <Modal open={filterOpen} onClose={() => setFilterOpen(false)} title={t('stats.filter')}>
+            <div className="stack">
+              {filters}
+              <Button variant="primary" size="lg" full onClick={() => setFilterOpen(false)}>
+                {t('stats.show')}
               </Button>
             </div>
-            {chosen.length > 0 ? <p className="small muted">{chosen.join(', ')}</p> : null}
-            {customRange}
-            <Modal open={filterOpen} onClose={() => setFilterOpen(false)} title={t('stats.filter')}>
-              <div className="stack">
-                {filters}
-                <Button variant="primary" size="lg" full onClick={() => setFilterOpen(false)}>
-                  {t('stats.show')}
-                </Button>
-              </div>
-            </Modal>
-          </>
-        ) : (
-          <>
-            <SegmentedControl scroll ariaLabel={t('stats.range')} value={preset} onChange={setPreset} options={periods} />
-            {customRange}
-            <div className="filter-bar">{filters}</div>
-          </>
-        )}
-      </div>
+          </Modal>
+        </Block>
+      ) : (
+        <Block className="filter-bar">
+          {periodPicker}
+          {filters}
+        </Block>
+      )}
 
       {scope === 'match' ? (
         <SingleMatchStats offline={offline} />
       ) : scope === 'ranking' && !offline ? (
         <Ranking
-          period={dateRangeFor(preset, customFrom, customTo)}
-          periodFilter={
-            <>
-              {select('ranking-range', t('stats.range'), preset, (value) => setPreset(value as DatePreset), periods)}
-              {customRange}
-            </>
-          }
+          period={instantsOf(period)}
+          periodFilter={periodPicker}
           onPlayer={(id, chosenContext) => {
             choosePlayer(id)
             setCompareId('')
@@ -396,6 +328,7 @@ function Report({
     ...(other?.modes ?? []).filter((o) => stats.modes.every((m) => m.mode !== o.mode)).map((o) => ({ ...o, played: 0, won: 0 })),
   ]
   const x01 = stats.x01.visits > 0 || (other?.x01.visits ?? 0) > 0
+  const trained = players.some((p) => p.stats.training.sessions > 0)
   const cricket = stats.cricket.visits > 0 || (other?.cricket.visits ?? 0) > 0
 
   return (
@@ -405,7 +338,7 @@ function Report({
 
       <div className="stats-parts">
         {x01 ? (
-          <Section title={t('stats.scoring')}>
+          <Section title={t('stats.scoring')} topic="scoring">
             <StatLines
               names={[name, otherName]}
               lines={[
@@ -429,7 +362,7 @@ function Report({
           />
         ) : null}
         {x01 || cricket || players.some((p) => p.stats.matches.played > 0) ? (
-          <Section title={t('stats.results')}>
+          <Section title={t('stats.results')} topic="games">
             <StatLines
               names={[name, otherName]}
               lines={[
@@ -481,17 +414,23 @@ function Report({
             />
           </Section>
         ) : null}
-        {x01 ? <DoublesSection checkout={stats.checkout} /> : null}
-        {x01 ? (
-          <Section title={t('stats.rangesTitle')}>
+      </div>
+
+      {x01 ? (
+        <div className="stats-parts">
+          <Section title={t('stats.rangesTitle')} topic="scoring">
             <RangeBarChart title={t('stats.rangesTitle')} series={players.map((p) => ({ name: p.name, ranges: p.stats.x01.ranges }))} />
           </Section>
-        ) : null}
-        {players.some((p) => p.stats.training.sessions > 0) ? (
-          <TrainingSection training={stats.training} other={other?.training} names={[name, otherName]} />
-        ) : null}
-        {stats.programs.length > 0 ? <ProgramsSection programs={stats.programs} other={other?.programs} /> : null}
-      </div>
+          <DoublesSection checkout={stats.checkout} />
+        </div>
+      ) : null}
+
+      {trained || stats.programs.length > 0 ? (
+        <div className="stats-parts">
+          {trained ? <TrainingSection training={stats.training} other={other?.training} names={[name, otherName]} /> : null}
+          {stats.programs.length > 0 ? <ProgramsSection programs={stats.programs} other={other?.programs} /> : null}
+        </div>
+      ) : null}
 
       <HeatmapSection
         players={players.map((p) => ({
@@ -505,7 +444,7 @@ function Report({
       {!opponent && (stats.opponents.length > 0 || modes.length > 1) ? (
         <div className="stats-rivals">
           {stats.opponents.length > 0 ? (
-            <Section title={t('stats.opponentsTitle')}>
+            <Section title={t('stats.opponentsTitle')} topic="games">
               <div className="table-wrap" role="region" aria-label={t('stats.opponentsTitle')} tabIndex={0}>
                 <table className="data-table">
                   <thead>
@@ -535,7 +474,7 @@ function Report({
             </Section>
           ) : null}
           {modes.length > 1 ? (
-            <Section title={t('stats.modesTitle')}>
+            <Section title={t('stats.modesTitle')} topic="games">
               <StatLines
                 names={[name, otherName]}
                 lines={modes.map((m) => {

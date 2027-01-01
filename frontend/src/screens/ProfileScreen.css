@@ -1,15 +1,7 @@
 .profile-column {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-8);
-}
-
-.profile-column form.row {
-  align-items: flex-end;
-}
-
-.profile-column form .field {
-  flex: 1;
+  gap: var(--gap);
 }
 
 .double-choice {
@@ -18,5 +10,9 @@
 }
 
 .block-rows > .double-choice {
-  padding-right: var(--sp-1);
+  padding-right: var(--sp-2);
+}
+
+.profile-version {
+  padding: 0 var(--pad);
 }

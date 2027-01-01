@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
-import { IconOffline } from './icons'
+import { IconOffline, TopicMark, type Topic } from './icons'
 import './primitives.css'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -33,19 +33,23 @@ export function Button({
   return <button type={type} className={classes} {...props} />
 }
 
-/** A surface for things that are operated together. What is only read stays on the ground. */
+/** A panel without a heading. Inside a section or a dialog it only holds its rows together. */
 export function Block({ className = '', ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={`block ${className}`.trim()} {...props} />
 }
 
+/** A panel: a heading and everything that belongs to it. Inside another one, and in a dialog, only a part of it. */
 export function Section({
   title,
+  topic,
   aside,
   className = '',
   children,
 }: {
   title?: string
-  /** Next to the heading: a link or a short remark. */
+  /** What the figures on it are about. Marks the heading. */
+  topic?: Topic
+  /** Next to the heading: a link, a button or a short remark. */
   aside?: ReactNode
   className?: string
   children: ReactNode
@@ -54,13 +58,35 @@ export function Section({
     <section className={`section ${className}`.trim()}>
       {title ? (
         <div className="section-head">
-          <h2 className="section-title">{title}</h2>
+          <div className="section-name">
+            {topic ? <TopicMark topic={topic} /> : null}
+            <h2 className="section-title">{title}</h2>
+          </div>
           {aside}
         </div>
       ) : null}
       {children}
     </section>
   )
+}
+
+/** One line of a panel of settings: what it is, what it does, and the control at the right. */
+export function Setting({ label, hint, wide = false, htmlFor, children }: { label: string; hint?: ReactNode; wide?: boolean; htmlFor?: string; children: ReactNode }) {
+  return (
+    <div className="setting">
+      <div className="setting-text">
+        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
+        {hint ? <span className="setting-hint">{hint}</span> : null}
+      </div>
+      <div className={`setting-control ${wide ? 'setting-wide' : ''}`}>{children}</div>
+    </div>
+  )
+}
+
+export type Outcome = 'won' | 'lost' | 'live' | 'neutral'
+
+export function OutcomeTag({ outcome, children }: { outcome: Outcome; children: ReactNode }) {
+  return <span className={`outcome outcome-${outcome}`}>{children}</span>
 }
 
 /** A state in one word. Colour only where something has to be noticed. */
@@ -136,12 +162,14 @@ export function SelectInput({ className = '', ...props }: SelectHTMLAttributes<H
 
 export function Toggle({
   label,
+  hint,
   checked,
   onChange,
   disabled,
   id,
 }: {
   label: string
+  hint?: string
   checked: boolean
   onChange: (checked: boolean) => void
   disabled?: boolean
@@ -149,14 +177,16 @@ export function Toggle({
 }) {
   return (
     <div className="toggle-row">
-      <label htmlFor={id} className="grow">
-        {label}
-      </label>
+      <div className="setting-text">
+        <label htmlFor={id}>{label}</label>
+        {hint ? <span id={id ? `${id}-hint` : undefined} className="setting-hint">{hint}</span> : null}
+      </div>
       <button
         id={id}
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-describedby={hint && id ? `${id}-hint` : undefined}
         disabled={disabled}
         className="toggle-track"
         onClick={() => onChange(!checked)}
@@ -221,7 +251,7 @@ export function Choices<T extends string>({
   return (
     <div className={`choices ${columns === 2 ? 'choices-2' : ''}`} role="group" aria-label={ariaLabel}>
       {options.map((opt) => (
-        <button key={opt.value} type="button" className={`choice ${/^\d/.test(opt.label) ? '' : 'choice-word'}`} aria-pressed={value === opt.value} onClick={() => onChange(opt.value)}>
+        <button key={opt.value} type="button" className="choice" aria-pressed={value === opt.value} onClick={() => onChange(opt.value)}>
           {opt.label}
         </button>
       ))}

@@ -29,7 +29,16 @@
 }
 
 .versus-row dd {
-  font-size: var(--fig-md);
+  font-family: var(--font-sans);
+  font-size: var(--num-md);
+}
+
+/* The eye has to get from one side to the other. */
+.versus,
+.versus-names {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
 }
 
 .versus-row dd:last-child {

@@ -1,12 +1,45 @@
-.admin-area,
-.admin-form {
-  width: 100%;
+.admin-area {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
 }
 
-/* Lists of names and switches are easier to follow when both ends of a row are close. */
-.admin-area > .block,
-.admin-area > .stack {
-  max-width: 720px;
+/* The areas at the left, what is set in them at the right. */
+.admin-beside {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 800px);
+  gap: var(--gap);
+  align-items: start;
+}
+
+.admin-nav {
+  position: sticky;
+  top: var(--sp-6);
+  display: grid;
+  gap: 2px;
+}
+
+.admin-nav button {
+  min-height: var(--touch);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-align: left;
+}
+
+.admin-nav button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .admin-nav button:hover {
+    color: var(--text);
+  }
 }
 
 .admin-sub {
@@ -18,31 +51,18 @@
   text-align: right;
 }
 
-.admin-system {
-  gap: var(--sp-10);
-}
-
-.admin-form > .btn,
-.admin-action {
-  align-self: flex-start;
-}
-
 .backup-row {
   display: flex;
   align-items: center;
 }
 
 .block-rows > .backup-row {
-  padding-right: var(--sp-1);
+  padding-right: var(--sp-2);
 }
 
 .versions {
   display: flex;
   gap: var(--sp-10);
-}
-
-.admin-updates {
-  gap: var(--sp-8);
 }
 
 .release-notes {
@@ -71,13 +91,6 @@
   margin: 0;
   padding-left: var(--sp-5);
   list-style: disc;
-}
-
-@media (max-width: 743px) {
-  .admin-form > .btn,
-  .admin-action {
-    align-self: stretch;
-  }
 }
 
 .restore-file {

@@ -11,8 +11,9 @@ import { dayOf, dayStart } from '../ui/dates'
 import { errorText, fmtDate, fmtDec, fmtInt, fmtPct } from '../ui/format'
 import { IconChevronRight } from '../ui/icons'
 import { Modal } from '../ui/Modal'
+import { DateField } from '../ui/DateField'
 import { PageHeader } from '../ui/PageHeader'
-import { Block, Button, EmptyState, ErrorState, Field, LoadingState, OfflineBanner, Section, TextInput, Toggle } from '../ui/primitives'
+import { Block, Button, EmptyState, ErrorState, Field, LoadingState, OfflineBanner, OutcomeTag, Section, TextInput, Toggle } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import './EquipmentScreen.css'
 
@@ -26,14 +27,14 @@ export function EquipmentScreen() {
   const list = query.data ?? []
   const played = list.filter((e) => e.figures.matches > 0)
   const add = (
-    <Button variant="primary" size="lg" disabled={offline} onClick={() => setEdited(crypto.randomUUID())}>
+    <Button variant="primary" disabled={offline} onClick={() => setEdited(crypto.randomUUID())}>
       {t('equipment.add')}
     </Button>
   )
 
   return (
     <div className="page">
-      <PageHeader title={t('equipment.title')} back="/profile" />
+      <PageHeader title={t('equipment.title')} back="/profile">{list.length > 0 ? add : null}</PageHeader>
       {offline ? <OfflineBanner message={t('equipment.needsConnection')} /> : null}
       {query.isLoading ? (
         <LoadingState />
@@ -43,21 +44,22 @@ export function EquipmentScreen() {
         offline ? null : <EmptyState title={t('equipment.emptyTitle')} description={t('equipment.emptyDesc')} action={add} />
       ) : (
         <>
-          <Block className="block-rows">
-            {list.map((e) => (
-              <button key={e.id} type="button" className="menu-row equipment-row" disabled={offline} onClick={() => setEdited(e.id)}>
-                <span>
-                  <span className="strong">{e.name}</span>
-                  <span className="small muted">{partsOf(e).join(', ')}</span>
-                  {e.active ? <span className="small">{t('equipment.inUse', { date: fmtDate(e.uses.at(-1)!.from) })}</span> : null}
-                </span>
-                <IconChevronRight size={18} />
-              </button>
-            ))}
-          </Block>
-          <div className="row">{add}</div>
+          <Section title={t('equipment.sets')}>
+            <Block className="block-rows">
+              {list.map((e) => (
+                <button key={e.id} type="button" className="menu-row equipment-row" disabled={offline} onClick={() => setEdited(e.id)}>
+                  <span>
+                    <span className="strong">{e.name}</span>
+                    <span className="small muted">{partsOf(e).join(', ')}</span>
+                  </span>
+                  {e.active ? <OutcomeTag outcome="won">{t('equipment.inUseNow')}</OutcomeTag> : null}
+                  <IconChevronRight size={18} />
+                </button>
+              ))}
+            </Block>
+          </Section>
           {played.length > 0 ? (
-            <Section title={t('equipment.compare')}>
+            <Section title={t('equipment.compare')} topic="scoring">
               <div className="table-wrap" role="region" aria-label={t('equipment.compare')} tabIndex={0}>
                 <table className="data-table">
                   <thead>
@@ -114,7 +116,9 @@ function EquipmentDialog({ id, known, onClose }: { id: string; known?: Equipment
   const [parts, setParts] = useState({ barrel: known?.barrel ?? '', shaft: known?.shaft ?? '', flight: known?.flight ?? '' })
   const [weight, setWeight] = useState(known?.weight == null ? '' : fmtDec(known.weight, 1))
   const [use, setUse] = useState(true)
-  const [since, setSince] = useState(() => dayOf(known?.active ? new Date(known.uses.at(-1)!.from) : new Date()))
+  // The day it has been in use since. Nothing to save as long as it stays.
+  const used = known?.active ? dayOf(new Date(known.uses.at(-1)!.from)) : null
+  const [since, setSince] = useState(() => used ?? dayOf(new Date()))
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const grams = weightOf(weight)
@@ -189,17 +193,17 @@ function EquipmentDialog({ id, known, onClose }: { id: string; known?: Equipment
           <>
             <Section title={known.active ? t('equipment.inUse', { date: fmtDate(known.uses.at(-1)!.from) }) : t('equipment.notInUse')}>
               <div className="stack">
-                <Button full disabled={busy} onClick={() => void act(() => api.useEquipment(id, new Date().toISOString(), !known.active))}>
-                  {t(known.active ? 'equipment.stop' : 'equipment.useNow')}
-                </Button>
                 <Field label={t('equipment.since')} htmlFor="equipment-since" hint={t('equipment.sinceHint')}>
-                  <div className="row">
-                    <TextInput id="equipment-since" type="date" max={today} value={since} onChange={(e) => setSince(e.target.value)} />
-                    <Button disabled={busy || !since || since > today} onClick={() => void act(() => api.useEquipment(id, dayStart(since)))}>
-                      {t('equipment.apply')}
-                    </Button>
-                  </div>
+                  <DateField id="equipment-since" label={t('equipment.since')} max={today} value={since} onChange={setSince} />
                 </Field>
+                <div className="grid-2">
+                  <Button disabled={busy || since === used} onClick={() => void act(() => api.useEquipment(id, dayStart(since)))}>
+                    {t('equipment.apply')}
+                  </Button>
+                  <Button disabled={busy} onClick={() => void act(() => api.useEquipment(id, new Date().toISOString(), !known.active))}>
+                    {t(known.active ? 'equipment.stop' : 'equipment.useNow')}
+                  </Button>
+                </div>
               </div>
             </Section>
             <Block className="block-rows">

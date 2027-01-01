@@ -10,7 +10,6 @@ import { useMe, useSession } from '../app/session'
 import { bestResult, replay } from '../engine'
 import { engineSides, loadAllLocal, removeLocal, toListItem, unsyncedIds } from '../match/localMatch'
 import { useMatchDetail } from '../match/useMatchDetail'
-import { dayEnd, dayStart } from '../ui/dates'
 import { errorText, fmtDateTime } from '../ui/format'
 import { IconFilter } from '../ui/icons'
 import { useLayout } from '../ui/layout'
@@ -18,6 +17,8 @@ import { formatConfigSummary, mergeMatchLists, playedAgainst, sideDisplayName, v
 import { formatPlace, formatResult, isDecidedByPoints, modeOptions } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import { PageHeader } from '../ui/PageHeader'
+import { instantsOf, type Period } from '../ui/period'
+import { PeriodPicker } from '../ui/PeriodPicker'
 import {
   Block,
   Button,
@@ -29,7 +30,6 @@ import {
   OfflineBanner,
   Section,
   SelectInput,
-  TextInput,
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
@@ -54,23 +54,20 @@ export function HistoryScreen() {
   const [mode, setMode] = useState('')
   const [context, setContext] = useState('')
   const [opponent, setOpponent] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  const [period, setPeriod] = useState<Period>({ preset: 'all' })
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
 
   const playersQuery = usePlayers()
 
   const filter = useMemo<Omit<MatchFilter, 'cursor'>>(() => {
-    const f: Omit<MatchFilter, 'cursor'> = {}
+    const f: Omit<MatchFilter, 'cursor'> = instantsOf(period)
     if (status) f.status = status
     if (mode) f.mode = mode
     if (context) f.context = context
     if (opponent) f.opponent = opponent
-    if (from) f.from = dayStart(from)
-    if (to) f.to = dayEnd(to)
     return f
-  }, [status, mode, context, opponent, from, to])
+  }, [status, mode, context, opponent, period])
 
   const localQuery = useQuery({
     queryKey: ['local-matches'],
@@ -95,13 +92,13 @@ export function HistoryScreen() {
       if (mode && m.config.mode !== mode) return false
       if (context && m.context !== context) return false
       if (opponent && !playedAgainst(m, me.playerId, opponent)) return false
-      if (from && Date.parse(m.startedAt) < Date.parse(dayStart(from))) return false
-      if (to && Date.parse(m.startedAt) > Date.parse(dayEnd(to))) return false
+      if (filter.from && Date.parse(m.startedAt) < Date.parse(filter.from)) return false
+      if (filter.to && Date.parse(m.startedAt) > Date.parse(filter.to)) return false
       return true
     }
     return mergeMatchLists(localItems, serverItems, unsyncedIds(localQuery.data ?? []))
       .filter((m) => !localItems.includes(m) || fits(m))
-  }, [listQuery.data, localQuery.data, status, mode, context, opponent, from, to, me.playerId])
+  }, [listQuery.data, localQuery.data, status, mode, context, opponent, filter, me.playerId])
 
   // Next to a list the latest match is open right away.
   const shownId = selectedId ?? (layout === 'phone' ? null : (matches[0]?.id ?? null))
@@ -139,14 +136,14 @@ export function HistoryScreen() {
   const selectMatch = (id: string) => setSearchParams({ match: id })
 
   // What was open need not be in the new selection.
-  const narrow = (set: (value: string) => void) => (value: string) => {
+  const narrow = <T,>(set: (value: T) => void) => (value: T) => {
     set(value)
     if (selectedId) setSearchParams({}, { replace: true })
   }
 
   const showDetailOnly = layout === 'phone' && Boolean(selectedId)
 
-  const filterCount = Object.keys(filter).length
+  const filterCount = [status, mode, context, opponent, period.preset === 'all' ? '' : 'period'].filter(Boolean).length
   const select = (
     id: string,
     label: string,
@@ -167,6 +164,7 @@ export function HistoryScreen() {
   const any = { value: '', label: t('common.all') }
   const filters = (
     <>
+      <PeriodPicker label={t('stats.range')} value={period} onChange={narrow(setPeriod)} />
       {select('hist-status', t('history.filterStatus'), status, narrow(setStatus), [
         any,
         { value: 'live', label: t('history.statusLive') },
@@ -186,12 +184,6 @@ export function HistoryScreen() {
         { value: '', label: t('stats.allOpponents') },
         ...(playersQuery.data ?? []).filter((p) => !p.isMe).map((p) => ({ value: p.id, label: p.name })),
       ])}
-      <Field label={t('stats.from')} htmlFor="hist-from">
-        <TextInput id="hist-from" type="date" value={from} onChange={(e) => narrow(setFrom)(e.target.value)} />
-      </Field>
-      <Field label={t('stats.to')} htmlFor="hist-to">
-        <TextInput id="hist-to" type="date" value={to} onChange={(e) => narrow(setTo)(e.target.value)} />
-      </Field>
     </>
   )
 
@@ -203,7 +195,7 @@ export function HistoryScreen() {
     ) : matches.length === 0 ? (
       <EmptyState title={t('history.emptyTitle')} description={t('history.emptyDesc')} />
     ) : (
-      <div className="stack">
+      <Section className="history-list">
         <div className="list">
           {matches.map((m) => (
             <MatchRow key={m.id} match={m} selected={shownId === m.id} onClick={() => selectMatch(m.id)} />
@@ -214,7 +206,7 @@ export function HistoryScreen() {
             {t('common.loadMore')}
           </Button>
         ) : null}
-      </div>
+      </Section>
     )
 
   const detailPane = detail ? (
@@ -259,7 +251,7 @@ export function HistoryScreen() {
           </div>
         </Modal>
       ) : (
-        <div className="filter-bar history-filters">{filters}</div>
+        <Block className="filter-bar">{filters}</Block>
       )}
 
       {layout === 'phone' ? (
@@ -328,8 +320,8 @@ function MatchHistoryDetail({
   const winnerOf = (set: number, leg: number) => state.legs.find((l) => l.set === set && l.leg === leg)?.winner
 
   return (
-    <div className="stack detail">
-      <header className="stack-sm">
+    <div className="detail">
+      <Section>
         {/* The rows of the list are told from the own side. Here everyone keeps the place they had at the board. */}
         <div className={detail.sides.length === 2 ? 'result result-duel' : 'result'}>
           {detail.sides.map((side, i) => (
@@ -349,19 +341,27 @@ function MatchHistoryDetail({
             </div>
           ))}
         </div>
-        <p className="muted">
-          {formatConfigSummary(detail.config)}
-          <br />
-          {fmtDateTime(detail.startedAt)}
+        <p className="muted small">
+          {formatConfigSummary(detail.config)}, {fmtDateTime(detail.startedAt)}
           {detail.status === 'aborted' ? `, ${t('history.statusAborted')}` : ''}
         </p>
-      </header>
-
-      {detail.status === 'live' ? (
-        <Button variant="primary" size="lg" onClick={onOpenLive}>
-          {t('history.openMatch')}
-        </Button>
-      ) : null}
+        {detail.status === 'live' ? (
+          <Button variant="primary" size="lg" onClick={onOpenLive}>
+            {t('history.openMatch')}
+          </Button>
+        ) : null}
+        {myParticipant && myParticipant.consent !== 'pending' && (detail.status === 'finished' || myParticipant.consent === 'declined') ? (
+          <Block className="block-rows detail-counts">
+            <Toggle
+              id="history-counts"
+              label={t('history.counts')}
+              checked={myParticipant.consent === 'accepted'}
+              disabled={consentBusy}
+              onChange={(counts) => onConsent(counts ? 'accepted' : 'declined')}
+            />
+          </Block>
+        ) : null}
+      </Section>
 
       {myParticipant?.consent === 'pending' ? (
         <Notice tone="warning">
@@ -375,16 +375,6 @@ function MatchHistoryDetail({
             </Button>
           </div>
         </Notice>
-      ) : myParticipant && (detail.status === 'finished' || myParticipant.consent === 'declined') ? (
-        <Block className="block-rows">
-          <Toggle
-            id="history-counts"
-            label={t('history.counts')}
-            checked={myParticipant.consent === 'accepted'}
-            disabled={consentBusy}
-            onChange={(counts) => onConsent(counts ? 'accepted' : 'declined')}
-          />
-        </Block>
       ) : null}
 
       <MatchStatsView meta={detail} state={state} />
@@ -407,9 +397,11 @@ function MatchHistoryDetail({
       })}
 
       {detail.permissions.manage && !offline ? (
-        <Button variant="danger-soft" className="detail-delete" onClick={onDelete}>
-          {t('history.deleteMatch')}
-        </Button>
+        <Block className="block-rows">
+          <button type="button" className="menu-row menu-row-danger" onClick={onDelete}>
+            {t('history.deleteMatch')}
+          </button>
+        </Block>
       ) : null}
     </div>
   )

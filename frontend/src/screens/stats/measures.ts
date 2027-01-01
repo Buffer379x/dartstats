@@ -1,9 +1,11 @@
 import type { RankingEntry } from '../../api/types'
 import i18n from '../../i18n'
 import { fmtDec, fmtInt, fmtPct } from '../../ui/format'
+import type { Topic } from '../../ui/icons'
 
 interface Measure {
   label: string
+  topic: Topic
   value: (e: RankingEntry) => number | null
   format: (value: number) => string
   /** What the value rests on, and how much of it there must be: three good visits make nobody the best. */
@@ -27,33 +29,33 @@ const attempts = ({ checkout: c }: RankingEntry) =>
 
 export const MEASURES = {
   average: {
-    label: 'stats.average', value: (e) => e.x01.average, format: (v) => fmtDec(v, 2),
+    label: 'stats.average', topic: 'scoring', value: (e) => e.x01.average, format: (v) => fmtDec(v, 2),
     basis: (e) => e.x01.darts, least: 90, leastText: 'ranking.leastDarts', note: (e) => darts(e.x01.darts),
   },
   first9: {
-    label: 'stats.first9', value: (e) => e.x01.first9, format: (v) => fmtDec(v, 2),
+    label: 'stats.first9', topic: 'scoring', value: (e) => e.x01.first9, format: (v) => fmtDec(v, 2),
     basis: (e) => e.x01.first9Darts, least: 45, leastText: 'ranking.leastDarts', note: (e) => darts(e.x01.first9Darts),
   },
   checkoutRate: {
-    label: 'stats.checkoutRate', value: (e) => e.checkout.rate, format: (v) => fmtPct(v),
+    label: 'stats.checkoutRate', topic: 'finish', value: (e) => e.checkout.rate, format: (v) => fmtPct(v),
     basis: (e) => e.checkout.recordedAttempts, least: 10, leastText: 'ranking.leastAttempts',
     note: attempts,
   },
   checkoutHighest: {
-    label: 'stats.checkoutHighest', value: (e) => e.checkout.highest, format: fmtInt, note: (e) => darts(e.x01.darts),
+    label: 'stats.checkoutHighest', topic: 'finish', value: (e) => e.checkout.highest, format: fmtInt, note: (e) => darts(e.x01.darts),
   },
   count180: {
-    label: 'stats.count180', value: (e) => some(e.x01.count180), format: fmtInt, note: (e) => darts(e.x01.darts),
+    label: 'stats.count180', topic: 'scoring', value: (e) => some(e.x01.count180), format: fmtInt, note: (e) => darts(e.x01.darts),
   },
   winRate: {
-    label: 'stats.winRate', value: (e) => e.matches.winRate, format: (v) => fmtPct(v),
+    label: 'stats.winRate', topic: 'games', value: (e) => e.matches.winRate, format: (v) => fmtPct(v),
     basis: (e) => e.matches.played, least: 3, leastText: 'ranking.leastMatches', note: record, competitive: true,
   },
   wins: {
-    label: 'ranking.wins', value: (e) => some(e.matches.won), format: fmtInt, note: record, competitive: true,
+    label: 'ranking.wins', topic: 'games', value: (e) => some(e.matches.won), format: fmtInt, note: record, competitive: true,
   },
   cricket: {
-    label: 'stats.cricketMpr', value: (e) => e.cricket.marksPerRound, format: (v) => fmtDec(v, 2),
+    label: 'stats.cricketMpr', topic: 'scoring', value: (e) => e.cricket.marksPerRound, format: (v) => fmtDec(v, 2),
     basis: (e) => e.cricket.darts, least: 45, leastText: 'ranking.leastDarts', note: (e) => darts(e.cricket.darts),
   },
 } satisfies Record<string, Measure> as Record<string, Measure>

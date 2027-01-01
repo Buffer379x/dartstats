@@ -1,14 +1,8 @@
-@media (max-width: 999px) {
-  .history-filters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 /* The list and the match it points to, each scrolls on its own so that the place in the list stays. */
 .master-detail {
   display: grid;
   grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr);
-  gap: var(--sp-10);
+  gap: var(--gap);
   align-items: start;
 }
 
@@ -18,12 +12,17 @@
   min-width: 0;
   max-height: 100dvh;
   overflow-y: auto;
-  padding: var(--sp-3) var(--sp-1) var(--sp-8);
-  scrollbar-width: thin;
+  border-radius: var(--r-block);
+  scrollbar-width: none;
 }
 
 .detail {
-  gap: var(--sp-6);
+  display: grid;
+  gap: var(--gap);
+}
+
+.detail-counts {
+  border-top: 1px solid var(--border);
 }
 
 .result {
@@ -77,9 +76,4 @@
 
 .notice .notice-actions {
   flex: 0 0 auto;
-}
-
-.detail-delete {
-  align-self: flex-start;
-  margin-left: calc(-1 * var(--sp-4));
 }

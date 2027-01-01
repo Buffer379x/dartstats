@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.9.0] - 2027-01-01
+
 ### Neu
 
 - Backup wiederherstellen ohne SSH: Unter *Verwaltung → Backups* genügen das Admin-Passwort und ein Code aus einer Datei auf dem Webspace. Vorher sichert die App den jetzigen Stand und holt ihn von selbst zurück, falls etwas nicht klappt. Wird die Seite geschlossen, geht es beim nächsten Besuch weiter

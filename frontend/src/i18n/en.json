@@ -732,13 +732,13 @@
     "leave": "Leave again",
     "invitedBy": "{{name}} invites you to a match.",
     "waiting": "You are in. As soon as {{name}} starts the match, it continues here.",
-    "startedWithout": "{{name}} has started the match. If you are in the line-up, it continues in a moment.",
+    "startedWithout": "{{name}} has started the match without you.",
     "ended": "This code is not valid or has expired.",
     "otherCode": "Enter another code",
     "needsConnection": "Joining needs a connection.",
     "boardTitle": "Show on a television",
     "boardDesc": "Shows the score in large figures on a television or another device. Nobody has to sign in there.",
-    "boardPrivacy": "For 24 hours, whoever has the code sees the names and the score of this match and of every other one you start. Statistics and profiles are not included. You can stop it at any time.",
+    "boardPrivacy": "For 24 hours, whoever has the code sees the names, the score and the figures of this match and of every other one you start. Profiles and earlier results are not included. You can stop it at any time.",
     "boardStart": "Start the display",
     "boardStop": "Stop the display",
     "boardHint": "Open {{address}} on the television and enter the code. A phone or tablet can scan it.",
@@ -748,6 +748,11 @@
     "tvShow": "Show the score",
     "tvEntry": "Watch a score with a code",
     "waitingForMatch": "The next match will appear here.",
-    "fullscreen": "Full screen"
+    "fullscreen": "Full screen",
+    "changed": "Somebody has just joined or left. Check the line-up, then start.",
+    "boardOther": "Your display is not showing this match at the moment.",
+    "boardSwitch": "Show this match",
+    "boardRunning": "Your display for the television is open to everybody with the code.",
+    "boardOpen": "Open"
   }
 }

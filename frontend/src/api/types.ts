@@ -174,6 +174,8 @@ export interface CreateMatchRequest {
   deviceId: string
   /** With the ghost among the players, and only then. */
   ghost?: Ghost
+  /** Code of the own lobby it grew out of. Whoever joined there has agreed to this match. */
+  lobby?: string
 }
 
 export interface AppendEventsRequest {
@@ -369,7 +371,7 @@ export interface Lobby {
   isHost: boolean
   joined: boolean
   players: { playerId: string; name: string }[]
-  /** The match has begun. Without matchId the server does not know it yet, or I do not take part. */
+  /** The match has begun. Without matchId I do not take part. */
   started: boolean
   matchId: string | null
 }
@@ -379,6 +381,8 @@ export interface SharedBoard {
   code: string
   url: string
   expiresAt: string
+  /** What it shows now. null: waiting for the next one. */
+  matchId: string | null
 }
 
 /** A match as anybody with the code of a board sees it. */

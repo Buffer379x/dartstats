@@ -69,11 +69,9 @@ export const api = {
     put<void>(`/matches/${id}/participation`, { consent }),
 
   openLobby: () => post<Lobby>('/lobbies'),
-  closeLobby: () => del('/me/lobby'),
-  lobby: (code: string) => get<Lobby>(`/lobbies/${encodeURIComponent(code)}`),
+  lobby: (code: string, signal?: AbortSignal) => get<Lobby>(`/lobbies/${encodeURIComponent(code)}`, signal),
   joinLobby: (code: string) => post<Lobby>(`/lobbies/${encodeURIComponent(code)}/join`),
   leaveLobby: (code: string) => post<void>(`/lobbies/${encodeURIComponent(code)}/leave`),
-  startLobby: (code: string, matchId: string) => put<void>(`/lobbies/${encodeURIComponent(code)}/match`, { matchId }),
 
   /** undefined = none is open. */
   sharedBoard: () => get<SharedBoard | undefined>('/me/board'),

@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\Codes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -11,6 +13,13 @@ use Tests\TestCase;
 class CodeTest extends TestCase
 {
     use RefreshDatabase;
+
+    /** As in production: its keys and locks are rows with a limited length. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['cache.default' => 'database']);
+    }
 
     private function match(User ...$players): array
     {
@@ -44,7 +53,6 @@ class CodeTest extends TestCase
         $this->postJson('/api/v1/lobbies')->assertUnauthorized();
         $lobby = $this->as($host)->postJson('/api/v1/lobbies')->assertOk()->assertJsonPath('isHost', true)->assertJsonPath('players', [])->json();
         $this->assertStringEndsWith('/lobby#'.$lobby['code'], $lobby['url']);
-        $this->postJson('/api/v1/lobbies')->assertJsonPath('code', $lobby['code']);
         $url = '/api/v1/lobbies/'.$lobby['code'];
         // Typed by hand, with a gap and in small letters.
         $typed = '/api/v1/lobbies/'.strtolower(substr($lobby['code'], 0, 3).'-'.substr($lobby['code'], 3));
@@ -53,14 +61,12 @@ class CodeTest extends TestCase
         $this->postJson($url.'/join')->assertOk()->assertJsonCount(1, 'players');
         $this->as($stranger)->postJson($url.'/join')->assertJsonCount(2, 'players');
         $this->postJson($url.'/leave')->assertNoContent();
-        $this->putJson($url.'/match', ['matchId' => (string) Str::uuid()])->assertForbidden();
         $this->getJson('/api/v1/lobbies/ZZZZZZ')->assertNotFound();
+        $this->postJson('/api/v1/lobbies/'.str_repeat('Z', 300).'/join')->assertNotFound();
 
-        $match = $this->match($host, $guest, $late);
+        $match = ['lobby' => $lobby['code']] + $this->match($host, $guest, $late);
         $this->as($host)->getJson($url)->assertJsonPath('players.0.playerId', $guest->profile()->id)->assertJsonCount(1, 'players');
-        $this->putJson($url.'/match', ['matchId' => $match['id']])->assertNoContent();
-        $this->as($guest)->getJson($url)->assertJsonPath('matchId', null);
-        $this->as($host)->postJson('/api/v1/matches', $match)->assertOk()
+        $this->postJson('/api/v1/matches', $match)->assertOk()
             ->assertJsonPath('sides.1.members.0.consent', 'accepted')
             ->assertJsonPath('sides.2.members.0.consent', 'pending');
         $this->as($guest)->getJson($url)->assertJsonPath('matchId', $match['id']);
@@ -68,20 +74,61 @@ class CodeTest extends TestCase
         $this->as($stranger)->getJson($url)->assertJsonPath('matchId', null);
         $this->postJson($url.'/join')->assertConflict()->assertJsonPath('code', 'lobby_closed');
 
-        $next = $this->as($host)->postJson('/api/v1/lobbies')->json('code');
+        // For those who are in, a second tap changes nothing.
+        $this->as($guest)->postJson($url.'/join')->assertOk()->assertJsonPath('matchId', $match['id']);
+
+        // The next lobby is another one, and this one still leads to its match.
+        $next = $this->as($host)->postJson('/api/v1/lobbies')->assertJsonPath('players', [])->json('code');
         $this->assertNotSame($lobby['code'], $next);
-        $this->deleteJson('/api/v1/me/lobby')->assertNoContent();
-        $this->getJson('/api/v1/lobbies/'.$next)->assertNotFound();
+        $this->as($guest)->getJson($url)->assertJsonPath('matchId', $match['id']);
     }
 
-    public function test_a_lobby_names_no_match_of_somebody_else_and_ends_with_its_time_and_host(): void
+    public function test_joining_is_the_consent_to_one_match_of_the_host(): void
+    {
+        [$host, $other, $guest] = User::factory(3)->create();
+        $guest->forceFill(['settings' => ['consentMode' => 'confirm'] + $guest->settings])->save();
+        $code = $this->as($host)->postJson('/api/v1/lobbies')->json('code');
+        $url = '/api/v1/lobbies/'.$code;
+        $this->as($guest)->postJson($url.'/join')->assertOk();
+        $consent = fn ($user, $match, $expected) => $this->as($user)->postJson('/api/v1/matches', $match)->assertOk()
+            ->assertJsonPath('sides.1.members.0.consent', $expected);
+
+        $consent($other, ['lobby' => $code] + $this->match($other, $guest), 'pending');
+        $this->getJson($url)->assertJsonPath('started', false);
+        $consent($host, $this->match($host, $guest), 'pending');
+        $match = ['lobby' => $code] + $this->match($host, $guest);
+        $consent($host, $match, 'accepted');
+        // The answer got lost, so the same request comes again.
+        $consent($host, $match, 'accepted');
+        $consent($host, ['lobby' => $code] + $this->match($host, $guest), 'pending');
+        $this->getJson($url)->assertJsonPath('matchId', $match['id']);
+        $this->deleteJson('/api/v1/matches/'.$match['id'])->assertNoContent();
+        $consent($host, $match, 'pending');
+    }
+
+    public function test_a_consent_stays_with_the_account_that_gave_it(): void
+    {
+        [$host, $guest, $disabled, $successor] = User::factory(4)->create();
+        $successor->forceFill(['settings' => ['consentMode' => 'confirm'] + $successor->settings])->save();
+        $profile = $guest->profile()->id;
+        $code = $this->as($host)->postJson('/api/v1/lobbies')->json('code');
+        $url = '/api/v1/lobbies/'.$code;
+        $this->as($guest)->postJson($url.'/join')->assertOk();
+        $this->as($disabled)->postJson($url.'/join')->assertJsonCount(2, 'players');
+        $disabled->forceFill(['is_active' => false])->save();
+        DB::table('players')->where('user_id', $successor->id)->delete();
+        DB::table('players')->where('id', $profile)->update(['user_id' => $successor->id]);
+
+        $this->as($host)->getJson($url)->assertJsonPath('players', []);
+        $match = ['lobby' => $code] + $this->match($host, $successor->refresh());
+        $this->assertSame($profile, $match['sides'][1]['members'][0]['playerId']);
+        $this->postJson('/api/v1/matches', $match)->assertOk()->assertJsonPath('sides.1.members.0.consent', 'pending');
+    }
+
+    public function test_a_lobby_ends_with_its_host_and_its_time(): void
     {
         [$host, $other] = User::factory(2)->create();
-        $foreign = $this->match($other, $host);
-        $this->as($other)->postJson('/api/v1/matches', $foreign)->assertOk();
         $url = '/api/v1/lobbies/'.$this->as($host)->postJson('/api/v1/lobbies')->json('code');
-        $this->putJson($url.'/match', ['matchId' => $foreign['id']])->assertNoContent();
-        $this->getJson($url)->assertJsonPath('matchId', null);
         $host->forceFill(['is_active' => false])->save();
         $this->as($other)->getJson($url)->assertNotFound();
         $host->forceFill(['is_active' => true])->save();
@@ -128,6 +175,40 @@ class CodeTest extends TestCase
         $view()->assertJsonPath('match.id', $next['id']);
 
         $this->as($a)->deleteJson('/api/v1/me/board')->assertNoContent();
+        $view()->assertNotFound();
+    }
+
+    public function test_a_board_shows_what_was_chosen_and_nothing_from_before(): void
+    {
+        $a = User::factory()->create();
+        $share = fn ($match) => $this->as($a)->postJson('/api/v1/me/board', ['matchId' => $match['id']])->assertOk()->assertJsonPath('matchId', $match['id'])->json('code');
+        $create = function ($match) use ($a) {
+            $this->as($a)->postJson('/api/v1/matches', $match)->assertOk();
+
+            return $match;
+        };
+        $first = $create($this->match($a));
+        $this->travel(1)->hours();
+        $second = $create($this->match($a));
+        $offline = $this->match($a);
+        $this->travel(1)->hours();
+        $code = $share($first);
+        $view = fn () => $this->anonymous()->postJson('/api/v1/boards/view', ['code' => $code]);
+        $view()->assertJsonPath('match.id', $first['id']);
+        $create($offline);
+        $view()->assertJsonPath('match.id', $first['id']);
+
+        // Another one only when asked to, and under the same code.
+        $this->as($a)->getJson('/api/v1/me/board')->assertJsonPath('matchId', $first['id']);
+        $this->assertSame($code, $share($second));
+        $view()->assertJsonPath('match.id', $second['id']);
+
+        // What is left of a stopped one opens nothing.
+        $entry = Cache::get("board:$code");
+        $this->as($a)->deleteJson('/api/v1/me/board')->assertNoContent();
+        Codes::save('board', $entry);
+        $view()->assertNotFound();
+        $this->assertNotSame($code, $share($first));
         $view()->assertNotFound();
     }
 

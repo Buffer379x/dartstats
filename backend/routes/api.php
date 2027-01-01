@@ -44,12 +44,10 @@ Route::middleware('access')->group(function () {
     Route::post('me/board', [Controllers\BoardController::class, 'store']);
     Route::delete('me/board', [Controllers\BoardController::class, 'destroy']);
     Route::post('lobbies', [Controllers\LobbyController::class, 'store'])->middleware('throttle:30,1,lobby-open');
-    Route::delete('me/lobby', [Controllers\LobbyController::class, 'destroy']);
     Route::middleware('throttle:120,1,lobby')->group(function () {
         Route::get('lobbies/{code}', [Controllers\LobbyController::class, 'show']);
         Route::post('lobbies/{code}/join', [Controllers\LobbyController::class, 'join']);
         Route::post('lobbies/{code}/leave', [Controllers\LobbyController::class, 'leave']);
-        Route::put('lobbies/{code}/match', [Controllers\LobbyController::class, 'start']);
     });
 });
 Route::prefix('admin')->middleware('access:admin')->group(function () {

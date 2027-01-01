@@ -59,6 +59,7 @@ export function newLocalMatch(input: {
   /** Players of this list that the server does not know yet. */
   newGuests: { id: string; name: string }[]
   ghost?: Ghost | null
+  lobby?: string
 }): LocalMatch {
   const id = crypto.randomUUID()
   const startedAt = new Date().toISOString()
@@ -82,6 +83,7 @@ export function newLocalMatch(input: {
       id, config: input.config, context: input.context, startedAt, deviceId: input.deviceId,
       sides: sides.map((s) => ({ name: s.name, members: s.members.map((m) => ({ id: m.id, playerId: m.playerId })) })),
       ...(input.ghost ? { ghost: input.ghost } : {}),
+      ...(input.lobby ? { lobby: input.lobby } : {}),
     },
     guests: input.newGuests.filter((g) => used.has(g.id)),
     ghost: input.ghost ?? null,

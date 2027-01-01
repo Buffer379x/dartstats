@@ -21,6 +21,7 @@ import './match/MatchScreen.css'
 import './TvScreen.css'
 
 const NO_DOUBLES: number[] = []
+const CODE_LENGTH = 8
 
 /** The score for a whole room. It needs a code but no account, and nothing on it can be operated. */
 export function TvScreen() {
@@ -33,7 +34,8 @@ export function TvScreen() {
     if (updateReady) void triggerUpdate()
   }, [updateReady, triggerUpdate])
 
-  return code ? <Board key={code} code={code} /> : <Entry />
+  if (!code) return <Entry />
+  return code.length === CODE_LENGTH ? <Board key={code} code={code} /> : <Entry ended />
 }
 
 function Entry({ ended = false }: { ended?: boolean }) {
@@ -52,7 +54,7 @@ function Entry({ ended = false }: { ended?: boolean }) {
           </Notice>
         ) : null}
         <p className="muted">{t('codes.tvDesc')}</p>
-        <CodeForm submit={t('codes.tvShow')} length={8} onCode={(code) => navigate(`/tv#${code}`, { replace: true })} />
+        <CodeForm submit={t('codes.tvShow')} length={CODE_LENGTH} onCode={(code) => navigate(`/tv#${code}`, { replace: true })} />
         <Link to="/" className="btn btn-ghost btn-full">
           {t('auth.backToSignIn')}
         </Link>
@@ -64,21 +66,30 @@ function Entry({ ended = false }: { ended?: boolean }) {
 function Board({ code }: { code: string }) {
   const { t } = useTranslation()
   const { phase, view, offline } = useBoard(code)
-  useWakeLock()
+  if (phase === 'ended') return <Entry ended />
+  return (
+    <>
+      <KeepOn />
+      {view?.match ? (
+        <Live match={view.match} events={view.events} offline={offline} />
+      ) : (
+        <div className="tv tv-waiting">
+          <BrandMark size={72} />
+          {phase === 'loading' && !offline ? <LoadingState /> : <p role="status">{t(offline ? 'errors.offline' : 'codes.waitingForMatch')}</p>}
+        </div>
+      )}
+    </>
+  )
+}
 
+/** The screen neither sleeps nor scrolls, for as long as there is something to show. */
+function KeepOn() {
+  useWakeLock()
   useEffect(() => {
     document.documentElement.classList.add('match-lock')
     return () => document.documentElement.classList.remove('match-lock')
   }, [])
-
-  if (phase === 'ended') return <Entry ended />
-  if (view?.match) return <Live match={view.match} events={view.events} offline={offline} />
-  return (
-    <div className="tv tv-waiting">
-      <BrandMark size={72} />
-      {phase === 'loading' && !offline ? <LoadingState /> : <p role="status">{t(offline ? 'errors.offline' : 'codes.waitingForMatch')}</p>}
-    </div>
-  )
+  return null
 }
 
 function Live({ match, events, offline }: { match: BoardMatch; events: StoredEvent[]; offline: boolean }) {
@@ -119,12 +130,18 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
           {sides.length <= 2 ? <Comparison meta={match} state={state} /> : null}
         </div>
       ) : (
+        <>
+        <p className="sr-only" aria-live="polite">
+          {sides.map((side, i) => `${sideDisplayName(side)} ${state.sides[i].points}`).join(', ')}
+          {`. ${t('match.throws', { name: sides.flatMap((s) => s.members).find((m) => m.id === state.thrower)?.name ?? '' })}`}
+        </p>
         <div className={`stage tv-stage stage-${config.mode} ${sides.length > 2 ? 'stage-many' : ''}`}>
           <div className="stage-board">
             <Scoreboard meta={match} state={state} route={route} />
             {cricket ? <CricketMarks meta={match} state={state} /> : null}
           </div>
         </div>
+        </>
       )}
     </div>
   )

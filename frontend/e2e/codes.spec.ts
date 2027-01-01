@@ -36,6 +36,11 @@ test('a friend joins with a code and follows the match', async ({ page, browser,
   await expect(page.getByText('Dabei: Ben')).toBeVisible()
   await page.getByRole('button', { name: 'Fertig' }).click()
   await expect(page.getByRole('button', { name: 'Ben entfernen' })).toBeVisible()
+  // Still invited and still in the line-up after a detour.
+  await page.goto('/')
+  await page.goto('/play')
+  await page.getByRole('button', { name: '301', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Ben entfernen' })).toBeVisible()
   await page.getByRole('button', { name: 'Match starten' }).click()
   await expect(page).toHaveURL(/\/match\//)
   await expect(friend).toHaveURL(page.url())
@@ -74,11 +79,26 @@ test('a television shows the score without an account until it is stopped', asyn
   await page.getByRole('button', { name: 'Match starten' }).click()
   await expect(score(tv, 0)).toHaveText('501')
 
+  // Looking at it from another match changes nothing until asked to.
+  await page.goto('/play')
+  await page.getByRole('button', { name: '301', exact: true }).click()
+  const shares: string[] = []
+  page.on('request', (r) => { if (r.url().endsWith('/me/board')) shares.push(r.method()) })
+  await page.getByRole('button', { name: 'Match starten' }).click()
+  await expect(score(tv, 0)).toHaveText('301')
   await page.getByRole('button', { name: 'Weitere Aktionen' }).click()
   await page.getByRole('button', { name: 'Auf dem Fernseher zeigen' }).click()
   expect(await code(page)).toBe(shared)
+  await page.keyboard.press('Escape')
+  expect(shares).not.toContain('POST')
+
+  // It can be stopped without any match.
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Öffnen' }).click()
+  expect(await code(page)).toBe(shared)
+  await expectNoSidewaysScroll(page)
   await stop.click()
-  await expect(start).toBeVisible()
+  await expect(page.getByText('Deine Anzeige für den Fernseher')).toBeHidden()
   await expect(tv.getByText('Diese Anzeige wurde beendet oder der Code stimmt nicht.')).toBeVisible()
   await tv.context().close()
 })

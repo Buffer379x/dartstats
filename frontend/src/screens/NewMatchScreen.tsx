@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { api } from '../api/endpoints'
 import type { GhostKind, Player } from '../api/types'
 import { useGhosts } from '../app/ghosts'
 import { useCreateGuest, usePlayers } from '../app/players'
@@ -34,15 +33,11 @@ import { useLobby } from './codes/useLobby'
 import { loadLastSetup, saveLastSetup } from './setupStorage'
 import { GameFields } from './setup/GameFields'
 import { GhostFields } from './setup/GhostFields'
+import { soloWith, teamsWith, type TeamDraft } from './setup/lineup'
 import { useGameSetup } from './setup/useGameSetup'
 
 /** Somewhat below the average of a pub player, so that the first match is not lost at once. */
 const FIRST_BOT = 4
-
-interface TeamDraft {
-  name: string
-  playerIds: string[]
-}
 
 export function NewMatchScreen() {
   const { t } = useTranslation()
@@ -170,11 +165,13 @@ export function NewMatchScreen() {
   }
 
   const [inviteOpen, setInviteOpen] = useState(false)
-  const { lobby, error: lobbyError, retry: retryLobby, open: openLobby } = useLobby((id) => {
+  // Into both line-ups, so that switching to teams and back neither loses nor revives anybody.
+  const lobby = useLobby((change) => {
     // Somebody whose account is newer than the list on this screen.
-    if (!playerMap.has(id)) void playersQuery.refetch()
-    addPlayer(id)
-  }, removePlayer)
+    if (change.joined.some((id) => !playerMap.has(id))) void playersQuery.refetch()
+    setSoloIds((prev) => soloWith(prev, change))
+    setTeamDrafts((prev) => teamsWith(prev, change))
+  })
 
   /** Another strength is another player, in the same place. */
   const changeLevel = (direction: -1 | 1) => {
@@ -231,6 +228,10 @@ export function NewMatchScreen() {
     setStarting(true)
     setSubmitError(null)
     try {
+      if (!(await lobby.settled())) {
+        setSubmitError(t('codes.changed'))
+        return
+      }
       const sides = teamsEnabled
         ? validTeams.map((td) => ({
             name: td.name.trim() || null,
@@ -248,9 +249,8 @@ export function NewMatchScreen() {
         ...(ghost ? { ghost: ghost.kind } : {}),
       })
 
-      const id = await startMatch({ me, config, context: 'match', sides, ghost })
-      // Those who came with the code are taken along. Without a connection they find the match on their start page.
-      if (lobby && lobby.players.length > 0) await api.startLobby(lobby.code, id).catch(() => undefined)
+      const id = await startMatch({ me, config, context: 'match', sides, ghost, lobby: lobby.lobby?.code })
+      lobby.forget()
       navigate(`/match/${id}`)
     } catch (err) {
       setSubmitError(errorText(err))
@@ -456,7 +456,7 @@ export function NewMatchScreen() {
                 {offline ? null : (
                   <Button
                     onClick={() => {
-                      openLobby()
+                      lobby.open()
                       setInviteOpen(true)
                     }}
                   >
@@ -491,7 +491,7 @@ export function NewMatchScreen() {
         </div>
       </div>
 
-      <InviteDialog open={inviteOpen} lobby={lobby} error={lobbyError} onRetry={retryLobby} onClose={() => setInviteOpen(false)} />
+      <InviteDialog open={inviteOpen} lobby={lobby.lobby} error={lobby.error} onRetry={lobby.open} onClose={() => setInviteOpen(false)} />
     </div>
   )
 }

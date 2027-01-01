@@ -16,6 +16,8 @@ test('news of the same match are added, once', () => {
 
 test('a gap asks for everything again', () => {
   expect(mergeBoard(view('a', 1, [1]), view('a', 3, [3]))).toBeNull()
+  expect(mergeBoard(null, view('a', 2, [1]))).toBeNull()
+  expect(mergeBoard(view('a', 1, [1]), view('b', 2, [2]))).toBeNull()
 })
 
 test('another match, or none, takes the place of the last', () => {

@@ -729,13 +729,13 @@
     "leave": "Doch nicht mitspielen",
     "invitedBy": "{{name}} lädt dich zu einem Match ein.",
     "waiting": "Du bist dabei. Sobald {{name}} das Match startet, geht es hier weiter.",
-    "startedWithout": "{{name}} hat das Match gestartet. Stehst du in der Aufstellung, geht es gleich weiter.",
+    "startedWithout": "{{name}} hat das Match ohne dich gestartet.",
     "ended": "Dieser Code ist nicht oder nicht mehr gültig.",
     "otherCode": "Anderen Code eingeben",
     "needsConnection": "Zum Beitreten braucht es eine Verbindung.",
     "boardTitle": "Auf dem Fernseher zeigen",
     "boardDesc": "Zeigt den Spielstand groß auf einem Fernseher oder einem anderen Gerät. Dort ist keine Anmeldung nötig.",
-    "boardPrivacy": "Wer den Code hat, sieht 24 Stunden lang Namen und Spielstand dieses Matches und aller weiteren, die du startest. Statistiken und Profile sind nicht dabei. Du kannst die Anzeige jederzeit beenden.",
+    "boardPrivacy": "Wer den Code hat, sieht 24 Stunden lang Namen, Spielstand und die Werte aus diesem Match und aus allen weiteren, die du startest. Profile und frühere Ergebnisse sind nicht dabei. Du kannst die Anzeige jederzeit beenden.",
     "boardStart": "Anzeige starten",
     "boardStop": "Anzeige beenden",
     "boardHint": "Öffne {{address}} am Fernseher und gib den Code ein. Ein Handy oder Tablet kann ihn scannen.",
@@ -745,6 +745,11 @@
     "tvShow": "Spielstand zeigen",
     "tvEntry": "Spielstand mit Code ansehen",
     "waitingForMatch": "Hier erscheint das nächste Match.",
-    "fullscreen": "Ganzer Bildschirm"
+    "fullscreen": "Ganzer Bildschirm",
+    "changed": "Gerade ist jemand dazugekommen oder gegangen. Prüfe die Aufstellung und starte dann.",
+    "boardOther": "Deine Anzeige zeigt gerade nicht dieses Match.",
+    "boardSwitch": "Dieses Match zeigen",
+    "boardRunning": "Deine Anzeige für den Fernseher ist für alle mit dem Code offen.",
+    "boardOpen": "Öffnen"
   }
 }

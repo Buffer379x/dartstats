@@ -6,7 +6,9 @@ use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
 use App\Policies\MatchPolicy;
+use App\Services\Boards;
 use App\Services\Ghosts;
+use App\Services\Lobbies;
 use App\Services\MatchData;
 use App\Services\MatchWriter;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -106,6 +108,7 @@ final class MatchController extends Controller
             'sides.*.members.*.playerId' => Input::UUID.'|distinct:strict',
             'startedAt' => 'required|string',
             'deviceId' => self::DEVICE,
+            'lobby' => 'sometimes|required|string|max:32',
             'ghost' => 'sometimes|required|array:kind,legs',
             'ghost.kind' => 'required_with:ghost|string|in:'.implode(',', Ghosts::KINDS),
             'ghost.legs' => 'required_with:ghost|array|list|min:1|max:'.Ghosts::LEGS,
@@ -116,12 +119,17 @@ final class MatchController extends Controller
             'ghost.legs.*.visits' => 'required|array|list|max:'.Ghosts::VISITS,
         ]);
         $u = Auth::user();
-        $create = fn () => DB::transaction(fn () => MatchData::resource($this->writer->create($u, $d), $u, 'detail'), 3);
-        try {
-            return $create();
-        } catch (UniqueConstraintViolationException) {
-            return $create();
-        }
+        $m = Lobbies::start($u, $d['lobby'] ?? null, function ($agreed) use ($u, $d) {
+            $create = fn () => DB::transaction(fn () => $this->writer->create($u, $d, $agreed), 3);
+            try {
+                return $create();
+            } catch (UniqueConstraintViolationException) {
+                return $create();
+            }
+        });
+        Boards::follow($u, $m);
+
+        return MatchData::resource($m, $u, 'detail');
     }
 
     /**

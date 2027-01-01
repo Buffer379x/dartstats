@@ -21,6 +21,7 @@ import { formatModeShort, mergeMatchLists, sideDisplayName } from '../ui/matchHe
 import { formatPlace } from '../ui/modes'
 import { Block, Button, ErrorState, Figure, LoadingState, Notice, OfflineBanner, Section } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
+import { SharedBoardNotice } from './codes/ShareBoardDialog'
 import { MatchRow } from './MatchRow'
 import { loadLastSetup } from './setupStorage'
 import './HomeScreen.css'
@@ -209,6 +210,7 @@ export function HomeScreen() {
           </Button>
         </Notice>
       ) : null}
+      {offline ? null : <SharedBoardNotice />}
 
       <div className="home">
         <div className="home-column">

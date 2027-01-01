@@ -7,7 +7,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ### Neu
 
 - Mit Code einladen: *Neues Match* zeigt einen QR-Code und sechs Zeichen zum Abtippen. Wer ein eigenes Konto hat, tippt auf der Startseite auf „Mit Code beitreten“, steht sofort in der Aufstellung und landet beim Start von selbst im Match. Der Beitritt gilt als Zustimmung zu diesem Match
-- Auf dem Fernseher zeigen: Im Menü eines laufenden Matches lässt sich eine große Anzeige starten. Am Fernseher oder einem anderen Gerät genügen die Adresse mit `/tv` und der Code, eine Anmeldung ist dort nicht nötig. Die Anzeige wechselt von selbst zum nächsten Match, endet nach 24 Stunden und lässt sich jederzeit beenden. Zu sehen sind nur Namen und Spielstand
+- Auf dem Fernseher zeigen: Im Menü eines laufenden Matches lässt sich eine große Anzeige starten. Am Fernseher oder einem anderen Gerät genügen die Adresse mit `/tv` und der Code, eine Anmeldung ist dort nicht nötig. Die Anzeige wechselt von selbst zum nächsten Match, endet nach 24 Stunden und lässt sich jederzeit beenden, auch auf der Startseite. Zu sehen sind nur Namen, Spielstand und die Werte aus dem Match
 
 ## [0.6.0] - 2027-01-01
 

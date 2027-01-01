@@ -4,7 +4,7 @@ import { api } from '../api/endpoints'
 import type { BoardView } from '../api/types'
 
 export interface BoardState {
-  /** ended: the code is not or no longer valid. */
+  /** ended: the code is wrong or no longer valid. */
   phase: 'loading' | 'ready' | 'ended'
   view: BoardView | null
   offline: boolean
@@ -15,11 +15,12 @@ const SLOW = 5_000
 const SLOW_AFTER = 60_000
 const AFTER_ERROR = 8_000
 
-/** What is new on top of what is there. Another match starts over. */
+/** What is new on top of what is there. Another match starts over. null: something is missing. */
 export function mergeBoard(known: BoardView | null, news: BoardView): BoardView | null {
-  if (!news.match || known?.match?.id !== news.match.id) return news
-  const events = [...known.events, ...news.events.filter((e) => e.seq > known.events.length)]
-  // A gap: better everything once more than a wrong score.
+  if (!news.match) return news
+  const before = known?.match?.id === news.match.id ? known.events : []
+  const events = [...before, ...news.events.filter((e) => e.seq > before.length)]
+  // Better everything once more than a wrong score.
   return events.length === news.match.version ? { match: news.match, events } : null
 }
 
@@ -47,8 +48,8 @@ export function useBoard(code: string): BoardState {
           const merged = mergeBoard(view, news)
           // Waiting for a match is answered anew each time.
           if (merged?.match || view?.match) lastChange = Date.now()
+          if (!merged && view) wait = 0
           view = merged
-          wait = merged ? FAST : 0
           if (merged) setState({ phase: 'ready', view: merged, offline: false })
         } else {
           setState((s) => (s.offline ? { ...s, offline: false } : s))
@@ -56,13 +57,14 @@ export function useBoard(code: string): BoardState {
         if (Date.now() - lastChange > SLOW_AFTER) wait = SLOW
       } catch (error) {
         if (stopped) return
-        if (error instanceof ApiError && error.status === 404) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 422)) {
           stopped = true
           setState({ phase: 'ended', view: null, offline: false })
           return
         }
         wait = AFTER_ERROR
-        setState((s) => ({ ...s, offline: true }))
+        // Too many wrong codes from this connection: it goes on by itself.
+        setState((s) => ({ ...s, offline: !(error instanceof ApiError && error.status === 429) }))
       } finally {
         running = false
       }

@@ -13,8 +13,9 @@ final class MatchWriter
 {
     /**
      * @param  array<mixed>  $d
+     * @param  list<string>  $agreed  Profiles whose owners have agreed to this match already.
      */
-    public function create(User $u, array $d): \stdClass
+    public function create(User $u, array $d, array $agreed = []): \stdClass
     {
         $id = $d['id'];
         $started = Input::date($d['startedAt']);
@@ -47,14 +48,13 @@ final class MatchWriter
             ->get()
             ->keyBy('id');
         $accounts = User::whereIn('id', $players->pluck('user_id')->filter())->get()->keyBy('id');
-        $joined = Codes::joined($u, $id);
         $sides = $rows = [];
         foreach ($d['sides'] as $i => $side) {
             foreach ($side['members'] as $j => $member) {
                 $p = $players->get($target[$member['playerId']]);
                 ApiError::ensure($p !== null);
                 $pending = $p->user_id && $p->user_id !== $u->id && $accounts[$p->user_id]->settings['consentMode'] === 'confirm'
-                    && ! in_array($p->id, $joined, true);
+                    && ! in_array($p->id, $agreed, true);
                 $sides[$i]['members'][] = $member['id'];
                 $rows[] = [
                     'id' => $member['id'],

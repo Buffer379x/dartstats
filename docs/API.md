@@ -37,7 +37,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs` |
-| GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204 |
+| GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |
 | POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
 | DELETE | `/me/board` | 204, der Code gilt sofort nicht mehr |
 | GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme |
@@ -100,17 +100,15 @@ Codes stehen in der Cache-Tabelle, laufen von selbst ab und gehören in kein Bac
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| POST | `/lobbies` | eigene Runde, `Lobby`. Die offene kommt zurück, nach dem Start eine neue. Gilt 3 Stunden |
+| POST | `/lobbies` | neue Runde, `Lobby`. Gilt 3 Stunden |
 | GET | `/lobbies/{code}` | `Lobby`, 404 nach dem Ablauf |
-| POST | `/lobbies/{code}/join` | eigenes Profil eintragen → `Lobby`. 409 `lobby_closed` nach dem Start |
+| POST | `/lobbies/{code}/join` | eigenes Profil eintragen → `Lobby`. Nach dem Start 409 `lobby_closed`, außer für alle, die schon dabei sind |
 | POST | `/lobbies/{code}/leave` | 204 |
-| PUT | `/lobbies/{code}/match` | `{ matchId }` → 204, nur wer die Runde eröffnet hat. Geht vor dem Anlegen des Matches. Wer beigetreten ist, hat dem Match damit zugestimmt, auch mit `consentMode: 'confirm'` |
-| DELETE | `/me/lobby` | 204 |
 | POST | `/boards/view` | *öffentlich*. `{ code, match?, revision?, version? }` → `BoardView`, 204 ohne Änderung. Der Code steht im Body, damit er nicht in Server-Logs landet |
 
-`Lobby.matchId` steht erst da, wenn der Server das Match kennt und die fragende Person es sehen darf.
+Das Match zur Runde entsteht mit `POST /matches` und dem Feld `lobby`. Damit ist die Runde geschlossen. Wer darin steht, hat genau diesem Match zugestimmt, auch mit `consentMode: 'confirm'`. Die Zustimmung gehört dem Konto, das beigetreten ist, und gilt einmal: nicht für ein späteres Match und nicht nach dem Löschen. Ist die Runde abgelaufen, entsteht das Match ohne diese Zustimmung. `Lobby.matchId` steht nur da, wenn die fragende Person das Match sehen darf.
 
-`BoardView` zeigt das freigegebene Match, danach jedes später begonnene derselben Person, höchstens 24 Stunden lang. Abgebrochene Matches fehlen. Enthalten sind nur Namen, Regeln und Eingaben, keine Konten und keine Player-IDs. Nach 20 falschen Codes in einer Minute antwortet der Server dieser IP-Adresse mit 429.
+`BoardView` zeigt das freigegebene Match, danach jedes, das dieselbe Person nach der Freigabe beginnt, höchstens 24 Stunden lang. Früher begonnene erscheinen nie von selbst. Abgebrochene Matches fehlen. Enthalten sind nur Namen, Regeln und Eingaben, keine Konten und keine Player-IDs. Nach 20 falschen Codes in einer Minute antwortet der Server dieser IP-Adresse mit 429.
 
 ## Verwaltung (nur `admin`)
 

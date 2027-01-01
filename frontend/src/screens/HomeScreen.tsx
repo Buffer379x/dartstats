@@ -167,6 +167,7 @@ export function HomeScreen() {
       await queries.invalidateQueries({ queryKey: ['local-matches'] })
       await queries.invalidateQueries({ queryKey: ['matches'] })
       void queries.invalidateQueries({ queryKey: ['ghosts'] })
+      void queries.invalidateQueries({ queryKey: ['stats'] })
     } catch (err) {
       toast.show(errorText(err), 'danger')
     } finally {

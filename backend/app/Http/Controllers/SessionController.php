@@ -153,9 +153,14 @@ final class SessionController extends Controller
             DB::table('players')->where('id', $p->id)->update(['name' => $d['name']]);
             Accounts::changed($p->id);
         }
-        $user->settings = ($d['settings'] ?? []) + $user->settings;
-        $user->save();
 
-        return $user->me();
+        // Read again under a lock: another device may have changed another setting since this request began.
+        return DB::transaction(function () use ($user, $d) {
+            $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $user->settings = ($d['settings'] ?? []) + $user->settings;
+            $user->save();
+
+            return $user->me();
+        }, 3);
     }
 }

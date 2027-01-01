@@ -258,28 +258,46 @@ final class Tournaments
     }
 
     /**
-     * When somebody won a tournament or a season, alone or in a pair, the oldest first.
+     * When somebody won a tournament or a season, alone or in a pair, the oldest first. Like all figures of a player
+     * it takes matches they agreed to: without one, or with one they declined, it is no title of theirs.
      *
      * @return list<string>
      */
     public static function titles(string $player): array
     {
         $tournaments = DB::table('tournaments')->whereIn('id', DB::table('tournament_players')->where('player_id', $player)->select('tournament_id'))->orderBy('id')->get();
-        $won = array_filter(self::list($tournaments), fn ($t) => $t['winner'] !== null && in_array($player, array_column($t['entrants'][$t['winner']]['members'], 'playerId'), true));
-        // Without a match, when nobody else came, it was won on the day it was created.
-        $times = $tournaments->whereIn('id', array_column($won, 'id'))->pluck('created_at', 'id')->all();
-        $played = DB::table('matches')
-            ->whereIn('tournament_id', array_keys($times))
-            ->where('status', 'finished')
-            ->groupBy('tournament_id')
-            ->select('tournament_id')
-            ->selectRaw('max(started_at) as last_played')
-            ->pluck('last_played', 'tournament_id')
-            ->all();
-        $times = array_values($played + $times);
-        sort($times);
+        $newest = self::seasons($tournaments);
+        $played = $own = [];
+        foreach (self::load($tournaments) as $id => [$entrants, $rounds]) {
+            $winner = self::summary($tournaments->firstWhere('id', $id), $newest, $entrants, $rounds)['winner'];
+            if ($winner === null || ! in_array($player, array_column($entrants[$winner]['members'], 'playerId'), true)) {
+                continue;
+            }
+            // Only those that count: after a correction a final may have been played in vain.
+            foreach (array_merge(...$rounds) as $f) {
+                if (($f['match']['status'] ?? null) === 'finished') {
+                    $played[$id][] = $f['match']['id'];
+                    if (in_array($winner, $f['entrants'], true)) {
+                        $own[$id][] = $f['match']['id'];
+                    }
+                }
+            }
+        }
+        $times = [];
+        $consents = [];
+        foreach (array_chunk(array_merge([], ...array_values($played)), 500) as $chunk) {
+            $times += DB::table('matches')->whereIn('id', $chunk)->pluck('started_at', 'id')->all();
+            $consents += DB::table('match_participants')->whereIn('match_id', $chunk)->where('player_id', $player)->pluck('consent', 'match_id')->all();
+        }
+        $titles = [];
+        foreach ($own as $id => $matches) {
+            if (array_filter($matches, fn ($match) => ($consents[$match] ?? null) !== 'accepted') === []) {
+                $titles[] = max(array_map(fn ($match) => $times[$match], $played[$id]));
+            }
+        }
+        sort($titles);
 
-        return $times;
+        return $titles;
     }
 
     /**

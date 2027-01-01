@@ -99,6 +99,11 @@ class TournamentTest extends TestCase
         $this->assertSame([1, null], [$titles($b)['value'], $titles($b)['tiers'][0]['reached']['matchId']]);
         $this->assertStringStartsWith(now()->format('Y-m-d\TH:i'), $titles($b)['tiers'][0]['reached']['date']);
         $this->assertNull($titles($d)['value']);
+        // Whoever does not want a match to count has no title from it either.
+        $own = DB::table('match_participants')->where('match_id', $semi['id'])->where('player_id', $b->profile()->id);
+        $own->update(['consent' => 'declined']);
+        $this->assertNull($titles($b)['value']);
+        $own->update(['consent' => 'accepted']);
 
         // The matches of others stay theirs, the results are for everybody in the tournament.
         $f = $this->as($d)->fixtures($t);

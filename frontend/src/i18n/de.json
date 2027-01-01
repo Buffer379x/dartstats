@@ -12,7 +12,7 @@
     "not_found": "Nicht gefunden.",
     "csrf_mismatch": "Die Sitzung wurde erneuert. Bitte noch einmal versuchen.",
     "validation_failed": "Bitte prüfe deine Eingaben.",
-    "equipment_full": "Mehr als 50 Dart-Sets gehen nicht.",
+    "equipment_full": "Mehr geht nicht: höchstens 50 Dart-Sets, jedes höchstens 200-mal in Gebrauch genommen.",
     "too_many_requests": "Zu viele Versuche. Warte kurz und versuche es dann erneut.",
     "maintenance": "DartStats wird gerade aktualisiert.",
     "version_conflict": "Auf dem Server liegen neuere Eingaben.",

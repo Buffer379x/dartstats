@@ -277,7 +277,7 @@ describe('match sync', () => {
 
     expect(await countUnsynced()).toBe(1)
     server.current.online = true
-    await vi.waitFor(async () => expect(await uploadPending()).toBe(0))
+    await vi.waitFor(async () => expect((await uploadPending()).waiting).toBe(0))
     expect(stored(id)).toMatchObject({ status: 'finished', winner: 0, version: 3 })
     expect(await countUnsynced()).toBe(0)
   })

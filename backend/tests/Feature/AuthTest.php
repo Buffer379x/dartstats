@@ -263,6 +263,9 @@ class AuthTest extends TestCase
         $goals = [['period' => 'week', 'kind' => 'matches', 'target' => 3], ['period' => 'month', 'kind' => 'matches', 'target' => 20]];
         $this->patchJson('/api/v1/me', ['settings' => ['goals' => $goals]])->assertOk()->assertJsonPath('settings.goals', $goals);
         $this->patchJson('/api/v1/me', ['settings' => ['theme' => 'dark']])->assertJsonPath('settings.goals', $goals);
+        // Another device has changed something since this request has read the account.
+        DB::table('users')->where('id', $user->id)->update(['settings' => json_encode(['statsVisibility' => 'private'] + $user->fresh()->settings)]);
+        $this->patchJson('/api/v1/me', ['settings' => ['locale' => 'en']])->assertJsonPath('settings.statsVisibility', 'private')->assertJsonPath('settings.goals', $goals);
         $this->patchJson('/api/v1/me', ['settings' => ['goals' => []]])->assertJsonPath('settings.goals', []);
     }
 

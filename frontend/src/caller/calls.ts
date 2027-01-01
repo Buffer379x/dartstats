@@ -32,6 +32,8 @@ function required(meta: ScoreMeta, state: MatchState): string | null {
  */
 export function callsFor(meta: ScoreMeta, before: MatchState, after: MatchState): string[] {
   const visit = after.visits.at(-1)
+  // Ended by hand while some were still playing for their places.
+  if (after.visits.length === before.visits.length && after.status === 'finished' && before.status !== 'finished') return [i18n.t('match.matchFinished')]
   if (!visit || after.visits.length <= before.visits.length) return []
   const side = (index: number) => sideDisplayName(meta.sides[index])
 

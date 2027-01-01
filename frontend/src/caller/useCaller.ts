@@ -71,6 +71,9 @@ export function useCaller(meta: ScoreMeta | undefined, state: MatchState | null)
   useEffect(() => {
     const last = before.current
     before.current = id && state ? { id, state } : null
-    if (enabled && meta && state && last && last.id === id) speak(callsFor(meta, last.state, state), language())
+    if (!enabled || !meta || !state || last?.id !== id || !last) return
+    // Taken back while it is still being said.
+    if (state.visits.length < last.state.visits.length) silence()
+    else speak(callsFor(meta, last.state, state), language())
   }, [enabled, meta, state, id])
 }

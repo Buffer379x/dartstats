@@ -12,7 +12,7 @@
     "not_found": "Not found.",
     "csrf_mismatch": "Your session was renewed. Please try again.",
     "validation_failed": "Please check your input.",
-    "equipment_full": "More than 50 sets of darts are not possible.",
+    "equipment_full": "No more than that: at most 50 sets of darts, each taken into use at most 200 times.",
     "too_many_requests": "Too many attempts. Wait a moment and try again.",
     "maintenance": "DartStats is being updated.",
     "version_conflict": "The server has newer entries.",

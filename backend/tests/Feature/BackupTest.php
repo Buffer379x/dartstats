@@ -97,6 +97,25 @@ class BackupTest extends TestCase
             // Its tournament is gone, and no later one with the same id may take it over.
             $this->assertDatabaseHas('matches', ['id' => $match['id'], 'tournament_id' => null, 'fixture' => null]);
             $this->assertDatabaseHas('users', ['username' => 'alice']);
+            // Only what came later may be missing in a backup from before it.
+            foreach (['equipment' => 'assertSuccessful', 'match_events' => 'assertFailed'] as $table => $expected) {
+                copy($path, $bad);
+                $zip = new ZipArchive;
+                $zip->open($bad);
+                $manifest = ['appVersion' => '0.0.9', 'lastMigration' => '2027_01_05_000000_add_remote_matches'] + $b->manifest($zip);
+                $rows = array_filter(explode("\n", $zip->getFromName('tables/migrations.jsonl')), fn ($row) => $row !== '' && ! str_contains($row, 'add_equipment'));
+                $migrations = implode("\n", $rows)."\n";
+                $zip->addFromString('tables/migrations.jsonl', $migrations);
+                $manifest['tables']['migrations']--;
+                $manifest['sha256']['tables/migrations.jsonl'] = hash('sha256', $migrations);
+                foreach (array_unique(['equipment', $table]) as $gone) {
+                    $zip->deleteName("tables/$gone.jsonl");
+                    unset($manifest['tables'][$gone], $manifest['sha256']["tables/$gone.jsonl"]);
+                }
+                $zip->addFromString('manifest.json', json_encode($manifest));
+                $zip->close();
+                $this->artisan('dartstats:restore', ['file' => $bad, '--force' => true])->$expected();
+            }
             // Repeated after an interruption, the migration adds only what is missing.
             Schema::table('tournament_players', fn ($t) => $t->dropIndex(['player_id']));
             DB::table('migrations')->where('migration', 'like', '%add_tournaments')->delete();
@@ -118,7 +137,7 @@ class BackupTest extends TestCase
             $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
             $this->assertDatabaseHas('users', ['username' => 'alice']);
 
-            $this->assertCount(5, $b->all());
+            $this->assertCount(6, $b->all());
             $this->travel(31)->days();
             $this->artisan('dartstats:prune')->assertSuccessful();
             $this->assertCount(3, $b->all());

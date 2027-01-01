@@ -189,7 +189,7 @@ function EquipmentDialog({ id, known, onClose }: { id: string; known?: Equipment
           <>
             <Section title={known.active ? t('equipment.inUse', { date: fmtDate(known.uses.at(-1)!.from) }) : t('equipment.notInUse')}>
               <div className="stack">
-                <Button full disabled={busy} onClick={() => void act(() => api.useEquipment(known.active ? null : id, new Date().toISOString()))}>
+                <Button full disabled={busy} onClick={() => void act(() => api.useEquipment(id, new Date().toISOString(), !known.active))}>
                   {t(known.active ? 'equipment.stop' : 'equipment.useNow')}
                 </Button>
                 <Field label={t('equipment.since')} htmlFor="equipment-since" hint={t('equipment.sinceHint')}>

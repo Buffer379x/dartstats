@@ -37,6 +37,13 @@ describe('the caller', () => {
     expect(last(meta(x01(101, 1)), sum('Ada', 61), sum('Ben', 1), darts('Ada', 'D20'))).toEqual(['Game Shot. Das Match geht an Ada'])
   })
 
+  it('says when a match is ended by hand', () => {
+    const game = meta(x01(301))
+    const state = replay(game.config, game.sides.map((s) => ({ members: s.members.map((p) => p.id) })), [{ id: '1', type: 'visit', payload: sum('Ada', 60) }])
+    expect(callsFor(game, state, { ...state, status: 'finished' })).toEqual(['Match beendet'])
+    expect(callsFor(game, state, state)).toEqual([])
+  })
+
   it('counts marks in cricket', () => {
     const game = meta({ mode: 'cricket', variant: 'standard', format: { type: 'first_to', legs: 1, sets: 1 } } as GameConfig)
     expect(last(game, darts('Ada', 'T20', 'S19', 'M'))).toEqual(['4 Marks'])

@@ -68,8 +68,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const known = current.current.status === 'ready' ? current.current.me.id : null
     if (known !== session.user.id) accounts?.postMessage(session.user.id)
     setState({ status: 'ready', me: session.user, offline: false })
-    // What was played offline can be the next ghost.
-    void uploadPending().then(() => queries.invalidateQueries({ queryKey: ['ghosts'] }))
+    void uploadPending().then(({ sent }) => {
+      // What was played offline can be the next ghost, and it counts from now on.
+      for (const key of ['ghosts', ...(sent > 0 ? ['stats', 'equipment', 'matches'] : [])]) void queries.invalidateQueries({ queryKey: [key] })
+    })
   }, [queries])
 
   const check = useCallback(async () => {

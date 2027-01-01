@@ -166,7 +166,7 @@ final class MatchData
             'context' => 'sometimes|string|in:match,training',
             'mode' => 'sometimes|string|in:'.implode(',', array_keys(MatchEngine::MODES)),
         ] + ($player === null ? [] : ['opponent' => 'sometimes|'.Input::UUID])
-            + ($list || $player === null ? [] : ['equipment' => 'sometimes|'.Input::UUID]) + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1'] : ['tz' => 'sometimes|string|max:64']));
+            + ($player === null ? [] : ['equipment' => 'sometimes|'.Input::UUID]) + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1'] : ['tz' => 'sometimes|string|max:64']));
         foreach (['mode', 'context', 'status'] as $k) {
             if (isset($d[$k])) {
                 $query->where('matches.'.$k, $d[$k]);
@@ -182,9 +182,10 @@ final class MatchData
             }
         }
         if (isset($d['equipment'])) {
-            // Nobody else is told what somebody plays with.
-            abort_unless(Auth::user()->profile()->id === $player, 404);
-            Equipment::filter($query, $player, $d['equipment']);
+            // Always the own darts. For somebody else they only choose among the matches against oneself.
+            $own = Auth::user()->profile()->id;
+            abort_unless($player === $own || ($d['opponent'] ?? null) === $own, 404);
+            Equipment::filter($query, Auth::user(), $d['equipment']);
         }
         if (isset($d['opponent'])) {
             // Statistics are visible to others, so a declined participation must not show up there.

@@ -23,7 +23,7 @@ final class ExportController extends Controller
                 ->join('matches as m', 'p.match_id', 'm.id')
                 ->where('p.player_id', $me['playerId']);
             if (! $csv) {
-                echo '{"user":'.json_encode($me).',"equipment":'.json_encode(Equipment::list($me['playerId'])).',"matches":[';
+                echo '{"user":'.json_encode($me).',"equipment":'.json_encode(Equipment::list(Auth::user())).',"matches":[';
                 $first = true;
                 foreach ($q->clone()
                     ->orderBy('m.id')

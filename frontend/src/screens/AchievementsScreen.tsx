@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
+import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
 import type { Achievement, Goal } from '../api/types'
 import { usePlayers } from '../app/players'
@@ -30,6 +31,7 @@ export function AchievementsScreen() {
     enabled: !offline,
     staleTime: 0,
   })
+  const hidden = query.error instanceof ApiError && query.error.status === 404
   const tiers = (query.data ?? []).flatMap((a) => a.tiers)
   const name = players.data?.find((p) => p.id === playerId)?.name
 
@@ -43,8 +45,9 @@ export function AchievementsScreen() {
       {own && !offline ? <Goals /> : null}
       {offline ? null : query.isLoading ? (
         <LoadingState />
-      ) : query.isError && !query.data ? (
-        <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} />
+      ) : query.isError && (!query.data || hidden) ? (
+        // An earlier answer is not shown any longer once the statistics have become private.
+        <ErrorState message={hidden && !own ? t('stats.privateError') : errorText(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <Section
           title={t('achievements.title')}

@@ -2,9 +2,12 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// Without a foreign key to the players and able to start over, for the reasons given with the tournaments.
+// Without a foreign key and able to start over, for the reasons given with the tournaments. It belongs to the
+// account and not to the player: a version from before this one leaves it behind when it deletes the account,
+// and whoever takes over the profile after that must not find it.
 return new class extends Migration
 {
     public function up(): void
@@ -12,14 +15,16 @@ return new class extends Migration
         if (! Schema::hasTable('equipment')) {
             Schema::create('equipment', function (Blueprint $t) {
                 $t->uuid('id')->primary();
-                $t->uuid('player_id');
+                $t->unsignedBigInteger('user_id');
                 $t->string('name', 100);
                 $t->json('data');
                 $t->dateTime('created_at', 6);
             });
+        } elseif (array_diff(['id', 'user_id', 'name', 'data', 'created_at'], $columns = Schema::getColumnListing('equipment')) || count($columns) !== 5) {
+            throw new RuntimeException('A foreign table has the name '.DB::getTablePrefix().'equipment. Nothing was changed.');
         }
-        if (! Schema::hasIndex('equipment', ['player_id'])) {
-            Schema::table('equipment', fn (Blueprint $t) => $t->index('player_id'));
+        if (! Schema::hasIndex('equipment', ['user_id'])) {
+            Schema::table('equipment', fn (Blueprint $t) => $t->index('user_id'));
         }
     }
 

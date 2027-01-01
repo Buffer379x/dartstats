@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Http\ApiError;
 use App\Http\Input;
+use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -16,11 +18,14 @@ final class Equipment
 {
     public const PARTS = ['barrel', 'shaft', 'flight', 'weight'];
 
+    /** How often the same darts can be taken up again. Every time is a condition of its own in the queries. */
+    private const MOST_USES = 200;
+
     /** @return Collection<int, \stdClass> */
-    private static function of(string $player, bool $lock = false): Collection
+    private static function of(User $user, bool $lock = false): Collection
     {
         return DB::table('equipment')
-            ->where('player_id', $player)
+            ->where('user_id', $user->id)
             ->orderBy('created_at')
             ->orderBy('id')
             ->when($lock, fn ($q) => $q->lockForUpdate())
@@ -31,9 +36,11 @@ final class Equipment
     /**
      * @return list<array<string, mixed>>
      */
-    public static function list(string $player): array
+    public static function list(User $user): array
     {
-        return self::of($player)->map(function ($e) use ($player) {
+        $player = $user->profile()->id;
+
+        return self::of($user)->map(function ($e) use ($player) {
             $uses = array_map(fn ($use) => ['from' => Input::iso($use[0]), 'to' => Input::iso($use[1])], $e->data['uses']);
 
             return ['id' => $e->id, 'name' => $e->name]
@@ -43,13 +50,19 @@ final class Equipment
     }
 
     /**
-     * From that moment on these darts are in use, or none at all. What was said about the time after it no longer holds.
+     * From that moment on these darts are in use, or no longer. What was said about the time after it no longer holds.
      * For those in use already it corrects since when: the ones before them were in use until then.
      */
-    public static function use(string $player, ?string $id, string $from): void
+    public static function use(User $user, string $id, string $from, bool $active): void
     {
-        $all = self::of($player, true);
-        $last = last($all->firstWhere('id', $id)->data['uses'] ?? []);
+        $all = self::of($user, true);
+        $chosen = $all->firstWhere('id', $id);
+        abort_if($chosen === null, 404);
+        if (! $active) {
+            // Others may have been taken up on another device in the meantime. They stay in use.
+            $all = collect([$chosen]);
+        }
+        $last = $active ? last($chosen->data['uses']) : false;
         $since = $last && $last[1] === null && $last[0] < $from ? $last[0] : null;
         foreach ($all as $e) {
             $uses = [];
@@ -64,7 +77,8 @@ final class Equipment
                     $uses[] = [$start, $end === null || $end > $from ? $from : $end];
                 }
             }
-            if ($e->id === $id) {
+            if ($active && $e->id === $id) {
+                ApiError::ensure(count($uses) < self::MOST_USES, 'equipment_full', 409);
                 $uses[] = [$from, null];
             }
             if ($uses !== $e->data['uses']) {
@@ -74,9 +88,9 @@ final class Equipment
     }
 
     /** Only the matches that were played with it. */
-    public static function filter(Builder $matches, string $player, string $id): void
+    public static function filter(Builder $matches, User $user, string $id): void
     {
-        $e = self::of($player)->firstWhere('id', $id);
+        $e = self::of($user)->firstWhere('id', $id);
         abort_if($e === null, 404);
         self::during($matches, $e->data['uses']);
     }

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -47,9 +48,9 @@ final class EquipmentTest extends TestCase
         $this->putJson("/api/v1/equipment/$old", self::DARTS)->assertOk()->assertJsonPath('0.active', false)->assertJsonPath('0.figures.matches', 0);
         $this->putJson("/api/v1/equipment/$old", ['name' => 'Alt', 'shaft' => 'Kurz'] + self::DARTS)->assertOk();
         $this->putJson("/api/v1/equipment/$new", ['name' => 'Neu', 'weight' => 24] + self::DARTS)->assertOk();
-        $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2026-01-15T00:00:00Z'])->assertOk();
+        $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2026-01-15T00:00:00Z', 'active' => true])->assertOk();
         // The darts of today were there before the app knew of them.
-        $list = $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-02-15T00:00:00Z'])->assertOk()->json();
+        $list = $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-02-15T00:00:00Z', 'active' => true])->assertOk()->json();
         $this->assertSame(['Alt', 'Kurz', 22.5, false], [$list[0]['name'], $list[0]['shaft'], $list[0]['weight'], $list[0]['active']]);
         $this->assertSame([['from' => '2026-01-15T00:00:00.000000Z', 'to' => '2026-02-15T00:00:00.000000Z']], $list[0]['uses']);
         $this->assertSame([['from' => '2026-02-15T00:00:00.000000Z', 'to' => null]], $list[1]['uses']);
@@ -61,19 +62,28 @@ final class EquipmentTest extends TestCase
         $this->getJson($stats)->assertJsonPath('training.sessions', 3);
 
         // Since when can be corrected in both directions. The others were in use until then.
-        $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-03-02T00:00:00Z'])
+        $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-03-02T00:00:00Z', 'active' => true])
             ->assertJsonCount(1, '1.uses')
             ->assertJsonPath('1.figures.matches', 0)
             ->assertJsonPath('0.uses.0.to', '2026-03-02T00:00:00.000000Z')
             ->assertJsonPath('0.figures.matches', 2);
-        $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-02-15T00:00:00Z'])->assertJsonPath('0.figures.matches', 1)->assertJsonPath('1.figures.matches', 1);
+        $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-02-15T00:00:00Z', 'active' => true])->assertJsonPath('0.figures.matches', 1)->assertJsonPath('1.figures.matches', 1);
         // An earlier date takes back what came after it.
-        $list = $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2025-12-01T00:00:00Z'])->json();
+        $list = $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2025-12-01T00:00:00Z', 'active' => true])->json();
         $this->assertSame([3, 0, true, []], [$list[0]['figures']['matches'], $list[1]['figures']['matches'], $list[0]['active'], $list[1]['uses']]);
         $this->getJson("$stats?equipment=$new")->assertJsonPath('training.sessions', 0);
-        $this->putJson('/api/v1/equipment/active', ['id' => null, 'from' => '2026-02-15T00:00:00Z'])->assertJsonPath('0.active', false)->assertJsonPath('0.figures.matches', 2);
+        $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2026-02-15T00:00:00Z', 'active' => false])->assertJsonPath('0.active', false)->assertJsonPath('0.figures.matches', 2);
+        // Put away on a device that does not know yet that others are in use.
+        $this->putJson('/api/v1/equipment/active', ['id' => $new, 'from' => '2026-02-20T00:00:00Z', 'active' => true])->assertJsonPath('1.active', true);
+        $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2026-04-01T00:00:00Z', 'active' => false])->assertJsonPath('1.active', true)->assertJsonPath('0.figures.matches', 2);
 
         $this->assertStringContainsString('"equipment":[{"id":"'.$old.'"', $this->get('/api/v1/me/export?format=json')->streamedContent());
+
+        // For an opponent the own darts only choose among the matches against oneself.
+        $other = '/api/v1/players/'.$b->profile()->id.'/stats';
+        $this->getJson("$other?equipment=$old&opponent=".$a->profile()->id)->assertOk()->assertJsonPath('matches.played', 0);
+        $this->getJson("$other?equipment=$old")->assertNotFound();
+        $this->getJson("/api/v1/matches?equipment=$old")->assertOk()->assertJsonCount(2, 'data');
 
         // Nobody else sees or changes any of it.
         $this->flushSession()->actingAs($b)->getJson('/api/v1/equipment')->assertExactJson([]);
@@ -81,11 +91,30 @@ final class EquipmentTest extends TestCase
         $this->getJson('/api/v1/players/'.$b->profile()->id."/stats?equipment=$old")->assertNotFound();
         $this->getJson("/api/v1/rankings?equipment=$old")->assertUnprocessable();
         $this->putJson("/api/v1/equipment/$old", self::DARTS)->assertConflict();
-        $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2026-01-01T00:00:00Z'])->assertNotFound();
+        $this->putJson('/api/v1/equipment/active', ['id' => $old, 'from' => '2026-01-01T00:00:00Z', 'active' => true])->assertNotFound();
         $this->deleteJson("/api/v1/equipment/$old")->assertNotFound();
 
         $this->flushSession()->actingAs($a)->deleteJson("/api/v1/equipment/$old")->assertOk()->assertJsonCount(1);
         $this->assertSame(3, DB::table('matches')->count());
+    }
+
+    public function test_a_foreign_table_is_left_alone(): void
+    {
+        $migration = require database_path('migrations/2027_01_06_000000_add_equipment.php');
+        // Interrupted or left over from before a rollback: it goes on with the same table.
+        $migration->up();
+        Schema::drop('equipment');
+        Schema::create('equipment', fn ($t) => $t->uuid('id'));
+        try {
+            $migration->up();
+            $this->fail();
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('foreign table', $e->getMessage());
+            $this->assertSame(['id'], Schema::getColumnListing('equipment'));
+        } finally {
+            Schema::drop('equipment');
+            $migration->up();
+        }
     }
 
     public function test_only_sensible_darts_are_accepted(): void
@@ -96,6 +125,6 @@ final class EquipmentTest extends TestCase
             $this->putJson($url, $change + self::DARTS)->assertUnprocessable();
         }
         $this->putJson($url, ['weight' => null] + self::DARTS)->assertOk()->assertJsonPath('0.weight', null);
-        $this->putJson('/api/v1/equipment/active', ['id' => null, 'from' => 'yesterday'])->assertUnprocessable();
+        $this->putJson('/api/v1/equipment/active', ['id' => (string) Str::uuid(), 'from' => 'yesterday', 'active' => true])->assertUnprocessable();
     }
 }

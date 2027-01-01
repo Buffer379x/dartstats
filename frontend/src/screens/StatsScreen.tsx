@@ -125,7 +125,7 @@ export function StatsScreen() {
   })
 
   // Compared with the opponent, both figures come from the matches against each other.
-  const compareFilter = opponent && opponent === compareId ? { ...filter, opponent: playerId } : filter
+  const compareFilter = opponent && opponent === compareId ? { ...ownFilter, opponent: playerId } : filter
   const compareQuery = useQuery({
     queryKey: ['stats', compareId, compareFilter],
     queryFn: ({ signal }) => api.stats(compareId, compareFilter, signal),
@@ -331,7 +331,7 @@ export function StatsScreen() {
                   name={primaryName}
                   modes={stats.modes}
                   otherModes={compareId === opponent ? other?.modes : undefined}
-                  matches={playerId === me.playerId ? { ...filter, context: 'match', status: 'finished', counted: '1' } : undefined}
+                  matches={playerId === me.playerId ? { ...ownFilter, context: 'match', status: 'finished', counted: '1' } : undefined}
                 />
               ) : null
             }

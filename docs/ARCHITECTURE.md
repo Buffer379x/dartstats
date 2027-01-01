@@ -80,7 +80,7 @@ Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Roll
 
 **16. Ansagen kommen nur aus dem Gerät.** Die Sprachausgabe des Browsers bietet auch Stimmen an, die jeden Namen und jede Zahl an den Hersteller senden. Benutzt werden nur Stimmen mit `localService`. Gibt es keine in der Sprache der App, bleibt der Schalter gesperrt. Die Einstellung gehört zum Gerät und nicht zum Konto, damit nicht jedes Handy im Raum spricht.
 
-**17. Ausrüstung hängt an der Zeit, nicht am Match.** Ein Dart-Set weiß, von wann bis wann es in Gebrauch war. Welches zu einem Match gehört, folgt aus dessen Beginn. So zählen auch offline gespielte und ältere Matches richtig, ein falsches Datum lässt sich nachträglich berichtigen, und am Match muss niemand etwas auswählen. Sehen und ändern kann die Ausrüstung nur die Person selbst, auch Admins nicht.
+**17. Ausrüstung hängt an der Zeit, nicht am Match.** Ein Dart-Set weiß, von wann bis wann es in Gebrauch war. Welches zu einem Match gehört, folgt aus dessen Beginn. So zählen auch offline gespielte und ältere Matches richtig, ein falsches Datum lässt sich nachträglich berichtigen, und am Match muss niemand etwas auswählen. Sehen und ändern kann die Ausrüstung in der App nur die Person selbst. Backups enthalten sie wie alle anderen Daten, auch private Statistiken und Ziele: Wer Backups herunterladen darf, kann sie dort lesen. Sie gehört zum Konto, nicht zum Spielerprofil. So findet sie niemand, der das Profil nach einer gelöschten Anmeldung übernimmt, auch wenn eine ältere Version die Zeilen beim Löschen liegen ließ.
 
 **18. Erfolge werden nicht gespeichert.** Sie folgen bei jedem Aufruf aus den Statistiktabellen, in der Reihenfolge, in der die Matches endeten. So gelten sie sofort auch für Früheres, und eine Korrektur, ein gelöschtes oder zusammengeführtes Match nimmt zurück, was darauf beruhte. Ziele sind Einstellungen des Kontos, ihr Stand ist die Statistik seit Montag oder Monatsbeginn in der Zeitzone des Geräts.
 
@@ -106,7 +106,7 @@ player_claims, invitations, settings                  ├──n match_results  
 | `match_results` | eine Zeile je Teilnehmer: gewonnen, Legs, Sätze, Punkte, Darts |
 | `tournaments` | UUID, `name`, `kind`, `config` (JSON), `data` (JSON: Teamnamen, Hin- und Rückspiel, Spiel um Platz 3, kampflose Siege), `league_id` und `season` (nur Liga), `created_by` |
 | `tournament_players` | `tournament_id`, `player_id`, `entrant` (Platz in der Setzliste), `position` im Team. Verknüpft sind Matches über `matches.tournament_id` und `matches.fixture` |
-| `equipment` | UUID, `player_id`, `name`, `data` (JSON: Barrel, Shaft, Flight, Gewicht und `uses`, die Zeiträume in Gebrauch) |
+| `equipment` | UUID, `user_id`, `name`, `data` (JSON: Barrel, Shaft, Flight, Gewicht und `uses`, die Zeiträume in Gebrauch) |
 | `invitations` | nur Hash des Tokens, Art, Rolle, Gastbezug, Ablauf, Nutzung |
 
 Teams, Training und spätere Modi passen ohne Schemaänderung hinein: Seiten haben beliebig viele Mitglieder, `mode` und `config` sind offen, Projektionen enthalten nur, was erfasst wurde. Achievements werden wie die Statistik aus den gespielten Matches berechnet.

@@ -49,7 +49,7 @@ export const api = {
   achievements: (playerId: string, signal?: AbortSignal) => get<Achievement[]>(`/players/${playerId}/achievements`, signal),
   equipment: (signal?: AbortSignal) => get<Equipment[]>('/equipment', signal),
   saveEquipment: (id: string, body: EquipmentInput) => put<Equipment[]>(`/equipment/${id}`, body),
-  useEquipment: (id: string | null, from: string) => put<Equipment[]>('/equipment/active', { id, from }),
+  useEquipment: (id: string, from: string, active = true) => put<Equipment[]>('/equipment/active', { id, from, active }),
   deleteEquipment: (id: string) => del<Equipment[]>(`/equipment/${id}`),
   rankings: (filter: Pick<StatsFilter, 'from' | 'to' | 'context'>, signal?: AbortSignal) =>
     get<RankingEntry[]>(`/rankings${query({ ...filter })}`, signal),

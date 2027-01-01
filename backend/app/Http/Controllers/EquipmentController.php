@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\ApiError;
 use App\Http\Input;
+use App\Models\User;
 use App\Services\Equipment;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ final class EquipmentController extends Controller
      */
     public function index(): array
     {
-        return Equipment::list(Auth::user()->profile()->id);
+        return Equipment::list(Auth::user());
     }
 
     /**
@@ -36,19 +37,19 @@ final class EquipmentController extends Controller
         ]);
         ApiError::ensure(! is_string($d['weight']));
 
-        return $this->change(function (string $player) use ($id, $d) {
+        return $this->change(function (User $user) use ($id, $d) {
             $known = DB::table('equipment')->where('id', $id)->first();
-            ApiError::ensure($known === null || $known->player_id === $player, 'id_conflict', 409);
+            ApiError::ensure($known === null || (int) $known->user_id === $user->id, 'id_conflict', 409);
             $data = array_intersect_key($d, array_flip(Equipment::PARTS));
             if ($known !== null) {
                 DB::table('equipment')->where('id', $id)->update(['name' => $d['name'], 'data' => json_encode($data + json_decode($known->data, true))]);
 
                 return;
             }
-            ApiError::ensure(DB::table('equipment')->where('player_id', $player)->count() < self::MOST, 'equipment_full', 409);
+            ApiError::ensure(DB::table('equipment')->where('user_id', $user->id)->count() < self::MOST, 'equipment_full', 409);
             DB::table('equipment')->insert([
                 'id' => $id,
-                'player_id' => $player,
+                'user_id' => $user->id,
                 'name' => $d['name'],
                 'data' => json_encode($data + ['uses' => []]),
                 'created_at' => Input::now(),
@@ -61,12 +62,9 @@ final class EquipmentController extends Controller
      */
     public function activate(): array
     {
-        $d = Input::read(['id' => 'present|nullable|string|uuid|lowercase', 'from' => 'required|string']);
+        $d = Input::read(['id' => 'required|'.Input::UUID, 'from' => 'required|string', 'active' => 'required|boolean:strict']);
 
-        return $this->change(function (string $player) use ($d) {
-            abort_unless($d['id'] === null || DB::table('equipment')->where('id', $d['id'])->where('player_id', $player)->exists(), 404);
-            Equipment::use($player, $d['id'], Input::date($d['from']));
-        });
+        return $this->change(fn (User $user) => Equipment::use($user, $d['id'], Input::date($d['from']), $d['active']));
     }
 
     /**
@@ -74,8 +72,8 @@ final class EquipmentController extends Controller
      */
     public function destroy(string $id): array
     {
-        return $this->change(fn (string $player) => abort_unless(
-            DB::table('equipment')->where('id', $id)->where('player_id', $player)->delete() === 1, 404));
+        return $this->change(fn (User $user) => abort_unless(
+            DB::table('equipment')->where('id', $id)->where('user_id', $user->id)->delete() === 1, 404));
     }
 
     /**
@@ -83,13 +81,13 @@ final class EquipmentController extends Controller
      */
     private function change(\Closure $apply): array
     {
-        $player = Auth::user()->profile()->id;
-        DB::transaction(function () use ($apply, $player) {
-            // One change after the other: they move the times of each other.
-            DB::table('players')->where('id', $player)->lockForUpdate()->first();
-            $apply($player);
+        $user = Auth::user();
+        DB::transaction(function () use ($apply, $user) {
+            // One change after the other: they move the times of each other. And none for an account that is being deleted.
+            abort_if(DB::table('players')->where('user_id', $user->id)->lockForUpdate()->first() === null, 401);
+            $apply($user);
         }, 3);
 
-        return Equipment::list($player);
+        return Equipment::list($user);
     }
 }

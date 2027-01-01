@@ -6,9 +6,10 @@ import { uploadStep } from './upload'
 
 /**
  * Sends matches that were finished offline and are not open right now.
- * Returns how many are still waiting.
+ * Returns how many were sent and how many are still waiting.
  */
-export async function uploadPending(): Promise<number> {
+export async function uploadPending(): Promise<{ sent: number; waiting: number }> {
+  let sent = 0
   let waiting = 0
   const owner = vault.owner()
   for (const { id } of (await loadAllLocal()).filter(isUnsynced)) {
@@ -27,9 +28,10 @@ export async function uploadPending(): Promise<number> {
       }
     }
     const done = await tryLockMatch(id, run)
-    if (!done) waiting++
+    if (done) sent++
+    else waiting++
   }
-  return waiting
+  return { sent, waiting }
 }
 
 /** Removes the copy of a match the server no longer has. Not while another session uses it. */

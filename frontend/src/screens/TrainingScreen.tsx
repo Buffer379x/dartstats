@@ -10,6 +10,7 @@ import { validateSetup } from '../engine'
 import { drawn, startMatch } from '../match/startMatch'
 import { ADVICE_DAYS, adviceFrom } from '../training/advice'
 import { AdviceList } from '../training/AdviceList'
+import { dayOf, dayStart } from '../ui/dates'
 import { errorText, fmtDay, fmtDec, fmtInt } from '../ui/format'
 import { mergeMatchLists } from '../ui/matchHelpers'
 import { formatResult, programKey } from '../ui/modes'
@@ -38,13 +39,16 @@ export function TrainingScreen() {
   })
 
   // Training alone or a whole match: every dart in X01 tells something about what is missing.
-  const [since] = useState(() => new Date(Date.now() - ADVICE_DAYS * 86_400_000).toISOString().slice(0, 10))
+  const [since] = useState(() => dayStart(dayOf(new Date(Date.now() - ADVICE_DAYS * 86_400_000))))
   const adviceQuery = useQuery({
     queryKey: ['stats', me.playerId, 'advice', since],
     queryFn: ({ signal }) => api.stats(me.playerId, { mode: 'x01', from: since }, signal),
     enabled: !offline,
   })
   const waited = useWaited()
+  // Once the form can be used nothing is put above it any more.
+  const [late, setLate] = useState(false)
+  if (waited && adviceQuery.isLoading && !late) setLate(true)
 
   const localQuery = useQuery({
     queryKey: ['local-matches'],
@@ -104,6 +108,10 @@ export function TrainingScreen() {
   const stats = statsQuery.data
   const before = stats?.programs?.find((p) => programKey(p.config) === programKey(config))
 
+  const advice = adviceQuery.data ? (
+    <AdviceList advice={adviceFrom(adviceQuery.data)} config={config} onChoose={(chosen) => change(setupOf(chosen))} />
+  ) : null
+
   return (
     <div className="page">
       <div className="page-header">
@@ -114,7 +122,7 @@ export function TrainingScreen() {
 
       <div className="setup">
         <div className="setup-side" style={adviceQuery.isLoading && !waited ? { visibility: 'hidden' } : undefined}>
-          {adviceQuery.data ? <AdviceList advice={adviceFrom(adviceQuery.data)} config={config} onChoose={(chosen) => change(setupOf(chosen))} /> : null}
+          {late ? null : advice}
           <GameFields solo game={game} onChange={change} />
           {before && before.best !== null ? (
             <p data-testid="program-best">
@@ -124,6 +132,7 @@ export function TrainingScreen() {
           <Button variant="primary" size="lg" full disabled={!validStart || starting} onClick={handleStart}>
             {starting ? t('newMatch.starting') : t('training.startSession')}
           </Button>
+          {late ? advice : null}
         </div>
 
         <Section title={t('training.history')}>

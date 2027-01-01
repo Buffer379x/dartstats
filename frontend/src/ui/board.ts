@@ -3,6 +3,23 @@ import type { DartCode } from '../engine'
 /** The numbers clockwise from the top. */
 export const BOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5] as const
 
+/** From the outside in. The bulls belong to every number. */
+const WAY_IN = ['D', 'S', 'T', 'SB', 'DB'] as const
+
+/** The field next to one: left and right around the board, up towards the edge, down towards the bull. Null for any other key. */
+export function fieldBeside(code: DartCode, key: string, number: number): { code: DartCode; number: number } | null {
+  const from = code === 'M' ? -1 : WAY_IN.findIndex((ring) => ring === code || ring === code[0] && code.length > 1 && !code.endsWith('B'))
+  const turn = { ArrowLeft: -1, ArrowRight: 1 }[key]
+  const step = { ArrowUp: -1, ArrowDown: 1 }[key]
+  if (turn === undefined && step === undefined) return null
+  const place = BOARD_ORDER.findIndex((n) => n === number)
+  const next = BOARD_ORDER[(place + (turn ?? 0) + 20) % 20]
+  // There is nothing beside the bull and a miss: to the side means out of them again.
+  const ring = turn !== undefined ? (from < 0 ? 0 : Math.min(from, 2)) : Math.min(WAY_IN.length - 1, Math.max(0, from + step!))
+  const name = WAY_IN[ring]
+  return { code: name === 'SB' || name === 'DB' ? name : `${name}${next}`, number: next }
+}
+
 /** Outer edges of a steel dart board in millimetres: bull, 25, inner single, triple, outer single, double. */
 export const BOARD_RADII = [6.35, 15.9, 99, 107, 162, 170] as const
 

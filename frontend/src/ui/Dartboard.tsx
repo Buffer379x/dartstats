@@ -1,7 +1,7 @@
-import { useMemo, type PointerEvent } from 'react'
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DartCode } from '../engine'
-import { BOARD_ORDER, BOARD_RADII, type BoardPoint } from './board'
+import { BOARD_ORDER, BOARD_RADII, fieldBeside, type BoardPoint } from './board'
 import './Dartboard.css'
 
 const CX = 200
@@ -117,6 +117,19 @@ export function Dartboard({
     if (interactive && onSelect) onSelect(code)
   }
 
+  // The bulls belong to no number, so the one they were reached from is kept.
+  const number = useRef(20)
+  const walk = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    const from = (marked ?? 'T20') as DartCode
+    if (/^[SDT]\d/.test(from)) number.current = Number(from.slice(1))
+    const next = fieldBeside(from, e.key, number.current)
+    if (!next) return
+    e.preventDefault()
+    number.current = next.number
+    if (next.code !== marked) select(next.code)
+  }
+
   // A finger also leaves with a mouse event. What it touched stays chosen through onSelect.
   const pointing = (code: DartCode) =>
     onPoint && {
@@ -133,6 +146,8 @@ export function Dartboard({
         style={{ maxWidth }}
         role="img"
         aria-label={heatmap ? t('stats.heatmapTitle') : t('match.boardView')}
+        // To score there are the keys and the shortcuts, which also work while the board is shown.
+        {...(heatmap && interactive ? { tabIndex: 0, onKeyDown: walk } : {})}
       >
         {/* Outer surround / Miss area */}
         <circle

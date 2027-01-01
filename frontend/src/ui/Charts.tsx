@@ -1,6 +1,7 @@
 import { useState, type PointerEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fmtDate, fmtDec, fmtInt, fmtMonth, fmtPct, fmtShortDate, NULL_DISPLAY } from './format'
+import { useArrowKeys } from './useArrowKeys'
 import { useWidth } from './useWidth'
 import './Charts.css'
 
@@ -68,6 +69,7 @@ export function TrendLineChart({
   const dates = [...new Set(lines.flatMap((s) => s.valid.map((p) => p.date)))].sort()
   // By its date, because other data can arrive below a resting pointer.
   const hover = hoverDate !== null && dates.includes(hoverDate) ? dates.indexOf(hoverDate) : null
+  const keys = useArrowKeys(dates.length, hover, (i) => setHover(i === null ? null : dates[i]))
   const values = lines.flatMap((s) => s.valid.map((p) => p.value))
 
   if (dates.length === 0) return <p className="muted small">{t('stats.trendEmpty')}</p>
@@ -106,6 +108,7 @@ export function TrendLineChart({
           height={height}
           role="img"
           aria-label={title}
+          {...(compact ? {} : keys)}
           onPointerMove={follow}
           onPointerDown={follow}
           onPointerLeave={() => setHover(null)}
@@ -237,6 +240,7 @@ export function PeriodBarChart({
   const [hoverDate, setHover] = useState<string | null>(null)
   const at = periods.findIndex((p) => p.date === hoverDate)
   const hover = at < 0 ? null : at
+  const keys = useArrowKeys(periods.length, hover, (i) => setHover(i === null ? null : periods[i].date))
 
   const height = 148
   const pad = { top: 10, right: 0, bottom: 26, left: 34 }
@@ -254,7 +258,7 @@ export function PeriodBarChart({
   return (
     <div>
       <div className="chart" ref={ref}>
-        <svg className="chart-svg" height={height} role="img" aria-label={title} onPointerLeave={() => setHover(null)}>
+        <svg className="chart-svg" height={height} role="img" aria-label={title} {...keys} onPointerLeave={() => setHover(null)}>
           {Array.from({ length: yMax / step + 1 }, (_, i) => i * step).map((tick) => (
             <g key={tick}>
               <line x1={pad.left} x2={width} y1={yOf(tick)} y2={yOf(tick)} className={tick ? 'chart-grid' : 'chart-cross'} />
@@ -320,6 +324,7 @@ export function RangeBarChart({ title, series }: { title: string; series: { name
   const [ref, width] = useWidth(560)
   const [hover, setHover] = useState<number | null>(null)
   const buckets = series[0]?.ranges ?? []
+  const keys = useArrowKeys(buckets.length, hover, setHover)
   const totals = series.map((s) => s.ranges.reduce((sum, r) => sum + r.count, 0))
 
   if (buckets.length === 0 || totals.every((n) => n === 0)) return <p className="muted small">{t('stats.rangesEmpty')}</p>
@@ -338,7 +343,7 @@ export function RangeBarChart({ title, series }: { title: string; series: { name
     <div>
       <Legend names={series.map((s) => s.name)} />
       <div className="chart" ref={ref}>
-        <svg className="chart-svg" height={height} role="img" aria-label={title} onPointerLeave={() => setHover(null)}>
+        <svg className="chart-svg" height={height} role="img" aria-label={title} {...keys} onPointerLeave={() => setHover(null)}>
           <line x1={0} x2={width} y1={pad.top + innerH + 0.5} y2={pad.top + innerH + 0.5} className="chart-cross" />
           {buckets.map((bucket, i) => (
             <g key={bucket.from} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>

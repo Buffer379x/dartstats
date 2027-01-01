@@ -30,7 +30,7 @@ DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch
 
 Hell und Dunkel sind getrennt festgelegt. Im Dunkeln heben sich bedienbare Flächen heller vom Grund ab, im Hellen sind sie weiß auf hellem Grau. Das Grün hat in beiden dieselbe Aufgabe, aber eigene Werte, damit weiße Schrift darauf überall mindestens 4,5:1 erreicht.
 
-Diagramme haben höchstens zwei Reihen: Grün für den betrachteten Spieler, Blau für den Vergleich. Beide sind auch bei Farbfehlsichtigkeit unterscheidbar. Die Heatmap verwendet einen Farbton in Stufen. Verglichen wird auf dem Board ein Spieler nach dem anderen, in der Trefferverteilung stehen beide untereinander. Jedes Diagramm zeigt genaue Werte beim Berühren und enthält für Screenreader eine Tabelle.
+Diagramme haben höchstens zwei Reihen: Grün für den betrachteten Spieler, Blau für den Vergleich. Beide sind auch bei Farbfehlsichtigkeit unterscheidbar. Die Heatmap verwendet einen Farbton in Stufen. Verglichen wird auf dem Board ein Spieler nach dem anderen, in der Trefferverteilung stehen beide untereinander. Jedes Diagramm zeigt genaue Werte beim Berühren und mit den Pfeiltasten, Pos1 und Ende, und enthält für Screenreader eine Tabelle. Auf der Heatmap führen links und rechts um das Board, oben zum Rand und unten zum Bull. Beim Wechsel der Ansicht wird deren Überschrift vorgelesen, der erste Tab-Sprung führt an der Navigation vorbei.
 
 Über längere Zeit werden Tage zu Wochen und Monaten zusammengefasst, die Checkout-Quote früher als der Average, weil ein Tag nur wenige Versuche hat. Zusammengefasst wird aus den Summen, nie aus Mittelwerten, und was gilt, steht neben dem Diagramm. Hinter jeder Quote steht beim Berühren, woraus sie entstand (`2/10`).
 
@@ -78,7 +78,7 @@ Die Anzeige für den Fernseher (`/tv`) ist dieselbe Tafel ohne Tasten. Alle Grö
 - Spiele mit Ziel (Shanghai, Halve-It, Bob's 27 und andere): Es gibt nur Tasten für Felder, die gerade zählen, und eine große für „Daneben“. Das Ziel steht auf der Tafel im selben Streifen wie sonst der Checkout-Weg. Punktabzug für eine Aufnahme ohne Treffer erscheint erst, wenn sie vorbei ist, und färbt die Fläche rot wie ein Bust.
 - Wirft der Dart Bot, liegt sein Board über den Tasten, die darunter ihre Größe behalten. Die Darts erscheinen einzeln an der Stelle, an der sie stecken. „Überspringen“ trägt die Aufnahme sofort ein.
 - Beim Ghost leuchten die getroffenen Felder (`--board-hit`), die übrigen treten zurück. Eine Summe erscheint als Zahl über dem leeren Board. Darunter steht, von wann das Leg ist.
-- Tastatur: Die Kürzel stehen am Desktop unter der Tafel.
+- Tastatur: Die Kürzel stehen am Desktop unter der Tafel. Sie gelten auch, solange das Board statt der Tasten zu sehen ist.
 
 ## Was am ersten Entwurf nicht stimmte
 

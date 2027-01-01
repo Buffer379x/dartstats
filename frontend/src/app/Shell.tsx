@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient, type Query } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router'
@@ -56,6 +56,17 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => document.documentElement.classList.remove('match-lock')
   }, [inMatch])
 
+  // The address changes without a new page, so a screen reader would not notice.
+  const [arrived, setArrived] = useState('')
+  const before = useRef(pathname)
+  const content = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (before.current === pathname) return
+    before.current = pathname
+    const timer = setTimeout(() => setArrived(document.querySelector('main h1')?.textContent ?? ''), 400)
+    return () => clearTimeout(timer)
+  }, [pathname])
+
   const main = [
     { to: '/', label: t('nav.home'), icon: IconHome },
     { to: '/training', label: t('nav.training'), icon: IconTraining },
@@ -84,7 +95,21 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className={`shell shell-${layout} ${hasTabbar ? 'has-tabbar' : ''}`}>
+      <p className="sr-only" aria-live="polite">
+        {arrived}
+      </p>
       {layout !== 'phone' && !inMatch ? (
+        <>
+        <a
+          className="skip-link"
+          href="#content"
+          onClick={(e) => {
+            e.preventDefault()
+            content.current?.focus()
+          }}
+        >
+          {t('nav.skip')}
+        </a>
         <nav className="sidebar" aria-label={t('nav.label')}>
           <NavLink to="/" className="brand" aria-label={t('common.appName')}>
             <BrandMark size={32} />
@@ -96,9 +121,10 @@ export function Shell({ children }: { children: ReactNode }) {
           {offline ? <Tag tone="warning">{t('common.offline')}</Tag> : null}
           {more.map((item) => link(item))}
         </nav>
+        </>
       ) : null}
 
-      <main className={`shell-main ${inMatch ? 'shell-match' : ''}`}>
+      <main id="content" ref={content} tabIndex={-1} className={`shell-main ${inMatch ? 'shell-match' : ''}`}>
         {updateReady && !inMatch ? (
           <div className="update-bar" role="status">
             <span>{t('common.updateAvailable')}</span>

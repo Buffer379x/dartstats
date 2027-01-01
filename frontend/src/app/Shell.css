@@ -167,3 +167,24 @@
 .update-bar + .page {
   padding-top: var(--sp-4);
 }
+
+/* For the keyboard: past the navigation. Only to be seen while it has the focus. */
+.skip-link {
+  position: fixed;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  z-index: var(--z-modal);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-control);
+  background: var(--text);
+  color: var(--bg);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.shell-main:focus {
+  outline: none;
+}

@@ -267,6 +267,8 @@ vi.mock('../../app/session', () => ({
   useSession: () => ({ state: { status: 'ready', offline: false } }),
 }))
 
+vi.mock('../../app/ghosts', () => ({ useGhosts: () => ({ isLoading: false, isError: false, data: [] }) }))
+
 vi.mock('../../app/players', () => ({
   usePlayers: () => ({
     isLoading: false,

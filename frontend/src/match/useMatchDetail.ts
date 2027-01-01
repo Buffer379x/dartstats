@@ -14,7 +14,7 @@ export function newestDetail(server: MatchDetail | undefined, local: LocalMatch 
   if (gone && !local?.create) return null
   if (server && !(local && (isUnsynced(local) || local.meta.version > server.version))) return server
   if (!local) return null
-  return { ...local.meta, events: eventsOf(local) as MatchDetail['events'] }
+  return { ...local.meta, events: eventsOf(local) as MatchDetail['events'], ghost: local.ghost ?? null }
 }
 
 /** A match with all its entries. Matches on this device stay readable without a connection. */

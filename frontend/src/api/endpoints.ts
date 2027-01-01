@@ -1,6 +1,6 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
-  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, Consent, CreatedLink, CreateMatchRequest, Invitation,
+  AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, Consent, CreatedLink, CreateMatchRequest, GhostRules, Invitation,
   Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Role,
   Session, UpdateStatus, UserSettings,
 } from './types'
@@ -33,6 +33,8 @@ export const api = {
   changePassword: (body: { currentPassword: string; password: string }) => put<void>('/me/password', body),
   confirmPassword: (password: string) => post<void>('/me/confirm-password', { password }),
   exportUrl: (format: 'json' | 'csv') => `${API_BASE}/me/export?format=${format}`,
+
+  ghosts: () => get<GhostRules[]>('/me/ghosts'),
 
   players: () => get<Player[]>('/players'),
   createGuest: (body: { id: string; name: string }) => post<Player>('/players', body),

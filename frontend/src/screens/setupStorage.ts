@@ -1,3 +1,4 @@
+import type { GhostKind } from '../api/types'
 import type { GameConfig } from '../engine'
 import * as vault from '../offline/vault'
 
@@ -5,6 +6,8 @@ export interface SavedMatchSetup {
   config: GameConfig
   teams: boolean
   sides: { name: string | null; playerIds: string[] }[]
+  /** Which ghost was played against last. */
+  ghost?: GhostKind
 }
 
 const KEY = 'last-setup'

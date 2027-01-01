@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import type { Player } from '../api/types'
+import type { GhostKind, Player } from '../api/types'
+import { useGhosts } from '../app/ghosts'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { EngineError, validateSetup } from '../engine'
-import { BOT_AVERAGES, BOT_LEVELS, botLevel, botPlayer, knownBot } from '../match/bots'
+import { BOT_AVERAGES, BOT_LEVELS, botLevel, botPlayer, GHOST_ID, ghostPlayer, knownBot } from '../match/bots'
+import { canHaveGhost, ghostOf, ghostRules } from '../match/ghost'
 import { drawn, startMatch } from '../match/startMatch'
 import { errorText, fmtInt } from '../ui/format'
 import { IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
@@ -28,6 +30,7 @@ import { shuffled } from '../ui/shuffled'
 import { useToast } from '../ui/Toast'
 import { loadLastSetup, saveLastSetup } from './setupStorage'
 import { GameFields } from './setup/GameFields'
+import { GhostFields } from './setup/GhostFields'
 import { useGameSetup } from './setup/useGameSetup'
 
 /** Somewhat below the average of a pub player, so that the first match is not lost at once. */
@@ -75,7 +78,7 @@ export function NewMatchScreen() {
 
   const players = useMemo(() => (playersQuery.data ?? []).filter((p) => !p.archived), [playersQuery.data])
   const playerMap = useMemo(
-    () => new Map<string, Player>([...players, ...BOT_AVERAGES.map((_, i) => botPlayer(i + 1))].map((p) => [p.id, p])),
+    () => new Map<string, Player>([...players, ...BOT_AVERAGES.map((_, i) => botPlayer(i + 1)), ghostPlayer].map((p) => [p.id, p])),
     [players],
   )
 
@@ -106,6 +109,13 @@ export function NewMatchScreen() {
   const sideCount = teamsEnabled ? validTeams.length : validSoloIds.length
 
   const { game, config, change } = useGameSetup(saved?.config, sideCount)
+
+  // Asked for in any case, so that the legs are here when there is no connection later.
+  const ghostsQuery = useGhosts()
+  const [ghostKind, setGhostKind] = useState<GhostKind>(saved?.ghost ?? 'recent')
+  const withGhost = !teamsEnabled && selectedSet.has(GHOST_ID)
+  const ownGhosts = ghostRules(ghostsQuery.data, config)
+  const ghost = withGhost ? ghostOf(ownGhosts, ghostKind) : null
 
   const validationError = useMemo<string | null>(() => {
     if (teamsEnabled) {
@@ -160,7 +170,7 @@ export function NewMatchScreen() {
   const changeLevel = (direction: -1 | 1) => {
     const next = level + direction
     setLastLevel(next)
-    const swap = (ids: string[]) => ids.map((id) => (knownBot(id) ? botPlayer(next).id : id))
+    const swap = (ids: string[]) => ids.map((id) => (botLevel(id) === null ? id : botPlayer(next).id))
     if (teamsEnabled) setTeamDrafts((prev) => prev.map((td) => ({ ...td, playerIds: swap(td.playerIds) })))
     else setSoloIds(swap)
   }
@@ -207,6 +217,7 @@ export function NewMatchScreen() {
 
   const handleStart = async () => {
     if (validationError) return
+    if (withGhost && !ghost) return
     setStarting(true)
     setSubmitError(null)
     try {
@@ -224,9 +235,10 @@ export function NewMatchScreen() {
         config,
         teams: teamsEnabled,
         sides: sides.map((s) => ({ name: s.name, playerIds: s.players.map((p) => p.id) })),
+        ...(ghost ? { ghost: ghost.kind } : {}),
       })
 
-      const id = await startMatch({ me, config, context: 'match', sides })
+      const id = await startMatch({ me, config, context: 'match', sides, ghost })
       navigate(`/match/${id}`)
     } catch (err) {
       setSubmitError(errorText(err))
@@ -275,9 +287,11 @@ export function NewMatchScreen() {
                     onChange={(checked) => {
                       setTeamsEnabled(checked)
                       if (checked && teamDrafts.every((td) => td.playerIds.length === 0)) {
+                        // In a team nobody knows what the ghost would throw.
+                        const ids = validSoloIds.filter((id) => id !== GHOST_ID)
                         setTeamDrafts([
-                          { name: '', playerIds: validSoloIds.slice(0, 1) },
-                          { name: '', playerIds: validSoloIds.slice(1, 2) },
+                          { name: '', playerIds: ids.slice(0, 1) },
+                          { name: '', playerIds: ids.slice(1, 2) },
                         ])
                         setActiveTeamIdx(0)
                       }
@@ -382,12 +396,23 @@ export function NewMatchScreen() {
                   </Block>
                 ) : null}
 
+                {withGhost ? (
+                  <GhostFields config={config} rules={ownGhosts} ghost={ghost} query={ghostsQuery} onChange={setGhostKind} />
+                ) : null}
+
                 <Field label={teamsEnabled ? t('newMatch.addToTeam', { team: teamName(activeTeam) }) : t('newMatch.addPlayer')}>
                   <div className="player-pool">
                     {chosenBot ? null : (
                       <button type="button" className="chip" onClick={() => addPlayer(botPlayer(level).id)}>
                         <span className="grow truncate">Dart Bot</span>
                         <span className="small muted">{t('bot.computer')}</span>
+                        <IconPlus size={16} />
+                      </button>
+                    )}
+                    {withGhost || teamsEnabled || !canHaveGhost(config) ? null : (
+                      <button type="button" className="chip" onClick={() => addPlayer(GHOST_ID)}>
+                        <span className="grow truncate">{ghostPlayer.name}</span>
+                        <span className="small muted truncate">{t('ghost.yourself')}</span>
                         <IconPlus size={16} />
                       </button>
                     )}
@@ -433,7 +458,7 @@ export function NewMatchScreen() {
               variant="primary"
               size="lg"
               full
-              disabled={Boolean(validationError) || starting || addingGuest || playersQuery.isLoading}
+              disabled={Boolean(validationError) || (withGhost && !ghost) || starting || addingGuest || playersQuery.isLoading}
               onClick={handleStart}
             >
               {starting ? t('newMatch.starting') : t('newMatch.start')}

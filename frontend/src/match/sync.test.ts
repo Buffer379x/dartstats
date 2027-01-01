@@ -53,6 +53,28 @@ afterEach(async () => {
 })
 
 describe('match sync', () => {
+  it('takes the legs of the ghost to the device that takes over', async () => {
+    const ghost = { kind: 'best' as const, legs: [{ date: '2026-12-01T10:00:00Z', result: 1, darts: 1, visits: [{ kind: 'darts' as const, darts: ['D20'] }] }] }
+    const match = newLocalMatch({
+      me, deviceId: deviceId(), context: 'training', newGuests: [], ghost,
+      config: { mode: 'x01', start: 40, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } },
+      sides: [{ name: null, players: [player('ada')] }, { name: null, players: [player('ghost')] }],
+    })
+    await saveLocal(match)
+    const first = await openSession(match.id)
+    total(first, 2)
+    await synced(first)
+    expect(first.getView().match?.ghost).toEqual(ghost)
+    expect(first.getView().match?.meta).not.toHaveProperty('ghost')
+    first.stop()
+    await first.settled()
+    // Nothing of it is left here, like on another device.
+    await removeLocal(match.id)
+    const second = await openSession(match.id)
+    expect(second.getView().match?.ghost).toEqual(ghost)
+    expect(second.getView().match?.meta).not.toHaveProperty('ghost')
+  })
+
   it('uploads guests, match and entries once', async () => {
     const id = await startMatch()
     const session = await openSession(id)

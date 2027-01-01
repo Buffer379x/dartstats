@@ -6,7 +6,7 @@ use App\Http\ApiError;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The computer opponents, one profile for each strength. Their ids are fixed, so a device can use
+ * The computer opponents, one profile for each strength and one for the ghost. Their ids are fixed, so a device can use
  * them offline. A profile is stored with the first match that needs it. The device that scores also
  * throws for the bot, to the server its visits are like any others.
  */
@@ -17,10 +17,13 @@ final class Bots
     /** Same as in frontend/src/match/bots.ts. */
     const ID = 'b0700000-0000-4000-8000-0000000000%02d';
 
+    /** Throws legs somebody has played before, see Ghosts. */
+    const GHOST = 'b0700000-0000-4000-8000-000000000099';
+
     /** @return list<string> */
     public static function ids(): array
     {
-        return array_map(fn ($level) => sprintf(self::ID, $level), range(1, self::LEVELS));
+        return [...array_map(fn ($level) => sprintf(self::ID, $level), range(1, self::LEVELS)), self::GHOST];
     }
 
     public static function is(string $player): bool
@@ -47,7 +50,7 @@ final class Bots
         // Always in the same order. If another match was faster, the caller starts over and sees its rows.
         sort($bots);
         foreach (array_diff($bots, $known->pluck('id')->all()) as $id) {
-            DB::table('players')->insert(['id' => $id, 'name' => 'Dart Bot '.(int) substr($id, -2)]);
+            DB::table('players')->insert(['id' => $id, 'name' => $id === self::GHOST ? 'Ghost' : 'Dart Bot '.(int) substr($id, -2)]);
         }
     }
 }

@@ -1,0 +1,46 @@
+import type { Ghost, GhostKind, GhostLeg, GhostRules, GhostVisit } from '../api/types'
+import type { GameConfig, MatchState } from '../engine'
+import { programKey } from '../ui/modes'
+
+/**
+ * The ghost throws legs the player has really played, visit by visit, see backend/app/Services/Ghosts.php.
+ * Nothing is added: a sum stays a sum, and where a dart was in its field nobody knows.
+ */
+
+/** Only where the throws of the others change nothing. */
+const MODES: readonly string[] = ['x01', 'shanghai', 'highscore', 'halveit', 'baseball', 'clock']
+
+export const canHaveGhost = (config: GameConfig) => MODES.includes(config.mode)
+
+export const ghostRules = (all: readonly GhostRules[] | undefined, config: GameConfig): GhostRules | undefined =>
+  all?.find((g) => programKey(g.config) === programKey(config))
+
+/** The ghost of this kind, or the first one there is. */
+export function ghostOf(rules: GhostRules | undefined, kind: GhostKind): Ghost | null {
+  const found = rules?.kinds.find((k) => k.kind === kind) ?? rules?.kinds.find((k) => k.kind === 'recent') ?? rules?.kinds[0]
+  return rules && found ? { kind: found.kind, legs: found.legs.map((i) => rules.legs[i]) } : null
+}
+
+/** What the legs amount to on average: three darts in X01, darts around the clock, otherwise points. */
+export function ghostAverage(config: GameConfig, legs: readonly GhostLeg[]): number {
+  const sum = (key: 'result' | 'darts') => legs.reduce((total, leg) => total + leg[key], 0)
+  return config.mode === 'x01' ? (3 * config.start * legs.length) / sum('darts') : sum('result') / legs.length
+}
+
+/** Nothing is recorded for a tie-break, so the ghost does not score there. */
+const NOTHING: GhostVisit = { kind: 'darts', darts: ['M', 'M', 'M'] }
+
+/** The visit of the ghost whose turn it is, and when it was thrown. Each leg of the match is another one of its legs. */
+export function ghostVisit(ghost: Ghost | null | undefined, state: MatchState): { visit: GhostVisit; date: string | null } {
+  const leg = ghost?.legs[state.legs.length % ghost.legs.length]
+  const thrown = state.visits.filter((v) => v.participant === state.thrower && v.set === state.set && v.leg === state.leg).length
+  const visit = leg?.visits[thrown]
+  return leg && visit ? { visit, date: leg.date } : { visit: NOTHING, date: null }
+}
+
+/** For another match: goes on where this one ended. Who plays against the best legs wants to meet the best one again. */
+export function nextGhost(ghost: Ghost, legsPlayed: number): Ghost {
+  if (ghost.kind === 'best') return ghost
+  const from = legsPlayed % ghost.legs.length
+  return { ...ghost, legs: [...ghost.legs.slice(from), ...ghost.legs.slice(0, from)] }
+}

@@ -8,6 +8,7 @@ use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
 use App\Services\Bots;
+use App\Services\Ghosts;
 use App\Services\PlayerData;
 use App\Services\PlayerStats;
 use Illuminate\Database\Query\Builder;
@@ -88,6 +89,16 @@ final class PlayerController extends Controller
 
             return $this->player($q->firstOrFail());
         });
+    }
+
+    /**
+     * The own legs to play against. Nobody else gets to see them this way.
+     *
+     * @return array<mixed>
+     */
+    public function ghosts(): array
+    {
+        return Ghosts::of(Auth::user()->profile()->id);
     }
 
     /**

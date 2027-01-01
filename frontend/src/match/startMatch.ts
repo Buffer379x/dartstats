@@ -1,5 +1,5 @@
 import { pendingGuests } from '../app/players'
-import type { MatchContext, Me } from '../api/types'
+import type { Ghost, MatchContext, Me } from '../api/types'
 import { minDartsToFinish, validateSetup, type GameConfig } from '../engine'
 import { shuffled } from '../ui/shuffled'
 import { deviceId } from '../offline/device'
@@ -19,13 +19,15 @@ export function drawn(config: GameConfig, sideCount: number): GameConfig {
 
 /**
  * Creates a match on this device and returns its id. Works offline; opening the
- * match uploads it. Throws EngineError for an invalid setup. With a bot it is always training.
+ * match uploads it. Throws EngineError for an invalid setup. With a bot or the ghost it is always training.
  */
 export async function startMatch(input: {
   me: Me
   config: GameConfig
   context: MatchContext
   sides: NewMatchSide[]
+  /** What the ghost throws, if it takes part. */
+  ghost?: Ghost | null
 }): Promise<string> {
   const config = drawn(input.config, input.sides.length)
   validateSetup(config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))

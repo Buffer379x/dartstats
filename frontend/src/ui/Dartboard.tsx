@@ -57,6 +57,8 @@ export interface DartboardProps {
   heatmap?: Record<string, number>
   /** Darts sticking in the board. */
   darts?: readonly BoardPoint[]
+  /** Fields that were hit, where nobody knows at which point. */
+  lit?: readonly DartCode[]
   /** Max width of the SVG in px. */
   maxWidth?: number
   disabled?: boolean
@@ -67,6 +69,7 @@ export function Dartboard({
   highlightSegments,
   heatmap,
   darts,
+  lit,
   maxWidth = 340,
   disabled = false,
 }: DartboardProps) {
@@ -85,6 +88,9 @@ export function Dartboard({
     if (count === 0) return 0
     return 0.16 + 0.84 * Math.sqrt(count / maxHeat)
   }
+
+  /** The fields that were hit stand out, everything else steps back. */
+  const litClass = (code: string) => (lit?.length ? (lit.includes(code) ? 'dartboard-lit' : 'dartboard-unlit') : null)
 
   const isHighlighted = (segment: number) =>
     !highlightSegments || highlightSegments.includes(segment)
@@ -162,6 +168,7 @@ export function Dartboard({
                         pointerEvents="none"
                       />
                     ) : null}
+                    {litClass(part.code) ? <path d={part.path} className={litClass(part.code)!} /> : null}
                   </g>
                 )
               })}
@@ -190,6 +197,8 @@ export function Dartboard({
             <circle cx={CX} cy={CY} r={R_OUTER_BULL} fill="var(--chart-1)" fillOpacity={heatOpacity('SB')} pointerEvents="none" />
           ) : null}
 
+          {litClass('SB') ? <circle cx={CX} cy={CY} r={R_OUTER_BULL} className={litClass('SB')!} /> : null}
+
           {/* Inner bull (50) */}
           <circle
             cx={CX}
@@ -206,6 +215,7 @@ export function Dartboard({
           {heatOpacity('DB') > 0 ? (
             <circle cx={CX} cy={CY} r={R_INNER_BULL} fill="var(--chart-1)" fillOpacity={heatOpacity('DB')} pointerEvents="none" />
           ) : null}
+          {litClass('DB') ? <circle cx={CX} cy={CY} r={R_INNER_BULL} className={litClass('DB')!} /> : null}
         </g>
 
         {darts?.map((point, i) => {

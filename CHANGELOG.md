@@ -4,11 +4,12 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
-Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor gegen den Dart Bot gespielt wird. Geräte mit einer älteren Version werfen nicht für ihn.
+Nach dem Update auf jedem Gerät „Aktualisieren“ antippen, bevor gegen den Dart Bot oder den Ghost gespielt wird. Geräte mit einer älteren Version werfen nicht für sie.
 
 ### Neu
 
 - Dart Bot: Computergegner in zehn Stärken, vom Einsteiger mit einem Average um 25 bis zum Profi um 95. Er spielt alle Spiele mit, auch mit mehreren Spielern, im Team und offline. Seine Darts erscheinen einzeln auf dem Board und streuen wie echte Würfe. Matches gegen ihn zählen als Training, nicht für die Siegquote
+- Ghost: Gegner aus den eigenen früheren Legs, Aufnahme für Aufnahme wie damals geworfen. Zur Wahl stehen die Bestleistung, die letzten Legs und der Stand vor 1, 3, 6 und 12 Monaten. Möglich bei X01, Shanghai, Around the Clock, High Score, Halve-It und Baseball, auch mit weiteren Mitspielern. Offline geht es, wenn „Neues Match“ auf dem Gerät vorher einmal mit Verbindung geöffnet war
 
 ## [0.5.0] - 2026-12-31
 

@@ -5,6 +5,9 @@ import { eventsOf, type LocalMatch } from './localMatch'
 /** Same as in backend/app/Services/Bots.php. The ids are fixed, so a bot can be chosen offline. */
 const ID = 'b0700000-0000-4000-8000-0000000000'
 
+/** Throws legs somebody has played before, see ghost.ts. */
+export const GHOST_ID = 'b0700000-0000-4000-8000-000000000099'
+
 /** The three-dart average each strength reaches at 501 double out, weakest first. Held by botThrow.test.ts. */
 export const BOT_AVERAGES = [25, 30, 36, 43, 50, 58, 66, 75, 85, 95] as const
 
@@ -25,18 +28,21 @@ export function botPlayer(level: number): Player {
   }
 }
 
-/** The bot with this id, or undefined for a person. */
+export const ghostPlayer: Player = { ...botPlayer(1), id: GHOST_ID, name: 'Ghost' }
+
+/** The bot or ghost with this id, or undefined for a person. */
 export function knownBot(playerId: string): Player | undefined {
+  if (playerId === GHOST_ID) return ghostPlayer
   const level = botLevel(playerId)
   return level === null ? undefined : botPlayer(level)
 }
 
-/** The strengths of the bots in a match by participant. */
-export function botsIn(match: Pick<LocalMatch, 'meta'>): Map<string, number> {
+/** Who does not throw by themselves, by participant: bots with their strength and the ghost. */
+export function botsIn(match: Pick<LocalMatch, 'meta'>): Map<string, number | 'ghost'> {
   return new Map(
-    match.meta.sides.flatMap((s) => s.members).flatMap((m) => {
-      const level = botLevel(m.playerId)
-      return level === null ? [] : [[m.id, level]]
+    match.meta.sides.flatMap((s) => s.members).flatMap((m): [string, number | 'ghost'][] => {
+      const bot = m.playerId === GHOST_ID ? 'ghost' : botLevel(m.playerId)
+      return bot === null ? [] : [[m.id, bot]]
     }),
   )
 }

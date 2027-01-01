@@ -13,9 +13,9 @@
 
 ## Phase 2 – Performance und Training
 
-Umgesetzt: Shanghai, Around the Clock, High Score, Halve-It, Baseball und Killer, die Trainingsprogramme Bob's 27, JDC Challenge, Checkout-Training und Zielübung, Rekorde je Spiel und Programm, Plätze ausspielen, direkter Vergleich zweier Spieler, Dart Bot.
+Umgesetzt: Shanghai, Around the Clock, High Score, Halve-It, Baseball und Killer, die Trainingsprogramme Bob's 27, JDC Challenge, Checkout-Training und Zielübung, Rekorde je Spiel und Programm, Plätze ausspielen, direkter Vergleich zweier Spieler, Dart Bot, Ghost.
 
-Offen: Ghost Opponent, Heatmap-Ausbau, erweiterte Statistik.
+Offen: Heatmap-Ausbau, erweiterte Statistik.
 
 ## Phase 3 – Community und Multiplayer
 

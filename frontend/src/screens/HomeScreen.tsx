@@ -4,11 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/endpoints'
 import type { MatchListItem, Player } from '../api/types'
+import { ghostsQuery } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { uploadPending } from '../match/background'
 import { loadAllLocal, toListItem, unsyncedIds as unsyncedIdsOf } from '../match/localMatch'
-import { knownBot } from '../match/bots'
+import { GHOST_ID, knownBot } from '../match/bots'
+import { ghostOf, ghostRules } from '../match/ghost'
 import { startMatch } from '../match/startMatch'
 import { TrendLineChart } from '../ui/Charts'
 import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
@@ -160,11 +162,17 @@ export function HomeScreen() {
     }
     setQuickBusy(true)
     try {
+      const { config, sides } = resolvedLastSetup
+      const withGhost = sides.some((s) => s.players.some((p) => p.id === GHOST_ID))
+      const ghost = withGhost ? ghostOf(ghostRules(await queries.fetchQuery(ghostsQuery), config), lastSetup?.ghost ?? 'recent') : null
+      // Its legs may have been deleted since. The setup says what is missing.
+      if (withGhost && !ghost) return navigate('/play')
       const id = await startMatch({
         me,
-        config: resolvedLastSetup.config,
+        config,
         context: 'match',
-        sides: resolvedLastSetup.sides,
+        sides,
+        ghost,
       })
       navigate(`/match/${id}`)
     } catch (err) {

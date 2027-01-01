@@ -1,0 +1,229 @@
+<?php
+
+namespace App\Services;
+
+use App\Game\MatchEngine;
+use App\Game\Rounds;
+use App\Http\ApiError;
+use App\Http\Input;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The ghost of a player throws legs they have really played, visit by visit. Only where a side plays
+ * for itself: in Cricket and Killer a visit means something else as soon as the others throw differently.
+ * Only legs the player has played to the end, since nobody knows how the others would have gone on.
+ */
+final class Ghosts
+{
+    const MODES = ['x01', 'shanghai', 'highscore', 'halveit', 'baseball', 'clock'];
+
+    const KINDS = ['best', 'recent', 'months1', 'months3', 'months6', 'months12'];
+
+    /** More legs than that start over. */
+    const LEGS = 10;
+
+    const VISITS = 200;
+
+    private const RULES = 20;
+
+    private const MATCHES = 5000;
+
+    /**
+     * Every set of rules the player has played lately, with the legs of each ghost.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function of(string $player): array
+    {
+        $matches = DB::table('matches')
+            ->join('match_participants as p', 'p.match_id', 'matches.id')
+            ->where('p.player_id', $player)
+            ->where('p.consent', 'accepted')
+            ->where('matches.status', 'finished')
+            ->whereIn('matches.mode', self::MODES)
+            // In a team the others have thrown a part of the leg.
+            ->whereNotExists(fn ($q) => $q->from('match_participants as mate')
+                ->whereColumn('mate.match_id', 'p.match_id')
+                ->whereColumn('mate.side', 'p.side')
+                ->whereColumn('mate.id', '!=', 'p.id'))
+            ->orderByDesc('matches.finished_at')
+            ->orderByDesc('matches.id')
+            ->limit(self::MATCHES)
+            ->get(['p.id', 'matches.config', 'matches.finished_at']);
+        $played = [];
+        foreach ($matches as $m) {
+            $rules = json_decode($m->config, true);
+            unset($rules['format']);
+            $key = Input::canonical($rules);
+            $played[$key] ??= ['config' => $rules, 'ended' => []];
+            $played[$key]['ended'][$m->id] = $m->finished_at;
+        }
+        $ghosts = [];
+        foreach ($played as ['config' => $rules, 'ended' => $ended]) {
+            $legs = self::legs($rules, $ended);
+            if ($legs) {
+                $ghosts[] = ['config' => $rules] + self::choose($rules, $legs);
+            }
+            if (count($ghosts) === self::RULES) {
+                break;
+            }
+        }
+
+        return $ghosts;
+    }
+
+    /**
+     * The legs played to the end, the latest first.
+     *
+     * @param  array<mixed>  $rules
+     * @param  array<string, string>  $ended  end of the match by participant
+     * @return list<array{participant: string, set: int, leg: int, date: string, result: int, darts: int}>
+     */
+    private static function legs(array $rules, array $ended): array
+    {
+        $regular = self::regular($rules);
+        $rows = DB::table('match_visits')
+            ->whereIn('participant_id', array_keys($ended))
+            ->groupBy('participant_id', 'set_no', 'leg_no')
+            ->select('participant_id', 'set_no', 'leg_no')
+            // What was thrown in a tie-break is left out. Shanghai may end a leg before all rounds are played.
+            ->selectRaw('max(round_no) as visits,sum(finish) as finishes,
+                sum(case when round_no<=? then darts_thrown else 0 end) as thrown,
+                sum(case when round_no=? or (round_no<? and finish=1) then points_after else 0 end) as points', [$regular, $regular, $regular])
+            ->get();
+        $order = array_flip(array_keys($ended));
+        $byRounds = self::byRounds($rules);
+
+        return $rows
+            ->filter(fn ($r) => $byRounds ? $r->finishes > 0 || $r->visits >= $regular : $r->finishes > 0 && $r->visits <= self::VISITS)
+            ->sort(fn ($a, $b) => [$order[$a->participant_id], $b->set_no, $b->leg_no] <=> [$order[$b->participant_id], $a->set_no, $a->leg_no])
+            ->map(fn ($r) => [
+                'participant' => $r->participant_id,
+                'set' => $r->set_no,
+                'leg' => $r->leg_no,
+                'date' => $ended[$r->participant_id],
+                'result' => (int) ($byRounds ? $r->points : $r->thrown),
+                'darts' => (int) $r->thrown,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** @param array<mixed> $rules */
+    private static function byRounds(array $rules): bool
+    {
+        return ! in_array($rules['mode'], ['x01', 'clock'], true);
+    }
+
+    /** @param array<mixed> $rules */
+    private static function regular(array $rules): int
+    {
+        return self::byRounds($rules) ? Rounds::regular($rules) : self::VISITS;
+    }
+
+    /**
+     * @param  array<mixed>  $rules
+     * @param  list<array{participant: string, set: int, leg: int, date: string, result: int, darts: int}>  $legs
+     * @return array<string, mixed>
+     */
+    private static function choose(array $rules, array $legs): array
+    {
+        $sign = self::byRounds($rules) ? -1 : 1;
+        $best = $legs;
+        // Sorting is stable, so of equal legs the latest comes first.
+        usort($best, fn ($a, $b) => $sign * ($a['result'] <=> $b['result']));
+        $chosen = ['best' => $best, 'recent' => $legs];
+        foreach ([1, 3, 6, 12] as $months) {
+            $until = now()->subMonths($months)->format('Y-m-d H:i:s.u');
+            $chosen["months$months"] = array_values(array_filter($legs, fn ($leg) => $leg['date'] <= $until));
+        }
+        $used = $kinds = [];
+        $previous = null;
+        foreach ($chosen as $kind => $list) {
+            $list = array_slice($list, 0, self::LEGS);
+            // Who has not played since then is no other ghost.
+            if (! $list || $list === $previous) {
+                continue;
+            }
+            $previous = $list;
+            $indexes = [];
+            foreach ($list as $leg) {
+                $key = "{$leg['participant']}/{$leg['set']}/{$leg['leg']}";
+                $used[$key] ??= ['index' => count($used)] + $leg;
+                $indexes[] = $used[$key]['index'];
+            }
+            $kinds[] = ['kind' => $kind, 'legs' => $indexes];
+        }
+
+        return ['kinds' => $kinds, 'legs' => self::withVisits($rules, $used)];
+    }
+
+    /**
+     * @param  array<mixed>  $rules
+     * @param  array<string, array<string, mixed>>  $legs
+     * @return list<array<string, mixed>>
+     */
+    private static function withVisits(array $rules, array $legs): array
+    {
+        $visits = [];
+        $rows = DB::table('match_visits')
+            ->whereIn('participant_id', array_unique(array_column($legs, 'participant')))
+            ->where('round_no', '<=', self::regular($rules))
+            ->orderBy('id')
+            ->get();
+        foreach ($rows as $v) {
+            $visits["{$v->participant_id}/{$v->set_no}/{$v->leg_no}"][] = self::visit($v);
+        }
+
+        return array_map(fn ($leg, $key) => [
+            'date' => Input::iso($leg['date']),
+            'result' => $leg['result'],
+            'darts' => $leg['darts'],
+            'visits' => $visits[$key],
+        ], $legs, array_keys($legs));
+    }
+
+    /**
+     * As it was entered: single darts only where they are known.
+     *
+     * @return array<string, mixed>
+     */
+    private static function visit(\stdClass $v): array
+    {
+        if ($v->kind === 'darts') {
+            return ['kind' => 'darts', 'darts' => json_decode($v->darts, true)];
+        }
+
+        return ['kind' => 'total', 'total' => $v->bust ? null : $v->score]
+            + ($v->bust ? ['bust' => true] : [])
+            + ($v->bust || $v->checkout !== null ? ['dartsUsed' => $v->darts_thrown] : [])
+            + ($v->double_attempts === null ? [] : ['doubleAttempts' => $v->double_attempts]);
+    }
+
+    /**
+     * A ghost needs legs that can be thrown under the rules of the match, each of them to its end.
+     * Whether they are the ones the player has thrown is not checked: the device enters the visits
+     * of everybody, so it could enter others anyway.
+     *
+     * @param  array<mixed>  $d  the match to create
+     */
+    public static function check(array $d): void
+    {
+        $sides = array_filter($d['sides'], fn ($side) => in_array(Bots::GHOST, array_column($side['members'], 'playerId'), true));
+        $ghost = $d['ghost'] ?? null;
+        ApiError::ensure(($ghost !== null) === (bool) $sides);
+        if (! $ghost) {
+            return;
+        }
+        ApiError::ensure(count(reset($sides)['members']) === 1 && in_array($d['config']['mode'] ?? null, self::MODES, true));
+        $config = ['format' => ['type' => 'first_to', 'legs' => 1, 'sets' => 1]] + $d['config'];
+        foreach ($ghost['legs'] as $leg) {
+            Input::date($leg['date']);
+            $events = [];
+            foreach ($leg['visits'] as $i => $visit) {
+                $events[] = ['id' => "v$i", 'type' => 'visit', 'payload' => ['participant' => 'ghost'] + $visit];
+            }
+            ApiError::ensure(MatchEngine::replay($config, [['members' => ['ghost']]], $events)['status'] === 'finished');
+        }
+    }
+}

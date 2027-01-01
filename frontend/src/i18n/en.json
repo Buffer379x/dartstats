@@ -177,6 +177,28 @@
     "computer": "Computer",
     "skip": "Skip"
   },
+  "ghost": {
+    "yourself": "your earlier legs",
+    "which": "Which ghost",
+    "best": "Best",
+    "recent": "Recent",
+    "months1": "1 month ago",
+    "months3": "3 months ago",
+    "months6": "6 months ago",
+    "months12": "1 year ago",
+    "legs_one": "{{count}} leg",
+    "legs_other": "{{count}} legs",
+    "average": "average {{value}}",
+    "darts": "{{value}} darts on average",
+    "points": "{{value}} points on average",
+    "hint": "The ghost throws legs you have played to the end under these rules once more, visit by visit. The match counts as training, not towards the win rate.",
+    "tie": "In a tie-break it hits nothing.",
+    "none": "You have not played a leg to the end under these rules yet. The ghost needs at least one.",
+    "mode": "In this game every visit depends on the others. There is no ghost here.",
+    "unavailable": "Your earlier legs are not on this device yet. That takes a connection once.",
+    "from": "Leg of {{date}}",
+    "fromSum": "Leg of {{date}}, entered as a sum"
+  },
   "match": {
     "leg": "Leg {{leg}}",
     "setLeg": "Set {{set}}, Leg {{leg}}",
@@ -518,7 +540,7 @@
     "reset": "Reset statistics",
     "resetTitle": "Reset the statistics of {{name}}?",
     "resetOwnTitle": "Reset your own statistics?",
-    "resetDesc": "All statistics will be emptied. Training sessions and matches played alone or only against the Dart Bot are deleted for good. Matches with others stay for the other players but no longer count here. Running matches are not touched.",
+    "resetDesc": "All statistics will be emptied. Training sessions and matches played alone or only against the Dart Bot or the ghost are deleted for good. Matches with others stay for the other players but no longer count here. Running matches are not touched.",
     "resetConfirm": "Reset",
     "resetDone": "Statistics reset"
   },

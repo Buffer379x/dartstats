@@ -10,10 +10,11 @@ import { useMe, useSession } from '../app/session'
 import type { DartCode, VisitInput, VisitRecord } from '../engine'
 import { botsIn, undoSteps } from '../match/bots'
 import { botVisit } from '../match/botThrow'
+import { ghostVisit, nextGhost } from '../match/ghost'
 import { eventsOf } from '../match/localMatch'
 import { rematchSides, startMatch } from '../match/startMatch'
 import { useMatch } from '../match/useMatch'
-import { errorText } from '../ui/format'
+import { errorText, fmtDate } from '../ui/format'
 import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, formatRules, latestVisits, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
@@ -31,7 +32,7 @@ import {
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
-import { BotInput } from './match/BotInput'
+import { BotInput, type BotVisit } from './match/BotInput'
 import { CricketInput, CricketMarks } from './match/CricketView'
 import { DetailedInput } from './match/DetailedInput'
 import { MatchSummary } from './match/MatchSummary'
@@ -89,7 +90,7 @@ function MatchScreenInner({ id }: { id: string }) {
       setVisitInProgress(false)
       // Lists and statistics elsewhere have to show what was just played.
       void session.settled().then(() => {
-        for (const key of ['local-matches', 'matches', 'match-detail', 'stats']) {
+        for (const key of ['local-matches', 'matches', 'match-detail', 'stats', 'ghosts']) {
           void queries.invalidateQueries({ queryKey: [key] })
         }
       })
@@ -270,6 +271,7 @@ function MatchScreenInner({ id }: { id: string }) {
         config: view.match.meta.config,
         context: view.match.meta.context,
         sides,
+        ghost: view.match.ghost && nextGhost(view.match.ghost, view.state?.legs.length ?? 0),
       })
       navigate(`/match/${nextId}`)
     } catch (err) {
@@ -279,16 +281,18 @@ function MatchScreenInner({ id }: { id: string }) {
     }
   }
 
-  const bots = useMemo(() => (view.match ? botsIn(view.match) : new Map<string, number>()), [view.match])
+  const bots = useMemo(() => (view.match ? botsIn(view.match) : new Map<string, number | 'ghost'>()), [view.match])
   const thrower = view.state?.status === 'live' ? view.state.thrower : null
-  const botStrength = thrower === null ? undefined : bots.get(thrower)
-  const botDarts = useMemo(
-    () =>
-      view.match && view.state && view.canScore && botStrength !== undefined
-        ? botVisit(view.match.meta, eventsOf(view.match), view.state, botStrength)
-        : null,
-    [view.match, view.state, view.canScore, botStrength],
-  )
+  const bot = thrower === null ? undefined : bots.get(thrower)
+  const thrownForIt = useMemo<BotVisit | null>(() => {
+    if (!view.match || !view.state || !view.canScore || bot === undefined) return null
+    if (bot === 'ghost') {
+      const { visit, date } = ghostVisit(view.match.ghost, view.state)
+      return { visit, note: date ? t(visit.kind === 'total' ? 'ghost.fromSum' : 'ghost.from', { date: fmtDate(date) }) : undefined }
+    }
+    const darts = botVisit(view.match.meta, eventsOf(view.match), view.state, bot)
+    return { visit: { kind: 'darts', darts: darts.map((d) => d.code) }, at: darts.map((d) => d.at) }
+  }, [view.match, view.state, view.canScore, bot, t])
 
   const participantNames = useMemo(() => {
     const map = new Map<string, string>()
@@ -344,7 +348,7 @@ function MatchScreenInner({ id }: { id: string }) {
     view.match?.meta,
     view.state,
     current,
-    botStrength === undefined ? me.settings.preferredDoubles : NO_DOUBLES,
+    bot === undefined ? me.settings.preferredDoubles : NO_DOUBLES,
   )
 
   if (view.phase === 'loading') {
@@ -403,7 +407,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const offline = sessionState.status === 'ready' && sessionState.offline
 
   // While a bot throws, the keys stay where they are without doing anything. So nothing moves.
-  const locked = botDarts !== null
+  const locked = thrownForIt !== null
   const entry = {
     canUndo,
     disabled: locked,
@@ -595,7 +599,7 @@ function MatchScreenInner({ id }: { id: string }) {
             </div>
           ) : null}
 
-          {input && botDarts && state.thrower ? (
+          {input && thrownForIt && state.thrower ? (
             <div className="stage-input stage-bot">
               <div className="bot-keys" inert>
                 {input}
@@ -603,11 +607,11 @@ function MatchScreenInner({ id }: { id: string }) {
               <BotInput
                 key={`${turn}-${amended}`}
                 name={participantNames.get(state.thrower) ?? ''}
-                visit={botDarts}
+                visit={thrownForIt}
                 paused={dialogOpen}
                 canUndo={canUndo}
                 onShow={showBotDarts}
-                onCommit={(darts) => handleScore({ participant: state.thrower!, kind: 'darts', darts })}
+                onCommit={(visit) => handleScore({ ...visit, participant: state.thrower! })}
                 onUndo={handleUndo}
               />
             </div>

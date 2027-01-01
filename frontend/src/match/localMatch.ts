@@ -1,5 +1,5 @@
 import type {
-  CreateMatchRequest, MatchContext, MatchDetail, MatchListItem, MatchMeta, Me, Player, StoredEvent,
+  CreateMatchRequest, Ghost, MatchContext, MatchDetail, MatchListItem, MatchMeta, Me, Player, StoredEvent,
 } from '../api/types'
 import { replay, type GameConfig, type MatchEvent, type MatchState } from '../engine'
 import * as vault from '../offline/vault'
@@ -25,6 +25,8 @@ export interface LocalMatch {
   create: CreateMatchRequest | null
   /** Guests created offline that must exist before the match. */
   guests: { id: string; name: string }[]
+  /** What the ghost throws. Copies from before 0.6.0 know nothing of it. */
+  ghost?: Ghost | null
   conflict: { reason: ConflictReason; code: string; server: MatchDetail | null } | null
 }
 
@@ -39,8 +41,8 @@ export const engineSides = (meta: Pick<MatchMeta, 'sides'>) =>
 
 export const stateOf = (m: LocalMatch): MatchState => replay(m.meta.config, engineSides(m.meta), eventsOf(m))
 
-export const fromDetail = ({ events, ...meta }: MatchDetail): LocalMatch => ({
-  id: meta.id, meta, acked: events, outbox: [], create: null, guests: [], conflict: null,
+export const fromDetail = ({ events, ghost, ...meta }: MatchDetail): LocalMatch => ({
+  id: meta.id, meta, acked: events, outbox: [], create: null, guests: [], ghost, conflict: null,
 })
 
 export interface NewMatchSide {
@@ -56,6 +58,7 @@ export function newLocalMatch(input: {
   sides: NewMatchSide[]
   /** Players of this list that the server does not know yet. */
   newGuests: { id: string; name: string }[]
+  ghost?: Ghost | null
 }): LocalMatch {
   const id = crypto.randomUUID()
   const startedAt = new Date().toISOString()
@@ -78,8 +81,10 @@ export function newLocalMatch(input: {
     create: {
       id, config: input.config, context: input.context, startedAt, deviceId: input.deviceId,
       sides: sides.map((s) => ({ name: s.name, members: s.members.map((m) => ({ id: m.id, playerId: m.playerId })) })),
+      ...(input.ghost ? { ghost: input.ghost } : {}),
     },
     guests: input.newGuests.filter((g) => used.has(g.id)),
+    ghost: input.ghost ?? null,
     conflict: null,
   }
 }

@@ -49,7 +49,7 @@ export class FakeServer {
     match: (id) => this.respond(() => this.find(id)),
     matchChanges: (id, revision, version) =>
       this.respond(() => {
-        const { events, ...meta } = this.find(id)
+        const { events, ghost: _ghost, ...meta } = this.find(id)
         return meta.revision === revision ? undefined : { meta, events: events.filter((e) => e.seq > version) }
       }),
     createMatch: (body: CreateMatchRequest) =>
@@ -61,6 +61,7 @@ export class FakeServer {
           id: body.id, config: body.config, context: body.context, status: 'live', version: 0, revision: 1,
           leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [],
           permissions: { score: true, manage: true }, startedAt: body.startedAt, finishedAt: null, winner: null, events: [],
+          ghost: body.ghost ?? null,
           sides: body.sides.map((s) => ({
             name: s.name,
             members: s.members.map((m) => ({ ...m, name: m.playerId, type: 'user' as const, consent: 'accepted' as const })),
@@ -85,7 +86,7 @@ export class FakeServer {
             events, version: events.length, revision: match.revision + 1, status: state.status, winner: state.winner,
           })
         }
-        const { events: _events, ...meta } = match
+        const { events: _events, ghost: _ghost, ...meta } = match
         return meta
       }),
     claimMatch: (id, device) =>

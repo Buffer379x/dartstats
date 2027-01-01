@@ -14,6 +14,7 @@ Route::middleware('access')->group(function () {
     Route::put('me/password', [Controllers\SessionController::class, 'password'])->middleware('throttle:10,1,password');
     Route::post('me/confirm-password', [Controllers\SessionController::class, 'confirm'])->middleware('throttle:5,1,confirm');
     Route::get('me/export', [Controllers\ExportController::class, 'download']);
+    Route::get('me/ghosts', [Controllers\PlayerController::class, 'ghosts']);
     Route::get('invitations', [Controllers\LinkController::class, 'index']);
     Route::post('invitations', [Controllers\LinkController::class, 'store']);
     Route::delete('invitations/{id}', [Controllers\LinkController::class, 'destroy'])->whereNumber('id');

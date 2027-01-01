@@ -73,3 +73,16 @@
   stroke-width: 3;
   pointer-events: none;
 }
+
+.dartboard-lit,
+.dartboard-unlit {
+  fill: var(--board-hit);
+  stroke: var(--board-surround);
+  pointer-events: none;
+}
+
+.dartboard-unlit {
+  fill: var(--board-surround);
+  fill-opacity: 0.6;
+  stroke: none;
+}

@@ -177,6 +177,28 @@
     "computer": "Computer",
     "skip": "Überspringen"
   },
+  "ghost": {
+    "yourself": "deine früheren Legs",
+    "which": "Welcher Ghost",
+    "best": "Bestleistung",
+    "recent": "Zuletzt",
+    "months1": "Vor 1 Monat",
+    "months3": "Vor 3 Monaten",
+    "months6": "Vor 6 Monaten",
+    "months12": "Vor 1 Jahr",
+    "legs_one": "{{count}} Leg",
+    "legs_other": "{{count}} Legs",
+    "average": "Average {{value}}",
+    "darts": "im Schnitt {{value}} Darts",
+    "points": "im Schnitt {{value}} Punkte",
+    "hint": "Der Ghost wirft Legs, die du mit diesen Regeln zu Ende gespielt hast, Aufnahme für Aufnahme noch einmal. Das Match zählt als Training, nicht für die Siegquote.",
+    "tie": "Bei Gleichstand trifft er in der Zusatzrunde nichts.",
+    "none": "Mit diesen Regeln hast du noch kein Leg zu Ende gespielt. Der Ghost braucht mindestens eines.",
+    "mode": "In diesem Spiel hängt jede Aufnahme von den anderen ab. Hier gibt es keinen Ghost.",
+    "unavailable": "Deine früheren Legs sind auf diesem Gerät noch nicht geladen. Dafür braucht es einmal eine Verbindung.",
+    "from": "Leg vom {{date}}",
+    "fromSum": "Leg vom {{date}}, als Summe eingegeben"
+  },
   "match": {
     "leg": "Leg {{leg}}",
     "setLeg": "Satz {{set}}, Leg {{leg}}",
@@ -515,7 +537,7 @@
     "reset": "Werte zurücksetzen",
     "resetTitle": "Werte von {{name}} zurücksetzen?",
     "resetOwnTitle": "Eigene Werte zurücksetzen?",
-    "resetDesc": "Alle Statistiken werden geleert. Trainings und Matches, die allein oder nur gegen den Dart Bot gespielt wurden, werden endgültig gelöscht. Gemeinsame Matches bleiben für die Mitspieler erhalten, zählen hier aber nicht mehr. Laufende Matches bleiben unberührt.",
+    "resetDesc": "Alle Statistiken werden geleert. Trainings und Matches, die allein oder nur gegen Dart Bot oder Ghost gespielt wurden, werden endgültig gelöscht. Gemeinsame Matches bleiben für die Mitspieler erhalten, zählen hier aber nicht mehr. Laufende Matches bleiben unberührt.",
     "resetConfirm": "Zurücksetzen",
     "resetDone": "Werte zurückgesetzt"
   },

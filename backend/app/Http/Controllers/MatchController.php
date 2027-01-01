@@ -6,6 +6,7 @@ use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
 use App\Policies\MatchPolicy;
+use App\Services\Ghosts;
 use App\Services\MatchData;
 use App\Services\MatchWriter;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -105,6 +106,15 @@ final class MatchController extends Controller
             'sides.*.members.*.playerId' => Input::UUID.'|distinct:strict',
             'startedAt' => 'required|string',
             'deviceId' => self::DEVICE,
+            'ghost' => 'sometimes|array:kind,legs',
+            'ghost.kind' => 'required_with:ghost|string|in:'.implode(',', Ghosts::KINDS),
+            'ghost.legs' => 'required_with:ghost|array|list|min:1|max:'.Ghosts::LEGS,
+            'ghost.legs.*' => 'array:date,result,darts,visits',
+            'ghost.legs.*.date' => 'required|string',
+            'ghost.legs.*.result' => 'required|integer:strict|min:0',
+            'ghost.legs.*.darts' => 'required|integer:strict|min:1',
+            'ghost.legs.*.visits' => 'required|array|list|max:'.Ghosts::VISITS,
+            'ghost.legs.*.visits.*' => 'required|array',
         ]);
         $u = Auth::user();
         $create = fn () => DB::transaction(fn () => MatchData::resource($this->writer->create($u, $d), $u, 'detail'), 3);

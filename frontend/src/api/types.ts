@@ -2,7 +2,7 @@
  * API contract, version 1. The backend returns exactly these shapes (camelCase,
  * ISO 8601 UTC timestamps). Endpoint list and semantics: docs/API.md.
  */
-import type { GameConfig, MatchEvent } from '../engine/types'
+import type { DartsVisitInput, GameConfig, MatchEvent, TotalVisitInput } from '../engine/types'
 
 export type Role = 'admin' | 'user'
 export type Locale = 'de' | 'en'
@@ -58,7 +58,7 @@ export interface MatchParticipant {
   id: string
   playerId: string
   name: string
-  /** 'bot': the scoring device throws for it, how strong it is follows from the player id. */
+  /** 'bot': the scoring device throws for it, the Dart Bot or the ghost. Which one follows from the player id. */
   type: 'user' | 'guest' | 'bot'
   consent: Consent
 }
@@ -100,6 +100,36 @@ export type StoredEvent = MatchEvent & { seq: number; createdAt: string }
 
 export interface MatchDetail extends MatchMeta {
   events: StoredEvent[]
+  ghost: Ghost | null
+}
+
+/** months3: the latest legs that are at least three months old. */
+export type GhostKind = 'best' | 'recent' | 'months1' | 'months3' | 'months6' | 'months12'
+
+/** As it was entered. */
+export type GhostVisit = Omit<DartsVisitInput, 'participant'> | Omit<TotalVisitInput, 'participant'>
+
+/** A leg somebody has played to the end, without tie-break. */
+export interface GhostLeg {
+  date: string
+  /** X01 and clock: darts. Otherwise points. */
+  result: number
+  darts: number
+  visits: GhostVisit[]
+}
+
+/** What the ghost throws in a match: one leg after the other, then from the start again. */
+export interface Ghost {
+  kind: GhostKind
+  legs: GhostLeg[]
+}
+
+/** The own ghosts under one set of rules. */
+export interface GhostRules {
+  config: Omit<GameConfig, 'format'>
+  /** Indexes of legs, in the order they are thrown. */
+  kinds: { kind: GhostKind; legs: number[] }[]
+  legs: GhostLeg[]
 }
 
 export interface MatchChanges {
@@ -142,6 +172,8 @@ export interface CreateMatchRequest {
   sides: { name: string | null; members: { id: string; playerId: string }[] }[]
   startedAt: string
   deviceId: string
+  /** With the ghost among the players, and only then. */
+  ghost?: Ghost
 }
 
 export interface AppendEventsRequest {

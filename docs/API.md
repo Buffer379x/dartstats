@@ -36,6 +36,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me` |
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
+| GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs` |
 | GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme |
 
 Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect` sagt, welche Art es ist. Das Token steht im URL-Fragment, damit sie nicht in Server-Logs landen.
@@ -44,12 +45,12 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte und ohne Dart Bots. `userId` ist bei Gästen `null` |
+| GET | `/players` | alle Spieler `Player[]`, ohne zusammengeführte und ohne Dart Bots und Ghost. `userId` ist bei Gästen `null` |
 | POST | `/players` | Gast anlegen `{ id (UUID), name }` → `Player`; idempotent über `id`. Wurde der Gast inzwischen zusammengeführt, kommt das neue Profil zurück |
 | PATCH | `/players/{id}` | Gast ändern `{ name?, archived? }`, nur mit `canManage` |
 | GET | `/players/{id}/stats` | `PlayerStats`. Filter: `from`, `to` (ISO), `mode`, `context`, `opponent` (Player-ID). `programs` enthält je Spielmodus und Einstellung Bestwert, Durchschnitt und die letzten 30 Ergebnisse, für alle Modi außer X01 und Cricket. `opponents` zählt je Gegner Siege, dessen Siege (`lost`) und die Legs beider; hält ein Gegner seine Statistik privat, sind `lost` und `legsLost` für Dritte `null` |
 | POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten. Will der Besitzer von `into` Matches bestätigen, warten die Teilnahmen auf seine Zustimmung |
-| POST | `/players/{id}/reset` | 204. Allein oder nur gegen den Dart Bot gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
+| POST | `/players/{id}/reset` | 204. Allein oder nur gegen Dart Bot oder Ghost gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
 | GET | `/claims` | offene Zuordnungswünsche, die mich betreffen, `PlayerClaim[]` |
 | POST | `/players/{guestId}/claims` | „Dieser Gast bin ich“ → `PlayerClaim` |
 | POST | `/claims/{id}/approve` | durch Ersteller des Gasts oder Admin. 409 `claim_conflict`, wenn beide Profile im selben Match vorkommen |
@@ -85,6 +86,8 @@ In einer Transaktion mit Zeilensperre auf das Match, in dieser Reihenfolge:
 7. Speichern, `version` und `revision` erhöhen, bei Statuswechsel Statistik-Projektion neu aufbauen oder entfernen.
 
 Dart Bots haben feste Player-IDs `b0700000-0000-4000-8000-0000000000NN`, NN = Stärke 01 bis 10, und als Teilnehmer `type: 'bot'`. Der Server legt ihr Profil mit dem ersten Match an. Ein Match mit Bot braucht `context: 'training'` und mindestens eine andere Person, sonst 422. Alle Endpunkte unter `/players/{id}` antworten für Bots mit 404.
+
+Der Ghost hat die feste Player-ID `b0700000-0000-4000-8000-000000000099`, für ihn gilt dasselbe. Dazu braucht `CreateMatchRequest` genau dann `ghost`, wenn er mitspielt: `{ kind, legs }` mit 1 bis 10 Legs aus `/me/ghosts`. Jedes muss mit den Regeln des Matches genau bis zum Ende spielbar sein, der Ghost steht allein auf einer Seite, sonst 422. Ob die Legs wirklich so geworfen wurden, prüft der Server nicht. `ghost` steht nur in `MatchDetail`, nicht in `MatchMeta` und Listen. Wer das Match sehen darf, sieht auch diese Legs.
 
 Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt. Wurde ein Gast inzwischen zusammengeführt, wird das neue Profil eingetragen.
 

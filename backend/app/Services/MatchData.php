@@ -123,6 +123,7 @@ final class MatchData
             'permissions' => MatchPolicy::permissions($u, $m),
         ];
         if ($view === 'detail') {
+            $data['ghost'] = $m->ghost === null ? null : json_decode($m->ghost, true);
             $data['events'] = self::outputEvents(self::events($m->id));
         }
 

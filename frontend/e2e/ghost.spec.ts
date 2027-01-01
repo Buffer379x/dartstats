@@ -1,0 +1,105 @@
+import { expect, test, type Page } from '@playwright/test'
+import { confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn } from './helpers'
+
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
+const ghost = (page: Page) => page.locator('.player-pool').getByRole('button', { name: /^Ghost/ })
+/** Only who is asked for, whatever the match before was. */
+async function onlyAda(page: Page): Promise<void> {
+  await page.goto('/play')
+  for (const other of await page.getByRole('button', { name: /^(?!Ada).* entfernen$/ }).all()) await other.click()
+}
+
+test('the ghost throws the own earlier legs, and undo takes its visit along', async ({ page }) => {
+  await signIn(page)
+  await onlyAda(page)
+  await press(page, '501')
+  await ghost(page).click()
+  const kinds = page.getByRole('group', { name: 'Welcher Ghost' })
+  await expect(kinds.getByRole('button', { name: 'Zuletzt' })).toHaveAttribute('aria-pressed', 'true')
+  await kinds.getByRole('button', { name: 'Bestleistung' }).click()
+  await expect(page.getByText(/^\d+ Legs?, Average \d+/)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await press(page, 'Match starten')
+
+  await inputMode(page, 'Summe')
+  await enter(page, 60)
+  await expect(page.locator('.bot').getByText(/^Leg vom /)).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await expect(page.locator('.bot')).toBeHidden()
+  await expect(score(page, 1)).not.toHaveText('501')
+  const answer = await score(page, 1).textContent()
+  await press(page, 'Rückgängig')
+  await expect(score(page, 0)).toHaveText('501')
+  await expect(score(page, 1)).toHaveText('501')
+  // The same visit again, also after a reload in the middle of it.
+  await enter(page, 45)
+  await expect(page.locator('.bot')).toBeVisible()
+  await page.reload()
+  await press(page, 'Überspringen')
+  await expect(score(page, 1)).toHaveText(answer!)
+})
+
+test('a leg just played is the next ghost, and its sums stay sums', async ({ page }) => {
+  await signIn(page)
+  await onlyAda(page)
+  // Too high for a double in the first visit. And a start of its own for every device, since all of them use the same database.
+  const start = String(180 + ['iphone', 'ipad-portrait', 'ipad-landscape', 'desktop-chromium', 'desktop-webkit'].indexOf(test.info().project.name))
+  await press(page, 'X01')
+  await page.getByLabel('Startwert').fill(start)
+  await ghost(page).click()
+  await expect(page.getByText(/noch kein Leg zu Ende gespielt/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Match starten' })).toBeDisabled()
+  await press(page, 'Ghost entfernen')
+  await page.getByRole('button', { name: 'Legs -' }).click()
+  await page.getByRole('button', { name: 'Legs -' }).click()
+  await press(page, 'Match starten')
+  await inputMode(page, 'Summe')
+  await enter(page, Number(start) - 40)
+  await enter(page, 40)
+  await confirmDetails(page)
+  await expect(page.locator('.summary')).toBeVisible()
+  // The next match needs it from the server.
+  await expect(page.getByText('Synchron').first()).toBeAttached()
+
+  await page.goto('/play')
+  await ghost(page).click()
+  await expect(page.getByText(/^1 Leg, Average/)).toBeVisible()
+  await press(page, 'Match starten')
+  await inputMode(page, 'Summe')
+  await enter(page, 1)
+  const shown = page.locator('.bot .entry-value')
+  await expect(shown).toHaveText(String(Number(start) - 40))
+  await expect(page.locator('.bot')).toBeHidden()
+  await expect(score(page, 1)).toHaveText('40')
+  await enter(page, 1)
+  await press(page, 'Überspringen')
+  await expect(page.locator('.summary').getByText('Ghost gewinnt das Match')).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await press(page, 'Revanche')
+  // The ghost opens now.
+  await press(page, 'Überspringen')
+  await expect(score(page, 0)).toHaveText('40')
+
+  // The same line-up from the start page.
+  await page.goto('/')
+  await page.getByRole('button', { name: /Ada – Ghost/ }).click()
+  await expect(score(page, 0)).toHaveText(start)
+})
+
+test('there is no ghost where the others decide what a visit is worth, nor in teams', async ({ page }) => {
+  await signIn(page)
+  await onlyAda(page)
+  await press(page, 'Cricket')
+  await expect(ghost(page)).toHaveCount(0)
+  await press(page, '501')
+  await ghost(page).click()
+  await press(page, 'Cricket')
+  await expect(page.getByText(/keinen Ghost/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Match starten' })).toBeDisabled()
+  await press(page, '501')
+  await page.getByRole('switch', { name: 'In Teams spielen' }).click()
+  await expect(page.getByText('Ghost')).toHaveCount(0)
+  await page.goto('/players')
+  await expect(page.getByText('Cleo').first()).toBeVisible()
+  await expect(page.getByText('Ghost')).toHaveCount(0)
+})

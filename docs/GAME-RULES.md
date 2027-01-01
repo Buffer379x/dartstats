@@ -110,6 +110,18 @@ Computergegner in zehn Stärken, in allen Spielen und auch im Team. Für die Eng
 - **Zurücknehmen** nimmt alles bis zur letzten Aufnahme eines Menschen zurück. Für Aufnahmen des Bots bietet die App keine Korrektur an. Der Server unterscheidet sie nicht von anderen.
 - **Wertung:** Kontext ist immer „Training“. Averages und Rekorde zählen, Siegquote, Serien und direkter Vergleich nicht.
 
+## Ghost
+
+Gegner aus den eigenen früheren Legs. Wie der Dart Bot ist er für die Engine ein gewöhnlicher Teilnehmer, für den das eingebende Gerät wirft.
+
+- **Was er wirft:** echte Legs des angemeldeten Spielers mit denselben Regeln (alles außer dem Format), Aufnahme für Aufnahme wie eingegeben. Eine Summe bleibt eine Summe. Von Einzeldarts ist nur das Feld bekannt, deshalb leuchtet das Feld auf, statt dass ein Dart an einer erfundenen Stelle steckt.
+- **Welche Legs:** nur zu Ende gespielte aus beendeten Matches mit angenommener Teilnahme, allein auf einer Seite. Bei verlorenen Legs weiß niemand, wie sie weitergegangen wären. Der Average des Ghosts liegt deshalb meist etwas über dem eigenen. X01 und Around the Clock: das Leg wurde beendet. Rundenspiele: alle regulären Runden gespielt oder vorher Shanghai geworfen.
+- **Auswahl:** „Bestleistung“ sind die zehn besten Legs, das beste zuerst. „Zuletzt“ sind die zehn neuesten. „Vor 1 Monat“ (3, 6 Monate, 1 Jahr) sind die zehn neuesten, die mindestens so alt sind. Ein Zeitpunkt fehlt, wenn es keine gibt oder es dieselben wären wie beim vorigen.
+- **Mehr Legs als vorhanden:** Er beginnt wieder beim ersten. Eine Revanche geht mit dem nächsten Leg weiter, außer bei „Bestleistung“.
+- **Gleichstand in Rundenspielen:** Zusatzrunden hat er nicht, dort wirft er drei Fehlwürfe.
+- **Nicht möglich:** Cricket und Killer, weil dort jede Aufnahme von den anderen abhängt, Teams und die Trainingsprogramme für eine Seite.
+- **Zurücknehmen, Korrektur und Wertung** wie beim Dart Bot.
+
 ## Rückgängig und Korrektur
 
 Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, `undo` (letzte Aufnahme zurücknehmen), `amend` (eine frühere Aufnahme ersetzen), `stop` (übrige Plätze nicht ausspielen, auch das nimmt `undo` zurück). Danach wird das Match neu berechnet. Passt eine spätere Aufnahme nicht mehr zum korrigierten Verlauf, etwa weil das Leg früher endet, wird die Korrektur abgelehnt; dann hilft Rückgängig bis zu dieser Stelle.
@@ -131,7 +143,3 @@ Eingaben werden nie überschrieben, sondern als Ereignisse angehängt: `visit`, 
 Die Statistik eines einzelnen Matches verwendet dieselben Berechnungen, zeigt aber immer alle Beteiligten, auch während des Spiels.
 
 Abgebrochene Matches zählen nirgends. Statistiken eines Profils enthalten nur Matches, deren Zuordnung angenommen ist.
-
-## Noch nicht umgesetzt
-
-Ghost Opponent folgt in Phase 2.

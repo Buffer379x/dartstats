@@ -37,7 +37,7 @@ export async function uploadStep(match: LocalMatch): Promise<UploadStep> {
         return { type: 'progress', change: (m) => ({ ...m, guests: m.guests.filter((g) => g.id !== guest.id) }) }
       }
       const detail = await api.createMatch(match.create)
-      const { events: _events, ...meta } = detail
+      const { events: _events, ghost: _ghost, ...meta } = detail
       return { type: 'progress', change: (m) => ({ ...m, meta, create: null }) }
     }
     if (match.outbox.length === 0) return { type: 'done' }

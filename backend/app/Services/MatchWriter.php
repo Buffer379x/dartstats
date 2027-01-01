@@ -37,6 +37,7 @@ final class MatchWriter
             $target = array_map(fn ($playerId) => $merged[$playerId] ?? $playerId, $target);
         } while ($merged->isNotEmpty());
         ApiError::ensure(count(array_unique($target)) === count($ids));
+        Ghosts::check($d);
         Bots::prepare(array_unique([...$ids, ...array_values($target)]), $d['context']);
         $players = DB::table('players')
             ->whereIn('id', $target)
@@ -72,6 +73,7 @@ final class MatchWriter
             'config' => json_encode($d['config']),
             'side_names' => json_encode(array_column($d['sides'], 'name')),
             'side_count' => count($sides),
+            'ghost' => isset($d['ghost']) ? json_encode($d['ghost']) : null,
             'status' => 'live',
             'version' => 0,
             'revision' => 1,

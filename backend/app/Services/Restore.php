@@ -23,7 +23,8 @@ final class Restore
             && version_compare(ltrim($m['appVersion'], 'v'), ltrim(UpdateStatus::installed()['version'], 'v'), '<='));
         $tables = $m['tables'];
         Backups::check(! array_diff(array_keys($tables), Backups::stored()) && isset($tables['migrations'],$tables['users']));
-        if ($m['lastMigration'] === array_key_last($migrations)) {
+        // After a rollback the older version saves only the tables it knows.
+        if ($m['lastMigration'] === array_key_last($migrations) && $m['appVersion'] === UpdateStatus::installed()['version']) {
             Backups::check(! array_diff(Backups::stored(), array_keys($tables)));
         }
         $files = $m['sha256'];

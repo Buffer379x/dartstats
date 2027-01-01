@@ -29,7 +29,8 @@ return new class extends Migration
                 $t->uuid('player_id')->index();
                 $t->unsignedInteger('entrant');
                 $t->unsignedInteger('position');
-                $t->unique(['tournament_id', 'player_id']);
+                // The automatic name would leave no room for a prefix.
+                $t->unique(['tournament_id', 'player_id'], 'tournament_entry_unique');
             });
         }
         if (! Schema::hasColumn('matches', 'tournament_id')) {

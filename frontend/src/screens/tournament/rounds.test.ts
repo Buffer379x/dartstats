@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from 'vitest'
 import type { Fixture, Tournament } from '../../api/types'
 import i18n from '../../i18n'
-import { matchCount, roundName, sideName, slotOf } from './rounds'
+import { isMatchOf, matchCount, roundName, sideName, slotOf } from './rounds'
 
 beforeAll(async () => {
   await i18n.changeLanguage('de')
@@ -34,6 +34,14 @@ test('until somebody is known it says where they come from', () => {
   expect(sideName(five, five.rounds[1][0], 0)).toBe('A')
   expect(sideName(five, five.rounds[1][0], 1)).toBe('Sieger Viertelfinale')
   expect(sideName(five, five.rounds[2][0], 1)).toBe('Verlierer Halbfinale 2')
+})
+
+test('a match belongs to a fixture only with the same players', () => {
+  const sides = (...ids: string[]) => ids.map((id) => ({ members: [{ playerId: id }] }))
+  const semifinal = five.rounds[1][1]
+  expect(isMatchOf(five, semifinal, sides('C', 'B'))).toBe(true)
+  expect(isMatchOf(five, semifinal, sides('B', 'D'))).toBe(false)
+  expect(isMatchOf(five, five.rounds[1][0], sides('A', 'D'))).toBe(false)
 })
 
 test('the number of matches', () => {

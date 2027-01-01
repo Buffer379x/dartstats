@@ -34,6 +34,13 @@ export function sideName(tournament: Tournament, fixture: Fixture, side: 0 | 1):
 
 export const isReady = (f: Fixture): boolean => f.match === null && f.winner === null && f.entrants.every((e) => e !== null)
 
+/** Whether a match is between these two. After a correction a fixture may have got others. */
+export function isMatchOf(tournament: Pick<Tournament, 'entrants'>, f: Fixture, sides: { members: { playerId: string }[] }[]): boolean {
+  const key = (members: { playerId: string }[]) => members.map((m) => m.playerId).sort().join()
+  const expected = f.entrants.map((e) => (e === null ? '' : key(tournament.entrants[e].members)))
+  return sides.map((side) => key(side.members)).sort().join('|') === expected.sort().join('|')
+}
+
 export const openFixtures = (tournament: Pick<Tournament, 'rounds'>): number =>
   tournament.rounds.flat().filter((f) => f.winner === null).length
 

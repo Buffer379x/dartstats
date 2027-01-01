@@ -111,6 +111,26 @@ class TournamentTest extends TestCase
         $this->getJson('/api/v1/matches/'.$m['id'])->assertOk()->assertJsonPath('tournament', null);
     }
 
+    public function test_a_walkover_counts_only_for_the_pair_it_was_decided_for(): void
+    {
+        [$a, $b, $c, $keeper] = User::factory(4)->create();
+        $t = $this->as($a)->tournament([$a, $b, $c]);
+        $semi = $this->create($t, 'r1-2', $b, $c);
+        $this->win($semi);
+        $url = '/api/v1/tournaments/'.$t['id'].'/walkovers/r2-1';
+        $this->putJson($url, ['winner' => 0, 'entrants' => [0, 1]])->assertOk()->assertJsonPath('winner', 0);
+        $this->deleteJson('/api/v1/matches/'.$semi['id'])->assertNoContent();
+        $second = $this->create($t, 'r1-2', $c, $b);
+        $this->win($second);
+        $f = $this->fixtures($t)['r2-1'];
+        $this->assertSame([[0, 2], null, false], [$f['entrants'], $f['winner'], $f['walkover']]);
+        $this->putJson($url, ['winner' => 0, 'entrants' => [0, 1]])->assertConflict();
+
+        // Who only enters the score learns nothing about the tournament.
+        $this->putJson('/api/v1/matches/'.$second['id'].'/scorekeepers', ['userIds' => [$keeper->id]])->assertOk();
+        $this->as($keeper)->getJson('/api/v1/matches/'.$second['id'])->assertOk()->assertJsonPath('tournament', null);
+    }
+
     public function test_a_league_has_a_table_and_knows_walkovers(): void
     {
         [$a, $b, $c] = User::factory(3)->create();
@@ -119,18 +139,19 @@ class TournamentTest extends TestCase
         $of = fn (int $x, int $y) => collect($this->fixtures($t))->first(fn ($f) => $f['entrants'] === [$x, $y] || $f['entrants'] === [$y, $x]);
         $this->win($this->create($t, $of(0, 1)['id'], $a, $b));
         $url = '/api/v1/tournaments/'.$t['id'].'/walkovers/';
-        $this->putJson($url.$of(0, 1)['id'], ['winner' => 0])->assertConflict()->assertJsonPath('code', 'fixture_closed');
+        $this->putJson($url.$of(0, 1)['id'], ['winner' => 0, 'entrants' => $of(0, 1)['entrants']])->assertConflict()->assertJsonPath('code', 'fixture_closed');
         $open = $of(1, 2);
-        $this->as($b)->putJson($url.$open['id'], ['winner' => 0])->assertForbidden();
-        $this->as($a)->putJson($url.'r9-9', ['winner' => 0])->assertNotFound();
+        $this->as($b)->putJson($url.$open['id'], ['winner' => 0, 'entrants' => $open['entrants']])->assertForbidden();
+        $this->as($a)->putJson($url.'r9-9', ['winner' => 0, 'entrants' => [0, 1]])->assertNotFound();
         $side = array_search(1, $open['entrants'], true);
-        $this->putJson($url.$open['id'], ['winner' => $side])->assertOk();
+        $this->putJson($url.$open['id'], ['winner' => $side, 'entrants' => [0, 1]])->assertConflict();
+        $this->putJson($url.$open['id'], ['winner' => $side, 'entrants' => $open['entrants']])->assertOk();
         $this->assertSame([$side, true, null], [$of(1, 2)['winner'], $of(1, 2)['walkover'], $of(1, 2)['match']]);
         $this->win($this->create($t, $of(0, 2)['id'], $c, $a));
         // One win each. Ben has none of his legs, so he is last.
         $now = $this->getJson('/api/v1/tournaments/'.$t['id'])->assertJsonPath('finished', true)->assertJsonPath('winner', 2)->json('standings');
         $this->assertSame([[2, 1, 1, 0], [0, 2, 1, 1], [1, 3, 0, 1]], array_map(fn ($r) => [$r['entrant'], $r['place'], $r['legsWon'], $r['legsLost']], $now));
-        $this->putJson($url.$open['id'], ['winner' => null])->assertOk()->assertJsonPath('finished', false);
+        $this->putJson($url.$open['id'], ['winner' => null, 'entrants' => $open['entrants']])->assertOk()->assertJsonPath('finished', false);
     }
 
     public function test_a_merged_guest_goes_on_as_the_account(): void

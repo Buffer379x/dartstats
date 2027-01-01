@@ -7,6 +7,7 @@ use App\Http\ApiError;
 use App\Http\Input;
 use App\Services\Bots;
 use App\Services\Tournaments;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,13 +26,7 @@ final class TournamentController extends Controller
     {
         $u = Auth::user();
 
-        return Tournaments::visible($u)
-            ->orderByDesc('created_at')
-            ->orderBy('id')
-            ->limit(self::LATEST)
-            ->get()
-            ->map(fn ($t) => Tournaments::resource($t, $u, false))
-            ->all();
+        return DB::transaction(fn () => Tournaments::list(Tournaments::visible($u)->orderByDesc('created_at')->orderBy('id')->limit(self::LATEST)->get()));
     }
 
     /**
@@ -71,7 +66,7 @@ final class TournamentController extends Controller
         MatchEngine::replay($d['config'], array_map(fn ($e) => ['members' => $e['playerIds']], array_slice($d['entrants'], 0, 2)), []);
         $u = Auth::user();
 
-        return DB::transaction(function () use ($d, $u) {
+        $create = fn () => DB::transaction(function () use ($d, $u) {
             if (! DB::table('tournaments')->where('id', $d['id'])->exists()) {
                 $players = array_merge(...array_column($d['entrants'], 'playerIds'));
                 ApiError::ensure(! array_filter($players, Bots::is(...)));
@@ -99,6 +94,12 @@ final class TournamentController extends Controller
 
             return Tournaments::resource(DB::table('tournaments')->where('id', $d['id'])->where('created_by', $u->id)->firstOrFail(), $u);
         }, 3);
+        try {
+            return $create();
+        } catch (UniqueConstraintViolationException) {
+            // The same request, sent twice.
+            return $create();
+        }
     }
 
     /**
@@ -106,10 +107,14 @@ final class TournamentController extends Controller
      */
     public function walkover(string $id, string $fixture): array
     {
-        $side = Input::read(['winner' => 'present|nullable|integer:strict|in:0,1'])['winner'];
+        $d = Input::read([
+            'winner' => 'present|nullable|integer:strict|in:0,1',
+            'entrants' => 'required|array|list|size:2',
+            'entrants.*' => 'present|nullable|integer:strict|min:0',
+        ]);
 
-        return $this->manage($id, function ($t, $u) use ($fixture, $side) {
-            Tournaments::walkover($t, $fixture, $side);
+        return $this->manage($id, function ($t, $u) use ($fixture, $d) {
+            Tournaments::walkover($t, $fixture, $d['winner'], $d['entrants']);
 
             return Tournaments::resource(DB::table('tournaments')->where('id', $t->id)->firstOrFail(), $u);
         });

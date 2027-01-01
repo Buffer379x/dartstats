@@ -402,6 +402,13 @@ export interface CreateTournamentRequest {
   third?: boolean
 }
 
+export interface SetWalkoverRequest {
+  /** Side that goes on without a match. null takes the decision back. */
+  winner: 0 | 1 | null
+  /** Who was on the screen. Refused if somebody else has come that far in the meantime. */
+  entrants: [number | null, number | null]
+}
+
 export interface TournamentSummary {
   id: string
   name: string

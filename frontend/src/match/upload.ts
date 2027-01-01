@@ -53,6 +53,17 @@ export async function uploadStep(match: LocalMatch): Promise<UploadStep> {
     if (!(error instanceof ApiError)) throw error
     // 401 and 419 resolve themselves after signing in again.
     if (error.isTransient || error.status === 401 || error.status === 419) return { type: 'retry', error }
+    if (match.create && error.code === 'validation_failed' && (match.create.tournament || match.create.lobby)) {
+      // A server that was set back to an older version does not know these. The match counts more than what it belongs to.
+      return {
+        type: 'progress',
+        change: (m) => {
+          if (!m.create) return m
+          const { tournament: _tournament, lobby: _lobby, ...create } = m.create
+          return { ...m, create }
+        },
+      }
+    }
     const conflict = { reason: conflictReason(error), code: error.code, server: error.body?.match ?? null }
     return { type: 'conflict', change: (m) => ({ ...m, conflict }) }
   }

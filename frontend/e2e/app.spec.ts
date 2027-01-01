@@ -55,8 +55,10 @@ test('theme and language are applied and kept', async ({ page }) => {
   await signIn(page, 'ben')
   await page.goto('/profile')
   const html = page.locator('html')
+  const stored = page.waitForResponse((r) => r.request().method() === 'PATCH')
   await page.getByRole('button', { name: 'Hell', exact: true }).click()
   await expect(html).toHaveAttribute('data-theme', 'light')
+  await stored
   await page.reload()
   await expect(html).toHaveAttribute('data-theme', 'light')
   await page.getByRole('button', { name: 'Dunkel', exact: true }).click()

@@ -78,6 +78,21 @@ class BackupTest extends TestCase
             $this->assertSame('TEST=keep', file_get_contents($dir.'/.env'));
             $this->assertCount(2, $b->all());
             $this->assertContains('pre-restore', array_column($b->all(), 'reason'));
+            // Made after a rollback by a version that does not know all tables. From this version nothing may be missing.
+            foreach (['0.0.9' => 'assertSuccessful', $b->manifest($b->open($path))['appVersion'] => 'assertFailed'] as $version => $expected) {
+                copy($path, $bad);
+                $zip = new ZipArchive;
+                $zip->open($bad);
+                $manifest = ['appVersion' => $version] + $b->manifest($zip);
+                foreach (['tournaments', 'tournament_players'] as $table) {
+                    $zip->deleteName("tables/$table.jsonl");
+                    unset($manifest['tables'][$table], $manifest['sha256']["tables/$table.jsonl"]);
+                }
+                $zip->addFromString('manifest.json', json_encode($manifest));
+                $zip->close();
+                $this->artisan('dartstats:restore', ['file' => $bad, '--force' => true])->$expected();
+            }
+            $this->assertDatabaseHas('users', ['username' => 'alice']);
             // Rows that cannot be loaded: the app must not come back with half its data.
             copy($path, $bad);
             $zip = new ZipArchive;
@@ -93,7 +108,7 @@ class BackupTest extends TestCase
             $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
             $this->assertDatabaseHas('users', ['username' => 'alice']);
 
-            $this->assertCount(4, $b->all());
+            $this->assertCount(5, $b->all());
             $this->travel(31)->days();
             $this->artisan('dartstats:prune')->assertSuccessful();
             $this->assertCount(3, $b->all());

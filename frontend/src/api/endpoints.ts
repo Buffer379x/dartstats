@@ -2,7 +2,7 @@ import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
   AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, Consent, CreatedLink, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation,
   Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, Role,
-  Session, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
+  Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
 
 export interface StatsFilter {
@@ -74,8 +74,8 @@ export const api = {
   tournament: (id: string, signal?: AbortSignal) => get<Tournament>(`/tournaments/${id}`, signal),
   createTournament: (body: CreateTournamentRequest) => post<Tournament>('/tournaments', body),
   deleteTournament: (id: string) => del(`/tournaments/${id}`),
-  setWalkover: (id: string, fixture: string, winner: 0 | 1 | null) =>
-    put<Tournament>(`/tournaments/${id}/walkovers/${fixture}`, { winner }),
+  setWalkover: (id: string, fixture: string, body: SetWalkoverRequest) =>
+    put<Tournament>(`/tournaments/${id}/walkovers/${fixture}`, body),
 
   openLobby: () => post<Lobby>('/lobbies'),
   lobby: (code: string, signal?: AbortSignal) => get<Lobby>(`/lobbies/${encodeURIComponent(code)}`, signal),

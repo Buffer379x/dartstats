@@ -19,12 +19,13 @@ const OTHER_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(9)))
 const me = { id: 1, name: 'Ada', playerId: 'ada' } as Me
 const player = (id: string): Player => ({ id, name: id, userId: null, type: 'user', isMe: false, canManage: false, archived: false })
 
-async function startMatch(start = 501) {
+async function startMatch(start = 501, tournament?: { id: string; fixture: string }) {
   const match = newLocalMatch({
     me, deviceId: deviceId(), context: 'match',
     config: { mode: 'x01', start, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } },
     sides: [{ name: null, players: [player('ada')] }, { name: null, players: [player('guest')] }],
     newGuests: [{ id: 'guest', name: 'Guest' }, { id: 'unused', name: 'Unused' }],
+    tournament,
   })
   await saveLocal(match)
   return match.id
@@ -426,6 +427,14 @@ describe('match sync', () => {
     tx.objectStore('keys').clear()
     await new Promise((resolve) => (tx.oncomplete = resolve))
     await expect(vault.save('match', 'match:2', { a: 2 }, true)).rejects.toThrow()
+  })
+
+  it('keeps a match whose tournament the server does not know', async () => {
+    server.current.older = true
+    const session = await openSession(await startMatch(501, { id: 'cup', fixture: 'r1-1' }))
+    total(session, 60)
+    await synced(session)
+    expect(session.getView().match?.meta).toMatchObject({ version: 1, tournament: null })
   })
 
   it('can discard a match the server refuses to create', async () => {

@@ -8,12 +8,13 @@ use App\Http\Input;
 use App\Models\User;
 use App\Policies\MatchPolicy;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Only the draw is stored. Everything else follows from the matches that belong to it: whoever takes
  * back a result or deletes a match also changes the table and who comes next. `data` holds `names` of
- * the entrants, `times` (league), `third` (knockout) and `walkovers`, the winners by fixture of what is not played.
+ * the entrants, `times` (league), `third` (knockout) and `walkovers`, winner and loser by fixture of what is not played.
  */
 final class Tournaments
 {
@@ -38,24 +39,6 @@ final class Tournaments
     }
 
     /**
-     * @return list<array{name: string|null, members: list<array{playerId: string, name: string}>}>
-     */
-    private static function entrants(\stdClass $t, mixed $data): array
-    {
-        $entrants = array_map(fn ($name) => ['name' => $name, 'members' => []], $data['names']);
-        foreach (DB::table('tournament_players as t')
-            ->leftJoin('players as a', 'a.id', 't.player_id')
-            ->where('t.tournament_id', $t->id)
-            ->orderBy('t.entrant')
-            ->orderBy('t.position')
-            ->get(['t.entrant', 't.player_id', 'a.name']) as $p) {
-            $entrants[$p->entrant]['members'][] = ['playerId' => $p->player_id, 'name' => $p->name ?? '–'];
-        }
-
-        return $entrants;
-    }
-
-    /**
      * @param  list<string>  $players
      */
     private static function key(array $players): string
@@ -66,29 +49,52 @@ final class Tournaments
     }
 
     /**
-     * Every round with who plays, the match and who has won.
+     * Entrants and rounds of each tournament. A round lists who plays, the match and who has won.
      *
-     * @param  list<array{name: string|null, members: list<array{playerId: string, name: string}>}>  $entrants
-     * @return list<list<array<string, mixed>>>
+     * @param  Collection<int, \stdClass>  $tournaments
+     * @return array<string, array{list<array{name: string|null, members: list<array{playerId: string, name: string}>}>, list<list<array<string, mixed>>>}>
      */
-    private static function rounds(\stdClass $t, mixed $data, array $entrants, bool $lock = false): array
+    private static function load(Collection $tournaments, bool $lock = false): array
     {
-        $keys = array_map(fn ($e) => self::key(array_column($e['members'], 'playerId')), $entrants);
+        $ids = $tournaments->pluck('id');
+        $entrants = $tournaments->mapWithKeys(fn ($t) => [$t->id => array_map(fn ($name) => ['name' => $name, 'members' => []], json_decode($t->data, true)['names'])])->all();
+        foreach (DB::table('tournament_players as t')
+            ->leftJoin('players as a', 'a.id', 't.player_id')
+            ->whereIn('t.tournament_id', $ids)
+            ->orderBy('t.entrant')
+            ->orderBy('t.position')
+            ->get(['t.tournament_id', 't.entrant', 't.player_id', 'a.name']) as $p) {
+            $entrants[$p->tournament_id][$p->entrant]['members'][] = ['playerId' => $p->player_id, 'name' => $p->name ?? '–'];
+        }
         $matches = DB::table('matches')
-            ->where('tournament_id', $t->id)
+            ->whereIn('tournament_id', $ids)
             ->where('status', '!=', 'aborted')
             ->orderBy('started_at')
             ->orderBy('id')
             ->when($lock, fn ($q) => $q->lockForUpdate())
-            ->get(['id', 'fixture', 'status', 'winner_side', 'summary']);
-        $sides = [];
-        foreach (DB::table('match_participants')->whereIn('match_id', $matches->pluck('id'))->orderBy('side')->when($lock, fn ($q) => $q->lockForUpdate())->get(['match_id', 'side', 'player_id']) as $p) {
-            $sides[$p->match_id][$p->side][] = $p->player_id;
+            ->get(['id', 'tournament_id', 'fixture', 'status', 'winner_side', 'summary']);
+        $sides = $played = [];
+        foreach ($matches->pluck('id')->chunk(500) as $chunk) {
+            foreach (DB::table('match_participants')->whereIn('match_id', $chunk)->orderBy('side')->when($lock, fn ($q) => $q->lockForUpdate())->get(['match_id', 'side', 'player_id']) as $p) {
+                $sides[$p->match_id][$p->side][] = $p->player_id;
+            }
         }
-        $played = [];
         foreach ($matches as $m) {
-            $played[$m->fixture][] = [$m, array_map(self::key(...), $sides[$m->id] ?? [])];
+            $played[$m->tournament_id][$m->fixture][] = [$m, array_map(self::key(...), $sides[$m->id] ?? [])];
         }
+
+        return $tournaments->mapWithKeys(fn ($t) => [$t->id => [$entrants[$t->id], self::rounds($t, $entrants[$t->id], $played[$t->id] ?? [])]])->all();
+    }
+
+    /**
+     * @param  list<array{name: string|null, members: list<array{playerId: string, name: string}>}>  $entrants
+     * @param  array<string, list<array{\stdClass, array<string>}>>  $played  Matches with the players of each side, by fixture.
+     * @return list<list<array<string, mixed>>>
+     */
+    private static function rounds(\stdClass $t, array $entrants, array $played): array
+    {
+        $data = json_decode($t->data, true);
+        $keys = array_map(fn ($e) => self::key(array_column($e['members'], 'playerId')), $entrants);
         $sets = json_decode($t->config, true)['format']['sets'] > 1;
         $won = $lost = [];
         $rounds = $t->kind === 'knockout' ? Draw::knockout(count($entrants), $data['third']) : Draw::league(count($entrants), $data['times']);
@@ -124,9 +130,10 @@ final class Tournaments
                     }
                     break;
                 }
-                $walkover = array_search($data['walkovers'][$f['id']] ?? null, $pair, true);
-                if ($f['match'] === null && $walkover !== false) {
-                    $f['winner'] = $walkover;
+                $walkover = $data['walkovers'][$f['id']] ?? null;
+                // Decided for these two. After a correction it may be another pair.
+                if ($f['match'] === null && ($walkover === $pair || $walkover === array_reverse($pair))) {
+                    $f['winner'] = $walkover === $pair ? 0 : 1;
                     $f['walkover'] = true;
                 }
                 if ($f['winner'] !== null) {
@@ -172,13 +179,23 @@ final class Tournaments
     }
 
     /**
+     * @param  Collection<int, \stdClass>  $tournaments
+     * @return list<array<string, mixed>>
+     */
+    public static function list(Collection $tournaments): array
+    {
+        $loaded = self::load($tournaments);
+
+        return $tournaments->map(fn ($t) => self::summary($t, ...$loaded[$t->id]))->values()->all();
+    }
+
+    /**
+     * @param  list<array{name: string|null, members: list<array{playerId: string, name: string}>}>  $entrants
+     * @param  list<list<array<string, mixed>>>  $rounds
      * @return array<string, mixed>
      */
-    public static function resource(\stdClass $t, User $u, bool $detail = true): array
+    private static function summary(\stdClass $t, array $entrants, array $rounds): array
     {
-        $data = json_decode($t->data, true);
-        $entrants = self::entrants($t, $data);
-        $rounds = self::rounds($t, $data, $entrants);
         $open = array_filter(array_merge(...$rounds), fn ($f) => $f['winner'] === null);
         $standings = $t->kind === 'league' ? self::standings(count($entrants), $rounds) : null;
         $winner = null;
@@ -192,7 +209,8 @@ final class Tournaments
                 default => $standings[0]['entrant'],
             };
         }
-        $base = [
+
+        return [
             'id' => $t->id,
             'name' => $t->name,
             'kind' => $t->kind,
@@ -202,9 +220,16 @@ final class Tournaments
             'winner' => $winner,
             'entrants' => $entrants,
         ];
-        if (! $detail) {
-            return $base;
-        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function resource(\stdClass $t, User $u): array
+    {
+        [$entrants, $rounds] = self::load(collect([$t]))[$t->id];
+        $data = ['canManage' => self::manages($u, $t), 'standings' => $t->kind === 'league' ? self::standings(count($entrants), $rounds) : null]
+            + self::summary($t, $entrants, $rounds);
         $ids = array_column(array_filter(array_column(array_merge(...$rounds), 'match')), 'id');
         $visible = array_flip(MatchPolicy::visible($u)->whereIn('id', $ids)->pluck('id')->all());
         foreach ($rounds as &$round) {
@@ -217,7 +242,7 @@ final class Tournaments
             }
         }
 
-        return $base + ['canManage' => self::manages($u, $t), 'rounds' => $rounds, 'standings' => $standings];
+        return $data + ['rounds' => $rounds];
     }
 
     /**
@@ -235,9 +260,8 @@ final class Tournaments
         if ($t === null || $d['context'] !== 'match' || Input::canonical($d['config']) !== Input::canonical(json_decode($t->config, true))) {
             return $none;
         }
-        $data = json_decode($t->data, true);
-        $entrants = self::entrants($t, $data);
-        foreach (array_merge(...self::rounds($t, $data, $entrants, true)) as $f) {
+        [$entrants, $rounds] = self::load(collect([$t]), true)[$t->id];
+        foreach (array_merge(...$rounds) as $f) {
             if ($f['id'] !== $d['tournament']['fixture'] || $f['match'] !== null || $f['winner'] !== null || in_array(null, $f['entrants'], true)) {
                 continue;
             }
@@ -251,18 +275,22 @@ final class Tournaments
         return $none;
     }
 
-    /** Nobody plays this one: the winner goes on without a match. null takes it back. */
-    public static function walkover(\stdClass $t, string $fixture, ?int $side): void
+    /**
+     * Nobody plays this one: the winner goes on without a match. null takes it back.
+     *
+     * @param  array<mixed>  $shown  The pair it was decided for.
+     */
+    public static function walkover(\stdClass $t, string $fixture, ?int $side, array $shown): void
     {
         $data = json_decode($t->data, true);
-        foreach (array_merge(...self::rounds($t, $data, self::entrants($t, $data), true)) as $f) {
+        foreach (array_merge(...self::load(collect([$t]), true)[$t->id][1]) as $f) {
             if ($f['id'] !== $fixture) {
                 continue;
             }
-            ApiError::ensure($f['match'] === null && ! in_array(null, $f['entrants'], true), 'fixture_closed', 409);
+            ApiError::ensure($f['match'] === null && ! in_array(null, $f['entrants'], true) && $f['entrants'] === $shown, 'fixture_closed', 409);
             unset($data['walkovers'][$fixture]);
             if ($side !== null) {
-                $data['walkovers'][$fixture] = $f['entrants'][$side];
+                $data['walkovers'][$fixture] = [$f['entrants'][$side], $f['entrants'][1 - $side]];
             }
             DB::table('tournaments')->where('id', $t->id)->update(['data' => json_encode($data)]);
 

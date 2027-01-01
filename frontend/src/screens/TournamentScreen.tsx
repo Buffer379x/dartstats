@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
+import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
 import type { Fixture, Player, Tournament } from '../api/types'
 import { usePlayers } from '../app/players'
@@ -18,10 +19,12 @@ import { Button, ErrorState, LoadingState, OfflineBanner, Section, SegmentedCont
 import { useToast } from '../ui/Toast'
 import { FixtureBox } from './tournament/FixtureBox'
 import { FixtureDialog } from './tournament/FixtureDialog'
-import { entrantName, isReady, openFixtures, roundName, slotOf, THIRD } from './tournament/rounds'
+import { entrantName, isMatchOf, isReady, openFixtures, roundName, slotOf, THIRD } from './tournament/rounds'
 import './tournament/Tournament.css'
 
 const WATCHING = 5_000
+/** A result can still be taken back. */
+const FINISHED = 30_000
 
 export function TournamentScreen() {
   const { t } = useTranslation()
@@ -42,11 +45,12 @@ export function TournamentScreen() {
     enabled: !offline,
     staleTime: 0,
     // Others play at the same time.
-    refetchInterval: (q) => (q.state.data && !q.state.data.finished ? WATCHING : false),
+    refetchInterval: (q) => (q.state.data ? (q.state.data.finished ? FINISHED : WATCHING) : false),
   })
   // A match that only this device knows about so far.
   const local = useQuery({ queryKey: ['local-matches'], queryFn: loadAllLocal, networkMode: 'always' })
-  const tournament = query.data
+  const gone = query.error instanceof ApiError && [403, 404].includes(query.error.status)
+  const tournament = gone ? undefined : query.data
 
   const [selected, setSelected] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -102,7 +106,7 @@ export function TournamentScreen() {
 
   const decide = (f: Fixture, winner: 0 | 1 | null) => attempt(async () => {
     await queries.cancelQueries({ queryKey: key })
-    queries.setQueryData(key, await api.setWalkover(tournament.id, f.id, winner))
+    queries.setQueryData(key, await api.setWalkover(tournament.id, f.id, { winner, entrants: f.entrants }))
     setSelected(null)
   })
 
@@ -114,12 +118,13 @@ export function TournamentScreen() {
   })
 
   const unsent = (f: Fixture) => local.data?.find((m) =>
-    m.create && m.meta.status !== 'aborted' && m.meta.tournament?.id === tournament.id && m.meta.tournament.fixture === f.id)
+    m.create && m.meta.status !== 'aborted' && m.meta.tournament?.id === tournament.id && m.meta.tournament.fixture === f.id
+    && isMatchOf(tournament, f, m.meta.sides))
 
   /** What a tap leads to, if anything. */
   const action = (f: Fixture): (() => void) | undefined => {
-    const mine = unsent(f)
-    if (mine && f.match === null) return () => navigate(`/match/${mine.id}`)
+    const mine = isReady(f) ? unsent(f) : undefined
+    if (mine) return () => navigate(`/match/${mine.id}`)
     const { match } = f
     if (match) return match.id === null ? undefined : () => navigate(match.status === 'live' ? `/match/${match.id}` : `/history?match=${match.id}`)
     return isReady(f) || (f.walkover && tournament.canManage) ? () => setSelected(f.id) : undefined
@@ -223,7 +228,7 @@ function Bracket({ tournament, box }: { tournament: Tournament; box: Box }) {
   const followed = new Set(tournament.rounds.flat().flatMap((f) => f.from.flatMap((s) => (s && 'winnerOf' in s ? [s.winnerOf] : []))))
   return (
     <>
-      <div className="bracket" style={{ '--rounds': tournament.rounds.length } as React.CSSProperties}>
+      <div className="bracket" role="region" aria-label={t('tournament.bracket')} tabIndex={0} style={{ '--rounds': tournament.rounds.length } as React.CSSProperties}>
         {tournament.rounds.map((round, i) => (
           <section key={i} className="bracket-round">
             <h2 className="bracket-title">{roundName(tournament, i)}</h2>

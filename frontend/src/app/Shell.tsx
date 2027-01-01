@@ -31,7 +31,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // While a match is running, the whole screen belongs to it. Setting one up is a step on the way there.
   const inMatch = pathname.startsWith('/match/')
-  const hasTabbar = layout === 'phone' && !inMatch && pathname !== '/play'
+  const hasTabbar = layout === 'phone' && !inMatch && pathname !== '/play' && pathname !== '/tournaments/new'
   const offline = state.status === 'ready' && state.offline
 
   // Matches can be deleted from another device. Looked up on the way to another screen and on coming back.

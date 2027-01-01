@@ -62,6 +62,8 @@ Neben der Tafel teilen sich die Tasten die Höhe der Spalte. Im Hellen liegen si
 
 Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt auf dem Handy die Spalte „zuletzt“. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
 
+Die Startseite zeigt ihre Knöpfe erst, wenn das laufende Match geladen ist, höchstens 0,8 Sekunden später. Sonst rutschen sie unter dem Finger weg.
+
 Im Turnier liegt auf einer Fläche, was sich öffnen oder spielen lässt. Begegnungen, auf die noch gewartet wird, haben nur eine Linie. Der Sieger steht kräftig, der Verlierer tritt zurück.
 
 Die Anzeige für den Fernseher (`/tv`) ist dieselbe Tafel ohne Tasten. Alle Größen wachsen mit dem Bildschirm, weil dort die Grundschriftgröße (`rem`) steigt. Es gibt nichts zu bedienen außer der Code-Eingabe und dem Knopf für den ganzen Bildschirm.

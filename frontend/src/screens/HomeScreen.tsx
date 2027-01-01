@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
@@ -28,6 +28,7 @@ import { TournamentRow } from './TournamentsScreen'
 import './HomeScreen.css'
 
 const RUNNING_SHOWN = 3
+const LONGEST_WAIT = 800
 
 function thirtyDaysAgoIso(): string {
   const d = new Date()
@@ -200,6 +201,13 @@ export function HomeScreen() {
   const [current, ...otherRunning] = runningMatches
   const hasAnyMatches = runningMatches.length > 0 || recentMatches.length > 0
   const initialLoading = localQuery.isLoading && recentServerQuery.isLoading && !offline
+  // What comes in late would push the buttons away from under the finger.
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), LONGEST_WAIT)
+    return () => clearTimeout(timer)
+  }, [])
+  const arriving = localQuery.isLoading || liveServerQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
   const open = (m: MatchListItem) => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)
 
   return (
@@ -221,7 +229,7 @@ export function HomeScreen() {
       {offline ? null : <SharedBoardNotice />}
 
       <div className="home">
-        <div className="home-column">
+        <div className="home-column" style={arriving && !waited ? { visibility: 'hidden' } : undefined}>
           {current ? <RunningMatch match={current} onResume={() => open(current)} /> : null}
 
           <div className="home-start">

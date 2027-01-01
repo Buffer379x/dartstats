@@ -112,9 +112,10 @@ final class PlayerData
     public static function resetAll(bool $guests, \Closure $backup): void
     {
         $present = fn (bool $lock = false) => [
-            DB::table('matches')->orderBy('id')->lock($lock)->pluck('revision', 'id')->all(),
-            $guests ? DB::table('players')->whereNull('user_id')->orderBy('id')->lock($lock)->pluck('id')->all() : [],
-            DB::table('tournaments')->orderBy('id')->lock($lock)->pluck('data', 'id')->all(),
+            // Before the matches, like everywhere.
+            DB::table('tournaments')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('data', 'id')->all(),
+            DB::table('matches')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('revision', 'id')->all(),
+            $guests ? DB::table('players')->whereNull('user_id')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('id')->all() : [],
         ];
         $saved = $present();
         $backup();

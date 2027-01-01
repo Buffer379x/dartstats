@@ -12,6 +12,8 @@ export class FakeServer {
   delay: Promise<void> | null = null
   /** New matches are rejected as invalid. */
   refuse = false
+  /** As before there were tournaments. */
+  older = false
   matches = new Map<string, MatchDetail>()
   guests = new Map<string, string>()
   requests = 0
@@ -55,6 +57,7 @@ export class FakeServer {
     createMatch: (body: CreateMatchRequest) =>
       this.respond(() => {
         if (this.refuse) throw new ApiError(422, 'invalid')
+        if (this.older && body.tournament) throw new ApiError(422, 'validation_failed')
         const known = this.matches.get(body.id)
         if (known) return known
         const match: MatchDetail = {

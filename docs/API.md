@@ -118,12 +118,12 @@ Das Match zur Runde entsteht mit `POST /matches` und dem Feld `lobby`. Damit ist
 | GET | `/tournaments` | `TournamentSummary[]`, die neuesten 50: eigene und die mit eigener Teilnahme, für Admins alle |
 | POST | `/tournaments` | `CreateTournamentRequest` → `Tournament`. Idempotent über `id`. K.-o. bis 32, Liga bis 16 Teilnehmer, alle gleich groß (1 bis 4 Spieler), X01 oder Cricket, kein Dart Bot und kein Ghost |
 | GET | `/tournaments/{id}` | `Tournament` mit allen Runden, bei einer Liga auch der Tabelle |
-| PUT | `/tournaments/{id}/walkovers/{fixture}` | `{ winner: 0\|1\|null }` → `Tournament`, nur `canManage`. Entscheidet eine Begegnung ohne Match, `null` nimmt das zurück. 409 `fixture_closed`, sobald es ein Match gibt oder solange die Teilnehmer nicht feststehen |
+| PUT | `/tournaments/{id}/walkovers/{fixture}` | `{ winner: 0\|1\|null, entrants }` → `Tournament`, nur `canManage`. Entscheidet eine Begegnung ohne Match, `null` nimmt das zurück. `entrants` ist die Paarung, die auf dem Bildschirm stand, und nur für sie gilt die Entscheidung. 409 `fixture_closed`, sobald es ein Match gibt, eine andere Paarung feststeht oder noch keine |
 | DELETE | `/tournaments/{id}` | nur `canManage`. Die Matches bleiben und gehören danach zu keinem Turnier |
 
 Das Match zu einer Begegnung entsteht mit `POST /matches` und dem Feld `tournament: { id, fixture }`. Beginnen darf es jede Person, die das Turnier sieht. Regeln und Spieler müssen übereinstimmen, die Reihenfolge der Seiten ist frei. Passt es nicht mehr, weil ein anderes Gerät schneller war oder sich ein Ergebnis geändert hat, entsteht trotzdem ein gewöhnliches Match, mit `tournament: null` in der Antwort. So geht kein offline gespieltes Match verloren. Ein abgebrochenes Match gibt die Begegnung wieder frei.
 
-Ergebnisse sehen alle im Turnier. `match.id` ist `null`, wenn die fragende Person das Match selbst nicht sehen darf.
+Ergebnisse sehen alle im Turnier. `match.id` ist `null`, wenn die fragende Person das Match selbst nicht sehen darf. Umgekehrt ist `tournament` in einem Match `null` für alle, die das Turnier nicht sehen.
 
 ## Verwaltung (nur `admin`)
 

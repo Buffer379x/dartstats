@@ -154,15 +154,15 @@ final class MatchData
         ];
     }
 
-    public static function filter(Builder $query, string $player, bool $list = false): void
+    /** An opponent can only be chosen for one player. */
+    public static function filter(Builder $query, ?string $player = null, bool $list = false): void
     {
         $d = Input::read([
             'from' => 'sometimes|string',
             'to' => 'sometimes|string',
-            'opponent' => 'sometimes|'.Input::UUID,
             'context' => 'sometimes|string|in:match,training',
             'mode' => 'sometimes|string|in:'.implode(',', array_keys(MatchEngine::MODES)),
-        ] + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1'] : ['tz' => 'sometimes|string|max:64']));
+        ] + ($player === null ? [] : ['opponent' => 'sometimes|'.Input::UUID]) + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1'] : ['tz' => 'sometimes|string|max:64']));
         foreach (['mode', 'context', 'status'] as $k) {
             if (isset($d[$k])) {
                 $query->where('matches.'.$k, $d[$k]);

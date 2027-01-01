@@ -126,7 +126,7 @@ test('statistics of one match: live, afterwards, in the history and on the stati
   await page.goto(`/history?match=${id}`)
   await finished()
   await page.goto('/stats')
-  await page.getByRole('button', { name: 'Einzelnes Match' }).click()
+  await page.getByRole('button', { name: 'Match', exact: true }).click()
   await page.getByRole('combobox', { name: 'Match' }).selectOption(id)
   await finished()
 
@@ -138,8 +138,27 @@ test('statistics of one match: live, afterwards, in the history and on the stati
   await page.getByRole('dialog').getByRole('button', { name: 'Löschen', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
   await page.goto('/stats')
-  await page.getByRole('button', { name: 'Einzelnes Match' }).click()
+  await page.getByRole('button', { name: 'Match', exact: true }).click()
   await expect(page.locator(`option[value="${id}"]`)).toHaveCount(0)
+})
+
+test('the ranking leads to the statistics behind a place', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/stats')
+  await page.getByRole('button', { name: 'Rangliste' }).click()
+  await page.getByLabel('Zeitraum').selectOption('all')
+  const list = page.getByRole('list', { name: 'Rangliste' })
+  await expect(list.getByRole('button').first()).toContainText('1.')
+  await expect(list).toContainText('Ada (Du)')
+  await expectNoSidewaysScroll(page)
+  await page.getByLabel('Rangfolge nach').selectOption('winRate')
+  await expect(page.getByText('Einen Platz gibt es ab 3 Matches.')).toBeVisible()
+  await expect(page.getByText('Training mitzählen')).toBeHidden()
+  await page.getByLabel('Rangfolge nach').selectOption('average')
+  const row = list.getByRole('button', { name: /Ben/ })
+  const average = await row.locator('.fig').last().textContent()
+  await row.click()
+  await expect(page.locator('.lead-value')).toHaveText(average!)
 })
 
 test('cricket marks', async ({ page }) => {

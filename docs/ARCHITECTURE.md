@@ -101,7 +101,7 @@ Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Relea
 | Wer | darf |
 |---|---|
 | nicht angemeldet | Anmeldung, Einladung einlösen, Health-Check, mit Code die freigegebene Anzeige |
-| Mitglied | Spielerliste, Statistiken von Profilen mit `statsVisibility = members`, Matches mit eigener Beteiligung |
+| Mitglied | Spielerliste, Statistiken und Rangliste der Profile mit `statsVisibility = members`, Matches mit eigener Beteiligung |
 | Ersteller eines Matches | verwalten, Scorekeeper bestimmen |
 | Ersteller und bestimmte Scorekeeper | Punkte eingeben (jeweils ein Gerät) |
 | Admin | Verwaltung, alle Matches |

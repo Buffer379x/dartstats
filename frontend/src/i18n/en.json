@@ -472,8 +472,9 @@
     "privateError": "This profile's statistics are private.",
     "range": "Period",
     "scope": "Scope",
-    "scopeAll": "All matches",
-    "scopeMatch": "Single match",
+    "scopeAll": "Player",
+    "scopeMatch": "Match",
+    "scopeRanking": "Ranking",
     "match": "Match",
     "olderMatches": "Older matches are in the history",
     "noFinishedMatch": "No finished match yet.",
@@ -534,6 +535,18 @@
     "field": "Field",
     "share": "Share",
     "wholeNumber": "Whole number"
+  },
+  "ranking": {
+    "by": "Ranked by",
+    "withTraining": "Include training",
+    "wins": "Wins",
+    "darts_one": "{{darts}} dart",
+    "darts_other": "{{darts}} darts",
+    "leastDarts": "It takes {{count}} darts to get a place.",
+    "leastAttempts": "It takes {{count}} recorded attempts at a double to get a place.",
+    "leastMatches": "It takes {{count}} matches to get a place.",
+    "emptyTitle": "No ranking yet",
+    "private": "Your statistics are private. Only you can see yourself in this list."
   },
   "history": {
     "title": "History",

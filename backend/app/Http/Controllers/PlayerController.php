@@ -11,6 +11,7 @@ use App\Services\Bots;
 use App\Services\Ghosts;
 use App\Services\PlayerData;
 use App\Services\PlayerStats;
+use App\Services\Rankings;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
@@ -89,6 +90,14 @@ final class PlayerController extends Controller
 
             return $this->player($q->firstOrFail());
         });
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public function rankings(): array
+    {
+        return Rankings::get(Auth::user());
     }
 
     /**

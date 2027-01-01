@@ -1,0 +1,59 @@
+.ranking-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  align-items: end;
+}
+
+/* The days and the switch below the two choices. */
+.ranking-filters > .grid-2,
+.ranking-filters > .toggle-row {
+  order: 1;
+  grid-column: 1 / -1;
+}
+
+.ranking-list {
+  padding: 0;
+  list-style: none;
+}
+
+/* The rows are in items of their own here, so the line between them is too. */
+.ranking-list > li + li {
+  position: relative;
+}
+
+.ranking-list > li + li::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--sp-3) auto;
+  border-top: 1px solid var(--border);
+}
+
+.ranking-list .ranking-list-few {
+  color: var(--text-secondary);
+}
+
+.ranking-list-place {
+  min-width: 1.4em;
+}
+
+.ranking-list-name {
+  display: block;
+  font-weight: 600;
+}
+
+@media (min-width: 744px) {
+  .ranking-filters {
+    grid-template-columns: repeat(2, minmax(0, 260px)) auto;
+    justify-content: start;
+  }
+
+  .ranking-filters > .toggle-row {
+    order: 0;
+    grid-column: auto;
+  }
+
+  .ranking-list {
+    max-width: 720px;
+  }
+}

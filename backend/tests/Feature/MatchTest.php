@@ -561,6 +561,55 @@ class MatchTest extends TestCase
         $this->getJson('/api/v1/matches'.$rival.'&counted=1')->assertJsonCount(1, 'data');
     }
 
+    public function test_rankings_agree_with_the_statistics_and_leave_out_who_wants_it(): void
+    {
+        [$a, $b, $c] = User::factory(3)->create();
+        $this->actingAs($a)->getJson('/api/v1/rankings')->assertOk()->assertExactJson([]);
+        $play = function (array $players, array $rounds, array $change = []): string {
+            $game = array_replace_recursive($this->setupGame(...$players), $change);
+            $this->postJson('/api/v1/matches', $game)->assertOk();
+            $events = array_map(fn ($r) => $this->event($game['sides'][$r[0]]['members'][0]['id'], $r[1]), $rounds);
+            $this->postJson('/api/v1/matches/'.$game['id'].'/events', ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => 0, 'events' => $events])
+                ->assertOk()->assertJsonPath('status', 'finished');
+
+            return $game['id'];
+        };
+        $x01 = ['config' => ['start' => 301]];
+        $play([$a, $b], [[0, ['total' => 180]], [1, ['total' => 60]], [0, ['total' => 81]], [1, ['total' => 41]], [0, ['total' => 40, 'dartsUsed' => 1, 'doubleAttempts' => 1]]], $x01);
+        $declined = $play([$c, $b], [[0, ['total' => 20]], [1, ['total' => 20]], [0, ['total' => 80, 'dartsUsed' => 2, 'doubleAttempts' => 1]]]);
+        $play([$b], [[0, ['total' => 60]], [0, ['total' => 40, 'dartsUsed' => 2, 'doubleAttempts' => 2]]], ['context' => 'training']);
+
+        $of = fn (User $u, string $query = '') => collect($this->getJson('/api/v1/rankings'.$query)->assertOk()->json())->firstWhere('playerId', $u->profile()->id);
+        foreach (['', '?context=match', '?context=training', '?from=2000-01-01'] as $query) {
+            foreach ([$a, $b, $c] as $u) {
+                $stats = $this->getJson('/api/v1/players/'.$u->profile()->id.'/stats'.$query)->assertOk()->json();
+                $entry = $of($u, $query);
+                if ($entry === null) {
+                    $this->assertSame([0, 0, 0], [$stats['x01']['visits'], $stats['cricket']['visits'], $stats['matches']['played']]);
+
+                    continue;
+                }
+                unset($entry['x01']['first9Darts']);
+                foreach (['x01', 'checkout', 'cricket', 'matches'] as $part) {
+                    $this->assertEquals(array_intersect_key($stats[$part], $entry[$part]), $entry[$part], "$query $part");
+                }
+            }
+        }
+        $this->assertSame(1, $of($a)['x01']['count180']);
+        $this->assertNull($of($a, '?to=2000-01-01'));
+        $this->getJson('/api/v1/rankings?opponent='.$b->profile()->id)->assertUnprocessable();
+
+        $this->flushSession()->actingAs($b)->putJson('/api/v1/matches/'.$declined.'/participation', ['consent' => 'declined'])->assertNoContent();
+        $this->assertSame(1, $of($b)['matches']['played']);
+        $this->patchJson('/api/v1/me', ['settings' => ['statsVisibility' => 'private']])->assertOk();
+        $this->assertNotNull($of($b));
+        $this->flushSession()->actingAs($a);
+        $this->assertNull($of($b));
+        $this->assertNotNull($of($c));
+        $this->app['auth']->forgetGuards();
+        $this->flushSession()->getJson('/api/v1/rankings')->assertUnauthorized();
+    }
+
     public function test_a_match_taken_back_and_played_on_ends_anew(): void
     {
         $user = User::factory()->create();

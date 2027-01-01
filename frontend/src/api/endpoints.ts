@@ -1,7 +1,7 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
   AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, Consent, CreatedLink, CreateMatchRequest, GhostRules, Invitation,
-  Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Role,
+  Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, Role,
   Session, SharedBoard, UpdateStatus, UserSettings,
 } from './types'
 
@@ -44,6 +44,8 @@ export const api = {
   resetPlayer: (id: string) => post<void>(`/players/${id}/reset`),
   stats: (id: string, filter: StatsFilter, signal?: AbortSignal) =>
     get<PlayerStats>(`/players/${id}/stats${query({ ...filter, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`, signal),
+  rankings: (filter: Pick<StatsFilter, 'from' | 'to' | 'context'>, signal?: AbortSignal) =>
+    get<RankingEntry[]>(`/rankings${query({ ...filter })}`, signal),
   health: () => get<{ status: string; version: string }>('/health'),
 
   claims: () => get<PlayerClaim[]>('/claims'),

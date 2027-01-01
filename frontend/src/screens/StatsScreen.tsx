@@ -33,6 +33,7 @@ import { CheckoutSection, DoublesSection, StatLines, type StatLine } from './sta
 import { HeatmapSection } from './stats/HeatmapSection'
 import { HeadToHead } from './stats/HeadToHead'
 import { LeadSection } from './stats/LeadSection'
+import { Ranking } from './stats/Ranking'
 import { ProgramsSection } from './stats/ProgramsSection'
 import { SingleMatchStats } from './stats/SingleMatchStats'
 import { TrainingSection } from './stats/TrainingSection'
@@ -74,7 +75,7 @@ export function StatsScreen() {
   const players = useMemo(() => playersQuery.data ?? [], [playersQuery.data])
 
   const [playerId, setPlayerId] = useState<string>(() => searchParams.get('player') || me.playerId)
-  const [scope, setScope] = useState<'all' | 'match'>('all')
+  const [scope, setScope] = useState<'all' | 'match' | 'ranking'>('all')
   const [compareId, setCompareId] = useState<string>('')
   const [preset, setPreset] = useState<DatePreset>('30d')
   const [customFrom, setCustomFrom] = useState('')
@@ -220,13 +221,14 @@ export function StatsScreen() {
             options={[
               { value: 'all', label: t('stats.scopeAll') },
               { value: 'match', label: t('stats.scopeMatch') },
+              { value: 'ranking', label: t('stats.scopeRanking') },
             ]}
           />
         </div>
 
         {offline ? <OfflineBanner /> : null}
 
-        {scope === 'match' || offline ? null : layout === 'phone' ? (
+        {scope !== 'all' || offline ? null : layout === 'phone' ? (
           <>
             <div className="row">
               <SelectInput
@@ -268,6 +270,24 @@ export function StatsScreen() {
 
       {scope === 'match' ? (
         <SingleMatchStats offline={offline} />
+      ) : scope === 'ranking' && !offline ? (
+        <Ranking
+          period={dateRangeFor(preset, customFrom, customTo)}
+          periodFilter={
+            <>
+              {select('ranking-range', t('stats.range'), preset, (value) => setPreset(value as DatePreset), periods)}
+              {customRange}
+            </>
+          }
+          onPlayer={(id, chosenContext) => {
+            choosePlayer(id)
+            setCompareId('')
+            setOpponent('')
+            setMode('')
+            setContext(chosenContext)
+            setScope('all')
+          }}
+        />
       ) : offline ? null : primaryQuery.isLoading ? (
         <LoadingState />
       ) : primaryQuery.isError ? (

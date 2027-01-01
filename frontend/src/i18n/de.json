@@ -469,8 +469,9 @@
     "privateError": "Die Statistik dieses Profils ist privat.",
     "range": "Zeitraum",
     "scope": "Umfang",
-    "scopeAll": "Alle Matches",
-    "scopeMatch": "Einzelnes Match",
+    "scopeAll": "Spieler",
+    "scopeMatch": "Match",
+    "scopeRanking": "Rangliste",
     "match": "Match",
     "olderMatches": "Ältere Matches stehen im Verlauf",
     "noFinishedMatch": "Noch kein beendetes Match.",
@@ -531,6 +532,18 @@
     "field": "Feld",
     "share": "Anteil",
     "wholeNumber": "Zahl insgesamt"
+  },
+  "ranking": {
+    "by": "Rangfolge nach",
+    "withTraining": "Training mitzählen",
+    "wins": "Siege",
+    "darts_one": "{{darts}} Dart",
+    "darts_other": "{{darts}} Darts",
+    "leastDarts": "Einen Platz gibt es ab {{count}} Darts.",
+    "leastAttempts": "Einen Platz gibt es ab {{count}} erfassten Versuchen aufs Doppel.",
+    "leastMatches": "Einen Platz gibt es ab {{count}} Matches.",
+    "emptyTitle": "Noch keine Rangliste",
+    "private": "Deine Statistik ist privat. In dieser Liste siehst nur du dich."
   },
   "history": {
     "title": "Verlauf",

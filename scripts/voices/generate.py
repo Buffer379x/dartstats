@@ -26,6 +26,9 @@ MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 LANGUAGES = {"de": "German", "en": "English"}
 BATCH = 24
 TRIES = 5
+# A word on its own is over before the small listener has understood it, and comes out slurred more often.
+SHORT = 10
+SHORT_TRIES = 15
 RATE = 24000
 # Right numbers and nearly the right letters: the listener spells "Marks" and "Bust" in its own way.
 GOOD = 0.8
@@ -86,6 +89,7 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
     torch.set_num_threads(7)
     torch.manual_seed(180)
     ears = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
+    sharp_ears = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", cpu_threads=4)
     model = Qwen3TTSModel.from_pretrained(MODEL, device_map="cpu", dtype=torch.float32)
 
     for voice in VOICES:
@@ -100,8 +104,12 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
             )
             entries = list(VOCABULARY[lang]().items())
             best: dict[int, tuple[float, np.ndarray, str]] = {}
-            for attempt in range(TRIES):
-                open_ = [i for i in range(len(entries)) if not (folder / f"{i:03}.wav").exists() and best.get(i, (0,))[0] < GOOD]
+            for attempt in range(SHORT_TRIES):
+                open_ = [
+                    i for i, (_, text) in enumerate(entries)
+                    if not (folder / f"{i:03}.wav").exists() and best.get(i, (0,))[0] < GOOD
+                    and (attempt < TRIES or len(text) <= SHORT)
+                ]
                 # Equally long texts together: a batch takes as long as its longest one.
                 open_.sort(key=lambda i: len(entries[i][1]))
                 for start in range(0, len(open_), BATCH):
@@ -117,8 +125,9 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
                         wave = trimmed(np.asarray(wave, dtype=np.float32), rate)
                         if len(wave) < rate // 5:
                             continue
-                        heard = resample(torch.from_numpy(wave), rate, 16000).numpy()
-                        said = " ".join(s.text for s in ears.transcribe(heard, language=lang, beam_size=3)[0]).strip()
+                        heard = np.pad(resample(torch.from_numpy(wave), rate, 16000).numpy(), 8000)
+                        listener = sharp_ears if len(text) <= SHORT else ears
+                        said = " ".join(s.text for s in listener.transcribe(heard, language=lang, beam_size=3)[0]).strip()
                         points = score(text, said, lang)
                         # Far too long for its words: something was said twice or dragged out.
                         if len(wave) / rate > 0.9 + 0.095 * len(text):

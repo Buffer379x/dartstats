@@ -2,7 +2,7 @@
 
 Die Stimmen „Caller“, „Ruhig“ und „Klar“ sind künstlich erzeugt und ahmen keine echte Person nach. Sie entstehen einmal während der Entwicklung. In der App und auf dem Webspace läuft kein Sprachmodell, dort liegen nur fertige Dateien unter `frontend/src/caller/packs`.
 
-Werkzeug: [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0), erst `VoiceDesign` für die drei Grundaufnahmen nach einer Beschreibung in Worten, dann `Base` für alle Ansagen mit der Grundaufnahme als Vorlage. Jede Ansage hört danach [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) ab. Stimmt das Gehörte nicht, wird sie bis zu fünfmal neu gesprochen.
+Werkzeug: [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache-2.0), erst `VoiceDesign` für die drei Grundaufnahmen nach einer Beschreibung in Worten, dann `Base` für alle Ansagen mit der Grundaufnahme als Vorlage. Jede Ansage hört danach [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) ab. Stimmt das Gehörte nicht, wird sie bis zu fünfmal neu gesprochen, ein einzelnes kurzes Wort bis zu fünfzehnmal.
 
 | Datei | Aufgabe |
 |---|---|

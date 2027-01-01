@@ -67,9 +67,9 @@ final class Projection
         $x = $m->mode === 'x01';
         // Elsewhere the rounds are fixed or the darts are the result. In Killer the winner may not even have thrown.
         $perLeg = $x || $m->mode === 'cricket';
-        $totals = $legDarts = [];
+        $totals = $legDarts = $visits = $thrown = $last = [];
         $leg = 0;
-        foreach ($state['visits'] as $v) {
+        foreach ($state['visits'] as $n => $v) {
             $p = $v['participant'];
             $i = $v['side'];
             $totals[$p] ??= ['points' => 0, 'darts' => 0];
@@ -79,7 +79,7 @@ final class Projection
             // When places are played out, only the first finish decides the leg.
             $winner = $v['finish'] ? ($state['legs'][$leg++]['winner'] ?? null) : null;
             $opened = $x && ($v['before'] !== $config['start'] || $config['in'] === 'straight');
-            $visit = DB::table('match_visits')->insertGetId([
+            $visits[$n] = [
                 'match_id' => $m->id,
                 'participant_id' => $p,
                 'event_id' => $v['eventId'],
@@ -100,18 +100,16 @@ final class Projection
                 'double_attempts' => $v['doubleAttempts'],
                 'relevant' => $x && Finish::attemptsPossible($v['before'], $v['after'], $v['bust'], $config['out'], $opened, $config['in'], $v['dartsThrown']),
                 'won_leg_darts' => $perLeg && $winner === $i && count($sides[$i]['members']) === 1 ? $legDarts[$i] : null,
-            ]);
-            $lastVisit[$i] = $visit;
+            ];
+            $last[$i] = $n;
             if ($v['darts']) {
                 $details = $x ? X01::details($v['before'], $opened, $v['darts'], $config) : [];
-                $rows = [];
                 foreach ($v['darts'] as $j => $code) {
                     $d = $details[$j] ?? null;
                     $before = $d['before'] ?? null;
                     // Where other fields end the leg as well, nobody knows what a miss was aimed at.
                     $double = ($d['attempt'] ?? false) && $config['out'] === 'double' && Finish::isOneDartFinish($before, 'double');
-                    $rows[] = [
-                        'visit_id' => $visit,
+                    $thrown[$v['eventId']][] = [
                         'code' => $code,
                         'points_before' => $before,
                         'attempt' => $d['attempt'] ?? false,
@@ -119,25 +117,38 @@ final class Projection
                         'double_segment' => $double ? $before / 2 : null,
                     ];
                 }
-                DB::table('match_darts')->insert($rows);
             }
             if ($winner !== null) {
                 // In cut-throat Cricket the winner can be a different side from the thrower.
                 if ($perLeg && $winner !== $i && count($sides[$winner]['members']) === 1) {
-                    DB::table('match_visits')->where('id', $lastVisit[$winner])->update(['won_leg_darts' => $legDarts[$winner]]);
+                    $visits[$last[$winner]]['won_leg_darts'] = $legDarts[$winner];
                 }
                 $legDarts = [];
             }
         }
+        // All at once: a query for each visit takes long where the database is on another machine.
+        foreach (array_chunk($visits, 200) as $some) {
+            DB::table('match_visits')->insert($some);
+        }
+        $ids = DB::table('match_visits')->where('match_id', $m->id)->pluck('id', 'event_id');
+        $darts = [];
+        foreach ($thrown as $event => $rows) {
+            foreach ($rows as $row) {
+                $darts[] = ['visit_id' => $ids[$event]] + $row;
+            }
+        }
+        foreach (array_chunk($darts, 500) as $some) {
+            DB::table('match_darts')->insert($some);
+        }
         foreach ($sides as $i => $side) {
             $s = $state['sides'][$i];
             foreach ($side['members'] as $p) {
-                $visits = array_filter($state['visits'], fn ($v) => $v['participant'] === $p);
+                $own = array_filter($state['visits'], fn ($v) => $v['participant'] === $p);
                 DB::table('match_results')->insert([
                     'match_id' => $m->id,
                     'participant_id' => $p,
                     'result' => self::result($config, $side, $state, $i),
-                    'hits' => in_array($m->mode, Target::MODES, true) ? array_sum(array_column($visits, 'marks')) : null,
+                    'hits' => in_array($m->mode, Target::MODES, true) ? array_sum(array_column($own, 'marks')) : null,
                     'won' => $state['winner'] === $i,
                     'legs_won' => $s['legsTotal'],
                     'legs_lost' => count($state['legs']) - $s['legsTotal'],

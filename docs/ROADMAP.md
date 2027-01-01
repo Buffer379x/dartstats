@@ -21,6 +21,8 @@ Umgesetzt: Match-Codes und QR-Einladungen, Anzeige für Zuschauer und Fernseher,
 
 ## Phase 4 – Erweiterungen
 
-Smart Training, Equipment Tracker, Achievements, Voice Caller, Autodarts.
+Umgesetzt: Voice Caller.
+
+Offen: Smart Training, Equipment Tracker, Achievements mit Wochen- und Monatszielen, Autodarts.
 
 Bis dahin zeigt die App keine Platzhalter für fehlende Funktionen.

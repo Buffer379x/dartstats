@@ -8,6 +8,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | `src/api` | Vertrag (`types.ts`), HTTP-Client, Endpunkte |
 | `src/offline` | verschlüsselter Speicher (`vault.ts`), Gerätekennung |
 | `src/match` | laufendes Match: lokaler Stand, Upload, Live-Abfrage |
+| `src/caller` | Ansagen: `calls.ts` sagt, was zu hören ist, `voice.ts` spricht |
 | `src/app` | Sitzung, Spielerliste, PWA-Update, Shell und Routen |
 | `src/i18n` | `de.json`, `en.json`, gleiche Schlüssel in beiden |
 | `src/ui` | Designsystem: Tokens, Grundkomponenten, Diagramme, Dartboard |
@@ -34,6 +35,7 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Braucht der Checkout die Dartzahl? | `minDartsToFinish(rest, out, opened, in) < 3` |
 | Nach Doppelversuchen fragen? | `attemptsPossible(before, after, bust, out, opened, in)` |
 | Kennzahlen im Match | `summarize(state, participantIds)` |
+| Ansagen | `useCaller(meta, state)` in der Ansicht, Schalter `<CallerToggle id />` |
 | Statistik eines Matches | `<MatchStatsView meta state />`, Berechnung `matchStats()` |
 | Heatmap mit Trefferverteilung | `<HeatmapSection players>`, ein oder zwei Spieler. Zählen in `src/screens/stats/heat.ts` |
 | Werte über die Zeit | `trendPoints()`, `trainingPeriods()` in `src/screens/stats/periods.ts`, Diagramme in `src/ui/Charts.tsx` |

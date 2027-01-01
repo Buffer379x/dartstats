@@ -78,6 +78,8 @@ Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Roll
 
 **15. Remote-Spiel ist ein wanderndes Eingaberecht.** Es bleibt bei genau einem Gerät, das eingibt. In einem Match mit `remote` übernimmt das Gerät des Werfers die Eingabe von selbst, sobald es an der Reihe ist, mit derselben Übernahme wie von Hand. So gelten alle Regeln für Versionen, Konflikte und Korrekturen weiter, und ohne WebSockets genügt das Abfragen alle 2 Sekunden. Das Gerät nennt dabei den Stand, den es kennt, und der Server lehnt ab, wenn inzwischen etwas geschehen ist. So nimmt keine verspätete Anfrage jemandem die Eingabe weg, und niemand gibt versehentlich für den Falschen ein. Jedes Gerät übernimmt einen Zug nur einmal, auch nach dem Neuladen. Deshalb kann die andere Seite ihre Aufnahme zurücknehmen oder für jemanden eingeben, dessen Gerät aus ist. Für Gäste gibt ein, wer das Match angelegt hat. Abbrechen und auf dem Fernseher zeigen darf es nur, wer es angelegt hat oder ausdrücklich als Scorekeeper bestimmt ist, denn das Eingaberecht bekommen die Mitspieler hier ohne Zutun des Erstellers. Der Dart Bot wirft auf dem Gerät, das zuletzt eingegeben hat.
 
+**16. Ansagen kommen nur aus dem Gerät.** Die Sprachausgabe des Browsers bietet auch Stimmen an, die jeden Namen und jede Zahl an den Hersteller senden. Benutzt werden nur Stimmen mit `localService`. Gibt es keine in der Sprache der App, bleibt der Schalter gesperrt. Die Einstellung gehört zum Gerät und nicht zum Konto, damit nicht jedes Handy im Raum spricht.
+
 ## Datenmodell
 
 ```

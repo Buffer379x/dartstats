@@ -1,0 +1,48 @@
+import type { Locale } from '../api/types'
+
+/**
+ * The voice of the device. Only voices that work on the device itself are used: the others send
+ * every name and score to the maker of the browser.
+ */
+const synth = (): SpeechSynthesis | null => (typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null)
+
+/** Apple lists joke voices among the others, in alphabetical order. */
+const GOOD = /^(Anna|Markus|Petra|Viktor|Daniel|Samantha|Kate|Serena|Microsoft (Katja|Hedda|Stefan|Hazel|George|Zira|David))\b/
+
+export function voiceFor(locale: Locale): SpeechSynthesisVoice | null {
+  const voices = (synth()?.getVoices() ?? []).filter((v) => v.localService && v.lang.toLowerCase().startsWith(locale))
+  return voices.find((v) => GOOD.test(v.name)) ?? voices.find((v) => v.default) ?? voices[0] ?? null
+}
+
+/** Many browsers load their voices only after they were asked for them. */
+export function onVoices(listener: () => void): () => void {
+  const s = synth()
+  s?.addEventListener?.('voiceschanged', listener)
+  return () => s?.removeEventListener?.('voiceschanged', listener)
+}
+
+/** Says it now. What is still being said is old news by then. */
+export function speak(texts: string[], locale: Locale): void {
+  const s = synth()
+  const voice = voiceFor(locale)
+  if (!s || !voice || texts.length === 0) return
+  if (s.speaking || s.pending) s.cancel()
+  for (const text of texts) {
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.voice = voice
+    utterance.lang = voice.lang
+    s.speak(utterance)
+  }
+}
+
+export const silence = (): void => synth()?.cancel()
+
+/** Until the first touch of a page a phone stays silent. An empty text is enough to open its mouth. */
+export function unlockOnTouch(): () => void {
+  const unlock = () => {
+    const s = synth()
+    if (s && !s.speaking && !s.pending) s.speak(new SpeechSynthesisUtterance(''))
+  }
+  document.addEventListener('pointerup', unlock, { once: true })
+  return () => document.removeEventListener('pointerup', unlock)
+}

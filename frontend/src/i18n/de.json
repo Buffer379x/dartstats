@@ -739,6 +739,22 @@
     "resetAllDone": "Alles zurückgesetzt",
     "backupReasonPreReset": "Vor dem Zurücksetzen"
   },
+  "caller": {
+    "title": "Ergebnisse ansagen",
+    "hint": "Gilt nur für dieses Gerät.",
+    "noVoice": "Dieses Gerät hat keine Stimme, die ohne Internet spricht.",
+    "hello": "Game on",
+    "nothing": "Kein Treffer",
+    "marks_one": "{{count}} Mark",
+    "marks_other": "{{count}} Marks",
+    "lives_one": "{{count}} Leben",
+    "lives_other": "{{count}} Leben",
+    "halved": "Halbiert",
+    "minus": "Minus {{points}}",
+    "requires": "{{name}} braucht {{points}}",
+    "leg": "Game Shot. Leg {{leg}} geht an {{name}}",
+    "match": "Game Shot. Das Match geht an {{name}}"
+  },
   "codes": {
     "code": "Code",
     "qrLabel": "QR-Code",

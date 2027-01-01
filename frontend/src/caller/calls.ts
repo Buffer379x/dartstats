@@ -1,0 +1,55 @@
+import type { ScoreMeta } from '../api/types'
+import { suggestCheckouts, type MatchState, type VisitRecord } from '../engine'
+import i18n from '../i18n'
+import { formatPlace, isDecidedByPoints, resultLabel } from '../ui/modes'
+import { sideDisplayName } from '../ui/matchHelpers'
+import { scoringOf } from '../screens/match/visitLogic'
+
+/** What the visit was worth, in words that can be heard. */
+function result({ config }: ScoreMeta, visit: VisitRecord): string {
+  const nothing = i18n.t('caller.nothing')
+  if (config.mode === 'cricket') return visit.marks ? i18n.t('caller.marks', { count: visit.marks }) : nothing
+  if (config.mode === 'killer') return visit.marks ? i18n.t('caller.lives', { count: visit.marks }) : nothing
+  if (visit.bust && config.mode === 'halveit') return i18n.t('caller.halved')
+  if (visit.bust && config.mode === 'bobs27') return i18n.t('caller.minus', { points: visit.before - visit.after })
+  if (visit.bust) return i18n.t('match.bust')
+  return visit.score > 0 ? String(visit.score) : nothing
+}
+
+/** What is left for whoever throws next, as soon as they can finish with one visit. */
+function required(meta: ScoreMeta, state: MatchState): string | null {
+  if (state.throwerSide === null) return null
+  const scoring = scoringOf(meta.config, state.sides[state.throwerSide])
+  if (!scoring || scoring.collected !== undefined || !scoring.opened) return null
+  if (suggestCheckouts(scoring.before, 3, scoring.rules.out, { limit: 1 }).length === 0) return null
+  const name = meta.sides[state.throwerSide].members.find((m) => m.id === state.thrower)?.name ?? ''
+  return i18n.t('caller.requires', { name, points: scoring.before })
+}
+
+/**
+ * What a caller says about the step from one state to the next. Nothing about what is taken back or
+ * corrected: that is no news to anybody. After several visits at once only the last one counts.
+ */
+export function callsFor(meta: ScoreMeta, before: MatchState, after: MatchState): string[] {
+  const visit = after.visits.at(-1)
+  if (!visit || after.visits.length <= before.visits.length) return []
+  const side = (index: number) => sideDisplayName(meta.sides[index])
+
+  if (after.status === 'finished') {
+    if (after.winner === null || meta.sides.length === 1) {
+      const points = after.sides[0].points
+      return meta.sides.length === 1 && isDecidedByPoints(meta.config) && meta.config.mode !== 'clock'
+        ? [result(meta, visit), `${points} ${resultLabel(meta.config)}`]
+        : [i18n.t('match.matchFinished')]
+    }
+    return [i18n.t(visit.finish ? 'caller.match' : 'match.matchWon', { name: side(after.winner) })]
+  }
+  const next = required(meta, after)
+  const rest = next ? [next] : []
+  if (after.legs.length > before.legs.length) {
+    const { winner, leg } = after.legs.at(-1)!
+    return [i18n.t('caller.leg', { name: side(winner), leg }), ...rest]
+  }
+  if (visit.finish) return [i18n.t('match.placed', { name: side(visit.side), place: formatPlace(after.sides[visit.side].place) }), ...rest]
+  return [result(meta, visit), ...rest]
+}

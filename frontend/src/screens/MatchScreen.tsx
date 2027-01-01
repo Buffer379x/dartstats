@@ -8,6 +8,8 @@ import { ghostsQuery } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { usePwaUpdate } from '../app/pwaContext'
 import { useMe, useSession } from '../app/session'
+import { CallerToggle } from '../caller/CallerToggle'
+import { useCaller } from '../caller/useCaller'
 import type { DartCode, VisitInput, VisitRecord } from '../engine'
 import { botsIn, undoSteps } from '../match/bots'
 import { botVisit } from '../match/botThrow'
@@ -84,6 +86,8 @@ function MatchScreenInner({ id }: { id: string }) {
   /** What just happened on the board. It goes away by itself. */
   const [event, setEvent] = useState<{ legWon?: string; bustSide?: number } | null>(null)
   const [busyAction, setBusyAction] = useState(false)
+
+  useCaller(view.match?.meta, view.state)
 
   // Register active match session so PWA updates wait for session.settled()
   useEffect(() => {
@@ -760,6 +764,7 @@ function MatchScreenInner({ id }: { id: string }) {
             {t('match.summary')}
             <IconChevronRight size={18} />
           </button>
+          <CallerToggle id="match-caller" />
           {layout !== 'phone' ? (
             <button
               type="button"

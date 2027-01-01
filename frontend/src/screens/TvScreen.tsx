@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router'
 import type { BoardMatch, StoredEvent } from '../api/types'
 import { usePwaUpdate } from '../app/pwaContext'
+import { setCaller, useCaller, useCallerSetting } from '../caller/useCaller'
 import { bestResult, replay } from '../engine'
 import { useBoard } from '../match/board'
 import { engineSides } from '../match/localMatch'
-import { BrandMark, IconExpand } from '../ui/icons'
+import { BrandMark, IconExpand, IconSpeaker } from '../ui/icons'
 import { formatModeShort, formatRules, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace, formatResult, isDecidedByPoints, matchProgress, resultLabel, sideResult, visitResult } from '../ui/modes'
 import { Button, LoadingState, Notice, Tag } from '../ui/primitives'
@@ -97,6 +98,7 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
   const { config, sides } = match
   const state = useMemo(() => replay(config, engineSides({ sides }), events), [config, sides, events])
   const route = useCheckoutRoute(match, state, null, NO_DOUBLES)
+  useCaller(match, state)
   const cricket = config.mode === 'cricket'
   const finished = state.status === 'finished'
 
@@ -121,6 +123,7 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
         <span className="tv-progress truncate">{finished ? formatRules(config) : matchProgress(config, state)}</span>
         {news ? <span className="tv-news truncate" role="status">{news}</span> : null}
         {offline ? <Tag tone="warning">{t('common.offline')}</Tag> : null}
+        <CallerButton />
         <FullscreenButton />
       </header>
       {finished ? (
@@ -151,6 +154,17 @@ function Live({ match, events, offline }: { match: BoardMatch; events: StoredEve
         </>
       )}
     </div>
+  )
+}
+
+function CallerButton() {
+  const { t } = useTranslation()
+  const { enabled, available } = useCallerSetting()
+  if (!available) return null
+  return (
+    <Button variant="ghost" iconOnly aria-label={t('caller.title')} aria-pressed={enabled} onClick={() => setCaller(!enabled)}>
+      <IconSpeaker size={24} off={!enabled} />
+    </Button>
   )
 }
 

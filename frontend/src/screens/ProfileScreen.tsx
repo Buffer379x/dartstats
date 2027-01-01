@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { api } from '../api/endpoints'
 import type { ConsentMode, Locale, ThemeChoice, UserSettings } from '../api/types'
 import { useMe, useSession } from '../app/session'
+import { CallerToggle } from '../caller/CallerToggle'
 import { errorText, formatDoubleLabel } from '../ui/format'
 import { IconAdmin, IconArrowUp, IconChevronRight, IconClose, IconDownload, IconPlayers } from '../ui/icons'
 import { useLayout } from '../ui/layout'
@@ -240,7 +241,9 @@ export function ProfileScreen() {
                 ],
                 (inputMode) => patchSettings({ inputMode }),
               )}
+              <CallerToggle id="profile-caller" />
             </Block>
+            <p className="small muted">{t('caller.title')}: {t('caller.hint')}</p>
           </Section>
 
           <Section title={t('profile.privacy')}>

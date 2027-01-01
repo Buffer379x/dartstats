@@ -164,8 +164,15 @@ final class RestoreTest extends TestCase
                 file_put_contents($file, $before);
             }
         }
-        $this->assertSame(['check', 'schema', 'load', 'finish'], array_keys($seen));
+        $this->assertSame(['check', 'schema', 'load', 'finish', 'open'], array_keys($seen));
         $this->assertSame(1101, DB::table('players')->count());
+        $this->assertSame('restored', $this->last()['result']);
+
+        // Killed again and again just before the door opens: everything is there already, so it stays.
+        $this->confirm();
+        $this->postJson("/api/v1/admin/backups/$name/restore", ['code' => $this->code()])->assertStatus(202);
+        file_put_contents($file, json_encode(['attempts' => 3, 'tried' => 0] + $this->until('open')));
+        $this->assertSame(1, $this->visits());
         $this->assertSame('restored', $this->last()['result']);
 
         // Killed again and again before anything was changed: everything stays as it was.
@@ -242,10 +249,19 @@ final class RestoreTest extends TestCase
         $name = $b->create('manual')['name'];
         $this->confirm();
         $this->postJson("/api/v1/admin/backups/$name/restore", ['code' => $this->code()])->assertStatus(202);
-        $this->until('load');
+        $state = $this->until('load');
+        // The .env names another database for a moment: nothing of it is touched.
+        $prefix = DB::connection()->getTablePrefix();
+        DB::connection()->setTablePrefix('other_');
+        $this->getJson('/api/v1/health')->assertStatus(503);
+        DB::connection()->setTablePrefix($prefix);
+        $now = json_decode(file_get_contents($this->shared.'/storage/app/private/restore.json'), true);
+        $this->assertSame([$state['step'], 1], [$now['step'], $now['attempts']]);
         $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
         $this->getJson('/api/v1/health')->assertOk();
         $this->assertSame('restored', $this->last()['result']);
+        // Once at its end, no failure leads back to the old data.
+        $this->assertFileDoesNotExist($this->shared.'/storage/app/private/restore.json');
         // What was there in between is no state to come back to.
         $this->assertSame(['manual', 'pre-restore'], collect($b->all())->pluck('reason')->sort()->values()->all());
 

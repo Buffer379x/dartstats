@@ -132,6 +132,11 @@ export function HeatmapSection({ players }: { players: Thrown[] }) {
             marked={code}
             onSelect={(hit) => setChosen(hit === chosen ? null : hit)}
             onPoint={setPointed}
+            onWalk={(hit) => {
+              // A mouse that rests on the board must not hide what the keys have chosen.
+              setPointed(null)
+              setChosen(hit)
+            }}
             maxWidth={420}
           />
         </div>

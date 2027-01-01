@@ -64,10 +64,15 @@ version_in() {
 }
 installed_version() { [ -e "$CURRENT" ] && version_in "$CURRENT" || true; }
 
+# Solange fehlen Daten, und jeder Besuch der Seite arbeitet daran.
+not_restoring() {
+  [ ! -e "$SHARED/storage/app/private/restore.json" ] || die "Gerade wird ein Backup wiederhergestellt. Die Seite öffnen und warten, bis sie wieder da ist."
+}
+
 lock() {
-  [ ! -e "$SHARED/storage/app/private/restore.json" ] || die "In der App wird gerade ein Backup wiederhergestellt."
   mkdir "$LOCK" 2>/dev/null || die "Es läuft bereits ein Deployment. Falls nicht: Ordner $LOCK löschen."
   trap 'rm -f -- "$BASE/.package.tar.gz"; rmdir "$LOCK" 2>/dev/null || true' EXIT
+  not_restoring
   recover_switch
 }
 
@@ -339,6 +344,7 @@ next_steps() {
 }
 
 cmd_setup() {
+  not_restoring
   make_shared
   if [ "$SELF" != "$BASE/bin/dartstats-deploy" ]; then
     cp "$SELF" "$BASE/bin/dartstats-deploy"

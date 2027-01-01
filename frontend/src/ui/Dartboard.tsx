@@ -69,6 +69,8 @@ export interface DartboardProps {
   tone?: 1 | 2
   /** Field with an outline. */
   marked?: string | null
+  /** A field reached with the arrow keys. With it the board can have the focus. */
+  onWalk?: (code: DartCode) => void
   /** The field below the mouse, null when it leaves. */
   onPoint?: (code: DartCode | null) => void
   /** Darts sticking in the board. */
@@ -87,6 +89,7 @@ export function Dartboard({
   tone = 1,
   marked,
   onPoint,
+  onWalk,
   darts,
   lit,
   maxWidth = 340,
@@ -127,9 +130,7 @@ export function Dartboard({
     if (!next) return
     e.preventDefault()
     number.current = next.number
-    // A mouse that rests on the board must not hide what the keys have chosen.
-    onPoint?.(null)
-    if (next.code !== marked) select(next.code)
+    onWalk?.(next.code)
   }
 
   // A finger also leaves with a mouse event. What it touched stays chosen through onSelect.
@@ -149,7 +150,7 @@ export function Dartboard({
         role="img"
         aria-label={heatmap ? t('stats.heatmapTitle') : t('match.boardView')}
         // To score there are the keys and the shortcuts, which also work while the board is shown.
-        {...(heatmap && interactive ? { tabIndex: 0, onKeyDown: walk } : {})}
+        {...(onWalk ? { tabIndex: 0, onKeyDown: walk } : {})}
       >
         {/* Outer surround / Miss area */}
         <circle

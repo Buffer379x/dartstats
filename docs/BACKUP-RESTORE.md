@@ -16,7 +16,7 @@ Beim Download über die App fehlt `config/env`, damit keine Zugangsdaten auf pri
 ## Wann gesichert wird
 
 - vor jedem Update und Rollback (`pre-update`), immer
-- vor jeder Wiederherstellung (`pre-restore`), außer es sind nur die unvollständigen Daten eines abgebrochenen Versuchs da
+- vor jeder Wiederherstellung (`pre-restore`), außer es ist noch niemand angelegt oder nur der unvollständige Rest eines abgebrochenen Versuchs da
 - vor *Alles zurücksetzen* (`pre-reset`), immer. Scheitert es oder wird währenddessen gespielt, wird nichts gelöscht
 - täglich (`scheduled`), wenn der Cronjob eingerichtet und die Option in der Verwaltung aktiv ist
 - auf Knopfdruck: *Verwaltung → Backups*
@@ -53,7 +53,7 @@ cd dartstats/current
 /usr/local/php84/bin/php -d memory_limit=512M artisan dartstats:restore DATEINAME.zip
 ```
 
-Der Befehl prüft zuerst alle Prüfsummen und fragt dann nach. Er ändert nie die `.env`. Ein Backup ohne aktiven Administrator wird abgelehnt, weil danach niemand mehr hineinkäme. Auch ein Backup einer neueren DartStats-Version wird abgelehnt: erst DartStats aktualisieren, dann wiederherstellen.
+Der Befehl fragt nach und prüft dann alle Prüfsummen, bevor er etwas ändert. Danach läuft dasselbe ab wie in der App, auch der Weg zurück, wenn ein Schritt dreimal scheitert. Wird er abgebrochen, machen die Besuche der Seite weiter. Eine in der App hängengebliebene Wiederherstellung übernimmt er. Die `.env` ändert er nie. Ein Backup ohne aktiven Administrator wird abgelehnt, weil danach niemand mehr hineinkäme. Auch ein Backup einer neueren DartStats-Version wird abgelehnt: erst DartStats aktualisieren, dann wiederherstellen.
 
 Backups enthalten Passwort-Hashes, aber keine Anmeldesitzungen. Nach einer Wiederherstellung melden sich alle neu an; offene Einladungs- und Reset-Links aus dem Backup sind ungültig und müssen neu erstellt werden.
 

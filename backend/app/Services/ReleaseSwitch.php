@@ -53,6 +53,15 @@ final class ReleaseSwitch
             ? new self($base) : null;
     }
 
+    /** For the locks only, in both layouts: "current" is a folder, or a link to releases/VERSION. */
+    public static function at(string $release): ?self
+    {
+        $above = dirname($release);
+        $base = basename($above) === 'releases' ? dirname($above) : $above;
+
+        return is_file($base.'/shared/.env') && is_dir($base.'/shared/storage/app/private') ? new self($base) : null;
+    }
+
     /** Called for every request, so the usual case costs one lock and two file checks. */
     public static function resume(string $release): void
     {
@@ -65,8 +74,16 @@ final class ReleaseSwitch
         if (self::$request) {
             flock(self::$request, LOCK_SH | LOCK_NB);
         }
+        if (! $here) {
+            return;
+        }
         // Restoring a backup comes first. It goes on with whatever version is there.
-        if (! $here || is_file($private.'/restore.json')) {
+        if (is_file($private.'/restore.json')) {
+            if (is_file($release.'/public/install.php')) {
+                // The installation ZIP was unpacked meanwhile, to the last file. What it has closed would stay closed.
+                @unlink($base.'/shared/storage/framework/maintenance.php');
+            }
+
             return;
         }
         if (! is_file($private.'/update.json') && ! (is_file($release.'/public/install.php') && is_writable($release.'/public'))) {

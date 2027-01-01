@@ -86,20 +86,22 @@ Artisan::command('dartstats:restore {file} {--force}', function (Restore $restor
         return 1;
     }
     try {
-        if ($restore->run($this->argument('file'))) {
-            $this->warn('Backup contains config/env. The local .env was left unchanged.');
-        }
-        $this->info('Restored.');
+        $result = $restore->run($this->argument('file'));
+        if ($result === 'restored') {
+            $this->info('Restored. The local .env was left unchanged.');
 
-        return 0;
+            return 0;
+        }
+        $this->error(match ($result) {
+            'returned' => 'This backup could not be loaded. The data from before is back.',
+            'failed' => 'The data from before could not be saved. Nothing was changed.',
+            default => 'The data is incomplete and the app stays closed. Every visit tries again. Reason: '.$restore->problem,
+        });
     } catch (Throwable $e) {
         $this->error($e->getMessage());
-        if (app()->isDownForMaintenance()) {
-            $this->warn('The app stays in maintenance mode because its data is incomplete. Restore the newest pre-restore backup.');
-        }
-
-        return 1;
     }
+
+    return 1;
 });
 Artisan::command('dartstats:rebuild-stats {--match=}', function () {
     $id = $this->option('match');

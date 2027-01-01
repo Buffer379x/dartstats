@@ -42,7 +42,7 @@ final class Tables
     }
 
     /** Of the database and the prefix. */
-    private static function id(): string
+    public static function id(): string
     {
         $c = DB::connection();
 

@@ -53,7 +53,7 @@ Für ein eigenes Repository in `dartstats/shared/.env` `GITHUB_REPOSITORY=name/r
 | Zustand | Abhilfe |
 |---|---|
 | Update gescheitert, alte Version läuft | Nichts nötig. Der Grund steht im Deployment-Verlauf, Einzelheiten in `dartstats/shared/storage/logs/` oder im PHP-Fehlerprotokoll |
-| Seite antwortet nur noch „DartStats …“ | Eine Minute warten. Bleibt es dabei, die ZIP wie oben noch einmal entpacken |
+| Seite antwortet nur noch „DartStats …“ | Eine Minute warten, nach dem Wiederherstellen eines Backups bis zu einer Viertelstunde bei geöffneter Seite. Bleibt es dabei, die ZIP wie oben noch einmal entpacken |
 | Fehler 404 und im Ordner `dartstats` fehlt `current` | Der Server wurde genau beim Tausch beendet. Im Dateimanager in `dartstats/releases` den Ordner der neuen Version nach `dartstats/current` verschieben |
 
 ## Zurückwechseln

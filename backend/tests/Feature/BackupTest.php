@@ -142,7 +142,7 @@ class BackupTest extends TestCase
             DB::table('migrations')->where('migration', 'like', '%add_equipment')->delete();
             $this->assertArrayNotHasKey('equipment', $b->manifest($b->open($b->path($b->create('manual')['name'])))['tables']);
             $this->artisan('migrate', ['--force' => true])->assertSuccessful();
-            // Rows that cannot be loaded: the app must not come back with half its data.
+            // Rows that cannot be loaded: the data from before comes back.
             copy($path, $bad);
             $zip = new ZipArchive;
             $zip->open($bad);
@@ -153,12 +153,13 @@ class BackupTest extends TestCase
             $zip->addFromString('manifest.json', json_encode($manifest));
             $zip->close();
             $this->artisan('dartstats:restore', ['file' => $bad, '--force' => true])->assertFailed();
-            $this->assertTrue(app()->isDownForMaintenance());
-            $this->artisan('dartstats:restore', ['file' => $name, '--force' => true])->assertSuccessful();
+            $this->assertFalse(app()->isDownForMaintenance());
+            $this->assertDatabaseHas('users', ['username' => 'alice']);
+            $this->artisan('dartstats:restore', ['file' => $path, '--force' => true])->assertSuccessful();
             $this->assertDatabaseHas('users', ['username' => 'alice']);
 
-            // The half of the data from the failed attempt was not worth a backup.
-            $this->assertCount(7, $b->all());
+            // Copies of files from elsewhere are only kept as long as they are needed.
+            $this->assertCount(8, $b->all());
             $this->travel(31)->days();
             $this->artisan('dartstats:prune')->assertSuccessful();
             $this->assertCount(3, $b->all());

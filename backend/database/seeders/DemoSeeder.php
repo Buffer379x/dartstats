@@ -20,10 +20,15 @@ class DemoSeeder extends Seeder
 
     public function run(MatchWriter $writer): void
     {
+        $this->refuseElsewhere();
+        DB::transaction(fn () => $this->seed($writer));
+    }
+
+    protected function refuseElsewhere(): void
+    {
         if (! app()->environment('local', 'testing')) {
             throw new RuntimeException('Demo data is for the local environment only.');
         }
-        DB::transaction(fn () => $this->seed($writer));
     }
 
     private function seed(MatchWriter $writer): void
@@ -48,7 +53,7 @@ class DemoSeeder extends Seeder
     /**
      * @param  list<string>  $players
      */
-    private function play(MatchWriter $writer, User $user, array $players, int $i, CarbonImmutable $time, bool $unfinished): void
+    protected function play(MatchWriter $writer, User $user, array $players, int $i, CarbonImmutable $time, bool $unfinished): void
     {
         $config = $i % 7 === 3
             ? ['mode' => 'cricket', 'variant' => 'noscore']

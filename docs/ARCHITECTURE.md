@@ -84,6 +84,8 @@ Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Roll
 
 **18. Erfolge werden nicht gespeichert.** Sie folgen bei jedem Aufruf aus den Statistiktabellen, in der Reihenfolge, in der die Matches endeten. So gelten sie sofort auch für Früheres, und eine Korrektur, ein gelöschtes oder zusammengeführtes Match nimmt zurück, was darauf beruhte. Ziele sind Einstellungen des Kontos, ihr Stand ist die Statistik seit Montag oder Monatsbeginn in der Zeitzone des Geräts.
 
+**19. Wiederherstellen in der App, in Schritten.** Ein Admin braucht dafür sein Passwort und einen Code aus einer Datei auf dem Webspace, wie beim Installer. Während die Daten ersetzt werden, ist niemand angemeldet, und eine Anfrage darf nicht beliebig lange dauern. Deshalb steht der Stand in `restore.json`, jeder Aufruf erledigt ein Stück (`App\Http\Restoring`), und wie weit eine Tabelle geladen ist, wird in derselben Transaktion wie ihre Zeilen vermerkt. So fehlt nach einem Abbruch keine Zeile, und keine ist doppelt.
+
 ## Datenmodell
 
 ```

@@ -154,9 +154,12 @@ Zu einem Dart-Set gehört ein Match, das in einem seiner Zeiträume begonnen hat
 | POST | `/admin/updates/install` | `{ version }` → 202, sobald das Paket geprüft ist. Danach kurz 503; ob es geklappt hat, zeigen `/health` und `deployments` |
 | POST | `/admin/reset` | `{ guests }` → 204. Backup `pre-reset`, danach werden alle Matches gelöscht, mit `guests: true` auch alle Profile ohne Konto. 409 `data_changed`, wenn währenddessen gespielt wurde; dann ist nichts gelöscht |
 | GET/POST | `/admin/backups` | Liste `BackupInfo[]` / Sicherung jetzt erstellen |
+| POST | `/admin/restore-code` | legt einen Code in einer Datei auf dem Webspace ab, gültig eine Stunde → `{ file }` |
+| POST | `/admin/backups/{name}/restore` | `{ code }` → 202, sobald das Backup geprüft ist. 422 `restore_code_wrong`, `backup_invalid`, 409 `update_running`; dann ist nichts verändert. Danach antwortet alles mit 503 `maintenance`, und jeder Aufruf erledigt einen Teil der Arbeit, bis `/health` wieder 200 liefert. Alle sind dann abgemeldet |
+| GET | `/admin/restore` | `RestoreResult`: wie die letzte Wiederherstellung aus der App ausging, sonst 204 |
 | GET | `/admin/backups/{name}/download` | ZIP ohne `.env` |
 | DELETE | `/admin/backups/{name}` | 204 |
 
-Rollenwechsel, Löschen, Zusammenführen, Zurücksetzen, Reset-Links, Updates und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
+Rollenwechsel, Löschen, Zusammenführen, Zurücksetzen, Wiederherstellen, Reset-Links, Updates und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
 
 Einladungen: `GET/POST /invitations`, `DELETE /invitations/{id}`. POST `{ role?, guestPlayerId?, expiresInDays? }` → `CreatedLink`. Mitglieder dürfen einladen, wenn `membersMayInvite` gesetzt ist, aber nur mit Rolle `user` und nur für eigene Gäste.

@@ -27,7 +27,21 @@ Alte Backups werden nach der eingestellten Frist gelöscht.
 
 ## Wiederherstellen
 
-Nur per SSH, damit ein gekapertes Admin-Konto keine Daten ersetzen kann. Alle Daten seit dem Backup gehen verloren, vorher entsteht aber automatisch ein `pre-restore`-Backup.
+Alle Daten seit dem Backup gehen verloren, vorher entsteht aber automatisch ein `pre-restore`-Backup.
+
+### In der App
+
+1. *Verwaltung → Backups*, neben dem Backup auf den Pfeil tippen und das Passwort bestätigen.
+2. DartStats legt `dartstats/shared/restore-code.txt` an. Diese Datei in der Dateiverwaltung des Webspace öffnen und den Code abtippen. Er gilt eine Stunde.
+3. *Jetzt wiederherstellen* antippen und die Seite offen lassen.
+
+Der Code sorgt dafür, dass ein gekapertes Admin-Konto allein keine Daten ersetzen kann.
+
+Das Backup wird zuerst vollständig geprüft. Dann arbeitet die App in kleinen Schritten, damit keine Zeitgrenze des Hostings stört. Bricht etwas ab, macht der nächste Besuch dort weiter. Lässt sich das Backup nicht einspielen, kommt der Stand von vorher von selbst zurück. Wie es ausging, steht danach unter *Backups*. Nur wenn auch das scheitert, bleibt die App geschlossen, weil ihre Daten unvollständig sind. Der Grund steht in `shared/storage/logs`, beide Backups sind noch da, und es geht per SSH weiter.
+
+Ein heruntergeladenes Backup lässt sich ebenso einspielen: die ZIP-Datei mit der Dateiverwaltung nach `dartstats/shared/storage/app/private/backups/` hochladen, dann steht sie in der Liste.
+
+### Per SSH
 
 Bei PHP 8.3 in den Befehlen `php83` statt `php84` schreiben.
 

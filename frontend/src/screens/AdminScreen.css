@@ -79,3 +79,8 @@
     align-self: stretch;
   }
 }
+
+.restore-file {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

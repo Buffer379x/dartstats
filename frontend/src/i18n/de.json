@@ -43,7 +43,10 @@
     "data_changed": "Gerade wird gespielt. Es wurde nichts gelöscht. Versuche es gleich noch einmal.",
     "lobby_closed": "Diese Runde hat schon begonnen.",
     "fixture_closed": "Diese Begegnung läuft schon oder ist entschieden.",
-    "season_exists": "Diese Liga hat schon eine neuere Saison."
+    "season_exists": "Diese Liga hat schon eine neuere Saison.",
+    "restore_code_wrong": "Der Code stimmt nicht oder ist älter als eine Stunde.",
+    "restore_code_failed": "Die Datei mit dem Code lässt sich nicht anlegen. Ist genug Speicherplatz frei?",
+    "backup_invalid": "Dieses Backup ist beschädigt, unvollständig oder von einer neueren Version. Es wurde nichts verändert."
   },
   "common": {
     "appName": "DartStats",
@@ -1005,5 +1008,20 @@
     "notPlayed": "Nicht gespielt",
     "startSeason": "Saison beginnen",
     "deleteSeason": "Saison löschen"
+  },
+  "restore": {
+    "action": "{{name}} wiederherstellen",
+    "title": "Backup wiederherstellen",
+    "desc": "Alle Daten werden durch den Stand vom {{date}} ersetzt. Was danach gespielt oder geändert wurde, geht verloren.",
+    "safety": "Vorher wird der jetzige Stand automatisch gesichert. Klappt etwas nicht, kommt er von selbst zurück. Danach müssen sich alle neu anmelden.",
+    "where": "Zur Sicherheit wird ein Code gebraucht. Öffne die Dateiverwaltung deines Webspace. Der Code steht eine Stunde lang in der Datei",
+    "code": "Code aus der Datei",
+    "start": "Jetzt wiederherstellen",
+    "busy": "Wird wiederhergestellt …",
+    "busyHint": "Bei vielen Matches dauert das einige Minuten. Lass diese Seite offen. Falls nicht, geht es beim nächsten Besuch weiter.",
+    "slow": "Es dauert länger als erwartet. Lade die Seite neu, dann geht es weiter.",
+    "restored": "Zuletzt wiederhergestellt am {{date}}: {{name}}",
+    "returned": "{{name}} ließ sich am {{date}} nicht wiederherstellen. Die Daten von vorher sind wieder da.",
+    "failed": "{{name}} ließ sich am {{date}} nicht wiederherstellen. Es wurde nichts verändert."
   }
 }

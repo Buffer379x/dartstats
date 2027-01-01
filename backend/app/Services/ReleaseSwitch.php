@@ -162,8 +162,14 @@ final class ReleaseSwitch
     public function begin(string $from, string $to): void
     {
         $this->note(['from' => $from, 'to' => $to]);
+        self::drain($this->private);
+    }
+
+    /** Waits for all requests that began before. Whoever calls it has already closed the door for new ones. */
+    public static function drain(?string $private = null): void
+    {
         self::release();
-        $handle = fopen($this->private.'/requests.lock', 'c');
+        $handle = fopen(($private ?? dirname(__DIR__, 2).'/storage/app/private').'/requests.lock', 'c');
         for ($i = 0; $handle && ! flock($handle, LOCK_EX | LOCK_NB); $i++) {
             self::check($i < 300, 'other requests do not end');
             usleep(100_000);

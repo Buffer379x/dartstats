@@ -403,6 +403,13 @@ export interface BackupInfo {
   reason: 'manual' | 'scheduled' | 'pre-update' | 'pre-restore' | 'pre-reset'
 }
 
+/** How the last restoring from within the app has ended. returned: it failed, and the data from before is back. failed: nothing was changed. */
+export interface RestoreResult {
+  name: string
+  result: 'restored' | 'returned' | 'failed'
+  at: string
+}
+
 export interface DeploymentRecord {
   version: string
   previous: string | null

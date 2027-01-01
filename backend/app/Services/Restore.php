@@ -2,16 +2,19 @@
 
 namespace App\Services;
 
+use App\Http\ApiError;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
 use ZipArchive;
 
 final class Restore
 {
-    public function __construct(private Backups $backups) {}
+    /** @param  float  $seconds  How long one request works on it. */
+    public function __construct(private Backups $backups, private float $seconds = 8) {}
 
     /**
      * @param  array<mixed>  $m
@@ -63,99 +66,361 @@ final class Restore
         }
     }
 
-    private function load(ZipArchive $zip, string $table): void
+    /** Rows of one transaction. What was loaded is noted in the same one, so that no row is missing or there twice. */
+    private const ROWS = 512;
+
+    /** In the settings as long as the data is incomplete. */
+    private const PROGRESS = 'restore';
+
+    private const DONE = 'done';
+
+    /**
+     * @return array<mixed>
+     */
+    private function verified(ZipArchive $zip): array
     {
-        $stream = $zip->getStream("tables/$table.jsonl");
-        $rows = [];
-        while (($line = fgets($stream)) !== false) {
-            $row = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
-            // A merged guest can sort before its target UUID. Resolve links in a second pass.
-            if ($table === 'players') {
-                $row['merged_into_id'] = null;
+        $m = $this->backups->manifest($zip);
+        $this->verify($zip, $m, app('migrator')->getMigrationFiles(database_path('migrations')));
+
+        return $m;
+    }
+
+    /** @return bool Whether it contains a copy of the .env. */
+    public function run(string $file): bool
+    {
+        $path = is_file($file) ? $file : $this->backups->path($file);
+        $zip = $this->backups->open($path);
+        $m = $this->verified($zip);
+        Tables::claim();
+        $this->backups->create('pre-restore');
+        Backups::check(Artisan::call('down') === 0);
+        // Not in a finally block: after a failure the data is incomplete and the app must stay closed.
+        $this->schema($m);
+        while (! $this->load($zip, $m, INF));
+        $this->finish($zip, $m);
+        $zip->close();
+
+        return isset($m['sha256']['config/env']);
+    }
+
+    // ---- Steps. Each of them can be repeated after an interruption. -------------------------------
+
+    /**
+     * Empty tables like in the version the backup is from.
+     *
+     * @param  array<mixed>  $m
+     */
+    private function schema(array $m): void
+    {
+        $migrator = app('migrator');
+        $files = $migrator->getMigrationFiles(database_path('migrations'));
+        Tables::drop();
+        $migrator->getRepository()->createRepository();
+        $migrator->run(array_slice($files, 0, array_search($m['lastMigration'], array_keys($files), true) + 1));
+        DB::table('settings')->insert(['key' => self::PROGRESS, 'value' => '{}']);
+    }
+
+    /**
+     * Goes on where the last call has stopped. True when everything is there.
+     *
+     * @param  array<mixed>  $m
+     */
+    private function load(ZipArchive $zip, array $m, float $until): bool
+    {
+        $progress = json_decode(DB::table('settings')->where('key', self::PROGRESS)->value('value'), true);
+        // Not what an older version had left over from before a rollback. Merged guests can come before the one they belong to, so the links between them come last.
+        foreach ([...array_diff(Backups::storedAt($m['lastMigration']), ['migrations']), 'links'] as $step) {
+            $table = $step === 'links' ? 'players' : $step;
+            if (! isset($m['tables'][$table]) || ($progress[$step] ?? 0) === self::DONE) {
+                continue;
             }
-            $rows[] = $row;
-            if (count($rows) === 32) {
-                DB::table($table)->insert($rows);
+            $stream = $zip->getStream("tables/$table.jsonl");
+            Backups::check(is_resource($stream));
+            for ($skip = $progress[$step] ?? 0; $skip > 0; $skip--) {
+                fgets($stream);
+            }
+            do {
                 $rows = [];
+                while (count($rows) < self::ROWS && ($line = fgets($stream)) !== false) {
+                    $rows[] = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
+                }
+                $more = count($rows) === self::ROWS;
+                $progress[$step] = $more ? ($progress[$step] ?? 0) + self::ROWS : self::DONE;
+                DB::transaction(function () use ($step, $table, $rows, $progress) {
+                    $this->store($step, $table, $rows);
+                    DB::table('settings')->where('key', self::PROGRESS)->update(['value' => json_encode($progress)]);
+                });
+                $late = microtime(true) > $until;
+            } while ($more && ! $late);
+            fclose($stream);
+            if ($late) {
+                return false;
             }
         }
-        if ($rows) {
-            DB::table($table)->insert($rows);
-        }
-        fclose($stream);
-        if ($table === 'players') {
-            $stream = $zip->getStream('tables/players.jsonl');
-            while (($line = fgets($stream)) !== false) {
-                $row = json_decode($line, true, 64, JSON_THROW_ON_ERROR);
+
+        return true;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function store(string $step, string $table, array $rows): void
+    {
+        if ($step === 'links') {
+            foreach ($rows as $row) {
                 if ($row['merged_into_id']) {
-                    DB::table('players')->where('id', $row['id'])->update(['merged_into_id' => $row['merged_into_id']]);
+                    DB::table($table)->where('id', $row['id'])->update(['merged_into_id' => $row['merged_into_id']]);
                 }
             }
-            fclose($stream);
+
+            return;
+        }
+        if ($table === 'players') {
+            $rows = array_map(fn ($row) => ['merged_into_id' => null] + $row, $rows);
+        }
+        foreach (array_chunk($rows, 32) as $chunk) {
+            DB::table($table)->insert($chunk);
         }
     }
 
-    public function run(string $file): bool
+    /**
+     * @param  array<mixed>  $m
+     */
+    private function finish(ZipArchive $zip, array $m): void
     {
-        $zip = $this->backups->open(is_file($file) ? $file : $this->backups->path($file));
-        $m = $this->backups->manifest($zip);
+        $this->uploads($zip, $m);
+        DB::transaction(function () use ($m) {
+            if (! isset($m['tables']['tournaments']) && Schema::hasColumn('matches', 'tournament_id')) {
+                DB::table('matches')->whereNotNull('tournament_id')->update(['tournament_id' => null, 'fixture' => null]);
+            }
+            // Signed-out devices and used links must not come back to life.
+            DB::table('users')->update(['remember_token' => null]);
+            DB::table('invitations')->whereNull('used_at')->delete();
+        });
         $migrator = app('migrator');
-        $files = $migrator->getMigrationFiles(database_path('migrations'));
-        $this->verify($zip, $m, $files);
-        Tables::claim();
-        $this->backups->create('pre-restore');
+        $migrator->run(array_values($migrator->getMigrationFiles(database_path('migrations'))));
+        DB::table('settings')->where('key', self::PROGRESS)->delete();
+        Tables::release();
+        Backups::check(Artisan::call('up') === 0);
+    }
+
+    /**
+     * @param  array<mixed>  $m
+     */
+    private function uploads(ZipArchive $zip, array $m): void
+    {
         $root = storage_path('app/private/uploads');
-        $stage = $root.'-'.Str::random(12);
-        mkdir($stage, 0700);
+        [$stage, $old] = [$root.'-new', $root.'-old'];
+        File::deleteDirectory($stage);
+        Backups::check(mkdir($stage, 0700));
+        foreach ($m['sha256'] as $key => $hash) {
+            if (! str_starts_with($key, 'files/')) {
+                continue;
+            }
+            $dest = $stage.'/'.substr($key, 6);
+            File::ensureDirectoryExists(dirname($dest), 0700);
+            $source = $zip->getStream($key);
+            file_put_contents($dest, $source);
+            fclose($source);
+            chmod($dest, 0600);
+            Backups::check(hash_file('sha256', $dest) === $hash);
+        }
+        if (is_dir($root)) {
+            File::deleteDirectory($old);
+            Backups::check(rename($root, $old));
+        }
+        Backups::check(rename($stage, $root));
+        File::deleteDirectory($old);
+    }
+
+    // ---- From within the app ------------------------------------------------------------------------
+    // A request may end after a few minutes at the latest, and nobody is signed in any more once the
+    // tables are empty. So the steps are noted in a file, and every request that comes in meanwhile does
+    // a part of the work (App\Http\Restoring). If it does not work out, the data from before comes back.
+
+    private const ATTEMPTS = 3;
+
+    private static function file(string $name): string
+    {
+        return storage_path("app/private/$name");
+    }
+
+    public static function pending(): bool
+    {
+        return is_file(self::file('restore.json'));
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $state
+     */
+    private static function note(?array $state): void
+    {
+        $file = self::file('restore.json');
+        if ($state === null) {
+            unlink($file);
+
+            return;
+        }
+        $json = json_encode($state, JSON_THROW_ON_ERROR);
+        Backups::check(file_put_contents($file.'.new', $json) === strlen($json) && rename($file.'.new', $file));
+    }
+
+    /** Checks the backup completely. Nothing has changed if this throws. */
+    public function begin(string $name): void
+    {
+        ApiError::ensure(! self::pending(), 'update_running', 409);
+        $path = $this->backups->path($name);
+        $switch = ReleaseSwitch::of(base_path());
+        // Neither an update nor dartstats-deploy in the meantime.
+        ApiError::ensure($switch === null || ($switch->lock() && ! $switch->pending() && $switch->claim()), 'update_running', 409);
         try {
-            foreach ($m['sha256'] as $key => $hash) {
-                if (! str_starts_with($key, 'files/')) {
-                    continue;
-                }
-                $dest = $stage.'/'.substr($key, 6);
-                File::ensureDirectoryExists(dirname($dest), 0700);
-                $source = $zip->getStream($key);
-                file_put_contents($dest, $source);
-                fclose($source);
-                chmod($dest, 0600);
-                Backups::check(hash_file('sha256', $dest) === $hash);
-            }
-            Backups::check(Artisan::call('down') === 0);
-            // Not in a finally block: after a failure the data is incomplete and the app must stay closed.
-            Tables::drop();
-            $migrator->getRepository()->createRepository();
-            $migrator->run(array_slice($files, 0, array_search($m['lastMigration'], array_keys($files), true) + 1));
-            DB::transaction(function () use ($zip, $m) {
-                // Not what an older version had left over from before a rollback.
-                foreach (Backups::storedAt($m['lastMigration']) as $table) {
-                    if ($table !== 'migrations' && isset($m['tables'][$table])) {
-                        $this->load($zip, $table);
-                    }
-                }
-                if (! isset($m['tables']['tournaments']) && Schema::hasColumn('matches', 'tournament_id')) {
-                    DB::table('matches')->whereNotNull('tournament_id')->update(['tournament_id' => null, 'fixture' => null]);
-                }
-                // Signed-out devices and used links must not come back to life.
-                DB::table('users')->update(['remember_token' => null]);
-                DB::table('invitations')->whereNull('used_at')->delete();
-            });
-            $migrator->run(array_values($files));
-            Tables::release();
-            if (is_dir($root)) {
-                Backups::check(rename($root, $stage.'-old'));
-            }
-            Backups::check(rename($stage, $root));
-            if (is_dir($stage.'-old')) {
-                File::deleteDirectory($stage.'-old');
-            }
-            Artisan::call('up');
-        } finally {
-            if (is_dir($stage)) {
-                File::deleteDirectory($stage);
-            }
+            $zip = $this->backups->open($path);
+            $this->verified($zip);
             $zip->close();
+            Tables::claim();
+        } catch (Throwable $e) {
+            report($e);
+            $switch?->unlock();
+            throw new ApiError('backup_invalid');
+        }
+        self::note(['file' => $name, 'safety' => null, 'step' => 'save', 'attempts' => 0, 'returning' => false, 'failed' => false]);
+    }
+
+    /** One part of the work. Only one request at a time does it, the others have nothing to do. */
+    public function proceed(): void
+    {
+        $lock = fopen(self::file('restore.lock'), 'c');
+        if (! $lock || ! flock($lock, LOCK_EX | LOCK_NB)) {
+            return;
+        }
+        clearstatcache();
+        $state = self::pending() ? json_decode((string) file_get_contents(self::file('restore.json')), true) : null;
+        if (is_array($state) && ! $state['failed']) {
+            ignore_user_abort(true);
+            @set_time_limit(300);
+            try {
+                if ($state['attempts'] >= self::ATTEMPTS) {
+                    throw new RuntimeException('Restoring has been interrupted too often.');
+                }
+                self::note(['attempts' => $state['attempts'] + 1] + $state);
+                $this->step($state);
+            } catch (Throwable $e) {
+                report($e);
+                $this->giveUp($state);
+            }
+        }
+        fclose($lock);
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private function step(array $state): void
+    {
+        $next = fn (string $step, array $change = []) => self::note($change + ['step' => $step, 'attempts' => 0] + $state);
+        if ($state['step'] === 'save') {
+            // Requests that began before would still write into the old data.
+            ReleaseSwitch::drain();
+            Backups::check(Artisan::call('down', ['--retry' => 5]) === 0);
+            $next('schema', ['safety' => $this->backups->create('pre-restore')['name']]);
+
+            return;
+        }
+        $zip = $this->backups->open($this->backups->path($state['file']));
+        $m = $this->backups->manifest($zip);
+        if ($state['step'] === 'schema') {
+            $this->schema($m);
+            $next('load');
+        } elseif ($state['step'] === 'load') {
+            $next($this->load($zip, $m, microtime(true) + $this->seconds) ? 'finish' : 'load');
+        } else {
+            $this->finish($zip, $m);
+            $this->end($state, $state['returning'] ? 'returned' : 'restored');
+        }
+        $zip->close();
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private function giveUp(array $state): void
+    {
+        if ($state['step'] === 'save') {
+            // Nothing has changed yet.
+            Artisan::call('up');
+            Tables::release();
+            $this->end($state, 'failed');
+        } elseif (! $state['returning']) {
+            self::note(['file' => $state['safety'], 'wanted' => $state['file'], 'step' => 'schema', 'attempts' => 0, 'returning' => true] + $state);
+        } else {
+            // Both backups are still there. The app stays closed, because its data is incomplete.
+            self::note(['failed' => true] + $state);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private function end(array $state, string $result): void
+    {
+        file_put_contents(self::file('restored.json'), json_encode(['name' => $state['wanted'] ?? $state['file'], 'result' => $result, 'at' => now()->toISOString()]));
+        self::note(null);
+        // Also lets go of what keeps dartstats-deploy out.
+        $switch = ReleaseSwitch::of(base_path());
+        if ($switch?->lock()) {
+            $switch->unlock();
+        }
+    }
+
+    /**
+     * How the last one from within the app has ended.
+     *
+     * @return array{name: string, result: string, at: string}|null
+     */
+    public static function last(): ?array
+    {
+        $file = self::file('restored.json');
+        $last = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($last) ? $last : null;
+    }
+
+    // ---- The code -----------------------------------------------------------------------------------
+    // Whoever has taken over the account of an admin must not be able to replace the data. So it takes
+    // somebody who can read a file on the webspace, like with the installer.
+
+    private static function codeFile(): string
+    {
+        // shared/ in an installation: storage is a link into it.
+        return dirname((string) realpath(storage_path())).'/restore-code.txt';
+    }
+
+    /** Puts a code there unless there is a fresh one. Says where, seen from the folder of the installation. */
+    public static function offerCode(): string
+    {
+        $file = self::codeFile();
+        if (! is_file($file) || filemtime($file) < time() - 3600) {
+            $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            $code = implode('-', str_split(implode('', array_map(fn () => $alphabet[random_int(0, 31)], range(1, 16))), 4));
+            @unlink($file);
+            $mask = umask(077);
+            $written = @file_put_contents($file, $code."\n");
+            umask($mask);
+            ApiError::ensure($written === strlen($code) + 1, 'restore_code_failed', 422);
         }
 
-        return isset($m['sha256']['config/env']);
+        return implode('/', array_slice(explode('/', $file), -3));
+    }
+
+    public static function useCode(string $code): void
+    {
+        $file = self::codeFile();
+        $known = is_file($file) && filemtime($file) >= time() - 3600 ? trim((string) file_get_contents($file)) : '';
+        ApiError::ensure($known !== '' && hash_equals($known, strtoupper(trim($code))), 'restore_code_wrong');
+    }
+
+    public static function dropCode(): void
+    {
+        @unlink(self::codeFile());
     }
 }

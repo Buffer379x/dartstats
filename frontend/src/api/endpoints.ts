@@ -1,7 +1,7 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
   Achievement, AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
-  Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, Role,
+  Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, RankingEntry, RestoreResult, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
 
@@ -120,5 +120,10 @@ export const api = {
     createBackup: () => post<BackupInfo>('/admin/backups'),
     backupUrl: (name: string) => `${API_BASE}/admin/backups/${encodeURIComponent(name)}/download`,
     deleteBackup: (name: string) => del(`/admin/backups/${encodeURIComponent(name)}`),
+    /** Puts a code into a file on the webspace and says where. */
+    restoreCode: () => post<{ file: string }>('/admin/restore-code'),
+    /** The answer only means that it has begun. See app/restore.ts for the rest. */
+    restoreBackup: (name: string, code: string) => post<void>(`/admin/backups/${encodeURIComponent(name)}/restore`, { code }),
+    lastRestore: () => get<RestoreResult | undefined>('/admin/restore'),
   },
 }

@@ -1,0 +1,24 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client'
+import { restoreBackup } from './restore'
+
+const api = vi.hoisted(() => ({ health: vi.fn() }))
+vi.mock('../api/endpoints', () => ({ api }))
+
+beforeEach(() => vi.resetAllMocks())
+
+it('comes back until the server lets people in again', async () => {
+  api.health
+    .mockRejectedValueOnce(new ApiError(503, 'maintenance'))
+    .mockRejectedValueOnce(new ApiError(0, 'offline'))
+    .mockResolvedValue({ status: 'ok', version: '1.0.0' })
+  await expect(restoreBackup(() => Promise.reject(new ApiError(504, 'server_error')), 1)).resolves.toBe(true)
+  expect(api.health).toHaveBeenCalledTimes(3)
+})
+
+it('passes on a refusal and does not wait for ever', async () => {
+  await expect(restoreBackup(() => Promise.reject(new ApiError(422, 'restore_code_wrong')), 1)).rejects.toThrow('restore_code_wrong')
+  expect(api.health).not.toHaveBeenCalled()
+  api.health.mockRejectedValue(new ApiError(503, 'maintenance'))
+  await expect(restoreBackup(() => Promise.resolve(), 1, 20)).resolves.toBe(false)
+})

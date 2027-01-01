@@ -43,7 +43,10 @@
     "data_changed": "Somebody is playing right now. Nothing was deleted. Try again in a moment.",
     "lobby_closed": "This round has already begun.",
     "fixture_closed": "This fixture is being played or has been decided.",
-    "season_exists": "This league already has a newer season."
+    "season_exists": "This league already has a newer season.",
+    "restore_code_wrong": "The code is wrong or older than an hour.",
+    "restore_code_failed": "The file with the code cannot be created. Is there enough free space?",
+    "backup_invalid": "This backup is damaged, incomplete or from a newer version. Nothing was changed."
   },
   "common": {
     "appName": "DartStats",
@@ -1008,5 +1011,20 @@
     "notPlayed": "Not played",
     "startSeason": "Begin season",
     "deleteSeason": "Delete season"
+  },
+  "restore": {
+    "action": "Restore {{name}}",
+    "title": "Restore backup",
+    "desc": "All data will be replaced by the state of {{date}}. Whatever was played or changed after that is lost.",
+    "safety": "The present state is backed up first. If anything goes wrong, it comes back by itself. Everybody has to sign in again afterwards.",
+    "where": "A code is needed for safety. Open the file manager of your webspace. For one hour the code is in the file",
+    "code": "Code from the file",
+    "start": "Restore now",
+    "busy": "Restoring …",
+    "busyHint": "With many matches this takes a few minutes. Keep this page open. If not, it goes on with the next visit.",
+    "slow": "This is taking longer than expected. Reload the page to go on.",
+    "restored": "Last restored on {{date}}: {{name}}",
+    "returned": "{{name}} could not be restored on {{date}}. The data from before is back.",
+    "failed": "{{name}} could not be restored on {{date}}. Nothing was changed."
   }
 }

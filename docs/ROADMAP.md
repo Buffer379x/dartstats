@@ -23,6 +23,17 @@ Umgesetzt: Match-Codes und QR-Einladungen, Anzeige für Zuschauer und Fernseher,
 
 Umgesetzt: Voice Caller, Smart Training, Equipment Tracker, Achievements mit Wochen- und Monatszielen.
 
-Offen: Autodarts.
+Offen: Autodarts. Dafür braucht es ein Board zum Ausprobieren und einen Weg ohne fremde Server.
 
-Bis dahin zeigt die App keine Platzhalter für fehlende Funktionen.
+## Phase 5 – Betrieb und Feinschliff
+
+Was ein Abgleich mit dem Projektauftrag und die offenen Punkte der früheren Phasen ergeben haben.
+
+| Paket | Stand |
+|---|---|
+| Backup ohne SSH wiederherstellen | umgesetzt |
+| Messung mit großen Datenmengen auf MariaDB, 128 MB Speicher | offen |
+| Eigene Trainingsprogramme speichern und benennen | offen |
+| Bedienung ohne Maus und mit Screenreader: Board, Diagramme | offen |
+
+Die App zeigt keine Platzhalter für fehlende Funktionen.

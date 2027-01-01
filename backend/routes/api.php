@@ -76,5 +76,8 @@ Route::prefix('admin')->middleware('access:admin')->group(function () {
     Route::get('backups', [Controllers\BackupController::class, 'index']);
     Route::post('backups', [Controllers\BackupController::class, 'store']);
     Route::get('backups/{name}/download', [Controllers\BackupController::class, 'download']);
+    Route::post('backups/{name}/restore', [Controllers\BackupController::class, 'restore'])->middleware('throttle:5,10,restore');
+    Route::post('restore-code', [Controllers\BackupController::class, 'code'])->middleware('throttle:20,10,restore-code');
+    Route::get('restore', [Controllers\BackupController::class, 'restored']);
     Route::delete('backups/{name}', [Controllers\BackupController::class, 'destroy']);
 });

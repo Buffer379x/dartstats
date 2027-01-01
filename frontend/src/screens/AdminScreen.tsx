@@ -9,7 +9,7 @@ import { lookForUpdate } from '../app/pwa'
 import { useMe, useSession } from '../app/session'
 import { installUpdate } from '../app/update'
 import { errorText, fmtBytes, fmtDateTime, fmtDay, NULL_DISPLAY } from '../ui/format'
-import { IconChevronRight, IconDownload, IconMore, IconSync, IconTrash } from '../ui/icons'
+import { IconChevronRight, IconDownload, IconMore, IconSync, IconTrash, IconUndo } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { LinkDialog } from '../ui/LinkDialog'
 import { Modal } from '../ui/Modal'
@@ -33,6 +33,7 @@ import {
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { ResetAllSection, ResetPlayerDialog } from './PlayerData'
+import { RestoreDialog } from './RestoreDialog'
 import './AdminScreen.css'
 
 const TABS = ['users', 'invitations', 'settings', 'backups', 'updates'] as const
@@ -493,10 +494,23 @@ function BackupsTab() {
   const { withPasswordConfirm, downloadProtected } = usePasswordConfirm()
   const [deleteTarget, setDeleteTarget] = useState<BackupInfo | null>(null)
   const [downloading, setDownloading] = useState<string | null>(null)
+  const [restoring, setRestoring] = useState<{ backup: BackupInfo; file: string } | null>(null)
 
   const backupsQuery = useQuery({
     queryKey: ['admin', 'backups'],
     queryFn: () => api.admin.backups(),
+  })
+
+  const lastQuery = useQuery({
+    queryKey: ['admin', 'restore'],
+    queryFn: async () => (await api.admin.lastRestore()) ?? null,
+  })
+  const last = lastQuery.data
+
+  const codeMutation = useMutation({
+    mutationFn: (_: BackupInfo) => withPasswordConfirm(() => api.admin.restoreCode()),
+    onSuccess: ({ file }, backup) => setRestoring({ backup, file }),
+    onError: (err) => toast.show(errorText(err), 'danger'),
   })
 
   const createMutation = useMutation({
@@ -548,6 +562,12 @@ function BackupsTab() {
         {createMutation.isPending ? t('admin.creatingBackup') : t('admin.createBackup')}
       </Button>
 
+      {last ? (
+        <p className={last.result === 'restored' ? 'small muted' : 'small'}>
+          {t(`restore.${last.result}`, { name: last.name, date: fmtDateTime(last.at) })}
+        </p>
+      ) : null}
+
       {backupsQuery.isLoading ? (
         <LoadingState />
       ) : backupsQuery.isError ? (
@@ -567,6 +587,15 @@ function BackupsTab() {
               <Button
                 variant="ghost"
                 iconOnly
+                aria-label={t('restore.action', { name: b.name })}
+                disabled={codeMutation.isPending}
+                onClick={() => codeMutation.mutate(b)}
+              >
+                <IconUndo size={22} />
+              </Button>
+              <Button
+                variant="ghost"
+                iconOnly
                 aria-label={t('admin.downloadBackup', { name: b.name })}
                 disabled={downloading === b.name}
                 onClick={() => void handleDownload(b.name)}
@@ -581,6 +610,7 @@ function BackupsTab() {
         </Block>
       )}
 
+      {restoring ? <RestoreDialog {...restoring} onClose={() => setRestoring(null)} /> : null}
       <Modal
         open={deleteTarget !== null}
         title={t('admin.deleteBackupTitle')}

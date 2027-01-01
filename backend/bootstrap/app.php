@@ -6,6 +6,7 @@ use App\Http\ApiError;
 use App\Http\Controllers\SessionController;
 use App\Http\FreshSession;
 use App\Http\Headers;
+use App\Http\Restoring;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->redirectGuestsTo('/');
-        $middleware->prepend(Headers::class);
+        $middleware->prepend([Headers::class, Restoring::class]);
         $middleware->appendToGroup('web', FreshSession::class);
         $middleware->alias(['access' => Access::class]);
         $middleware->remove([ConvertEmptyStringsToNull::class, TrimStrings::class, HandleCors::class]);

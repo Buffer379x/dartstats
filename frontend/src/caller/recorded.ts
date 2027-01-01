@@ -91,7 +91,7 @@ let source: AudioBufferSourceNode | null = null
 
 export const hasAudio = (): boolean => typeof AudioContext !== 'undefined'
 
-/** Only within a touch may a page begin to make sound, and again after a phone call. */
+/** Most browsers let a page make sound only after a touch, and after a phone call it takes another one. */
 export function openMouth(): void {
   if (!hasAudio()) return
   context ??= new AudioContext()
@@ -123,10 +123,14 @@ export async function playClip(pack: Pack, text: string, current: () => boolean)
     const clip = context!.createBufferSource()
     clip.buffer = buffer
     clip.connect(context!.destination)
-    clip.onended = () => {
+    const done = () => {
+      clearTimeout(timer)
       if (source === clip) source = null
       resolve(true)
     }
+    // A phone call stops the clock of the sound, and then it never ends.
+    const timer = setTimeout(done, buffer.duration * 1_000 + 1_000)
+    clip.onended = done
     source = clip
     clip.start()
   })

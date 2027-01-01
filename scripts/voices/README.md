@@ -22,4 +22,4 @@ run python /gen/generate.py /gen/references /clips
 run python /gen/pack.py /clips /packs
 ```
 
-Ohne Grafikkarte dauert ein voller Durchlauf mit acht Kernen viele Stunden. Vorhandene Aufnahmen bleiben, der Lauf lässt sich also unterbrechen. Die Nummern der Dateien folgen der Reihenfolge im Wortschatz: Neues gehört dort ans Ende, sonst passen vorhandene Aufnahmen nicht mehr. Ausgaben mit `CHECK` hat auch der letzte Versuch nicht sicher getroffen, sie sollte jemand anhören.
+Ohne Grafikkarte dauert ein voller Durchlauf mit acht Kernen viele Stunden. Vorhandene Aufnahmen bleiben, der Lauf lässt sich also unterbrechen. Eine Datei heißt wie ihr Wortlaut, geänderter Text wird also neu gesprochen. Was auch der letzte Versuch nicht sicher getroffen hat, meldet `CHECK` und liegt als `*.unsure.wav` da. `pack.py` nimmt solche Aufnahmen nicht. Der nächste Lauf versucht sie neu, oder jemand hört sie an und benennt sie in `*.wav` um.

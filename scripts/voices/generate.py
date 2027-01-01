@@ -3,7 +3,8 @@
     generate.py <references> <clips> [voice-language ...]
 
 <references> holds `<voice>-<language>.wav` and the words spoken in it as `<language>.txt`. Clips
-that are there already are kept, so a run can be stopped and continued. See README.md.
+that are there already are kept, so a run can be stopped and continued. What no try got right is kept
+as `*.unsure.wav`: the next run tries it again, and pack.py does not take it. See README.md.
 """
 
 import difflib
@@ -20,7 +21,7 @@ from num2words import num2words
 from qwen_tts import Qwen3TTSModel
 from torchaudio.functional import resample
 
-from vocabulary import VOCABULARY, VOICES
+from vocabulary import SIDES, VOCABULARY, VOICES, file_of, ordinal
 
 MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 LANGUAGES = {"de": "German", "en": "English"}
@@ -34,15 +35,20 @@ RATE = 24000
 GOOD = 0.8
 
 NUMBERS = {
-    lang: {re.sub(r"[^a-zäöüß]", "", num2words(n, lang=code).lower()): str(n) for n in range(181)}
+    lang: {re.sub(r"[^a-zäöüß]", "", num2words(n, lang=code).lower()): str(n) for n in range(221)}
     for lang, code in (("de", "de"), ("en", "en_GB"))
 }
 NUMBERS["de"] |= {word.removeprefix("ein"): n for word, n in NUMBERS["de"].items() if word.startswith("einhundert")}
+NUMBERS["de"] |= {ordinal(n, "de") + "r": str(n) for n in range(1, SIDES + 1)}
+NUMBERS["en"] |= {ordinal(n, "en_GB"): str(n) for n in range(1, SIDES + 1)}
+# Sound the same.
+SPELLED = {"max": "marks"}
 
 
 def heard_as(text: str, lang: str) -> str:
     """Digits and words for the same number are the same here, and so are upper and lower case."""
-    text = re.sub(r"[^0-9a-zäöüß ]", " ", text.lower().replace("-", " "))
+    text = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", text.lower())
+    text = re.sub(r"[^0-9a-zäöüß ]", " ", text.replace("-", " "))
     numbers = NUMBERS[lang]
     parts, out, i = text.split(), [], 0
     while i < len(parts):
@@ -52,7 +58,7 @@ def heard_as(text: str, lang: str) -> str:
                 i = j
                 break
         else:
-            out.append(parts[i])
+            out.append(SPELLED.get(parts[i], parts[i]))
             i += 1
     return " ".join(out)
 
@@ -102,22 +108,25 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
                 ref_audio=str(references / f"{voice}-{lang}.wav"),
                 ref_text=(references / f"{lang}.txt").read_text().strip(),
             )
-            entries = list(VOCABULARY[lang]().items())
+            entries = list(VOCABULARY[lang]().values())
+            files = [folder / f"{file_of(text)}.wav" for text in entries]
+            assert len(set(files)) == len(files)
             best: dict[int, tuple[float, np.ndarray, str]] = {}
             for attempt in range(SHORT_TRIES):
                 open_ = [
-                    i for i, (_, text) in enumerate(entries)
-                    if not (folder / f"{i:03}.wav").exists() and best.get(i, (0,))[0] < GOOD
-                    and (attempt < TRIES or len(text) <= SHORT)
+                    i for i, text in enumerate(entries)
+                    if not files[i].exists() and best.get(i, (0,))[0] < GOOD and (attempt < TRIES or len(text) <= SHORT)
                 ]
                 # Equally long texts together: a batch takes as long as its longest one.
-                open_.sort(key=lambda i: len(entries[i][1]))
+                open_.sort(key=lambda i: len(entries[i]))
                 for start in range(0, len(open_), BATCH):
                     batch = open_[start : start + BATCH]
-                    texts = [entries[i][1] for i in batch]
+                    texts = [entries[i] for i in batch]
+                    # Another ending changes how a short word is pronounced.
+                    spoken = [t[:-1] + ".!,"[attempt % 3] if attempt and len(t) <= SHORT else t for t in texts]
                     began = time.time()
                     waves, rate = model.generate_voice_clone(
-                        text=texts, language=[language] * len(batch), voice_clone_prompt=prompt,
+                        text=spoken, language=[language] * len(batch), voice_clone_prompt=prompt,
                         max_new_tokens=24 + 2 * max(map(len, texts)),
                     )
                     assert rate == RATE
@@ -126,21 +135,24 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
                         if len(wave) < rate // 5:
                             continue
                         heard = np.pad(resample(torch.from_numpy(wave), rate, 16000).numpy(), 8000)
-                        listener = sharp_ears if len(text) <= SHORT else ears
-                        said = " ".join(s.text for s in listener.transcribe(heard, language=lang, beam_size=3)[0]).strip()
-                        points = score(text, said, lang)
+                        points, said = -1.0, ""
+                        for listener in [sharp_ears] if len(text) <= SHORT else [ears, sharp_ears]:
+                            if points < GOOD:
+                                words = " ".join(s.text for s in listener.transcribe(heard, language=lang, beam_size=3)[0]).strip()
+                                points, said = max((points, said), (score(text, words, lang), words))
                         # Far too long for its words: something was said twice or dragged out.
                         if len(wave) / rate > 0.9 + 0.095 * len(text):
                             points *= 0.5
                         if points > best.get(i, (-1,))[0]:
                             best[i] = (points, wave, said)
                             if points >= GOOD:
-                                sf.write(folder / f"{i:03}.wav", wave, rate)
+                                sf.write(files[i], wave, rate)
+                                files[i].with_suffix(".unsure.wav").unlink(missing_ok=True)
                     print(f"{voice}-{lang} try {attempt + 1}: {start + len(batch)}/{len(open_)}, {time.time() - began:.0f} s", flush=True)
             for i, (points, wave, said) in sorted(best.items()):
                 if points < GOOD:
-                    sf.write(folder / f"{i:03}.wav", wave, RATE)
-                    print(f"CHECK {voice}-{lang} {i:03} wanted {entries[i][1]!r}, heard {said!r}, {points:.2f}", flush=True)
+                    sf.write(files[i].with_suffix(".unsure.wav"), wave, RATE)
+                    print(f"CHECK {voice}-{lang} {files[i].stem} wanted {entries[i]!r}, heard {said!r}, {points:.2f}", flush=True)
             print(f"DONE {voice}-{lang}", flush=True)
 
 

@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from vocabulary import VOCABULARY, VOICES
+from vocabulary import VOCABULARY, VOICES, file_of
 
 
 def mp3(clip: Path) -> bytes:
@@ -27,9 +27,12 @@ def main(clips: Path, target: Path, wanted: list[str]) -> None:
     for name in (f"{voice}-{lang}" for voice in VOICES for lang in VOCABULARY):
         if wanted and name not in wanted:
             continue
+        files = {text: clips / name / f"{file_of(spoken)}.wav" for text, spoken in VOCABULARY[name[-2:]]().items()}
+        if missing := [file.stem for file in files.values() if not file.exists()]:
+            sys.exit(f"{name}: not recorded, or nobody has approved it: {', '.join(missing)}")
         index, data = {}, bytearray()
-        for i, text in enumerate(VOCABULARY[name[-2:]]()):
-            clip = mp3(clips / name / f"{i:03}.wav")
+        for text, file in files.items():
+            clip = mp3(file)
             index[text] = [len(data), len(clip)]
             data += clip
         (target / f"{name}.mp3").write_bytes(data)

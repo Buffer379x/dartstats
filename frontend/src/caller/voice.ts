@@ -22,12 +22,15 @@ export function onVoices(listener: () => void): () => void {
   return () => s?.removeEventListener?.('voiceschanged', listener)
 }
 
+/** What `speakOut` is waiting for. */
+let waitedFor: SpeechSynthesisUtterance | null = null
+
 /** Says it now. What is still being said is old news by then. */
 export function speak(texts: string[], locale: Locale): void {
   const s = synth()
   const voice = voiceFor(locale)
   if (!s || !voice || texts.length === 0) return
-  if (s.speaking || s.pending) s.cancel()
+  silence()
   for (const text of texts) {
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.voice = voice
@@ -36,7 +39,7 @@ export function speak(texts: string[], locale: Locale): void {
   }
 }
 
-/** One text, and when it is over. A browser that never says so is not waited for. */
+/** One text, and when it is over. A voice that takes far too long is cut off, or it would talk into what comes next. */
 export function speakOut(text: string, locale: Locale): Promise<void> {
   const s = synth()
   const voice = voiceFor(locale)
@@ -45,9 +48,18 @@ export function speakOut(text: string, locale: Locale): Promise<void> {
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.voice = voice
     utterance.lang = voice.lang
-    utterance.onend = () => resolve()
-    utterance.onerror = () => resolve()
-    setTimeout(resolve, 1_500 + text.length * 120)
+    const done = () => {
+      clearTimeout(timer)
+      if (waitedFor === utterance) waitedFor = null
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      if (waitedFor === utterance) s.cancel()
+      done()
+    }, 1_500 + text.length * 120)
+    utterance.onend = done
+    utterance.onerror = done
+    waitedFor = utterance
     s.speak(utterance)
   })
 }
@@ -55,6 +67,7 @@ export function speakOut(text: string, locale: Locale): Promise<void> {
 /** Only if there is something to stop: some browsers swallow what is said right after it. */
 export function silence(): void {
   const s = synth()
+  waitedFor = null
   if (s?.speaking || s?.pending) s.cancel()
 }
 

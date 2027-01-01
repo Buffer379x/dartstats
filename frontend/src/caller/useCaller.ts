@@ -98,16 +98,18 @@ export async function announce(calls: Call[]): Promise<void> {
 /** Heard at once, so that the volume can be set before it matters. */
 async function sample(texts: string[]): Promise<void> {
   const by = currentVoice()
+  const locale = language()
+  const mine = turn
   openMouth()
-  if (by !== 'device') await prepare(by, language())
-  // Switched off or to another one while it was fetched.
-  if (caller.read() === '1' && currentVoice() === by) await announce(texts.map((text) => ({ text, plain: text })))
+  if (by !== 'device') await prepare(by, locale)
+  // Switched off, to another voice or language, or overtaken by a real call while it was fetched.
+  if (mine === turn && caller.read() === '1' && currentVoice() === by && language() === locale) await announce(texts.map((text) => ({ text, plain: text })))
 }
 
 export function setCaller(next: boolean): void {
   caller.write(next ? '1' : '0')
+  hush()
   if (next) void sample([i18n.t('caller.hello')])
-  else hush()
 }
 
 export function setCallerVoice(next: CallerVoice): void {
@@ -151,6 +153,8 @@ export function useCaller(meta: ScoreMeta | undefined, state: MatchState | null)
   useEffect(() => {
     if (!enabled) return
     const lock = unlockOnTouch()
+    // An installed app may speak without a touch, which matters where nobody touches anything.
+    openMouth()
     // Not only the first one: after a call or a locked screen a phone is silent again.
     document.addEventListener('pointerup', openMouth)
     document.addEventListener('keydown', openMouth)

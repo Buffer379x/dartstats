@@ -3,14 +3,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/endpoints'
-import type { MatchMeta, Player } from '../api/types'
+import type { Ghost, MatchMeta, Player } from '../api/types'
+import { ghostsQuery } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { usePwaUpdate } from '../app/pwaContext'
 import { useMe, useSession } from '../app/session'
 import type { DartCode, VisitInput, VisitRecord } from '../engine'
 import { botsIn, undoSteps } from '../match/bots'
 import { botVisit } from '../match/botThrow'
-import { ghostVisit, nextGhost } from '../match/ghost'
+import { ghostOf, ghostRules, ghostVisit, nextGhost } from '../match/ghost'
 import { eventsOf } from '../match/localMatch'
 import { rematchSides, startMatch } from '../match/startMatch'
 import { useMatch } from '../match/useMatch'
@@ -247,10 +248,17 @@ function MatchScreenInner({ id }: { id: string }) {
 
   const handleRematch = async () => {
     if (!view.match) return
-    // Without its legs there is nothing to throw again. The setup offers what there is now.
-    if ([...bots.values()].includes('ghost') && !view.match.ghost) return navigate('/play')
     setBusyAction(true)
     try {
+      let ghost: Ghost | null = null
+      if ([...bots.values()].includes('ghost')) {
+        // Always the legs of whoever starts the match, as they are now: the others may belong to somebody
+        // else or may have been deleted. Without any, the setup says what is missing.
+        const all = await queries.fetchQuery({ ...ghostsQuery, staleTime: 0 })
+        const own = ghostOf(ghostRules(all, view.match.meta.config), view.match.ghost?.kind ?? 'recent')
+        if (!own) return navigate('/play')
+        ghost = nextGhost(own, view.state?.legs.length ?? 0)
+      }
       const byId = new Map<string, Player>((playersQuery.data ?? []).map((p) => [p.id, p]))
       const rotated = rematchSides(view.match)
       const sides = rotated.map((s) => ({
@@ -275,7 +283,7 @@ function MatchScreenInner({ id }: { id: string }) {
         config: view.match.meta.config,
         context: view.match.meta.context,
         sides,
-        ghost: view.match.ghost && nextGhost(view.match.ghost, view.state?.legs.length ?? 0),
+        ghost,
       })
       navigate(`/match/${nextId}`)
     } catch (err) {

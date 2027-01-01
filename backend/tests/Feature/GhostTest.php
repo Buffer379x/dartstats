@@ -160,6 +160,7 @@ class GhostTest extends TestCase
             $with,
             $this->match([[$me], [$this->guest()]]) + $ghost($leg),
             $with + ['ghost' => []],
+            $with + $ghost(['visits' => array_fill(0, 501, $leg['visits'][0])] + $leg),
             $with + ['ghost' => ['kind' => 'best', 'legs' => []]],
             $with + ['ghost' => ['kind' => 'other', 'legs' => [$leg]]],
             $with + $ghost(['visits' => []] + $leg),

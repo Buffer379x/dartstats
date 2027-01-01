@@ -54,6 +54,28 @@ afterEach(async () => {
 })
 
 describe('match sync', () => {
+  it('keeps nothing of one account under the next, however late an answer comes', async () => {
+    for (const inBackground of [true, false]) {
+      await vault.unlock(1, KEY, 60)
+      const id = await startMatch()
+      let answer = () => {}
+      server.current.delay = new Promise((resolve) => { answer = resolve })
+      const asked = server.current.requests
+      const session = inBackground ? null : await openSession(id)
+      const upload = inBackground ? uploadPending() : null
+      await vi.waitFor(() => expect(server.current.requests).toBeGreaterThan(asked))
+      session?.stop()
+      await vault.unlock(2, OTHER_KEY, 60)
+      answer()
+      server.current.delay = null
+      await upload
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      await session?.settled()
+      expect(await loadAllLocal()).toEqual([])
+      expect(stored(id)).toBeUndefined()
+    }
+  })
+
   it('refuses a correction that moves the ghost into another leg', async () => {
     const leg = (...visits: string[][]) => ({ date: '2026-12-01T10:00:00Z', result: 4, darts: 4, visits: visits.map((darts) => ({ kind: 'darts' as const, darts })) })
     const match = newLocalMatch({

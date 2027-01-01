@@ -22,7 +22,8 @@ final class Ghosts
     /** More legs than that start over. */
     const LEGS = 10;
 
-    const VISITS = 200;
+    /** So long that nobody gets there, only as a limit for what is sent. */
+    const VISITS = 500;
 
     private const RULES = 20;
 
@@ -225,6 +226,7 @@ final class Ghosts
             Input::date($leg['date']);
             $events = [];
             foreach ($leg['visits'] as $i => $visit) {
+                ApiError::ensure(is_array($visit));
                 $events[] = ['id' => "v$i", 'type' => 'visit', 'payload' => ['participant' => 'ghost'] + $visit];
             }
             ApiError::ensure(MatchEngine::replay($config, [['members' => ['ghost']]], $events)['status'] === 'finished');

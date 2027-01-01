@@ -1,5 +1,5 @@
 import type { Ghost, GhostKind, GhostLeg, GhostRules, GhostVisit } from '../api/types'
-import { regularRounds, type RoundsConfig, type GameConfig, type MatchState } from '../engine'
+import { regularRounds, type GameConfig, type MatchState, type RoundsConfig, type VisitRecord } from '../engine'
 import { programKey } from '../ui/modes'
 
 /**
@@ -33,17 +33,24 @@ const NOTHING: GhostVisit = { kind: 'darts', darts: ['M', 'M', 'M'] }
 const inTieBreak = (config: GameConfig, round: number) =>
   config.mode !== 'x01' && config.mode !== 'clock' && round > regularRounds(config as RoundsConfig)
 
+const isSame = (thrown: VisitRecord, visit: GhostVisit) =>
+  visit.kind === 'darts'
+    ? thrown.kind === 'darts' && thrown.darts?.join() === visit.darts.join()
+    : thrown.kind === 'total' && (visit.total === null ? thrown.bust : !thrown.bust && thrown.score === visit.total)
+
 /**
  * The visit of the ghost whose turn it is, and when it was thrown. Each leg of the match is another
- * one of its legs. null if its legs are not on this device: then nothing is made up.
+ * one of its legs. null if its legs are not on this device, or if somebody has entered something else
+ * for it in this leg: then nothing is made up, and the rest of the leg has to be entered too.
  */
 export function ghostVisit(config: GameConfig, ghost: Ghost | null | undefined, state: MatchState): { visit: GhostVisit; date: string | null } | null {
   const leg = ghost?.legs[state.legs.length % ghost.legs.length]
   if (!leg) return null
-  const thrown = state.visits.filter((v) => v.participant === state.thrower && v.set === state.set && v.leg === state.leg).length
-  const visit = leg.visits[thrown]
+  const thrown = state.visits.filter((v) => v.participant === state.thrower && v.set === state.set && v.leg === state.leg)
+  if (thrown.some((v, i) => leg.visits[i] && !isSame(v, leg.visits[i]))) return null
+  const visit = leg.visits[thrown.length]
   if (visit) return { visit, date: leg.date }
-  return inTieBreak(config, thrown + 1) ? { visit: NOTHING, date: null } : null
+  return inTieBreak(config, thrown.length + 1) ? { visit: NOTHING, date: null } : null
 }
 
 /** Which of its visits the ghost has thrown where: event to leg of the match and round. */

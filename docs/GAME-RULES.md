@@ -115,13 +115,13 @@ Computergegner in zehn Stärken, in allen Spielen und auch im Team. Für die Eng
 Gegner aus den eigenen früheren Legs. Wie der Dart Bot ist er für die Engine ein gewöhnlicher Teilnehmer, für den das eingebende Gerät wirft.
 
 - **Was er wirft:** echte Legs des angemeldeten Spielers mit denselben Regeln (alles außer dem Format), Aufnahme für Aufnahme wie eingegeben. Eine Summe bleibt eine Summe. Von Einzeldarts ist nur das Feld bekannt, deshalb leuchtet das Feld auf, statt dass ein Dart an einer erfundenen Stelle steckt.
-- **Welche Legs:** nur zu Ende gespielte aus beendeten Matches mit angenommener Teilnahme, allein auf einer Seite. Bei verlorenen Legs weiß niemand, wie sie weitergegangen wären. Der Average des Ghosts liegt deshalb meist etwas über dem eigenen. X01 und Around the Clock: das Leg wurde beendet. Rundenspiele: alle regulären Runden gespielt oder vorher Shanghai geworfen.
+- **Welche Legs:** nur zu Ende gespielte aus beendeten Matches mit angenommener Teilnahme, allein auf einer Seite. Bei verlorenen Legs weiß niemand, wie sie weitergegangen wären. Der Average des Ghosts liegt deshalb meist etwas über dem eigenen. X01 und Around the Clock: das Leg wurde beendet. Rundenspiele: alle regulären Runden gespielt oder vorher Shanghai geworfen. Legs mit über 500 Aufnahmen bleiben außen vor.
 - **Auswahl:** „Bestleistung“ sind die zehn besten Legs, das beste zuerst. „Zuletzt“ sind die zehn neuesten. „Vor 1 Monat“ (3, 6 Monate, 1 Jahr) sind die zehn neuesten, die mindestens so alt sind. Ein Zeitpunkt fehlt, wenn es keine gibt oder es dieselben wären wie beim vorigen.
-- **Mehr Legs als vorhanden:** Er beginnt wieder beim ersten. Eine Revanche geht mit dem nächsten Leg weiter, außer bei „Bestleistung“.
+- **Mehr Legs als vorhanden:** Er beginnt wieder beim ersten. Eine Revanche nimmt die Legs dessen, der sie startet, und geht mit dem nächsten weiter, außer bei „Bestleistung“.
 - **Gleichstand in Rundenspielen:** Zusatzrunden hat er nicht, dort wirft er drei Fehlwürfe.
 - **Nicht möglich:** Cricket und Killer, weil dort jede Aufnahme von den anderen abhängt, Teams und die Trainingsprogramme für eine Seite.
 - **Zurücknehmen und Wertung** wie beim Dart Bot. Eine Korrektur, durch die spätere Aufnahmen des Ghosts in ein anderes Leg rutschen würden, lehnt die App ab. Dann hilft Zurücknehmen.
-- **Fehlen die Legs** auf dem Gerät, wirft er nicht von selbst, und die Tasten sind frei. Erfunden wird nichts.
+- **Fehlen die Legs** auf dem Gerät oder wurde in diesem Leg etwas anderes für ihn eingegeben, wirft er nicht von selbst, und die Tasten sind frei. Erfunden wird nichts.
 
 ## Rückgängig und Korrektur
 

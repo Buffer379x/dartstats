@@ -114,7 +114,6 @@ final class MatchController extends Controller
             'ghost.legs.*.result' => 'required|integer:strict|min:0',
             'ghost.legs.*.darts' => 'required|integer:strict|min:1',
             'ghost.legs.*.visits' => 'required|array|list|max:'.Ghosts::VISITS,
-            'ghost.legs.*.visits.*' => 'required|array',
         ]);
         $u = Auth::user();
         $create = fn () => DB::transaction(fn () => MatchData::resource($this->writer->create($u, $d), $u, 'detail'), 3);

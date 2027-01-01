@@ -47,6 +47,16 @@ describe('the ghost', () => {
     expect(ghostVisit(x100, { kind: 'best', legs: [{ ...short, visits: [] }] }, replay(x100, sides, tie.slice(0, 1)))).toBeNull()
   })
 
+  it('leaves the rest of a leg to who entered something else for it', () => {
+    const own = (participant: string, i: number, visit: GhostVisit): MatchEvent => ({ id: String(i), type: 'visit', payload: { ...visit, participant } })
+    const ghost: Ghost = { kind: 'recent', legs: [long, short] }
+    const miss = darts('M', 'M', 'M')
+    const after = (visit: GhostVisit) => ghostVisit(x100, ghost, replay(x100, sides, [own('me', 0, miss), own('ghost', 1, visit), own('me', 2, miss)]))
+    expect(after({ kind: 'total', total: 60 })?.visit).toEqual(long.visits[1])
+    expect(after({ kind: 'total', total: 20 })).toBeNull()
+    expect(after(darts('T20', 'M', 'M'))).toBeNull()
+  })
+
   it('is found by the rules, whatever the format', () => {
     const rules: GhostRules = {
       config: { out: 'double', in: 'straight', start: 100, mode: 'x01' } as GhostRules['config'],

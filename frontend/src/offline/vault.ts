@@ -115,6 +115,8 @@ export function expired(): boolean {
 
 /** Whose vault is open. What was asked for under one account must not be kept under the next. */
 export const owner = (): number | null => active?.userId ?? null
+/** Locked is not taken over: the same account may sign in again. */
+export const takenOver = (from: number | null): boolean => active !== null && active.userId !== from
 
 export class VaultLockedError extends Error {}
 

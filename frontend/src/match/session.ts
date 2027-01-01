@@ -5,6 +5,7 @@ import type { MatchState, VisitInput } from '../engine'
 import { movesGhost } from './ghost'
 import { botsIn } from './bots'
 import { deviceId } from '../offline/device'
+import * as vault from '../offline/vault'
 import { dropCopy } from './background'
 import {
   eventsOf, fromDetail, isUnsynced, loadLocal, removeLocal, saveLocal, stateOf, type LocalMatch, type OutboxEvent,
@@ -60,6 +61,8 @@ export class MatchSession {
   private offline = false
   private lastChange = Date.now()
   private stopped = true
+  /** Whose match this is. An answer may arrive after somebody else has signed in. */
+  private owner: number | null = null
   private hasTabLock = false
   private releaseTab: (() => void) | null = null
   /** Set here and possibly newer than what an answer still under way knows. */
@@ -78,6 +81,7 @@ export class MatchSession {
 
   async start(): Promise<void> {
     this.stopped = false
+    this.owner = vault.owner()
     document.addEventListener('visibilitychange', this.wake)
     window.addEventListener('online', this.wake)
     this.lockTab()
@@ -267,7 +271,7 @@ export class MatchSession {
     // Tabs that only follow must not write over the input of the scoring tab.
     this.writing = this.writing
       .then(async () => {
-        if (!this.match || !this.hasTabLock) return
+        if (!this.match || !this.hasTabLock || vault.takenOver(this.owner)) return
         await saveLocal(this.match)
         if (this.view.storageFailed) this.emit({ storageFailed: false })
       })
@@ -354,7 +358,7 @@ export class MatchSession {
   private async upload(): Promise<void> {
     for (;;) {
       const match = this.match
-      if (!match || !this.hasTabLock) return
+      if (!match || !this.hasTabLock || vault.takenOver(this.owner)) return
       const step = await uploadStep(match)
       if (step.type === 'done') return
       if (step.type === 'retry') {

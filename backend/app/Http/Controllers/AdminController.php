@@ -162,4 +162,14 @@ final class AdminController extends Controller
 
         return response()->json(['version' => request('version')], 202);
     }
+
+    /** Answers before the switch, like install. */
+    public function rollback(Updater $updater): Response
+    {
+        Access::confirmed();
+        $version = Input::read(['version' => ['required', 'string', 'regex:'.Updater::VERSION]])['version'];
+        $updater->goBack($version);
+
+        return response()->json(['version' => $version], 202);
+    }
 }

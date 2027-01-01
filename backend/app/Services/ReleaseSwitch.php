@@ -392,7 +392,8 @@ final class ReleaseSwitch
         }
         $this->record($state['to'], $state['from'], 'failed', "Abbruch bei: $reason");
         $this->note(null);
-        if ($state['to'] !== '' && $state['to'] !== self::versionIn($this->current)) {
+        // A new version that did not start is of no use. An older one on the way back has already run here.
+        if (self::isVersion($state['to']) && version_compare($state['to'], (string) self::versionIn($this->current), '>')) {
             self::remove($this->base.'/releases/'.$state['to']);
         }
     }
@@ -502,7 +503,8 @@ final class ReleaseSwitch
     private function record(string $version, ?string $previous, string $status, ?string $message = null): void
     {
         @file_put_contents($this->private.'/deployments.jsonl', json_encode([
-            'version' => $version, 'previous' => $previous, 'action' => 'deploy',
+            'version' => $version, 'previous' => $previous ?: null,
+            'action' => $previous && version_compare($version, $previous, '<') ? 'rollback' : 'deploy',
             'status' => $status, 'message' => $message, 'at' => gmdate('Y-m-d\TH:i:s\Z'),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n", FILE_APPEND | LOCK_EX);
     }

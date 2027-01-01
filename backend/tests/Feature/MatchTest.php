@@ -8,6 +8,7 @@ use App\Services\PlayerStats;
 use App\Services\Projection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -400,10 +401,62 @@ class MatchTest extends TestCase
         $game = $this->setupGame($owner, $friend);
         $game['sides'][1]['members'][0]['playerId'] = $guest;
         $this->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('sides.1.members.0.playerId', $friend->profile()->id);
-        // Guest and account in one match cannot be told apart any more.
+        // Guest and account in one match: nobody counts twice, and what was played is not lost.
         $both = $this->setupGame($owner, $friend, $friend);
         $both['sides'][1]['members'][0]['playerId'] = $guest;
-        $this->postJson('/api/v1/matches', $both)->assertUnprocessable();
+        $this->postJson('/api/v1/matches', $both)->assertOk()
+            ->assertJsonPath('sides.1.members.0.playerId', $guest)->assertJsonPath('sides.1.members.0.consent', 'declined')
+            ->assertJsonPath('sides.2.members.0.playerId', $friend->profile()->id)->assertJsonPath('sides.2.members.0.consent', 'accepted');
+        // The same with two guests, of whom the first one counts.
+        $second = (string) Str::uuid();
+        DB::table('players')->insert(['id' => $second, 'name' => 'Second', 'merged_into_id' => $guest]);
+        $guests = $this->setupGame($friend, $friend);
+        $guests['sides'][0]['members'][0]['playerId'] = $second;
+        $guests['sides'][1]['members'][0]['playerId'] = $guest;
+        $this->postJson('/api/v1/matches', $guests)->assertOk()->assertJsonPath('sides.0.members.0.playerId', $friend->profile()->id)->assertJsonPath('sides.1.members.0.consent', 'declined');
+        $this->postJson('/api/v1/matches', $guests)->assertOk();
+        $this->postJson('/api/v1/matches/'.$guests['id'].'/events', ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => 0, 'events' => [
+            $this->event($guests['sides'][0]['members'][0]['id'], ['total' => 60]),
+            $this->event($guests['sides'][1]['members'][0]['id'], ['total' => 100, 'dartsUsed' => 2]),
+        ]])->assertOk()->assertJsonPath('status', 'finished');
+        $this->getJson('/api/v1/players/'.$friend->profile()->id.'/stats')->assertJsonPath('matches.played', 1)->assertJsonPath('x01.visits', 1)->assertJsonPath('opponents', []);
+    }
+
+    public function test_a_remote_match_has_one_rematch(): void
+    {
+        [$a, $b, $c] = User::factory(3)->create();
+        $signIn = fn (User $u) => $this->flushSession()->actingAs($u);
+        $game = ['remote' => true] + $this->setupGame($a, $b);
+        $url = '/api/v1/matches/'.$game['id'];
+        $signIn($a)->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('rematch', null);
+        $won = $this->event($game['sides'][0]['members'][0]['id'], ['total' => 100, 'dartsUsed' => 2]);
+        $this->postJson($url.'/events', ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => 0, 'events' => [$won]])->assertOk()->assertJsonPath('revision', 2);
+
+        $again = fn (User ...$players) => ['remote' => true, 'rematchOf' => $game['id']] + $this->setupGame(...$players);
+        // Somebody else's match is none of this one's business, and neither is one that did not take part in.
+        $signIn($c)->postJson('/api/v1/matches', $again($b, $a))->assertOk();
+        $signIn($a)->postJson('/api/v1/matches', $again($a, $c))->assertOk();
+        $this->getJson($url)->assertJsonPath('rematch', null)->assertJsonPath('revision', 2);
+
+        $first = $again($b, $a);
+        $this->postJson('/api/v1/matches', $first)->assertOk();
+        $this->getJson($url.'/changes?version=1&revision=2')->assertOk()->assertJsonPath('meta.rematch', $first['id']);
+        $second = $again($b, $a);
+        $signIn($b)->postJson('/api/v1/matches', $second)->assertConflict()->assertJsonPath('code', 'rematch_begun')->assertJsonPath('match.id', $first['id']);
+        $this->assertDatabaseMissing('matches', ['id' => $second['id']]);
+        // A lost answer, and the same match without what it belongs to.
+        $signIn($a)->postJson('/api/v1/matches', $first)->assertOk();
+        $this->postJson('/api/v1/matches', Arr::except($first, 'rematchOf'))->assertOk();
+
+        $this->postJson("/api/v1/matches/$first[id]/abort", ['deviceId' => 'one', 'leaseEpoch' => 1])->assertOk();
+        $this->getJson($url)->assertJsonPath('rematch', null)->assertJsonPath('revision', 4);
+        $signIn($b)->postJson('/api/v1/matches', $second)->assertOk();
+        $this->getJson($url)->assertJsonPath('rematch', $second['id']);
+        $this->deleteJson('/api/v1/matches/'.$second['id'])->assertNoContent();
+        $this->getJson($url)->assertJsonPath('rematch', null)->assertJsonPath('revision', 6);
+        $this->deleteJson($url)->assertForbidden();
+        $signIn($a)->deleteJson($url)->assertNoContent();
+        $this->postJson('/api/v1/matches', $again($b, $a))->assertOk();
     }
 
     public function test_streaks_use_finish_order_and_only_opposing_sides(): void

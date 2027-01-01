@@ -6,6 +6,7 @@ use App\Game\MatchEngine;
 use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
+use App\Policies\MatchPolicy;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
@@ -20,11 +21,14 @@ final class MatchWriter
         $id = $d['id'];
         $started = Input::date($d['startedAt']);
         // What the match belongs to is not part of it: an older version refuses these, and the client repeats without them.
-        $hash = hash('sha256', Input::canonical(Arr::except($d, ['lobby', 'tournament', 'remote'])));
+        $hash = hash('sha256', Input::canonical(Arr::except($d, ['lobby', 'tournament', 'remote', 'rematchOf'])));
         // Before any match, like everywhere. Devices that start the same fixture wait here for each other.
         if (isset($d['tournament'])) {
             DB::table('tournaments')->where('id', $d['tournament']['id'])->lockForUpdate()->value('id');
         }
+        // Likewise for two devices that begin the same rematch. Only there does everybody have one of their own.
+        $before = isset($d['rematchOf']) && ($d['remote'] ?? false)
+            ? MatchPolicy::visible($u)->where('id', $d['rematchOf'])->where('remote', true)->lockForUpdate()->first() : null;
         $old = DB::table('matches')->where('id', $id)->lockForUpdate()->first();
         if ($old) {
             abort_if($old->created_by !== $u->id, 404);
@@ -42,12 +46,22 @@ final class MatchWriter
             $merged = DB::table('players')->whereIn('id', $target)->whereNotNull('merged_into_id')->pluck('merged_into_id', 'id');
             $target = array_map(fn ($playerId) => $merged[$playerId] ?? $playerId, $target);
         } while ($merged->isNotEmpty());
-        ApiError::ensure(count(array_unique($target)) === count($ids));
+        // Two profiles that became one meanwhile cannot both count for it. The one that had its id all along does,
+        // the other stays what it was: a guest whose part in this match counts for nobody.
+        $kept = array_filter($target, fn ($to, $from) => $to === $from, ARRAY_FILTER_USE_BOTH);
+        $declined = [];
+        foreach (array_diff_key($target, $kept) as $from => $to) {
+            if (in_array($to, $kept, true)) {
+                $declined[] = $target[$from] = $from;
+            } else {
+                $kept[$from] = $to;
+            }
+        }
         Ghosts::check($d);
         Bots::prepare(array_unique([...$ids, ...array_values($target)]), $d['context']);
         $players = DB::table('players')
             ->whereIn('id', $target)
-            ->whereNull('merged_into_id')
+            ->where(fn ($q) => $q->whereNull('merged_into_id')->orWhereIn('id', $declined))
             ->orderBy('id')
             ->lockForUpdate()
             ->get()
@@ -67,12 +81,23 @@ final class MatchWriter
                     'player_id' => $p->id,
                     'side' => $i,
                     'position' => $j,
-                    'consent' => $pending ? 'pending' : 'accepted',
+                    'consent' => in_array($p->id, $declined, true) ? 'declined' : ($pending ? 'pending' : 'accepted'),
                 ];
             }
         }
         // Everybody enters what they throw themselves. That takes at least two accounts.
         $remote = ($d['remote'] ?? false) && $accounts->count() > 1;
+        if ($before && $this->players($before->id) !== collect($rows)->pluck('player_id')->sort()->values()->all()) {
+            $before = null;
+        }
+        if ($before) {
+            $begun = self::rematch($before->id, true);
+            if ($begun) {
+                $this->conflict('rematch_begun', DB::table('matches')->where('id', $begun)->lockForUpdate()->firstOrFail(), $u);
+            }
+            // Everybody who still looks at its result sees that it goes on.
+            DB::table('matches')->where('id', $before->id)->increment('revision');
+        }
         $state = MatchEngine::replay($d['config'], $sides, []);
         $link = Tournaments::link($u, $d, array_map(fn ($side) => array_map(fn ($m) => $target[$m['playerId']], $side['members']), $d['sides']));
         DB::table('matches')->insert([
@@ -85,6 +110,7 @@ final class MatchWriter
             'side_count' => count($sides),
             'ghost' => isset($d['ghost']) ? json_encode($d['ghost']) : null,
             'remote' => $remote,
+            'rematch_of' => $before?->id,
             'status' => 'live',
             'version' => 0,
             'revision' => 1,
@@ -98,6 +124,31 @@ final class MatchWriter
         DB::table('match_participants')->insert($rows);
 
         return DB::table('matches')->where('id', $id)->firstOrFail();
+    }
+
+    /** @return list<string> */
+    private function players(string $match): array
+    {
+        return DB::table('match_participants')->where('match_id', $match)->pluck('player_id')->sort()->values()->all();
+    }
+
+    /** The rematch of a match, if one has begun and was not given up. */
+    public static function rematch(string $match, bool $lock = false): ?string
+    {
+        return DB::table('matches')
+            ->where('rematch_of', $match)
+            ->where('status', '!=', 'aborted')
+            ->orderByDesc('started_at')
+            ->when($lock, fn ($q) => $q->lockForUpdate())
+            ->value('id');
+    }
+
+    /** It is gone, so the match before can have another one. */
+    public static function giveUpRematch(\stdClass $m): void
+    {
+        if ($m->rematch_of !== null) {
+            DB::table('matches')->where('id', $m->rematch_of)->increment('revision');
+        }
     }
 
     /**

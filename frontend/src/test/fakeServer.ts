@@ -59,12 +59,15 @@ export class FakeServer {
     createMatch: (body: CreateMatchRequest) =>
       this.respond(() => {
         if (this.refuse) throw new ApiError(422, 'invalid')
-        if ((this.older && body.tournament) || (this.beforeRemote && body.remote)) throw new ApiError(422, 'validation_failed')
+        if ((this.older && body.tournament) || (this.beforeRemote && (body.remote || body.rematchOf))) throw new ApiError(422, 'validation_failed')
         const known = this.matches.get(body.id)
         if (known) return known
+        const before = this.matches.get(body.rematchOf ?? '')
+        if (before?.rematch) this.fail(409, 'rematch_begun', this.find(before.rematch))
+        if (before) Object.assign(before, { rematch: body.id, revision: before.revision + 1 })
         const match: MatchDetail = {
           id: body.id, config: body.config, context: body.context, status: 'live', version: 0, revision: 1,
-          leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [], remote: body.remote ?? false,
+          leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [], remote: body.remote ?? false, rematch: null,
           permissions: { score: true, manage: true }, startedAt: body.startedAt, finishedAt: null, winner: null, events: [],
           ghost: body.ghost ?? null, tournament: body.tournament ?? null,
           sides: body.sides.map((s) => ({

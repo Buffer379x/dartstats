@@ -14,7 +14,7 @@ Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
 | 404 | `not_found` |
-| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `season_exists`, `equipment_full`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `season_exists`, `equipment_full`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running`, `rollback_unavailable`, `rematch_begun` |
 | 419 | `csrf_mismatch` |
 | 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …), `update_download_failed`, `update_invalid`, `update_failed` |
 | 429 | `too_many_requests` |
@@ -66,7 +66,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | Methode | Pfad | Zweck |
 |---|---|---|
 | GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`, `counted=1` (mit `opponent`: nur Matches, denen beide zugestimmt haben). `revision` zeigt, welche von zwei Kopien neuer ist. `sides[].place` gibt es nur, wenn Plätze ausgespielt werden |
-| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen. Mit `remote: true` und mindestens zwei Konten in der Aufstellung bekommen alle mitspielenden Konten das Eingaberecht, ohne in `scorekeepers` zu stehen. `lobby`, `tournament` und `remote` gehören nicht zum Inhalt im Sinn von `id_conflict` |
+| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen. Mit `remote: true` und mindestens zwei Konten in der Aufstellung bekommen alle mitspielenden Konten das Eingaberecht, ohne in `scorekeepers` zu stehen. Mit `rematchOf` ist es die Revanche eines Remote-Matches, das die fragende Person sieht und in dem dieselben Profile standen, sonst bleibt die Angabe ohne Wirkung. Davon gibt es nur eine, solange sie nicht abgebrochen oder gelöscht ist: Wer zu spät kommt, erhält 409 `rematch_begun` mit ihr als `match`. Das beendete Match nennt sie in `rematch`, seine `revision` steigt dabei. `lobby`, `tournament`, `remote` und `rematchOf` gehören nicht zum Inhalt im Sinn von `id_conflict` |
 | POST | `/matches/known` | `{ ids }` (höchstens 500) → die davon noch vorhandenen und sichtbaren IDs. Damit räumt ein Gerät Kopien gelöschter Matches weg |
 | GET | `/matches/{id}` | `MatchDetail` |
 | GET | `/matches/{id}/changes?revision=R&version=V` | 204, wenn sich nichts geändert hat, sonst `MatchChanges` |
@@ -94,7 +94,7 @@ Dart Bots haben feste Player-IDs `b0700000-0000-4000-8000-0000000000NN`, NN = St
 
 Der Ghost hat die feste Player-ID `b0700000-0000-4000-8000-000000000099`, für ihn gilt dasselbe. Dazu braucht `CreateMatchRequest` genau dann `ghost`, wenn er mitspielt: `{ kind, legs }` mit 1 bis 10 Legs aus `/me/ghosts`. Jedes muss mit den Regeln des Matches genau bis zum Ende spielbar sein, der Ghost steht allein auf einer Seite, sonst 422. Ob die Legs wirklich so geworfen wurden, prüft der Server nicht. `ghost` steht nur in `MatchDetail`, nicht in `MatchMeta` und Listen. Wer das Match sehen darf, sieht auch diese Legs.
 
-Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt. Wurde ein Gast inzwischen zusammengeführt, wird das neue Profil eingetragen.
+Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt. Wurde ein Gast inzwischen zusammengeführt, wird das neue Profil eingetragen. Stünde es dadurch zweimal im Match, zählt es nur einmal: Der andere Teilnehmer bleibt das alte Gastprofil, mit `consent: 'declined'`.
 
 ## Codes
 
@@ -152,6 +152,7 @@ Zu einem Dart-Set gehört ein Match, das in einem seiner Zeiträume begonnen hat
 | GET | `/admin/updates` | `UpdateStatus` aus dem Zwischenspeicher |
 | POST | `/admin/updates/check` | fragt GitHub neu ab → `UpdateStatus` |
 | POST | `/admin/updates/install` | `{ version }` → 202, sobald das Paket geprüft ist. Danach kurz 503; ob es geklappt hat, zeigen `/health` und `deployments` |
+| POST | `/admin/updates/rollback` | `{ version }` → 202. Zurück zu der Version, die `UpdateStatus.previous` nennt, jede andere ergibt 409 `rollback_unavailable`. Ablauf wie beim Update, ohne Download |
 | POST | `/admin/reset` | `{ guests }` → 204. Backup `pre-reset`, danach werden alle Matches gelöscht, mit `guests: true` auch alle Profile ohne Konto. 409 `data_changed`, wenn währenddessen gespielt wurde; dann ist nichts gelöscht |
 | GET/POST | `/admin/backups` | Liste `BackupInfo[]` / Sicherung jetzt erstellen |
 | POST | `/admin/restore-code` | legt einen Code in einer Datei auf dem Webspace ab, gültig eine Stunde → `{ file }` |

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '../api/endpoints'
-import type { Ghost, MatchListItem, MatchMeta, Player } from '../api/types'
+import type { Ghost, MatchMeta, Player } from '../api/types'
 import { ghostsQuery } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { usePwaUpdate } from '../app/pwaContext'
@@ -21,7 +21,7 @@ import { errorText, fmtDate } from '../ui/format'
 import { IconChevronLeft, IconChevronRight, IconDart, IconHistory, IconKeypad, IconMore, IconUndo } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, formatRules, latestVisits, sideDisplayName, visitsByLeg } from '../ui/matchHelpers'
-import { formatPlace, isDecidedByPoints, matchProgress, pointsLabel, programKey, targetLabel } from '../ui/modes'
+import { formatPlace, isDecidedByPoints, matchProgress, pointsLabel, targetLabel } from '../ui/modes'
 import { Modal } from '../ui/Modal'
 import {
   Block,
@@ -271,32 +271,11 @@ function MatchScreenInner({ id }: { id: string }) {
 
   const bots = useMemo(() => (view.match ? botsIn(view.match) : new Map<string, number | 'ghost'>()), [view.match])
 
-  // Somebody else may have begun the rematch on their device. Two of them would be one too many.
-  const nextQuery = useQuery({
-    queryKey: ['matches', 'live', 'rematch', id],
-    queryFn: async ({ signal }) => {
-      const meta = view.match!.meta
-      // Another game between the same players is not the rematch.
-      const same = ({ sides, config, context }: MatchMeta | MatchListItem) =>
-        JSON.stringify([context, programKey(config), config.format, sides.map((s) => s.members.map((m) => m.playerId).sort().join()).sort()])
-      const { data } = await api.matches({ status: 'live' }, signal)
-      for (const m of data.filter((m) => m.startedAt > meta.startedAt && same(m) === same(meta))) {
-        const { remote, tournament } = await api.match(m.id)
-        if (remote && !tournament) return m.id
-      }
-      return null
-    },
-    enabled: view.match?.meta.remote === true && !view.match.meta.tournament && view.state?.status === 'finished' && view.match.create === null,
-    refetchInterval: 5_000,
-    staleTime: 0,
-  })
-
   const handleRematch = async () => {
     if (!view.match) return
     setBusyAction(true)
     try {
-      const begun = view.match.meta.remote ? (await nextQuery.refetch()).data : null
-      if (begun) return navigate(`/match/${begun}`)
+      if (view.match.meta.rematch) return navigate(`/match/${view.match.meta.rematch}`)
       let ghost: Ghost | null = null
       if ([...bots.values()].includes('ghost')) {
         // Always the legs of whoever starts the match, as they are now: the others may belong to somebody
@@ -332,6 +311,7 @@ function MatchScreenInner({ id }: { id: string }) {
         sides,
         ghost,
         remote: view.match.meta.remote,
+        rematchOf: id,
       })
       navigate(`/match/${nextId}`)
     } catch (err) {
@@ -643,7 +623,7 @@ function MatchScreenInner({ id }: { id: string }) {
           onBackHome={() => navigate('/')}
           onTournament={meta.tournament ? () => navigate(`/tournaments/${meta.tournament!.id}`) : undefined}
           rematchBusy={busyAction}
-          rematchBegun={Boolean(nextQuery.data)}
+          rematchBegun={Boolean(view.match.meta.rematch)}
           saved={view.sync === 'synced'}
         />
       ) : (

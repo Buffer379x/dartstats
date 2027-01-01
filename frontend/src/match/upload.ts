@@ -53,14 +53,18 @@ export async function uploadStep(match: LocalMatch): Promise<UploadStep> {
     if (!(error instanceof ApiError)) throw error
     // 401 and 419 resolve themselves after signing in again.
     if (error.isTransient || error.status === 401 || error.status === 419) return { type: 'retry', error }
-    if (match.create && error.code === 'validation_failed' && (match.create.tournament || match.create.lobby || match.create.remote)) {
-      // A server that was set back to an older version does not know these. The match counts more than what it belongs to.
+    const refused = error.code === 'validation_failed' || error.code === 'rematch_begun'
+    if (refused && match.create && (match.create.rematchOf || match.create.tournament || match.create.lobby || match.create.remote)) {
+      // A server that was set back to an older version does not know these, or somebody else began the rematch while
+      // this device was offline. The match counts more than what it belongs to.
       return {
         type: 'progress',
         change: (m) => {
           if (!m.create) return m
           // The newest first: it may know the others.
-          const { remote, ...known } = m.create
+          const { rematchOf, ...rest } = m.create
+          if (rematchOf) return { ...m, create: rest }
+          const { remote, ...known } = rest
           if (remote) return { ...m, create: known }
           const { tournament: _tournament, lobby: _lobby, ...create } = known
           return { ...m, create }

@@ -1,9 +1,12 @@
+import { ApiError } from '../api/client'
+import { api } from '../api/endpoints'
 import { pendingGuests } from '../app/players'
 import type { Ghost, MatchContext, Me, TournamentFixtureRef } from '../api/types'
 import { minDartsToFinish, validateSetup, type GameConfig } from '../engine'
 import { shuffled } from '../ui/shuffled'
 import { deviceId } from '../offline/device'
-import { newLocalMatch, saveLocal, type LocalMatch, type NewMatchSide } from './localMatch'
+import * as vault from '../offline/vault'
+import { fromDetail, newLocalMatch, saveLocal, type LocalMatch, type NewMatchSide } from './localMatch'
 
 /** Draws what the rules leave to chance: the numbers in Killer and random checkouts. */
 export function drawn(config: GameConfig, sideCount: number): GameConfig {
@@ -33,11 +36,26 @@ export async function startMatch(input: {
   tournament?: TournamentFixtureRef
   /** Everybody enters their own visits. */
   remote?: boolean
+  /** The match it is the rematch of, with `remote`. Returns the one that somebody else has begun, if so. */
+  rematchOf?: string
 }): Promise<string> {
   const config = drawn(input.config, input.sides.length)
   validateSetup(config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))
   const context = input.sides.some((s) => s.players.some((p) => p.type === 'bot')) ? 'training' : input.context
   const match = newLocalMatch({ ...input, config, context, deviceId: deviceId(), newGuests: await pendingGuests() })
+  if (match.create?.rematchOf && match.guests.length === 0) {
+    // Two devices may ask at the same moment. The server decides which one begins, so it is asked before anybody throws.
+    const owner = vault.owner()
+    try {
+      const detail = await api.createMatch(match.create)
+      if (!vault.takenOver(owner)) await saveLocal(fromDetail(detail))
+      return match.id
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      if (error.code === 'rematch_begun' && error.body?.match) return error.body.match.id
+      // Otherwise it begins here, and the upload sorts it out.
+    }
+  }
   await saveLocal(match)
   return match.id
 }

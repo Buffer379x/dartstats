@@ -122,6 +122,7 @@ final class MatchData
             'createdBy' => $m->created_by,
             'tournament' => $m->tournament_id === null || ! Tournaments::visible($u)->where('id', $m->tournament_id)->exists() ? null : ['id' => $m->tournament_id, 'fixture' => $m->fixture],
             'remote' => (bool) $m->remote,
+            'rematch' => $m->remote && $m->status === 'finished' ? MatchWriter::rematch($m->id) : null,
             'scorekeepers' => DB::table('match_scorekeepers')->where('match_id', $m->id)->orderBy('id')->pluck('user_id')->all(),
             'permissions' => MatchPolicy::permissions($u, $m),
         ];

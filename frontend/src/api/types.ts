@@ -113,6 +113,8 @@ export interface MatchMeta {
   scorekeepers: number[]
   /** Everybody enters what they throw on their own device. */
   remote: boolean
+  /** The next one between the same players, if `remote` and it has begun and was not given up. */
+  rematch: string | null
   permissions: MatchPermissions
   /** The fixture of a tournament that is decided by it. */
   tournament: TournamentFixtureRef | null
@@ -203,6 +205,8 @@ export interface CreateMatchRequest {
   lobby?: string
   /** Everybody enters their own visits. Needs two accounts, otherwise it is ignored. */
   remote?: boolean
+  /** With `remote`: the match it is the rematch of. There is one at a time, a second one is refused with `rematch_begun`. */
+  rematchOf?: string
   /** Counts there if the fixture is open and the players are those of it. Otherwise it is an ordinary match. */
   tournament?: TournamentFixtureRef
 }
@@ -435,6 +439,8 @@ export interface UpdateStatus {
   state: 'current' | 'outdated' | 'unknown'
   /** This installation can replace itself, see POST /admin/updates/install. */
   canInstall: boolean
+  /** The version before, if it is still on the webspace and runs with this database, see POST /admin/updates/rollback. */
+  previous: string | null
   /** Why latest is unknown. */
   reason: 'not_configured' | 'unreachable' | null
   checkedAt: string | null
@@ -589,6 +595,6 @@ export interface ApiErrorBody {
   message: string
   /** Validation errors: field -> codes. */
   errors?: Record<string, string[]>
-  /** version_conflict and lease_lost carry the current match. */
+  /** version_conflict and lease_lost carry the current match, rematch_begun the one that has begun. */
   match?: MatchDetail
 }

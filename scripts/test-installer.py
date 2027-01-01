@@ -284,6 +284,35 @@ def update_in_app(work, base, form):
         foreign_untouched()
         ok('update in the app')
 
+        # And back again, without a download.
+        def back(version):
+            sql('delete from darts_cache')  # more attempts than the limit per minute
+            call('/me/confirm-password', {'password': form['password']})
+            return call('/admin/updates/rollback', {'version': version})
+        check(call('/admin/updates')[1]['previous'] == VERSION, 'previous version not offered')
+        for version in ['99.2.0', '99.1.9', '0.0.1']:
+            status, body = back(version)
+            check((status, body['code']) == (409, 'rollback_unavailable'), f'back to {version}: {status} {body}')
+        check(finished() == active() == '99.2.0', 'refused way back changed something')
+        clean()
+        config = base / 'releases' / VERSION / 'config/app.php'
+        kept = config.read_text()
+        config.write_text('<?php this does not parse')
+        check(back(VERSION)[0] == 202 and finished() == active() == '99.2.0', 'stayed on a version that does not start')
+        check(history() | {'at': 0, 'message': 0} == {'version': VERSION, 'previous': '99.2.0', 'action': 'rollback', 'status': 'failed', 'at': 0, 'message': 0}, f'{history()}')
+        check(config.is_file(), 'the version before was deleted')
+        clean()
+        config.write_text(kept)
+        check(back(VERSION)[0] == 202 and finished() == active() == VERSION, 'not back')
+        check(history()['action'] == 'rollback' and history()['status'] == 'success' and sql("show columns from darts_settings like 'extra'"), f'{history()}')
+        check((base / 'releases/99.2.0').is_dir() and call('/admin/updates')[1]['previous'] is None, 'after the way back')
+        clean()
+        foreign_untouched()
+        status, body = call('/admin/updates/install', {'version': '99.2.0'})
+        check(status == 202 and finished() == active() == '99.2.0', f'update after the way back: {status} {body}')
+        clean()
+        ok('back to the version before, and forward again')
+
         for version, change in [('99.3.0', migration('throw new RuntimeException("broken on purpose");')), ('99.3.1', broken('config/app.php')),
                                 ('99.3.2', broken('app/Http/Controllers/SessionController.php')), ('99.3.3', lambda release: (release / 'vendor/composer/autoload_real.php').unlink()),
                                 ('99.3.4', migration('exit;'))]:

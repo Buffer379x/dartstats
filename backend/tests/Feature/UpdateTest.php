@@ -47,6 +47,44 @@ class UpdateTest extends TestCase
         $this->getJson('/api/v1/admin/updates')->assertJsonPath('canInstall', false);
     }
 
+    public function test_only_the_version_before_can_be_returned_to(): void
+    {
+        $url = '/api/v1/admin/updates/rollback';
+        $this->postJson($url, ['version' => '0.0.1'])->assertUnauthorized();
+        $this->flushSession()->actingAs(User::factory()->create())->postJson($url, ['version' => '0.0.1'])->assertForbidden();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->flushSession()->actingAs($admin)->postJson($url, ['version' => '0.0.1'])->assertForbidden()->assertJsonPath('code', 'password_confirmation_required');
+        $this->withSession(['confirmed' => ['user' => $admin->id, 'time' => now()->timestamp]]);
+        $this->postJson($url, ['version' => '../0.0.1'])->assertUnprocessable();
+        $this->postJson($url, ['version' => '0.0.1'])->assertConflict()->assertJsonPath('code', 'update_unsupported');
+        $this->getJson('/api/v1/admin/updates')->assertJsonPath('previous', null);
+
+        $release = function (string $folder, string $version) {
+            foreach ([
+                'public/index.php' => '<?php ReleaseSwitch::resume(1);', 'app/Services/ReleaseSwitch.php' => '<?php function resume() {}',
+                'bootstrap/app.php' => '<?php Application::configure();', 'vendor/autoload.php' => '<?php getLoader();',
+                'resources/spa/index.html' => '<script src="/assets/a.js">', 'public/assets/a.js' => '',
+                'release.json' => json_encode(['version' => $version]), 'database/rollback-floor' => "1.1.0\n",
+            ] as $file => $content) {
+                File::ensureDirectoryExists(dirname("$this->dir/$folder/$file"));
+                file_put_contents("$this->dir/$folder/$file", $content);
+            }
+        };
+        $previous = fn () => Updater::previous(new ReleaseSwitch($this->dir));
+        $release('current', '1.10.0');
+        $this->assertNull($previous());
+        $release('releases/1.11.0', '1.11.0');
+        $this->assertNull($previous());
+        $release('releases/1.0.9', '1.0.9');
+        $this->assertNull($previous(), 'below the floor');
+        $release('releases/1.2.0', '1.2.0');
+        $release('releases/1.9.0', '1.9.0');
+        $this->assertSame('1.9.0', $previous());
+        // Half removed: better none than one that cannot finish the switch.
+        unlink($this->dir.'/releases/1.9.0/public/assets/a.js');
+        $this->assertNull($previous());
+    }
+
     public function test_signature_covers_name_and_checksum(): void
     {
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);

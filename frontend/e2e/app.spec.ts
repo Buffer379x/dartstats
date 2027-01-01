@@ -229,7 +229,7 @@ test.describe('update', () => {
       installed: { version: active, commit: null, builtAt: null },
       latest: { version: '1.1.0', publishedAt: '2027-01-01T10:00:00Z', notes: '- Neu', url: 'https://github.com/' },
       state: active === '1.1.0' ? 'current' : 'outdated', canInstall: true, reason: null, checkedAt: '2027-01-01T10:00:00Z',
-      workflowUrl: 'https://github.com/', workflowRun: null, deployments: [],
+      previous: active === '1.1.0' ? '1.0.0' : null, workflowUrl: 'https://github.com/', workflowRun: null, deployments: [],
     })
     await page.route('**/api/v1/admin/updates', (route) => route.fulfill({ json: answer() }))
     await page.route('**/api/v1/health', (route) => route.fulfill({ json: { status: 'ok', version: active } }))
@@ -254,5 +254,16 @@ test.describe('update', () => {
     await expectNoSidewaysScroll(page)
     await expect(page.getByText('DartStats ist aktualisiert.')).toBeVisible()
     await expect(page.getByRole('button', { name: /aktualisieren$/ })).toHaveCount(0)
+
+    await page.route('**/api/v1/admin/updates/rollback', async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ version: '1.0.0' })
+      setTimeout(() => (active = '1.0.0'), 1000)
+      await route.fulfill({ status: 202, json: { version: '1.0.0' } })
+    })
+    await page.getByRole('button', { name: 'Zurück zu Version 1.0.0' }).click()
+    await expectNoSidewaysScroll(page)
+    await page.getByRole('dialog').getByRole('button', { name: 'Zurückkehren' }).click()
+    await expect(page.getByText('DartStats läuft wieder mit Version 1.0.0.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Auf 1.1.0 aktualisieren' })).toBeEnabled()
   })
 })

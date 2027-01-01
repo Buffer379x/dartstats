@@ -71,6 +71,7 @@ Route::prefix('admin')->middleware('access:admin')->group(function () {
     Route::put('settings', [Controllers\AdminController::class, 'save']);
     Route::get('updates', [Controllers\AdminController::class, 'updates']);
     Route::post('updates/check', [Controllers\AdminController::class, 'check']);
+    Route::post('updates/rollback', [Controllers\AdminController::class, 'rollback'])->middleware('throttle:10,1,update');
     Route::post('updates/install', [Controllers\AdminController::class, 'install'])->middleware('throttle:10,1,update');
     Route::post('reset', [Controllers\AdminController::class, 'reset'])->middleware('throttle:5,1,data-reset');
     Route::get('backups', [Controllers\BackupController::class, 'index']);

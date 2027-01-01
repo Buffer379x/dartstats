@@ -36,4 +36,13 @@ Was ein Abgleich mit dem Projektauftrag und die offenen Punkte der früheren Pha
 | Eigene Trainingsprogramme: eigene Liste von Zielen, speichern und benennen | umgesetzt |
 | Bedienung ohne Maus und mit Screenreader: Board, Diagramme | umgesetzt |
 
+## Phase 6 – Ohne SSH zurück, und nichts geht verloren
+
+| Paket | Stand |
+|---|---|
+| Zur vorigen Version zurückkehren, in der App | umgesetzt |
+| Offline gespielte Matches zwischen Gästen, die inzwischen zusammengeführt sind | umgesetzt |
+| Nur eine Revanche im Remote-Spiel, auch wenn zwei gleichzeitig tippen | umgesetzt |
+| „Alles zurücksetzen“ bemerkt auch neue Zuordnungswünsche und Namen | umgesetzt |
+
 Die App zeigt keine Platzhalter für fehlende Funktionen.

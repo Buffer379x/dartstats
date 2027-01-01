@@ -110,6 +110,7 @@ final class MatchController extends Controller
             'deviceId' => self::DEVICE,
             'lobby' => 'sometimes|required|string|max:32',
             'remote' => 'sometimes|required|boolean:strict',
+            'rematchOf' => 'sometimes|'.Input::UUID,
             'tournament' => 'sometimes|required|array:id,fixture',
             'tournament.id' => 'required_with:tournament|string|uuid|lowercase',
             'tournament.fixture' => 'required_with:tournament|string|max:16',
@@ -208,12 +209,16 @@ final class MatchController extends Controller
             $this->writer->lease($m, $u, Input::read(['deviceId' => self::DEVICE, 'leaseEpoch' => 'required|integer:strict|min:1']));
             ApiError::ensure($m->status === 'live', 'match_closed', 409);
             DB::table('matches')->where('id', $m->id)->update(['status' => 'aborted', 'revision' => $m->revision + 1]);
+            MatchWriter::giveUpRematch($m);
         });
     }
 
     public function destroy(string $id): Response
     {
-        $this->change($id, 'manage', fn () => DB::table('matches')->where('id', $id)->delete(), '');
+        $this->change($id, 'manage', function ($m) {
+            DB::table('matches')->where('id', $m->id)->delete();
+            MatchWriter::giveUpRematch($m);
+        }, '');
 
         return response()->noContent();
     }

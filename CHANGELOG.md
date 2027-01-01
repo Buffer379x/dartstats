@@ -4,6 +4,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Zurück zur vorigen Version: Unter *Verwaltung → Softwareaktualisierung* genügt ein Knopf, falls eine neue Version nicht gefällt. Die Daten bleiben, vorher entsteht ein Backup
+
+### Behoben
+
+- Ein offline gespieltes Match zwischen zwei Gästen, die inzwischen zusammengeführt wurden, ließ sich nicht mehr übertragen
+- Tippten im Spiel an verschiedenen Orten zwei Spieler gleichzeitig auf „Revanche“, entstanden zwei Matches
+
 ## [0.9.0] - 2027-01-01
 
 ### Neu

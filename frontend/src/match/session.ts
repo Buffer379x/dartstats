@@ -470,8 +470,9 @@ export class MatchSession {
     } else if (!now || now.conflict || now.meta.status === 'aborted') {
       return
     } else if (now.meta.status === 'finished') {
-      // The end can be taken back on the scoring device. Those who watch have to see that.
-      if (now.meta.controllerDeviceId !== deviceId() || this.view.otherTab) this.schedule(POLL_SLOW)
+      // The end can be taken back on the scoring device. Those who watch have to see that, and everybody a rematch
+      // that begins on the device of somebody else.
+      if (now.meta.controllerDeviceId !== deviceId() || this.view.otherTab || now.meta.remote) this.schedule(POLL_SLOW)
     } else if (this.holdsLease() && !this.view.otherTab && (!now.meta.remote || isUnsynced(now))) {
       // The scoring device only has to notice a takeover.
       this.schedule(isUnsynced(now) ? 0 : 15_000)

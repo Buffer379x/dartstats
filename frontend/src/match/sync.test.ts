@@ -8,6 +8,7 @@ import { countUnsynced, forgetDeleted, uploadPending } from './background'
 import { loadAllLocal, newLocalMatch, removeLocal, saveLocal } from './localMatch'
 import { ghostPlayer } from './bots'
 import { GhostMovedError, MatchSession } from './session'
+import { startMatch as begin } from './startMatch'
 
 const server = vi.hoisted(() => ({ current: null as unknown as FakeServer }))
 vi.mock('../api/endpoints', () => ({
@@ -449,6 +450,34 @@ describe('match sync', () => {
     await synced(session)
     expect(session.getView().match?.meta).toMatchObject({ remote: false, tournament: { id: 'cup' } })
   })
+
+  it('begins a rematch once, whoever asks for it', async () => {
+    const config = { mode: 'x01', start: 101, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } } as const
+    const sides = ['ada', 'ben'].map((id) => ({ name: null, players: [player(id)] }))
+    const before = await begin({ me, config, context: 'match', sides, remote: true })
+    const session = await openSession(before)
+    session.score({ participant: session.getView().state?.thrower as string, kind: 'total', total: 101, dartsUsed: 2 })
+    await synced(session)
+
+    const again = () => begin({ me, config, context: 'match', sides, remote: true, rematchOf: before })
+    const first = await again()
+    expect(stored(first)?.status).toBe('live')
+    // Without a tap: whoever still looks at the result learns of it.
+    await vi.waitFor(() => expect(session.getView().match?.meta.rematch).toBe(first), 7000)
+    expect(await again()).toBe(first)
+    expect((await loadAllLocal()).map((m) => m.id).sort()).toEqual([before, first].sort())
+
+    // Begun without a connection and played on: an ordinary match then, and nothing is lost.
+    server.current.online = false
+    const offline = await again()
+    expect(offline).not.toBe(first)
+    const later = await openSession(offline)
+    total(later, 60)
+    server.current.online = true
+    document.dispatchEvent(new Event('visibilitychange'))
+    await synced(later)
+    expect(stored(offline)?.version).toBe(1)
+  }, 15_000)
 
   describe('when everybody enters their own visits', () => {
     /** The friend's device. Of other accounts the server does not tell the device. */

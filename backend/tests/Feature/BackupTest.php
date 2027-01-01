@@ -103,11 +103,15 @@ class BackupTest extends TestCase
                 $zip = new ZipArchive;
                 $zip->open($bad);
                 $manifest = ['appVersion' => '0.0.9', 'lastMigration' => '2027_01_05_000000_add_remote_matches'] + $b->manifest($zip);
-                $rows = array_filter(explode("\n", $zip->getFromName('tables/migrations.jsonl')), fn ($row) => $row !== '' && ! str_contains($row, 'add_equipment'));
+                $rows = array_filter(explode("\n", $zip->getFromName('tables/migrations.jsonl')), fn ($row) => $row !== '' && ! preg_match('/add_(equipment|rematches)/', $row));
                 $migrations = implode("\n", $rows)."\n";
-                $zip->addFromString('tables/migrations.jsonl', $migrations);
-                $manifest['tables']['migrations']--;
-                $manifest['sha256']['tables/migrations.jsonl'] = hash('sha256', $migrations);
+                $matches = str_replace(',"rematch_of":null', '', $zip->getFromName('tables/matches.jsonl'), $changed);
+                $this->assertGreaterThan(0, $changed);
+                foreach (['migrations' => $migrations, 'matches' => $matches] as $changed => $content) {
+                    $zip->addFromString("tables/$changed.jsonl", $content);
+                    $manifest['sha256']["tables/$changed.jsonl"] = hash('sha256', $content);
+                }
+                $manifest['tables']['migrations'] = count($rows);
                 foreach (array_unique(['equipment', $table]) as $gone) {
                     $zip->deleteName("tables/$gone.jsonl");
                     unset($manifest['tables'][$gone], $manifest['sha256']["tables/$gone.jsonl"]);
@@ -139,7 +143,7 @@ class BackupTest extends TestCase
             }
             config(['dartstats.version' => '0.1.0']);
             // Left over from before a rollback that has also taken back the record: not part of the data.
-            DB::table('migrations')->where('migration', 'like', '%add_equipment')->delete();
+            DB::table('migrations')->where('migration', '>=', '2027_01_06')->delete();
             $this->assertArrayNotHasKey('equipment', $b->manifest($b->open($b->path($b->create('manual')['name'])))['tables']);
             $this->artisan('migrate', ['--force' => true])->assertSuccessful();
             // Rows that cannot be loaded: the data from before comes back.

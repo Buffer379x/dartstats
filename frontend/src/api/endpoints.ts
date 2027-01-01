@@ -115,6 +115,8 @@ export const api = {
     checkUpdates: () => post<UpdateStatus>('/admin/updates/check'),
     /** The answer only means that the package is fine. See app/update.ts for the rest. */
     installUpdate: (version: string) => post<{ version: string }>('/admin/updates/install', { version }),
+    /** Likewise for the version before, which is still on the webspace. */
+    rollback: (version: string) => post<{ version: string }>('/admin/updates/rollback', { version }),
     resetAll: (guests: boolean) => post<void>('/admin/reset', { guests }),
     backups: () => get<BackupInfo[]>('/admin/backups'),
     createBackup: () => post<BackupInfo>('/admin/backups'),

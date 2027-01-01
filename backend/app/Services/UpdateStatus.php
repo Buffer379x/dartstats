@@ -44,6 +44,10 @@ final class UpdateStatus
                     || ! is_string($d['message'] ?? '')) {
                     continue;
                 }
+                // A version from before 0.10.0 that was changed back to has noted this as an update.
+                if (is_string($d['previous'] ?? null) && version_compare($d['version'], $d['previous'], '<')) {
+                    $d['action'] = 'rollback';
+                }
                 array_unshift($list, Arr::only($d, ['version', 'previous', 'action', 'status', 'message', 'at']) + ['previous' => null, 'message' => null]);
                 if (count($list) > 10) {
                     array_pop($list);
@@ -81,8 +85,10 @@ final class UpdateStatus
             $normalize = fn ($v) => explode('+', ltrim($v, 'v'))[0];
             $state = version_compare($normalize($remote['latest']['version']), $normalize($installed['version']), '>') ? 'outdated' : 'current';
         }
-        $canInstall = ReleaseSwitch::of(base_path()) !== null;
-        $result = compact('installed', 'state', 'canInstall', 'workflowUrl') + $remote + ['deployments' => $this->deployments()];
+        $switch = ReleaseSwitch::of(base_path());
+        $canInstall = $switch !== null;
+        $previous = Updater::previous($switch);
+        $result = compact('installed', 'state', 'canInstall', 'previous', 'workflowUrl') + $remote + ['deployments' => $this->deployments()];
 
         return $this->redact($result, $token);
     }

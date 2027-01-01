@@ -658,16 +658,19 @@ function UpdatesTab() {
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
 
+  const [returning, setReturning] = useState(false)
   const installMutation = useMutation({
-    mutationFn: (version: string) =>
-      installUpdate(version, (v) => withPasswordConfirm(() => api.admin.installUpdate(v))),
-    onSuccess: (result) => {
+    mutationFn: ({ version, back }: { version: string; back: boolean }) =>
+      installUpdate(version, (v) => withPasswordConfirm(() => (back ? api.admin.rollback(v) : api.admin.installUpdate(v)))),
+    onSuccess: (result, { version, back }) => {
       void queries.invalidateQueries({ queryKey: ['admin'] })
       if (result === 'done') {
         lookForUpdate()
-        toast.show(t('admin.installDone'), 'primary')
+        toast.show(back ? t('admin.returnDone', { version }) : t('admin.installDone'), 'primary')
+      } else if (result === 'failed') {
+        toast.show(t(back ? 'admin.returnFailed' : 'admin.installFailed'), 'danger')
       } else {
-        toast.show(t(result === 'failed' ? 'admin.installFailed' : 'admin.installUnclear'), 'danger')
+        toast.show(t('admin.installUnclear'), 'danger')
       }
     },
     onError: (err) => toast.show(errorText(err), 'danger'),
@@ -682,7 +685,7 @@ function UpdatesTab() {
   if (!data) return null
   const installable = data.canInstall && data.state === 'outdated' && data.latest !== null
 
-  const { installed, latest } = data
+  const { installed, latest, previous } = data
   const headline =
     data.state === 'current'
       ? t('admin.updateCurrent')
@@ -711,9 +714,9 @@ function UpdatesTab() {
               variant="primary"
               size="lg"
               disabled={installMutation.isPending}
-              onClick={() => installMutation.mutate(latest?.version ?? '')}
+              onClick={() => installMutation.mutate({ version: latest?.version ?? '', back: false })}
             >
-              {installMutation.isPending ? t('admin.installing') : t('admin.installUpdate', { version: latest?.version })}
+              {installMutation.isPending && !installMutation.variables.back ? t('admin.installing') : t('admin.installUpdate', { version: latest?.version })}
             </Button>
             {installMutation.isPending ? null : <p className="small muted">{t('admin.installHint')}</p>}
           </>
@@ -734,6 +737,12 @@ function UpdatesTab() {
             </span>
             <IconSync size={20} />
           </button>
+          {previous ? (
+            <button type="button" className="menu-row" disabled={installMutation.isPending} onClick={() => setReturning(true)}>
+              <span>{t('admin.returnTo', { version: previous })}</span>
+              <IconUndo size={20} />
+            </button>
+          ) : null}
           {latest?.url ? (
             <a href={latest.url} target="_blank" rel="noopener noreferrer" className="nav-row">
               <span className="grow">{t('admin.openRelease')}</span>
@@ -763,6 +772,31 @@ function UpdatesTab() {
           </p>
         ) : null}
       </Section>
+
+      <Modal
+        open={returning && Boolean(previous)}
+        title={t('admin.returnTitle', { version: previous })}
+        onClose={() => setReturning(false)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setReturning(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setReturning(false)
+                if (previous) installMutation.mutate({ version: previous, back: true })
+              }}
+            >
+              {t('admin.returnNow')}
+            </Button>
+          </>
+        }
+      >
+        <p>{t('admin.returnHint')}</p>
+        <p className="muted">{t('admin.returnLimits', { version: installed.version })}</p>
+      </Modal>
 
       <div className="stack admin-updates">
         {latest?.notes ? (

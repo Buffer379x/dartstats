@@ -50,6 +50,7 @@ test('two people in different places take turns on their own devices', async ({ 
   // Whoever is second with the rematch gets into the one that has begun.
   await page.getByRole('button', { name: 'Revanche' }).click()
   await expect(page.getByText('Ben ist dran')).toBeVisible()
+  // Without doing anything: the other device learns that it has begun.
   await friend.getByRole('button', { name: 'Zur Revanche' }).click()
   await expect(friend).toHaveURL(page.url())
   await expect(friend.getByRole('button', { name: 'Miss', exact: true })).toBeVisible()

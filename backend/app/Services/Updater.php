@@ -9,9 +9,10 @@ use Throwable;
 use ZipArchive;
 
 /**
- * Update from within the app. It can do exactly one thing: replace the program with a newer release
- * that carries the signature of the release workflow. Neither the address nor a file comes from the
- * request, no shell command is run, and the webspace holds no key that could publish anything.
+ * Update from within the app. It can do exactly two things: replace the program with a newer release
+ * that carries the signature of the release workflow, and change back to the version that ran before
+ * and is still on the webspace. Neither an address nor a file comes from the request, no shell command
+ * is run, and the webspace holds no key that could publish anything.
  */
 final class Updater
 {
@@ -56,6 +57,44 @@ final class Updater
         ReleaseSwitch::remove($work);
         // After the response, because from the switch on this process must not load any more classes.
         app()->terminating(fn () => $this->activate($switch, $installed, $version));
+    }
+
+    /** Back to the version this one has replaced. Its first request finishes the switch, as after an update. */
+    public function goBack(string $version): void
+    {
+        $switch = ReleaseSwitch::of(base_path());
+        ApiError::ensure($switch !== null, 'update_unsupported', 409);
+        ApiError::ensure($switch->lock() && ! $switch->pending() && ! Restore::pending(), 'update_running', 409);
+        $installed = (string) ReleaseSwitch::versionIn($switch->current);
+        ApiError::ensure($version === self::previous($switch), 'rollback_unavailable', 409);
+        ApiError::ensure($switch->claim(), 'update_running', 409);
+
+        ignore_user_abort(true);
+        @set_time_limit(300);
+        app()->terminating(fn () => $this->activate($switch, $installed, $version));
+    }
+
+    /** The newest version below the installed one, if it still runs with this database and can finish the switch. */
+    public static function previous(?ReleaseSwitch $switch): ?string
+    {
+        if ($switch === null) {
+            return null;
+        }
+        $installed = (string) ReleaseSwitch::versionIn($switch->current);
+        $versions = array_filter(
+            array_map(basename(...), glob($switch->base.'/releases/[0-9]*', GLOB_ONLYDIR) ?: []),
+            fn ($v) => preg_match(self::VERSION, $v) && version_compare($v, $installed, '<'),
+        );
+        usort($versions, version_compare(...));
+        $version = array_pop($versions);
+        if ($version === null) {
+            return null;
+        }
+        $floor = trim((string) @file_get_contents($switch->current.'/database/rollback-floor'));
+        $release = $switch->base.'/releases/'.$version;
+
+        return ($floor === '' || version_compare($version, $floor, '>='))
+            && ReleaseSwitch::versionIn($release) === $version && self::complete($release) ? $version : null;
     }
 
     private function activate(ReleaseSwitch $switch, string $from, string $to): void

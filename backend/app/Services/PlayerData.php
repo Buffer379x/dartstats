@@ -116,7 +116,8 @@ final class PlayerData
             // Before the matches, like everywhere.
             DB::table('tournaments')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('data', 'id')->all(),
             DB::table('matches')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('revision', 'id')->all(),
-            $guests ? DB::table('players')->whereNull('user_id')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('id')->all() : [],
+            $guests ? DB::table('players')->whereNull('user_id')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('name', 'id')->all() : [],
+            $guests ? DB::table('player_claims')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('status', 'id')->all() : [],
         ];
         $saved = $present();
         $backup();

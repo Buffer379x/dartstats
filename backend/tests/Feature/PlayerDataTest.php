@@ -134,7 +134,8 @@ class PlayerDataTest extends TestCase
         $member = $this->user();
         $this->signIn($member, false);
         $id = $this->play([$member->profile()->id], false);
-        foreach ([fn () => DB::table('matches')->where('id', $id)->increment('revision'), fn () => $this->guest('New')] as $meanwhile) {
+        $guest = $this->guest('Old');
+        foreach ([fn () => DB::table('matches')->where('id', $id)->increment('revision'), fn () => $this->guest('New'), fn () => DB::table('players')->where('id', $guest)->update(['name' => 'Renamed'])] as $meanwhile) {
             try {
                 PlayerData::resetAll(true, $meanwhile);
                 $this->fail();

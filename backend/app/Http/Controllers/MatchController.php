@@ -106,7 +106,7 @@ final class MatchController extends Controller
             'sides.*.members.*.playerId' => Input::UUID.'|distinct:strict',
             'startedAt' => 'required|string',
             'deviceId' => self::DEVICE,
-            'ghost' => 'sometimes|array:kind,legs',
+            'ghost' => 'sometimes|required|array:kind,legs',
             'ghost.kind' => 'required_with:ghost|string|in:'.implode(',', Ghosts::KINDS),
             'ghost.legs' => 'required_with:ghost|array|list|min:1|max:'.Ghosts::LEGS,
             'ghost.legs.*' => 'array:date,result,darts,visits',

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/endpoints'
 import type { MatchListItem, Player } from '../api/types'
-import { ghostsQuery } from '../app/ghosts'
+import { forgetGhosts, ghostsQuery } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { uploadPending } from '../match/background'
@@ -88,6 +88,7 @@ export function HomeScreen() {
     onSuccess: () => {
       void queries.invalidateQueries({ queryKey: ['matches'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
+      forgetGhosts(queries)
     },
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
@@ -99,6 +100,7 @@ export function HomeScreen() {
       void queries.invalidateQueries({ queryKey: ['claims'] })
       void queries.invalidateQueries({ queryKey: ['players'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
+      forgetGhosts(queries)
     },
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
@@ -148,6 +150,7 @@ export function HomeScreen() {
       await uploadPending()
       await queries.invalidateQueries({ queryKey: ['local-matches'] })
       await queries.invalidateQueries({ queryKey: ['matches'] })
+      void queries.invalidateQueries({ queryKey: ['ghosts'] })
     } catch (err) {
       toast.show(errorText(err), 'danger')
     } finally {

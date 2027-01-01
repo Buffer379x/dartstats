@@ -16,6 +16,7 @@ const toPlayer = (g: PendingGuest): Player => ({
 
 /** Server list, or the last known one while offline, plus guests created offline. */
 async function loadPlayers(): Promise<Player[]> {
+  const owner = vault.owner()
   let players: Player[]
   let pending = (await vault.load<PendingGuest[]>(PENDING)) ?? []
   try {
@@ -26,9 +27,9 @@ async function loadPlayers(): Promise<Player[]> {
       // It may have been merged into somebody who is on the list already.
       if (!players.some((p) => p.id === player.id)) players.push(player)
     }
-    if (pending.length > 0) await vault.save('cache', PENDING, [])
+    if (pending.length > 0 && vault.owner() === owner) await vault.save('cache', PENDING, [])
     pending = []
-    await vault.save('cache', 'players', players)
+    if (vault.owner() === owner) await vault.save('cache', 'players', players)
   } catch (error) {
     if (!(error instanceof ApiError) || !error.isTransient) throw error
     const cached = await vault.load<Player[]>('players')

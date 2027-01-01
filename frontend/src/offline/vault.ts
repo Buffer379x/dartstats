@@ -113,6 +113,9 @@ export function expired(): boolean {
   return active !== null && active.validUntil < Date.now()
 }
 
+/** Whose vault is open. What was asked for under one account must not be kept under the next. */
+export const owner = (): number | null => active?.userId ?? null
+
 export class VaultLockedError extends Error {}
 
 function current(): KeyRecord {

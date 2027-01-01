@@ -2,6 +2,8 @@ import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
 import type { MatchChanges, MatchMeta } from '../api/types'
 import type { MatchState, VisitInput } from '../engine'
+import { movesGhost } from './ghost'
+import { botsIn } from './bots'
 import { deviceId } from '../offline/device'
 import { dropCopy } from './background'
 import {
@@ -32,6 +34,11 @@ const POLL_SLOW = 5_000
 const SLOW_AFTER = 60_000
 const RETRY_MIN = 2_000
 const RETRY_MAX = 60_000
+
+/** See movesGhost. */
+export class GhostMovedError extends Error {
+  readonly code = 'ghost_moved'
+}
 
 /**
  * One open match. Input is applied locally first, stored encrypted, then sent.
@@ -113,7 +120,19 @@ export class MatchSession {
   }
 
   amend(target: string, visit: VisitInput): MatchState {
-    return this.push({ type: 'amend', payload: { target, visit } })
+    const event = { type: 'amend' as const, payload: { target, visit } }
+    const ghost = this.ghost()
+    if (ghost) {
+      const match = this.require()
+      const after = stateOf({ ...match, outbox: [...match.outbox, { ...event, id: 'try', createdAt: '' }] })
+      if (movesGhost(stateOf(match), after, ghost)) throw new GhostMovedError()
+    }
+    return this.push(event)
+  }
+
+  /** The participant that is the ghost. */
+  private ghost(): string | undefined {
+    return this.match ? [...botsIn(this.match)].find(([, bot]) => bot === 'ghost')?.[0] : undefined
   }
 
   /** Takes over scoring on this device. Needs a connection. */
@@ -359,6 +378,12 @@ export class MatchSession {
         const detail = await api.match(this.id)
         // Another request may have been faster, and there may be input on top of it already.
         if (this.stopped || this.match) return
+        this.apply(fromDetail(detail))
+        await this.persist()
+      } else if (match.ghost === undefined && this.ghost()) {
+        // Stored by an older version, which did not know what the ghost throws.
+        const detail = await api.match(this.id)
+        if (this.stopped || this.match !== match) return
         this.apply(fromDetail(detail))
         await this.persist()
       } else {

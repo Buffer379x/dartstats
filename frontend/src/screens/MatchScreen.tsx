@@ -243,8 +243,12 @@ function MatchScreenInner({ id }: { id: string }) {
     }
   }
 
+  const bots = useMemo(() => (view.match ? botsIn(view.match) : new Map<string, number | 'ghost'>()), [view.match])
+
   const handleRematch = async () => {
     if (!view.match) return
+    // Without its legs there is nothing to throw again. The setup offers what there is now.
+    if ([...bots.values()].includes('ghost') && !view.match.ghost) return navigate('/play')
     setBusyAction(true)
     try {
       const byId = new Map<string, Player>((playersQuery.data ?? []).map((p) => [p.id, p]))
@@ -281,13 +285,14 @@ function MatchScreenInner({ id }: { id: string }) {
     }
   }
 
-  const bots = useMemo(() => (view.match ? botsIn(view.match) : new Map<string, number | 'ghost'>()), [view.match])
   const thrower = view.state?.status === 'live' ? view.state.thrower : null
   const bot = thrower === null ? undefined : bots.get(thrower)
   const thrownForIt = useMemo<BotVisit | null>(() => {
     if (!view.match || !view.state || !view.canScore || bot === undefined) return null
     if (bot === 'ghost') {
-      const { visit, date } = ghostVisit(view.match.ghost, view.state)
+      const next = ghostVisit(view.match.meta.config, view.match.ghost, view.state)
+      if (!next) return null
+      const { visit, date } = next
       return { visit, note: date ? t(visit.kind === 'total' ? 'ghost.fromSum' : 'ghost.from', { date: fmtDate(date) }) : undefined }
     }
     const darts = botVisit(view.match.meta, eventsOf(view.match), view.state, bot)

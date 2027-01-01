@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api, type MatchFilter } from '../api/endpoints'
 import type { MatchDetail, MatchListItem } from '../api/types'
+import { forgetGhosts } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { bestResult, replay } from '../engine'
@@ -113,6 +114,7 @@ export function HistoryScreen() {
       void queries.invalidateQueries({ queryKey: ['match-detail', id] })
       void queries.invalidateQueries({ queryKey: ['matches'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
+      forgetGhosts(queries)
       toast.show(t('common.saved'), 'primary')
     },
     onError: (err) => toast.show(errorText(err), 'danger'),
@@ -129,6 +131,7 @@ export function HistoryScreen() {
       setSearchParams({})
       void queries.invalidateQueries({ queryKey: ['matches'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
+      forgetGhosts(queries)
     },
     onError: (err) => toast.show(errorText(err), 'danger'),
   })

@@ -6,7 +6,8 @@ import * as vault from '../offline/vault'
 import { FakeServer } from '../test/fakeServer'
 import { countUnsynced, forgetDeleted, uploadPending } from './background'
 import { loadAllLocal, newLocalMatch, removeLocal, saveLocal } from './localMatch'
-import { MatchSession } from './session'
+import { ghostPlayer } from './bots'
+import { GhostMovedError, MatchSession } from './session'
 
 const server = vi.hoisted(() => ({ current: null as unknown as FakeServer }))
 vi.mock('../api/endpoints', () => ({
@@ -53,6 +54,44 @@ afterEach(async () => {
 })
 
 describe('match sync', () => {
+  it('refuses a correction that moves the ghost into another leg', async () => {
+    const leg = (...visits: string[][]) => ({ date: '2026-12-01T10:00:00Z', result: 4, darts: 4, visits: visits.map((darts) => ({ kind: 'darts' as const, darts })) })
+    const match = newLocalMatch({
+      me, deviceId: deviceId(), context: 'training', newGuests: [],
+      ghost: { kind: 'recent', legs: [leg(['T20', 'M', 'M'], ['D20']), leg(['S20', 'M', 'M'], ['T20', 'D10'])] },
+      config: { mode: 'x01', start: 100, in: 'straight', out: 'double', format: { type: 'first_to', legs: 2, sets: 1 } },
+      sides: [{ name: null, players: [player('ada')] }, { name: null, players: [ghostPlayer] }],
+    })
+    await saveLocal(match)
+    const session = await openSession(match.id)
+    const throws = (...darts: string[]) => session.score({ participant: session.getView().state?.thrower as string, kind: 'darts', darts })
+    throws('T20', 'D20')
+    throws('S20', 'M', 'M')
+    const [own] = session.getView().state!.visits
+    expect(() => session.amend(own.eventId, { participant: own.participant, kind: 'darts', darts: ['M', 'M', 'M'] })).toThrow(GhostMovedError)
+    expect(session.events).toHaveLength(2)
+    // One that leaves the leg where it is goes through.
+    session.amend(own.eventId, { participant: own.participant, kind: 'darts', darts: ['S20', 'D20', 'D20'] })
+    expect(session.events).toHaveLength(3)
+  })
+
+  it('fetches the legs of the ghost for a copy of an older version', async () => {
+    const ghost = { kind: 'best' as const, legs: [{ date: '2026-12-01T10:00:00Z', result: 1, darts: 1, visits: [{ kind: 'darts' as const, darts: ['D20'] }] }] }
+    const match = newLocalMatch({
+      me, deviceId: deviceId(), context: 'training', newGuests: [], ghost,
+      config: { mode: 'x01', start: 40, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } },
+      sides: [{ name: null, players: [player('ada')] }, { name: null, players: [ghostPlayer] }],
+    })
+    await saveLocal(match)
+    const first = await openSession(match.id)
+    await synced(first)
+    first.stop()
+    await first.settled()
+    await saveLocal({ ...first.getView().match!, ghost: undefined })
+    const second = await openSession(match.id)
+    await vi.waitFor(() => expect(second.getView().match?.ghost).toEqual(ghost))
+  })
+
   it('takes the legs of the ghost to the device that takes over', async () => {
     const ghost = { kind: 'best' as const, legs: [{ date: '2026-12-01T10:00:00Z', result: 1, darts: 1, visits: [{ kind: 'darts' as const, darts: ['D20'] }] }] }
     const match = newLocalMatch({

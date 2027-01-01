@@ -65,7 +65,7 @@ export function BotInput({
         <DartSlots fixed darts={thrown} canUndo={canUndo} onUndo={onUndo} />
       ) : (
         <div className="entry">
-          <span className={`entry-value fig ${all ? '' : 'entry-empty'}`}>{all ? sum : 0}</span>
+          <span className="entry-value fig">{all ? sum : null}</span>
           <span />
           <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={!canUndo} onClick={onUndo}>
             <IconUndo size={22} />

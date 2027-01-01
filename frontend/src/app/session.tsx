@@ -68,7 +68,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const known = current.current.status === 'ready' ? current.current.me.id : null
     if (known !== session.user.id) accounts?.postMessage(session.user.id)
     setState({ status: 'ready', me: session.user, offline: false })
-    void uploadPending()
+    // What was played offline can be the next ghost.
+    void uploadPending().then(() => queries.invalidateQueries({ queryKey: ['ghosts'] }))
   }, [queries])
 
   const check = useCallback(async () => {

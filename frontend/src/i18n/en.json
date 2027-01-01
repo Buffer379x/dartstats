@@ -32,6 +32,7 @@
     "match_finished": "The match is already over.",
     "nothing_to_undo": "There is nothing to undo.",
     "unknown_target": "This visit no longer exists.",
+    "ghost_moved": "Later visits of the ghost would then belong to another leg. Take back to this point instead.",
     "update_unsupported": "This installation cannot be updated from within the app.",
     "update_not_newer": "This version is not newer than the installed one.",
     "update_running": "An update is already running.",

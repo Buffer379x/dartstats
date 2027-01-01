@@ -26,14 +26,19 @@ final class Ghosts
 
     private const RULES = 20;
 
-    private const MATCHES = 5000;
-
     /**
      * Every set of rules the player has played lately, with the legs of each ghost.
      *
      * @return list<array<string, mixed>>
      */
     public static function of(string $player): array
+    {
+        // One view of the data: a match may be reopened in the meantime, and its visits are gone then.
+        return DB::transaction(fn () => self::find($player));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function find(string $player): array
     {
         $matches = DB::table('matches')
             ->join('match_participants as p', 'p.match_id', 'matches.id')
@@ -48,7 +53,6 @@ final class Ghosts
                 ->whereColumn('mate.id', '!=', 'p.id'))
             ->orderByDesc('matches.finished_at')
             ->orderByDesc('matches.id')
-            ->limit(self::MATCHES)
             ->get(['p.id', 'matches.config', 'matches.finished_at']);
         $played = [];
         foreach ($matches as $m) {
@@ -59,13 +63,10 @@ final class Ghosts
             $played[$key]['ended'][$m->id] = $m->finished_at;
         }
         $ghosts = [];
-        foreach ($played as ['config' => $rules, 'ended' => $ended]) {
+        foreach (array_slice($played, 0, self::RULES) as ['config' => $rules, 'ended' => $ended]) {
             $legs = self::legs($rules, $ended);
             if ($legs) {
                 $ghosts[] = ['config' => $rules] + self::choose($rules, $legs);
-            }
-            if (count($ghosts) === self::RULES) {
-                break;
             }
         }
 
@@ -82,16 +83,17 @@ final class Ghosts
     private static function legs(array $rules, array $ended): array
     {
         $regular = self::regular($rules);
-        $rows = DB::table('match_visits')
-            ->whereIn('participant_id', array_keys($ended))
+        $order = array_flip(array_keys($ended));
+        // A database takes only so many values at once.
+        $rows = collect(array_keys($ended))->chunk(1000)->flatMap(fn ($some) => DB::table('match_visits')
+            ->whereIn('participant_id', $some)
             ->groupBy('participant_id', 'set_no', 'leg_no')
             ->select('participant_id', 'set_no', 'leg_no')
             // What was thrown in a tie-break is left out. Shanghai may end a leg before all rounds are played.
             ->selectRaw('max(round_no) as visits,sum(finish) as finishes,
                 sum(case when round_no<=? then darts_thrown else 0 end) as thrown,
                 sum(case when round_no=? or (round_no<? and finish=1) then points_after else 0 end) as points', [$regular, $regular, $regular])
-            ->get();
-        $order = array_flip(array_keys($ended));
+            ->get());
         $byRounds = self::byRounds($rules);
 
         return $rows
@@ -134,7 +136,7 @@ final class Ghosts
         usort($best, fn ($a, $b) => $sign * ($a['result'] <=> $b['result']));
         $chosen = ['best' => $best, 'recent' => $legs];
         foreach ([1, 3, 6, 12] as $months) {
-            $until = now()->subMonths($months)->format('Y-m-d H:i:s.u');
+            $until = now()->subMonthsNoOverflow($months)->format('Y-m-d H:i:s.u');
             $chosen["months$months"] = array_values(array_filter($legs, fn ($leg) => $leg['date'] <= $until));
         }
         $used = $kinds = [];
@@ -168,6 +170,8 @@ final class Ghosts
         $visits = [];
         $rows = DB::table('match_visits')
             ->whereIn('participant_id', array_unique(array_column($legs, 'participant')))
+            ->whereIn('set_no', array_unique(array_column($legs, 'set')))
+            ->whereIn('leg_no', array_unique(array_column($legs, 'leg')))
             ->where('round_no', '<=', self::regular($rules))
             ->orderBy('id')
             ->get();
@@ -212,7 +216,7 @@ final class Ghosts
         $sides = array_filter($d['sides'], fn ($side) => in_array(Bots::GHOST, array_column($side['members'], 'playerId'), true));
         $ghost = $d['ghost'] ?? null;
         ApiError::ensure(($ghost !== null) === (bool) $sides);
-        if (! $ghost) {
+        if ($ghost === null) {
             return;
         }
         ApiError::ensure(count(reset($sides)['members']) === 1 && in_array($d['config']['mode'] ?? null, self::MODES, true));

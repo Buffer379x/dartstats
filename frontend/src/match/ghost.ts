@@ -1,5 +1,5 @@
 import type { Ghost, GhostKind, GhostLeg, GhostRules, GhostVisit } from '../api/types'
-import type { GameConfig, MatchState } from '../engine'
+import { regularRounds, type RoundsConfig, type GameConfig, type MatchState } from '../engine'
 import { programKey } from '../ui/modes'
 
 /**
@@ -30,12 +30,35 @@ export function ghostAverage(config: GameConfig, legs: readonly GhostLeg[]): num
 /** Nothing is recorded for a tie-break, so the ghost does not score there. */
 const NOTHING: GhostVisit = { kind: 'darts', darts: ['M', 'M', 'M'] }
 
-/** The visit of the ghost whose turn it is, and when it was thrown. Each leg of the match is another one of its legs. */
-export function ghostVisit(ghost: Ghost | null | undefined, state: MatchState): { visit: GhostVisit; date: string | null } {
+const inTieBreak = (config: GameConfig, round: number) =>
+  config.mode !== 'x01' && config.mode !== 'clock' && round > regularRounds(config as RoundsConfig)
+
+/**
+ * The visit of the ghost whose turn it is, and when it was thrown. Each leg of the match is another
+ * one of its legs. null if its legs are not on this device: then nothing is made up.
+ */
+export function ghostVisit(config: GameConfig, ghost: Ghost | null | undefined, state: MatchState): { visit: GhostVisit; date: string | null } | null {
   const leg = ghost?.legs[state.legs.length % ghost.legs.length]
+  if (!leg) return null
   const thrown = state.visits.filter((v) => v.participant === state.thrower && v.set === state.set && v.leg === state.leg).length
-  const visit = leg?.visits[thrown]
-  return leg && visit ? { visit, date: leg.date } : { visit: NOTHING, date: null }
+  const visit = leg.visits[thrown]
+  if (visit) return { visit, date: leg.date }
+  return inTieBreak(config, thrown + 1) ? { visit: NOTHING, date: null } : null
+}
+
+/** Which of its visits the ghost has thrown where: event to leg of the match and round. */
+function turnsOf(state: MatchState, ghost: string): Map<string, string> {
+  const legs = [...new Set(state.visits.map((v) => `${v.set}/${v.leg}`))]
+  return new Map(state.visits.filter((v) => v.participant === ghost).map((v) => [v.eventId, `${legs.indexOf(`${v.set}/${v.leg}`)}/${v.round}`]))
+}
+
+/**
+ * A correction that ends a leg earlier or later moves the visits after it into another leg. The ghost
+ * would go on with one leg after it has started another. Taking back to there works instead.
+ */
+export function movesGhost(before: MatchState, after: MatchState, ghost: string): boolean {
+  const turns = turnsOf(after, ghost)
+  return [...turnsOf(before, ghost)].some(([event, turn]) => turns.get(event) !== turn)
 }
 
 /** For another match: goes on where this one ended. Who plays against the best legs wants to meet the best one again. */

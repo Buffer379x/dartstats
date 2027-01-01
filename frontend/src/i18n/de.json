@@ -32,6 +32,7 @@
     "match_finished": "Das Match ist schon beendet.",
     "nothing_to_undo": "Es gibt nichts rückgängig zu machen.",
     "unknown_target": "Diese Aufnahme gibt es nicht mehr.",
+    "ghost_moved": "Damit gehörten spätere Aufnahmen des Ghosts zu einem anderen Leg. Nimm stattdessen bis zu dieser Stelle zurück.",
     "update_unsupported": "Diese Installation lässt sich nicht aus der App aktualisieren.",
     "update_not_newer": "Diese Version ist nicht neuer als die installierte.",
     "update_running": "Es läuft bereits ein Update.",

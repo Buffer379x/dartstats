@@ -93,6 +93,15 @@ class GhostTest extends TestCase
             ['kind' => 'total', 'total' => 40, 'dartsUsed' => 1, 'doubleAttempts' => 1],
         ], array_map(fn ($v) => array_diff_key($v, $v['total'] === 60 || $v['total'] === null ? ['doubleAttempts' => 0] : []), $legs[$by['months1'][0]]['visits']));
 
+        // All of it can be entered again, the bust too.
+        $again = $this->match([[$me->id], [Bots::GHOST]]) + ['ghost' => ['kind' => 'recent', 'legs' => $legs]];
+        $this->postJson('/api/v1/matches', $again)->assertOk();
+
+        // A month is never shorter than it is: on the 31st of March there is no 31st of February.
+        DB::table('matches')->where('status', 'finished')->update(['finished_at' => '2027-03-02 12:00:00']);
+        $this->travelTo('2027-03-31 12:00:00');
+        $this->assertNotContains('months1', array_column($this->getJson('/api/v1/me/ghosts')->json('0.kinds'), 'kind'));
+
         // Only the own ones, and only while they count.
         $this->flushSession()->actingAs(User::factory()->create());
         $this->getJson('/api/v1/me/ghosts')->assertOk()->assertExactJson([]);
@@ -113,6 +122,8 @@ class GhostTest extends TestCase
             [0, ['kind' => 'total', 'total' => 60]], [1, ['T20', 'M', 'M']], [0, ['S20', 'M', 'M']], [1, $miss],
         ]);
         $this->play($this->match([[$me], [$other]], ['mode' => 'shanghai', 'rounds' => 3]), [[0, ['S1', 'M', 'M']], [1, $miss], [0, ['S2', 'D2', 'T2']]]);
+        // Every visit without a hit halves.
+        $this->play($this->match([[$me], [$other]], ['mode' => 'halveit']), array_merge([[0, ['S15', 'M', 'M']], [1, $miss]], ...array_fill(0, 7, [[0, $miss], [1, $miss]]), ...[[[0, ['SB', 'M', 'M']], [1, $miss]]]));
         // The other one ends this leg before all rounds are played.
         $this->play($this->match([[$me], [$other]], ['mode' => 'shanghai', 'rounds' => 7]), [[0, $miss], [1, ['S1', 'D1', 'T1']]]);
         $clock = [];
@@ -121,7 +132,7 @@ class GhostTest extends TestCase
         }
         $this->play($this->match([[$me], [$other]], ['mode' => 'clock', 'hit' => 'any']), array_slice($clock, 0, -1));
 
-        $ghosts = $this->getJson('/api/v1/me/ghosts')->assertOk()->assertJsonCount(3)->json();
+        $ghosts = $this->getJson('/api/v1/me/ghosts')->assertOk()->assertJsonCount(4)->json();
         $results = [];
         foreach ($ghosts as $g) {
             $results[$g['config']['mode']] = [$g['legs'][0]['result'], count($g['legs'][0]['visits'])];
@@ -133,7 +144,7 @@ class GhostTest extends TestCase
             // Repeating an upload is no conflict.
             $this->postJson('/api/v1/matches', $match)->assertOk();
         }
-        $this->assertEquals(['clock' => [21, 7], 'shanghai' => [13, 2], 'highscore' => [60, 1]], $results);
+        $this->assertEquals(['clock' => [21, 7], 'shanghai' => [13, 2], 'highscore' => [60, 1], 'halveit' => [26, 9]], $results);
         $this->getJson('/api/v1/matches?status=live')->assertOk()->assertJsonMissingPath('data.0.ghost');
     }
 
@@ -148,6 +159,7 @@ class GhostTest extends TestCase
         $refused = [
             $with,
             $this->match([[$me], [$this->guest()]]) + $ghost($leg),
+            $with + ['ghost' => []],
             $with + ['ghost' => ['kind' => 'best', 'legs' => []]],
             $with + ['ghost' => ['kind' => 'other', 'legs' => [$leg]]],
             $with + $ghost(['visits' => []] + $leg),
@@ -171,6 +183,11 @@ class GhostTest extends TestCase
         $shared = $this->match([[$me], [$this->guest()], [Bots::GHOST]]) + $ghost($leg);
         $this->play($alone, [[0, ['S20', 'S20', 'S20']], [1, ['T20', 'D20']]]);
         $this->play($shared, [[0, ['T20', 'D20']]]);
+        // A guest has no account, and neither has whoever created a match and was deleted since.
+        DB::table('matches')->where('id', $shared['id'])->update(['created_by' => null]);
+        PlayerData::reset($this->guest());
+        $this->assertSame(0, DB::table('matches')->whereNull('ghost')->count());
+        DB::table('matches')->where('id', $shared['id'])->update(['created_by' => $user->id]);
         PlayerData::reset($me);
         $this->assertSame([$shared['id']], DB::table('matches')->whereNull('ghost')->pluck('id')->all());
         $this->assertDatabaseCount('matches', 1);

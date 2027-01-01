@@ -89,11 +89,14 @@ final class PlayerData
                 DB::table('matches')->whereIn('id', $shared)->increment('revision');
             }
             // A ghost in a match with others holds copies of what was thrown.
-            DB::table('matches')
-                ->where('created_by', DB::table('players')->where('id', $player)->value('user_id'))
-                ->where('status', '!=', 'live')
-                ->whereNotNull('ghost')
-                ->update(['ghost' => null]);
+            $user = DB::table('players')->where('id', $player)->value('user_id');
+            if ($user) {
+                DB::table('matches')
+                    ->where('created_by', $user)
+                    ->where('status', '!=', 'live')
+                    ->whereNotNull('ghost')
+                    ->update(['ghost' => null]);
+            }
         }, 3);
     }
 

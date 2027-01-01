@@ -120,7 +120,8 @@ Gegner aus den eigenen früheren Legs. Wie der Dart Bot ist er für die Engine e
 - **Mehr Legs als vorhanden:** Er beginnt wieder beim ersten. Eine Revanche geht mit dem nächsten Leg weiter, außer bei „Bestleistung“.
 - **Gleichstand in Rundenspielen:** Zusatzrunden hat er nicht, dort wirft er drei Fehlwürfe.
 - **Nicht möglich:** Cricket und Killer, weil dort jede Aufnahme von den anderen abhängt, Teams und die Trainingsprogramme für eine Seite.
-- **Zurücknehmen, Korrektur und Wertung** wie beim Dart Bot.
+- **Zurücknehmen und Wertung** wie beim Dart Bot. Eine Korrektur, durch die spätere Aufnahmen des Ghosts in ein anderes Leg rutschen würden, lehnt die App ab. Dann hilft Zurücknehmen.
+- **Fehlen die Legs** auf dem Gerät, wirft er nicht von selbst, und die Tasten sind frei. Erfunden wird nichts.
 
 ## Rückgängig und Korrektur
 

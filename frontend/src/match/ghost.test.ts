@@ -24,14 +24,14 @@ describe('the ghost', () => {
         expect(state.winner).toBe(1)
         break
       }
-      const own = state.thrower === 'ghost' ? ghostVisit(ghost, state) : { visit: darts('S1', 'S1', 'S1'), date: null }
+      const own = state.thrower === 'ghost' ? ghostVisit(x100, ghost, state)! : { visit: darts('S1', 'S1', 'S1'), date: null }
       if (own.date) seen.push(own.date)
       events.push({ id: String(events.length), type: 'visit', payload: { ...own.visit, participant: state.thrower! } })
     }
     expect(seen).toEqual(['2026-11-01', '2026-11-01', '2026-12-01'])
     expect(events[1].payload).toEqual({ kind: 'total', total: 60, participant: 'ghost' })
     // Taken back to the start of the second leg, it throws that one again.
-    expect(ghostVisit(ghost, replay(x100, sides, events.slice(0, 4)))).toEqual({ visit: short.visits[0], date: short.date })
+    expect(ghostVisit(x100, ghost, replay(x100, sides, events.slice(0, 4)))).toEqual({ visit: short.visits[0], date: short.date })
   })
 
   it('hits nothing where nothing is recorded', () => {
@@ -39,10 +39,12 @@ describe('the ghost', () => {
     const ghost: Ghost = { kind: 'best', legs: [{ date: '2026-12-01', result: 60, darts: 3, visits: [{ kind: 'total', total: 60 }] }] }
     const tie: MatchEvent[] = ['me', 'ghost', 'me'].map((participant, i) => ({ id: String(i), type: 'visit', payload: { participant, kind: 'total', total: i < 2 ? 60 : 1 } }))
     const state = replay(config, sides, tie)
-    const { visit, date } = ghostVisit(ghost, state)
+    const { visit, date } = ghostVisit(config, ghost, state)!
     expect([visit, date]).toEqual([darts('M', 'M', 'M'), null])
     expect(replay(config, sides, [...tie, { id: 'x', type: 'visit', payload: { ...visit, participant: 'ghost' } }]).winner).toBe(0)
-    expect(ghostVisit(undefined, state).visit).toEqual(visit)
+    // Without its legs, or where one should be there, nothing is made up.
+    expect(ghostVisit(config, undefined, state)).toBeNull()
+    expect(ghostVisit(x100, { kind: 'best', legs: [{ ...short, visits: [] }] }, replay(x100, sides, tie.slice(0, 1)))).toBeNull()
   })
 
   it('is found by the rules, whatever the format', () => {

@@ -31,6 +31,17 @@ it('keeps the legs for later without a connection, until they are forgotten', as
   await expect(load(queries)).rejects.toThrow('offline')
 })
 
+it('keeps the newer of two answers, whichever comes first', async () => {
+  const queries = new QueryClient()
+  let first = (_: GhostRules[]) => {}
+  ghosts.mockReturnValueOnce(new Promise((resolve) => { first = resolve })).mockResolvedValueOnce([])
+  const loading = load(queries)
+  await load(new QueryClient())
+  first(some)
+  await loading
+  expect(await vault.load('ghosts')).toEqual([])
+})
+
 it('does not keep an answer that comes too late', async () => {
   for (const meanwhile of [async (q: QueryClient) => forgetPlayed(q), () => vault.unlock(2, OTHER_KEY, 60)]) {
     await vault.unlock(1, KEY, 60)

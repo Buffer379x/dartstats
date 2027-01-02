@@ -8,11 +8,20 @@ import { ownCache } from './ownCache'
 
 /** Nobody waits longer than this for what is only a shortcut. */
 const PATIENCE = 3_000
+/** How soon to ask again after an answer did not come in time. */
+const AGAIN = 15_000
 
-async function ask(): Promise<LastMatch | null> {
+/** `asked`: when, by the clock of this device. */
+interface Answer {
+  asked: number
+  last: LastMatch | null
+}
+
+async function ask(): Promise<Answer> {
+  const asked = Date.now()
   const late = AbortSignal.timeout(PATIENCE)
   try {
-    return (await api.lastMatch(late)) ?? null
+    return { asked, last: (await api.lastMatch(late)) ?? null }
   } catch (error) {
     throw late.aborted ? new ApiError(0, 'offline') : error
   }
@@ -28,20 +37,23 @@ const counts = ({ meta }: LocalMatch) =>
  * What the account has started last, on whatever device. Kept by the server, so that it is the same everywhere
  * and gone once the matches are. A match the server does not have yet counts as well.
  */
-async function loadLastSetup(): Promise<LastMatch | null> {
+async function loadLastSetup(): Promise<{ last: LastMatch | null; cached: boolean }> {
+  // Looked at before asking: what is uploaded in the meantime may be missing in the answer.
+  const own = (await loadAllLocal()).filter(counts)
   const { value, cached } = await cache.load().catch((error: unknown) => {
     if (error instanceof ApiError && error.isTransient) return { value: null, cached: true }
     throw error
   })
-  // While the server is out of reach also those it did have: they may be newer than its last answer.
-  const local = (await loadAllLocal()).filter((m) => (cached || m.create !== null) && counts(m)).map((m): LastMatch => ({
+  // Of the uploaded ones only those its last answer cannot have known. The others may have been left out of it on purpose.
+  const local = own.filter((m) => m.create !== null || (cached && value && Date.parse(m.meta.startedAt) > value.asked)).map((m): LastMatch => ({
     startedAt: m.meta.startedAt,
     config: m.meta.config,
     sides: m.meta.sides.map((side) => ({ name: side.name, playerIds: side.members.map((member) => member.playerId) })),
     remote: m.meta.remote,
     ghost: m.ghost ?? null,
   }))
-  return [value, ...local].reduce((last, next) => (!last || (next && Date.parse(next.startedAt) > Date.parse(last.startedAt)) ? next : last), null)
+  const last = [value?.last ?? null, ...local].reduce((newest, next) => (!newest || (next && Date.parse(next.startedAt) > Date.parse(newest.startedAt)) ? next : newest), null)
+  return { last, cached }
 }
 
 export const lastSetupQuery = { queryKey: ['last-setup'], queryFn: loadLastSetup, networkMode: 'always', retry: false } as const
@@ -51,4 +63,6 @@ export function forgetLastSetup(queries: QueryClient): void {
   queries.removeQueries({ queryKey: lastSetupQuery.queryKey })
 }
 
-export const useLastSetup = () => useQuery(lastSetupQuery)
+/** Shown without the server, it may be out of date although there is a connection. So it is asked for again. */
+export const useLastSetup = () =>
+  useQuery({ ...lastSetupQuery, select: ({ last }) => last, refetchInterval: (query) => (query.state.data?.cached ? AGAIN : false) })

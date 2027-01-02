@@ -221,7 +221,7 @@
     "noneHere": "noch kein Leg mit diesen Regeln",
     "fromLegs_one": "Aus {{count}} Leg",
     "fromLegs_other": "Aus {{count}} Legs",
-    "randomHint": "Für jedes Leg im Match wird eines deiner früheren Legs gezogen.",
+    "randomHint": "Gezogen werden bis zu 10 deiner früheren Legs. Dauert das Match länger, beginnt er von vorn.",
     "change": "Auswahl ändern",
     "chooseTitle": "Legs für den Ghost",
     "chooseHint": "Der Ghost wirft sie in der Reihenfolge, in der du sie antippst, höchstens {{count}}. Danach beginnt er von vorn.",
@@ -238,7 +238,9 @@
     "legDarts_other": "{{value}} Darts",
     "legPoints_one": "{{value}} Punkt",
     "legPoints_other": "{{value}} Punkte",
-    "more": "Mehr laden"
+    "more": "Mehr laden",
+    "place": "Platz {{place}}",
+    "chooseClear": "Auswahl aufheben"
   },
   "match": {
     "leg": "Leg {{leg}}",
@@ -714,7 +716,8 @@
     "courseTargets": "Ziele im Verlauf",
     "courseLeg": "Leg",
     "courseStart": "Beginn",
-    "courseRest": "Rest {{rest}}"
+    "courseRest": "Rest {{rest}}",
+    "courseLines": "Linien ein- und ausblenden"
   },
   "ranking": {
     "by": "Rangfolge nach",

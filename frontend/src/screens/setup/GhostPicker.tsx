@@ -5,7 +5,7 @@ import { ApiError } from '../../api/client'
 import { api } from '../../api/endpoints'
 import type { GhostLeg } from '../../api/types'
 import type { GameConfig } from '../../engine'
-import { ghostAverage, legKey } from '../../match/ghost'
+import { ghostAverage, legKeys } from '../../match/ghost'
 import { errorText, fmtDate, fmtDec, fmtInt } from '../../ui/format'
 import { Modal } from '../../ui/Modal'
 import { programKey } from '../../ui/modes'
@@ -28,7 +28,7 @@ export function GhostPicker({
 }) {
   const { t } = useTranslation()
   const [sort, setSort] = useState<'recent' | 'best'>('recent')
-  const [legs, setLegs] = useState<readonly GhostLeg[]>(chosen)
+  const [picked, setPicked] = useState<readonly { key: string; leg: GhostLeg }[]>(() => legKeys(chosen).map((key, i) => ({ key, leg: chosen[i] })))
   const query = useInfiniteQuery({
     queryKey: ['ghost-legs', programKey(config), sort],
     queryFn: ({ pageParam, signal }) => {
@@ -43,7 +43,7 @@ export function GhostPicker({
     networkMode: 'always',
   })
   const all = query.data?.pages.flatMap((page) => page.legs) ?? []
-  const keys = legs.map(legKey)
+  const allKeys = legKeys(all)
   const offline = query.error instanceof ApiError && query.error.isTransient
 
   const figures = (leg: GhostLeg) => {
@@ -62,14 +62,20 @@ export function GhostPicker({
           <Button variant="ghost" onClick={onClose}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" disabled={legs.length === 0} onClick={() => onChoose([...legs])}>
-            {legs.length === 0 ? t('ghost.chooseNone') : t('ghost.chooseDone', { count: legs.length })}
+          <Button variant="primary" disabled={picked.length === 0} onClick={() => onChoose(picked.map(({ leg }) => leg))}>
+            {picked.length === 0 ? t('ghost.chooseNone') : t('ghost.chooseDone', { count: picked.length })}
           </Button>
         </>
       }
     >
       <div className="stack">
         <p className="small muted">{t('ghost.chooseHint', { count: MOST })}</p>
+        {/* What was chosen may be further down, or not there any more. */}
+        {picked.length > 0 ? (
+          <Button size="sm" onClick={() => setPicked([])}>
+            {t('ghost.chooseClear')}
+          </Button>
+        ) : null}
         <SegmentedControl
           full
           ariaLabel={t('ghost.sort')}
@@ -85,17 +91,17 @@ export function GhostPicker({
           <>
             <ul className="ghost-legs">
               {all.map((leg, i) => {
-                const key = legKey(leg)
-                const place = keys.indexOf(key)
+                const key = allKeys[i]
+                const place = picked.findIndex((one) => one.key === key)
                 const [main, more] = figures(leg)
                 return (
-                  <li key={`${key}#${i}`}>
+                  <li key={key}>
                     <button
                       type="button"
                       className="ghost-leg"
                       aria-pressed={place >= 0}
-                      disabled={place < 0 && legs.length >= MOST}
-                      onClick={() => setLegs(place < 0 ? [...legs, leg] : legs.filter((_, at) => at !== place))}
+                      disabled={place < 0 && picked.length >= MOST}
+                      onClick={() => setPicked(place < 0 ? [...picked, { key, leg }] : picked.filter((one) => one.key !== key))}
                     >
                       <span className="grow">
                         <span>{fmtDate(leg.date)}</span>
@@ -108,6 +114,7 @@ export function GhostPicker({
                         {more ? <span className="small muted">{more}</span> : null}
                       </span>
                       <span className="ghost-leg-place fig" aria-hidden="true">{place < 0 ? '' : place + 1}</span>
+                      {place < 0 ? null : <span className="sr-only">{t('ghost.place', { place: place + 1 })}</span>}
                     </button>
                   </li>
                 )

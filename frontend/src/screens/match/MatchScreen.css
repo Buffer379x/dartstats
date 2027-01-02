@@ -788,7 +788,7 @@
 }
 
 .input-board .dartboard-svg {
-  width: min(100%, var(--board, 46dvh));
+  width: min(100%, var(--board, min(46dvh, 400px)));
 }
 
 .keys-board {
@@ -1092,7 +1092,7 @@
   }
 
   .match-phone .input-board .dartboard-svg {
-    width: calc(100dvh - 104px - var(--safe-bottom));
+    width: min(calc(100dvh - 104px - var(--safe-bottom)), 340px);
   }
 
   /* As many rows as the keys have, so that the last one lies where the key to the board was. */
@@ -1185,6 +1185,12 @@
     grid-auto-flow: row;
   }
 
+  /* With many players in Killer there are more rows than fit. */
+  .score-input > .keys-killer {
+    max-height: var(--board);
+    overflow-y: auto;
+  }
+
   /*
    * In Cricket the marks need the room. There the keys stay low, and the dartboard lies over the last rows
    * of the marks, which can be scrolled out from below it.
@@ -1194,7 +1200,7 @@
     grid-template-rows: minmax(0, 1fr) var(--low);
   }
 
-  .match-phone .stage-cricket .stage-board {
+  .match-phone .stage-cricket .cricket-table {
     position: relative;
   }
 
@@ -1207,7 +1213,7 @@
     min-height: var(--low);
   }
 
-  .match-phone .stage-cricket:has(.input-board) .stage-board::after {
+  .match-phone .stage-cricket:has(.input-board) .cricket-table::after {
     content: "";
     position: absolute;
     top: 100%;

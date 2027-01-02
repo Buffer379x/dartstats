@@ -49,5 +49,11 @@ test('the title is at the same height on every page', async ({ page }) => {
     await page.waitForLoadState('networkidle')
     heights[path] = Math.round((await title.boundingBox())!.y * 2) / 2
   }
+  // One with a line below its title.
+  await page.goto('/tournaments')
+  await page.locator('main .list button').first().click()
+  await expect(page.locator('.page-sub')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  heights.tournament = Math.round((await page.getByRole('heading', { level: 1 }).boundingBox())!.y * 2) / 2
   expect(new Set(Object.values(heights)), JSON.stringify(heights)).toHaveProperty('size', 1)
 })

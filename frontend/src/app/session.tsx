@@ -75,6 +75,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (current.current.status === 'ready' && current.current.me.id !== session.user.id) queries.clear()
     await vault.unlock(session.user.id, session.offlineKey, session.sessionLifetimeMinutes)
     await vault.save('cache', 'me', session.user)
+    // Up to 0.11.0 each device kept its own, which stayed after a reset.
+    await vault.remove('last-setup')
     const known = current.current.status === 'ready' ? current.current.me.id : null
     if (known !== session.user.id) accounts?.postMessage(session.user.id)
     setState({ status: 'ready', me: session.user, offline: false })

@@ -27,9 +27,16 @@ export const chosenGhost = (legs: readonly GhostLeg[]): Ghost => ({
   legs: legs.map(({ date, result, darts, visits }) => ({ date, result, darts, visits })),
 })
 
-/** Tells legs apart. Two that are alike in all of it throw the same. */
-export const legKey = (leg: GhostLeg) =>
-  `${leg.date}/${leg.visits.map((v) => (v.kind === 'darts' ? v.darts.join() : `${v.total}:${v.dartsUsed}`)).join(' ')}`
+/** Tells legs apart by what was thrown. Of several in one match that are alike in all of it, each counts. */
+export function legKeys(legs: readonly GhostLeg[]): string[] {
+  const seen = new Map<string, number>()
+  return legs.map((leg) => {
+    const thrown = `${leg.date}/${leg.visits.map((v) => (v.kind === 'darts' ? v.darts.join() : `${v.total}:${v.dartsUsed}:${v.doubleAttempts}`)).join(' ')}`
+    const before = seen.get(thrown) ?? 0
+    seen.set(thrown, before + 1)
+    return `${thrown}#${before}`
+  })
+}
 
 /** What the legs amount to on average: three darts in X01, darts around the clock, otherwise points. */
 export function ghostAverage(config: GameConfig, legs: readonly GhostLeg[]): number {

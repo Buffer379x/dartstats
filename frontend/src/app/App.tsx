@@ -69,7 +69,8 @@ function AppRoutes() {
           ) : state.status === 'anonymous' ? (
             <AuthScreen bannerMessage={authBanner} />
           ) : (
-            <Shell>
+            // Nothing of a screen may stay for another account.
+            <Shell key={state.me.id}>
               <Routes>
                 <Route path="/" element={<HomeScreen />} />
                 <Route path="/play" element={<NewMatchScreen />} />

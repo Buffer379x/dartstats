@@ -114,7 +114,7 @@ test('statistics of one match: live, afterwards, in the history and on the stati
     await expect(view.getByText('7 erfasste Darts')).toBeVisible()
     await expect(view.getByText('1 Treffer aus 1 Versuchen')).toBeVisible()
     await expect(view.getByText('1/1 (100')).toBeVisible()
-    await view.getByRole('button', { name: 'Cleo' }).click()
+    await view.getByRole('group', { name: 'Spieler' }).getByRole('button', { name: 'Cleo' }).click()
     await expect(view.getByText('6 erfasste Darts')).toBeVisible()
     await expectNoSidewaysScroll(page)
   }

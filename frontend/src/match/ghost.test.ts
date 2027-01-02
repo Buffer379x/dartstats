@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Ghost, GhostLeg, GhostRules, GhostVisit } from '../api/types'
 import { replay, type GameConfig, type MatchEvent } from '../engine'
 import { botLevel, botsIn, GHOST_ID, ghostPlayer, knownBot, undoSteps } from './bots'
-import { canHaveGhost, chosenGhost, ghostAverage, ghostOf, ghostRules, ghostVisit, legKey, nextGhost } from './ghost'
+import { canHaveGhost, chosenGhost, ghostAverage, ghostOf, ghostRules, ghostVisit, legKeys, nextGhost } from './ghost'
 import type { LocalMatch } from './localMatch'
 
 const format = { type: 'first_to', legs: 2, sets: 1 } as const
@@ -78,8 +78,8 @@ describe('the ghost', () => {
     expect(chosenGhost([{ ...long, against: ['Cleo'] } as GhostLeg, short])).toEqual({ kind: 'chosen', legs: [long, short] })
     // The server may give the fields back in another order.
     const again = { ...long, visits: [{ total: 60, kind: 'total' }, { doubleAttempts: 1, dartsUsed: 1, total: 40, kind: 'total' }] } as GhostLeg
-    expect(legKey(again)).toBe(legKey(long))
-    expect(legKey(short)).not.toBe(legKey(long))
+    expect(legKeys([again])).toEqual(legKeys([long]))
+    expect(new Set(legKeys([long, short, again])).size).toBe(3)
   })
 
   it('goes on with its next leg in a rematch, unless it is the best one', () => {

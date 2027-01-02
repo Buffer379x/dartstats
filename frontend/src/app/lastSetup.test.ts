@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { LastMatch, Me, MatchContext, Player } from '../api/types'
 import type { GameConfig } from '../engine'
-import { newLocalMatch, saveLocal } from '../match/localMatch'
+import { loadAllLocal, newLocalMatch, saveLocal } from '../match/localMatch'
 import * as vault from '../offline/vault'
 import { forgetPlayed } from './ghosts'
 import { lastSetupQuery } from './lastSetup'
@@ -14,7 +14,7 @@ vi.mock('../api/endpoints', () => ({ api: { lastMatch } }))
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))
 const config: GameConfig = { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 3, sets: 1 } }
 const server: LastMatch = { startedAt: '2026-12-01T10:00:00.000Z', config, sides: [{ name: null, playerIds: ['ada'] }, { name: null, playerIds: ['cleo'] }], remote: false, ghost: null }
-const load = () => new QueryClient().fetchQuery({ ...lastSetupQuery, retry: false })
+const load = async () => (await new QueryClient().fetchQuery(lastSetupQuery)).last
 const offline = () => lastMatch.mockRejectedValue(new ApiError(0, 'offline'))
 
 /** Played on this device. `uploaded`: the server has it. */
@@ -44,7 +44,19 @@ it('is what the server knows, and nothing if it knows nothing', async () => {
   lastMatch.mockResolvedValue(undefined)
   expect(await load()).toBeNull()
   offline()
-  expect(await opponent()).toBe('dora')
+  expect(await load()).toBeNull()
+  // Begun after that answer, so the server could not have told of it.
+  await local('eva', new Date(Date.now() + 1000).toISOString(), { uploaded: true })
+  expect(await opponent()).toBe('eva')
+})
+
+it('does not miss a match that is uploaded while the server is being asked', async () => {
+  await local('new', '2026-12-03T10:00:00.000Z')
+  lastMatch.mockImplementation(async () => {
+    for (const match of await loadAllLocal()) await saveLocal({ ...match, create: null })
+    return server
+  })
+  expect(await opponent()).toBe('new')
 })
 
 it('is a newer match the server does not have yet, but no exercise and nothing of somebody else', async () => {

@@ -26,7 +26,7 @@ final class Ghosts
     /** So long that nobody gets there, only as a limit for what is sent. */
     const VISITS = 500;
 
-    private const RULES = 20;
+    private const RULES = 40;
 
     /** So many legs to choose from at a time. */
     private const PAGE = 30;
@@ -118,10 +118,13 @@ final class Ghosts
     private static function find(string $player): array
     {
         $ghosts = [];
-        foreach (array_slice(self::played($player), 0, self::RULES) as ['config' => $rules, 'ended' => $ended]) {
+        foreach (self::played($player) as ['config' => $rules, 'ended' => $ended]) {
             $legs = self::legs($rules, $ended);
             if ($legs) {
                 $ghosts[] = ['config' => $rules] + self::choose($rules, $legs);
+            }
+            if (count($ghosts) === self::RULES) {
+                break;
             }
         }
 

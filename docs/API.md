@@ -38,7 +38,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/pulse` | `Pulse`: je Bereich eine Marke ohne eigene Bedeutung. Eine andere als zuvor heißt, dass sich dort etwas geändert hat, was ich sehen darf |
-| GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs`, `random` ist bei jeder Anfrage eine andere Auswahl. `total` zählt alle Legs dieser Regeln, auch die nicht mitgeschickten |
+| GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 40, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs`, `random` ist bei jeder Anfrage eine andere Auswahl. `total` zählt alle Legs dieser Regeln, auch die nicht mitgeschickten |
 | GET | `/me/ghosts/legs` | `{ legs: GhostLegChoice[], total }`: alle eigenen Legs zum Auswählen, 30 auf einmal. `rules` ist `config` aus `/me/ghosts` als JSON, `sort` `recent` oder `best`, `offset` die Zahl der schon geladenen. `against` nennt die Gegner und gehört nicht in `CreateMatchRequest` |
 | GET | `/me/last-match` | `LastMatch`: Regeln, Aufstellung und Ghost des zuletzt begonnenen eigenen Matches, 204 ohne eines. Ohne Turniere, ohne Training allein und ohne Matches, deren Teilnahme abgelehnt ist, also auch nach dem Zurücksetzen |
 | GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |

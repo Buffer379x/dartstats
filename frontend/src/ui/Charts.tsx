@@ -227,6 +227,7 @@ export function CourseChart({
   /** What belongs to a number of points, shown next to it. */
   note?: (points: number) => string
 }) {
+  const { t } = useTranslation()
   const [ref, width] = useWidth(560)
   const [hoverRound, setHover] = useState<number | null>(null)
   const [hidden, setHidden] = useState<readonly number[]>([])
@@ -262,7 +263,7 @@ export function CourseChart({
   return (
     <div>
       {series.length > 1 ? (
-        <div className="course-names">
+        <div className="course-names" role="group" aria-label={t('stats.courseLines')}>
           {series.map((s, n) => (
             <button
               key={n}

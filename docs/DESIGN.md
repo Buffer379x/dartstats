@@ -91,7 +91,7 @@ Die Anzeige für den Fernseher (`/tv`) ist dieselbe Tafel ohne Tasten. Alle Grö
 
 ## Die Seite `/about`
 
-Sie wirbt mit dem, was die App ist: oben die echte Tafel und das echte Board mit einem offenen Leg (`LastLeg`, dieselbe Engine), darunter Bilder aus der App. Farben, Schrift und Bedienelemente sind die der App, nur die Überschriften sind größer (`--text-headline`, `--text-display`, nirgends sonst). Keine Überzeilen, keine Kacheln, kein Werbespruch am Namen. Die Bilder gibt es je Sprache und Design, für schmale Bildschirme vom Handy. Sie entstehen mit `ABOUT_SHOTS=1 npx playwright test about-shots --project=desktop-chromium` aus der Demo und werden nach sichtbaren Änderungen neu aufgenommen. Der Service Worker lädt sie nicht vor.
+Sie wirbt mit dem, was die App ist: oben die echte Tafel und das echte Board mit einem offenen Leg (`LastLeg`, dieselbe Engine), darunter Bilder aus der App. Einige davon stehen auf gezeichneten Geräten (`Device`: Laptop, iPad, Handy, Fernseher, reines CSS, Maße relativ zur Breite), damit man sieht, wo DartStats überall läuft. Die Geräte stehen nie hinter Text, und auf ihnen sind immer echte Bilder der App. Farben, Schrift und Bedienelemente sind die der App, nur die Überschriften sind größer (`--text-headline`, `--text-display`, nirgends sonst). Keine Überzeilen, keine Kacheln, kein Werbespruch am Namen. Die Bilder gibt es je Sprache und Design, für schmale Bildschirme vom Handy. Sie entstehen mit `ABOUT_SHOTS=1 npx playwright test about-shots --project=desktop-chromium` aus der Demo und werden nach sichtbaren Änderungen neu aufgenommen, mit `ABOUT_SHOTS=home,tv` nur die genannten. Der Service Worker lädt sie nicht vor.
 
 ## Zeitraum und Datum
 

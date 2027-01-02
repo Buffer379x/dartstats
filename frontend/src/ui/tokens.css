@@ -184,6 +184,12 @@
   --focus: #8FE0BC;
   --shadow-sheet: 0 12px 48px rgba(0, 0, 0, 0.5);
 
+  /* Devices around the pictures on /about */
+  --device: #050605;
+  --device-edge: #4A504D;
+  --device-metal: #6B726E;
+  --device-shadow: rgba(0, 0, 0, 0.7);
+
   /* Dartboard */
   --board-surround: #0B0C0B;
   --board-dark: #1B1D1C;
@@ -259,6 +265,11 @@
   --scrim: rgba(20, 24, 22, 0.42);
   --focus: #0B6B48;
   --shadow-sheet: 0 12px 48px rgba(20, 24, 22, 0.22);
+
+  --device: #121413;
+  --device-edge: #3C423F;
+  --device-metal: #BCC2BE;
+  --device-shadow: rgba(20, 24, 22, 0.38);
 
   --board-surround: #1B1D1C;
   --board-dark: #222524;

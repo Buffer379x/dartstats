@@ -9,6 +9,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ### Neu
 
 - Drei neue Stimmen für die Ansagen: „Caller“, „Ruhig“ und „Klar“, auf Deutsch und Englisch, auch ohne Internet. Auswählen und anhören im Profil, im Menü des Matches und auf der Anzeige für den Fernseher. Die Stimme des Geräts bleibt als vierte Möglichkeit
+- `/about` zeigt DartStats jetzt auch auf Laptop, iPad, Handy und Fernseher, dazu Cricket und die Auswertung nach einem Match
 
 ### Behoben
 

@@ -1019,8 +1019,7 @@
     "minus": "Minus {{points}}",
     "requires": "{{name}}, you require {{points}}",
     "leg": "Game shot. Leg {{leg}} goes to {{name}}",
-    "match": "Game shot, and the match, {{name}}",
-    "killer": "Killer"
+    "match": "Game shot, and the match, {{name}}"
   },
   "codes": {
     "code": "Code",
@@ -1587,7 +1586,7 @@
     "cup": "Choose the players, draw, play. Every result moves on by itself in the bracket or the table, and a league runs over several seasons.",
     "cupAlt": "A bracket with results",
     "tvTitle": "The score for the whole room",
-    "tv": "Connect the television or an old tablet with a code, and everybody can follow. The device needs no account.",
+    "tv": "Connect the television or an old tablet with a code, and everybody can follow while you enter the darts on the phone. The device needs no account.",
     "tvAlt": "The score in large figures on the television",
     "gamesTitle": "More than 501",
     "games": "Alone, in pairs, with up to eight players or in teams, in legs and sets. Every game comes with a guide and an example.",
@@ -1605,6 +1604,13 @@
     "factUpdate": "Updates with one click",
     "factUpdateText": "Signed, with a backup first and a way back.",
     "invented": "The names and results in the pictures are made up.",
-    "hitsAlt": "The hits: a board on which the fields hit most often are darker"
+    "hitsAlt": "The hits: a board on which the fields hit most often are darker",
+    "devicesTitle": "On the computer, the iPad, the phone",
+    "devices": "DartStats runs in the browser, no app store needed. Put it on the home screen and it opens like an app, and every device knows the same scores.",
+    "devicesAltHome": "The start page on a laptop",
+    "devicesAltResult": "A finished match on the iPad: result, figures and course of the points",
+    "devicesAltPlay": "A new match on the phone: choosing the game",
+    "tvAltPhone": "In front of it a phone with the same match, where the darts are entered",
+    "gamesAlt": "Cricket on the iPad: the board with the marks and the keys"
   }
 }

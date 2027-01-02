@@ -1016,8 +1016,7 @@
     "minus": "Minus {{points}}",
     "requires": "{{name}} braucht {{points}}",
     "leg": "Game Shot. Leg {{leg}} geht an {{name}}",
-    "match": "Game Shot. Das Match geht an {{name}}",
-    "killer": "Killer"
+    "match": "Game Shot. Das Match geht an {{name}}"
   },
   "codes": {
     "code": "Code",
@@ -1584,7 +1583,7 @@
     "cup": "Spieler wählen, auslosen, losspielen. Jedes Ergebnis rückt von selbst im Turnierbaum oder in der Tabelle weiter, und eine Liga geht über mehrere Saisons.",
     "cupAlt": "Ein Turnierbaum mit Ergebnissen",
     "tvTitle": "Der Spielstand für den ganzen Raum",
-    "tv": "Den Fernseher oder ein altes Tablet mit einem Code verbinden, und alle sehen mit. Ein Konto braucht das Gerät nicht.",
+    "tv": "Den Fernseher oder ein altes Tablet mit einem Code verbinden, und alle sehen mit, während ihr am Handy eingebt. Ein Konto braucht das Gerät nicht.",
     "tvAlt": "Der Spielstand in großen Zahlen auf dem Fernseher",
     "gamesTitle": "Mehr als 501",
     "games": "Allein, zu zweit, mit bis zu acht Spielern oder in Teams, in Legs und Sätzen. Zu jedem Spiel gibt es eine Anleitung mit Beispiel.",
@@ -1602,6 +1601,13 @@
     "factUpdate": "Updates mit einem Klick",
     "factUpdateText": "Signiert, mit Backup davor und einem Weg zurück.",
     "invented": "Namen und Ergebnisse auf den Bildern sind erfunden.",
-    "hitsAlt": "Das Trefferbild: ein Board, auf dem die häufig getroffenen Felder dunkler sind"
+    "hitsAlt": "Das Trefferbild: ein Board, auf dem die häufig getroffenen Felder dunkler sind",
+    "devicesTitle": "Am Rechner, am iPad, am Handy",
+    "devices": "DartStats läuft im Browser, ohne App-Store. Auf den Startbildschirm gelegt öffnet es sich wie eine App, und jedes Gerät kennt denselben Stand.",
+    "devicesAltHome": "Die Startseite auf einem Laptop",
+    "devicesAltResult": "Ein beendetes Match auf dem iPad: Ergebnis, Werte und Punkteverlauf",
+    "devicesAltPlay": "Ein neues Match auf dem Handy: die Auswahl der Spiele",
+    "tvAltPhone": "Davor ein Handy mit demselben Match, auf dem gerade eingegeben wird",
+    "gamesAlt": "Cricket auf dem iPad: die Tafel mit den Marks und die Tasten"
   }
 }

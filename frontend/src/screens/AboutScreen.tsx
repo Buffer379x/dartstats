@@ -5,6 +5,7 @@ import type { Locale } from '../api/types'
 import { useSession } from '../app/session'
 import { BrandMark } from '../ui/icons'
 import { SegmentedControl } from '../ui/primitives'
+import { Device, type DeviceKind } from './about/Device'
 import { LastLeg } from './about/LastLeg'
 import './AboutScreen.css'
 
@@ -37,6 +38,15 @@ const Text = ({ title, children }: { title: string; children: ReactNode }) => (
     {children}
   </div>
 )
+
+/** A picture on the device it was taken on. */
+function Mockup({ kind, className, ...shot }: { kind: DeviceKind; name: string; size: Size; alt: string; className?: string }) {
+  return (
+    <Device kind={kind} className={className}>
+      <Shot {...shot} />
+    </Device>
+  )
+}
 
 /** What DartStats can do, for everybody who has the address. Shows nothing that belongs to somebody. */
 export function AboutScreen() {
@@ -97,6 +107,17 @@ export function AboutScreen() {
           <Shot name="match" size={TABLET} phone={PHONE} alt={t('about.enterAlt')} />
         </section>
 
+        <section className="about-part about-devices">
+          <Text title={t('about.devicesTitle')}>
+            <p>{t('about.devices')}</p>
+          </Text>
+          <div className="about-group">
+            <Mockup kind="laptop" name="home" size={[1440, 820]} alt={t('about.devicesAltHome')} />
+            <Mockup kind="tablet" name="result" size={[834, 1194]} alt={t('about.devicesAltResult')} className="about-upright" />
+            <Mockup kind="phone" name="play-phone" size={PHONE} alt={t('about.devicesAltPlay')} className="about-small" />
+          </div>
+        </section>
+
         <section className="about-part about-remote">
           <Shot name="remote-ada" size={PHONE} alt={t('about.remoteAltOwn')} className="about-phone" />
           <Text title={t('about.remoteTitle')}>
@@ -134,7 +155,10 @@ export function AboutScreen() {
         </div>
 
         <section className="about-tv">
-          <Shot name="tv" size={[1280, 720]} alt={t('about.tvAlt')} />
+          <div className="about-room">
+            <Mockup kind="tv" name="tv" size={[1280, 720]} alt={t('about.tvAlt')} />
+            <Mockup kind="phone" name="entry-phone" size={PHONE} alt={t('about.tvAltPhone')} className="about-small" />
+          </div>
           <Text title={t('about.tvTitle')}>
             <p>{t('about.tv')}</p>
           </Text>
@@ -147,7 +171,10 @@ export function AboutScreen() {
               <li key={game}>{game}</li>
             ))}
           </ul>
-          <p>{t('about.games')}</p>
+          <div className="about-board">
+            <p>{t('about.games')}</p>
+            <Mockup kind="tablet" name="cricket" size={TABLET} alt={t('about.gamesAlt')} />
+          </div>
         </section>
 
         <section className="about-part about-own">

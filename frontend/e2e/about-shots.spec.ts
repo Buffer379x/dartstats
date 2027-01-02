@@ -11,7 +11,9 @@ test.skip(!process.env.ABOUT_SHOTS, 'only takes pictures')
 test.setTimeout(600_000)
 
 const DIR = 'src/screens/about/shots'
-type Visits = [string, number][]
+/** ABOUT_SHOTS=home,tv takes only these. */
+const only = process.env.ABOUT_SHOTS === '1' ? [] : (process.env.ABOUT_SHOTS ?? '').split(',')
+type Visits = ([string, number] | string[])[]
 
 async function call<T>(page: Page, method: string, path: string, body?: unknown): Promise<T> {
   return page.evaluate(async ([method, path, body]) => {
@@ -48,6 +50,7 @@ test('pictures for /about', async ({ browser, baseURL }) => {
   }
 
   const save = async (page: Page, name: string, part?: Locator, wait = 900) => {
+    if (only.length > 0 && !only.includes(name.split('.')[0])) return
     await page.waitForTimeout(wait)
     await page.mouse.move(0, 0)
     const png = await (part ?? page).screenshot({ animations: 'disabled' })
@@ -80,9 +83,9 @@ test('pictures for /about', async ({ browser, baseURL }) => {
     const { leaseEpoch } = await call<{ leaseEpoch: number }>(page, 'GET', `/matches/${id}`)
     await call(page, 'POST', `/matches/${id}/events`, {
       deviceId: device, leaseEpoch, baseVersion: 0,
-      events: visits.map(([kind, total], i) => ({
+      events: visits.map((visit, i) => ({
         id: crypto.randomUUID(), createdAt: at, type: 'visit',
-        payload: { participant: sides[i % sides.length].members[0].id, kind, total },
+        payload: { participant: sides[i % sides.length].members[0].id, ...(typeof visit[1] === 'number' ? { kind: visit[0], total: visit[1] } : { kind: 'darts', darts: visit }) },
       })),
     })
     return id
@@ -129,6 +132,41 @@ test('pictures for /about', async ({ browser, baseURL }) => {
       await call(ada, 'DELETE', '/me/board')
       await tv.context().close()
 
+      // On drawn devices. The camera of the phone and the edge below are left free by the app itself.
+      const small = await device('ada', phone, 2, language, theme, true)
+      await small.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+        document.head.append(Object.assign(document.createElement('style'), { textContent: ':root:root { --safe-top: 50px; --safe-bottom: 20px }' }))
+      }))
+      // On the phone in front of the television, with the darts that are not shown there yet.
+      const entered = await begin(small, [idOf('Ada'), idOf('Ben')], totals(100, 60, 140, 85, 60, 121, 60, 45))
+      await small.goto(`/match/${entered}`)
+      await shortcut(small).first().click()
+      await save(small, as('entry-phone'))
+      await call(small, 'DELETE', `/matches/${entered}`)
+      await small.goto('/play')
+      await expect(small.locator('.player-pool')).toBeAttached()
+      await save(small, as('play-phone'))
+      await small.context().close()
+
+      const cricket = await begin(ada, [idOf('Ada'), idOf('Ben')], [
+        ['T20', 'S20', 'S19'], ['T19', 'S18', 'M'], ['T18', 'S19', 'M'], ['S20', 'T17', 'M'], ['T17', 'S16', 'M'], ['S20', 'S20', 'S16'], ['S18', 'T16', 'SB'], ['S18', 'S18', 'DB'],
+      ], { config: { mode: 'cricket', variant: 'standard', format: { type: 'first_to', legs: 3, sets: 1 } } })
+      await ada.goto(`/match/${cricket}`)
+      await expect(ada.getByTestId('score-0')).toBeVisible()
+      await save(ada, as('cricket'))
+      await call(ada, 'DELETE', `/matches/${cricket}`)
+
+      const upright = await device('ada', { width: 834, height: 1194 }, 1.25, language, theme, true)
+      const over = await begin(upright, [idOf('Ada'), idOf('Ben')], [
+        ['T20', 'T20', 'S20'], ['T20', 'S20', 'S20'], ['T20', 'S20', 'S20'], ['S20', 'S20', 'S5'], ['S20', 'S20', 'S20'], ['T19', 'S20', 'S4'],
+        ['T20', 'S20', 'S5'], ['T20', 'T20', 'S20'], ['T20', 'S16', 'D20'],
+      ], { config: { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } } })
+      await upright.goto(`/match/${over}`)
+      await expect(upright.locator('.summary')).toBeVisible()
+      await save(upright, as('result'))
+      await call(upright, 'DELETE', `/matches/${over}`)
+      await upright.context().close()
+
       // Two places, one match, at the same moment.
       const remote = await begin(own, [idOf('Ada'), idOf('Ben')], totals(140, 100), { remote: true })
       made.push(remote)
@@ -161,6 +199,12 @@ test('pictures for /about', async ({ browser, baseURL }) => {
       }
       await call(ada, 'DELETE', '/admin/test-data')
       for (const id of made) await call(ada, 'DELETE', `/matches/${id}`)
+
+      // The screen of the laptop without the bar of the browser.
+      const laptop = await device('ada', { width: 1440, height: 820 }, 1.25, language, theme)
+      await laptop.goto('/')
+      await save(laptop, as('home'))
+      await laptop.context().close()
 
       const desk = await device('ada', { width: 1440, height: 900 }, 1.25, language, theme)
       for (const [page, kind] of [[desk, ''], [own, '-phone']] as const) {

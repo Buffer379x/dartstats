@@ -238,12 +238,15 @@ class PlayerDataTest extends TestCase
     public function test_emptying_everything_never_leaves_only_a_blocked_account(): void
     {
         [$admin, $other] = [$this->user('admin'), $this->user('admin')];
-        try {
-            // The other administrator is faster, while the backup is being made.
-            PlayerData::resetAll(true, fn () => DB::table('users')->where('id', $admin->id)->update(['is_active' => false]), $admin);
-            $this->fail();
-        } catch (ApiError $error) {
-            $this->assertSame('data_changed', $error->getMessage());
+        $block = fn () => DB::table('users')->where('id', $admin->id)->update(['is_active' => false]);
+        // The other administrator is faster: while the backup is being made, and right before it all begins.
+        foreach ([$block, fn () => null] as $meanwhile) {
+            try {
+                PlayerData::resetAll(true, $meanwhile, $admin);
+                $this->fail();
+            } catch (ApiError $error) {
+                $this->assertSame('data_changed', $error->getMessage());
+            }
         }
         $this->assertDatabaseHas('users', ['id' => $other->id]);
     }

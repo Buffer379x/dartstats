@@ -159,6 +159,8 @@ final class PlayerData
         $backup();
         DB::transaction(function () use ($guests, $last, $present, $saved) {
             ApiError::ensure($present(true) === $saved, 'data_changed', 409);
+            // Blocked just before that. Nobody would be left to let anybody in.
+            ApiError::ensure(! $last || User::whereKey($last->id)->where('role', 'admin')->where('is_active', true)->exists(), 'data_changed', 409);
             // Participants, events and statistics go with their match.
             DB::table('match_messages')->delete();
             DB::table('matches')->delete();

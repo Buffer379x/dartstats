@@ -26,12 +26,14 @@ const SO_FAR = [100, 140, 85, 121, 81, 108, 65, 100].map((total, i) => visit(i %
 const REST = 170
 const NO_ROUTE: DartCode[] = ['T20', 'T19', 'DB']
 
-/** Darts in the same field stick beside each other. */
+/** Darts in the same field stick beside each other, along the ring, so that none of them leaves it. */
 const stuck = (darts: DartCode[]): BoardPoint[] =>
   darts.flatMap((code, i) => {
     if (code === 'M') return []
     const [x, y] = middleOf(code)
-    return [[x + 7 * darts.slice(0, i).filter((d) => d === code).length, y] as const]
+    const aside = [0, 1, -1][darts.slice(0, i).filter((d) => d === code).length]
+    const r = Math.hypot(x, y)
+    return [r < 1 ? ([x + 4 * aside, y] as const) : ([x - (7 * aside * y) / r, y + (7 * aside * x) / r] as const)]
   })
 
 /** The end of a leg to try out, on the real scoreboard and by the real rules. Nothing of it is stored. */

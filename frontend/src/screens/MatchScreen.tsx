@@ -581,9 +581,10 @@ function MatchScreenInner({ id }: { id: string }) {
   const waiting = isLive && view.turn !== null && !view.canScore && !view.otherTab && conflict === null
   const idle = locked || waiting || waitsForOthers
   const throwing = meta.sides.flatMap((s) => s.members).find((m) => m.id === state.thrower)
-  // Every account decides for itself. For a guest that is whoever enters.
+  // Every account decides for itself. For a guest that is whoever enters. What somebody else has chosen is not known
+  // before the match is on the server.
   const own = me.settings.confirmVisits ?? 'always'
-  const wanted = throwing?.type === 'user' && throwing.playerId !== me.playerId ? throwing.confirm === true : own === 'always' || (own === 'remote' && meta.remote)
+  const wanted = throwing?.type === 'user' && throwing.playerId !== me.playerId ? throwing.confirm !== false : own === 'always' || (own === 'remote' && meta.remote)
   const wantsConfirm = entering ? confirming : wanted
   if (confirming !== wantsConfirm) setConfirming(wantsConfirm)
   const entry = {

@@ -328,9 +328,10 @@ export class MatchSession {
   async close(): Promise<void> {
     const { meta } = this.require()
     if (!meta.remote || meta.closed) return
-    // The last visit may still be on its way.
+    // The last visit may still be on its way. If the match has ended differently in the meantime, nothing is closed.
+    const seen = this.count()
     await this.flush()
-    await api.closeMatch(this.id, this.require().meta.version).catch(() => undefined)
+    await api.closeMatch(this.id, seen).catch(() => undefined)
   }
 
   /** Says whether this account takes part in a match that waits for it. */
@@ -542,6 +543,7 @@ export class MatchSession {
   private async refresh(): Promise<void> {
     const match = this.match
     if (match && (isUnsynced(match) || match.conflict)) return
+    let fresh = true
     try {
       if (!match) {
         const detail = await api.match(this.id)
@@ -559,11 +561,13 @@ export class MatchSession {
         const changes = await api.matchChanges(this.id, match.meta.revision, match.acked.length)
         // Input may have been added while waiting; the upload sorts that out.
         if (this.stopped) return
-        if (changes && this.match === match) await this.merge(match, changes)
+        // The answer is about the copy that was asked for.
+        fresh = this.match === match
+        if (changes && fresh) await this.merge(match, changes)
       }
       this.offline = false
       this.retryDelay = RETRY_MIN
-      this.emit({ fresh: true })
+      this.emit(fresh ? { fresh } : {})
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (error.status === 404) {

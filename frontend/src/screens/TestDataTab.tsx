@@ -163,17 +163,20 @@ function Emptying() {
     () => setWhat(null),
   )
   const all = what === 'all'
+  // What is still being created would come after it.
+  const filling = useIsMutating({ mutationKey: KEY }) > 0
   return (
     <Section title={t('admin.resetSection')}>
       <Block className="block-rows">
         <Setting label={t('admin.resetValues')} hint={t('admin.resetValuesHint')}>
-          <Button variant="danger-soft" onClick={() => setWhat('values')}>
+          <Button variant="danger-soft" disabled={filling} onClick={() => setWhat('values')}>
             {t('players.resetConfirm')}
           </Button>
         </Setting>
         <Setting label={t('admin.resetAll')} hint={t('admin.resetAllHint')}>
           <Button
             variant="danger-soft"
+            disabled={filling}
             onClick={() => {
               setAccounts(false)
               setWhat('all')

@@ -115,14 +115,17 @@ final class TestData
             ], $kind === 'league' ? ['league_id' => $id, 'season' => 1] : ['league_id' => null, 'season' => null], $user);
             DB::table('tournaments')->where('id', $id)->update(['demo' => true, 'created_at' => $time]);
         });
-        // Somebody may really play in it meanwhile. Their match is left to them, and what comes after it too.
+        // Somebody may really play in it meanwhile. Their match is left to them, and what comes after it too. And none
+        // twice: a player who has just been merged no longer fits, and their match stays outside.
+        $tried = [];
         do {
             $t = Tournaments::resource(DB::table('tournaments')->where('id', $id)->firstOrFail(), $user);
-            $open = array_values(array_filter(array_merge(...$t['rounds']), fn ($f) => $f['winner'] === null && $f['match'] === null && ! in_array(null, $f['entrants'], true)));
+            $open = array_values(array_filter(array_merge(...$t['rounds']), fn ($f) => ! in_array($f['id'], $tried, true) && $f['winner'] === null && $f['match'] === null && ! in_array(null, $f['entrants'], true)));
             if (count($open) <= ($kind === 'league' ? 1 : 0)) {
                 return;
             }
             $line = array_map(fn ($e) => $t['entrants'][$e]['members'][0]['playerId'], $open[0]['entrants']);
+            $tried[] = $open[0]['id'];
             $time = $time->addMinutes(25);
             $this->play($user, $line, $config, $time, ['id' => $id, 'fixture' => $open[0]['id']]);
         } while (true);

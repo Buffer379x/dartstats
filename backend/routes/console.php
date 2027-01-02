@@ -111,6 +111,8 @@ Artisan::command('dartstats:rebuild-stats {--match=}', function () {
 });
 Artisan::command('dartstats:prune', function (Backups $backups) {
     $backups->prune();
+    // Left behind by a version that does not know of them.
+    DB::table('match_messages')->whereNotIn('match_id', DB::table('matches')->select('id'))->delete();
 });
 Schedule::command('dartstats:backup --reason=scheduled')->dailyAt('02:00')->when(fn () => Settings::get()['automaticBackups']);
 Schedule::command('dartstats:prune')->dailyAt('03:00');

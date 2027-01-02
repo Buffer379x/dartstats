@@ -91,6 +91,11 @@ export class FakeServer {
         for (const side of match.sides) for (const m of side.members) if (m.consent === 'pending') m.consent = consent
         Object.assign(match, { waiting: false, revision: match.revision + 1, status: consent === 'accepted' ? match.status : 'aborted' })
       }),
+    abortMatch: (id) =>
+      this.respond(() => {
+        const match = this.find(id)
+        return Object.assign(match, { status: 'aborted', waiting: false, revision: match.revision + 1 })
+      }),
     appendEvents: (id: string, body: AppendEventsRequest) =>
       this.respond(() => {
         const match = this.find(id)

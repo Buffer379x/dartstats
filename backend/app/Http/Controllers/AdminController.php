@@ -8,6 +8,7 @@ use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
 use App\Services\Backups;
+use App\Services\MatchWriter;
 use App\Services\PlayerData;
 use App\Services\Settings;
 use App\Services\Updater;
@@ -91,6 +92,9 @@ final class AdminController extends Controller
                 DB::table('tournaments')->where('created_by', $id)->update(['created_by' => null]);
                 DB::table('equipment')->where('user_id', $id)->delete();
                 Accounts::changed($user->profile()->id);
+                MatchWriter::withdraw($id, $user->profile()->id);
+                // They stay with the match, but are nobody's any more.
+                DB::table('match_messages')->where('user_id', $id)->update(['user_id' => null]);
                 DB::table('matches')
                     ->where('controller_user_id', $id)
                     ->orWhereIn('id', DB::table('match_scorekeepers')

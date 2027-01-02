@@ -21,12 +21,18 @@ export const liveMatchesQuery = {
   queryFn: ({ signal }: { signal: AbortSignal }) => api.matches({ status: 'live' }, signal),
 } as const
 
+/** On their own: among many that are running they would be on a later page. */
+const invitationsQuery = {
+  queryKey: ['matches', 'invited'],
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.matches({ status: 'live', invited: '1' }, signal),
+} as const
+
 export const isInvitation = (m: MatchListItem): m is Invitation => m.status === 'live' && typeof m.invitedBy === 'string'
 
 /** Matches in which somebody waits for this account to say yes or no. */
 export function useInvitations(enabled: boolean): { open: Invitation[]; putOff: Invitation[] } {
   const put = useSyncExternalStore(subscribe, () => later)
-  const { data } = useQuery({ ...liveMatchesQuery, enabled })
+  const { data } = useQuery({ ...invitationsQuery, enabled })
   const all = enabled ? (data?.data ?? []).filter(isInvitation) : []
   return { open: all.filter((m) => !put.includes(m.id)), putOff: all.filter((m) => put.includes(m.id)) }
 }

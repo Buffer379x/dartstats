@@ -366,7 +366,8 @@ function MatchHistoryDetail({
         ) : null}
       </Section>
 
-      {myParticipant?.consent === 'pending' ? (
+      {/* Whether to play in a match that waits is asked there: a no would end it for everybody. */}
+      {myParticipant?.consent === 'pending' && !detail.waiting ? (
         <Notice tone="warning">
           <span>{t('history.consentPending')}</span>
           <div className="row notice-actions">

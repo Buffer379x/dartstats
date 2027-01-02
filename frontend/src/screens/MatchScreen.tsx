@@ -55,8 +55,9 @@ import { Comparison } from './stats/Comparison'
 import { MatchStatsView } from './stats/MatchStatsView'
 import './match/MatchScreen.css'
 
-/** Goes along on the way to a match that somebody else has begun for both. */
-const COMING = { coming: true }
+
+/** Goes along on the way to a match that somebody else has begun for both, with the account that wants it. */
+const coming = (account: number) => ({ coming: account })
 
 /** A bot has no favourites. */
 const NO_DOUBLES: number[] = []
@@ -128,23 +129,23 @@ function MatchScreenInner({ id }: { id: string }) {
 
   const { movedTo } = view
   useEffect(() => {
-    if (movedTo) void navigate(`/match/${movedTo}`, { replace: true, state: COMING })
-  }, [movedTo, navigate])
+    if (movedTo) void navigate(`/match/${movedTo}`, { replace: true, state: coming(me.id) })
+  }, [me.id, movedTo, navigate])
 
   const live = view.match?.meta
   const chat = useChat(id, me, live?.remote === true && view.match?.create === null, live?.revision)
   const ownConsent = live?.sides.flatMap((s) => s.members).find((m) => m.playerId === me.playerId)?.consent
   const invited = live?.waiting === true && live.status === 'live' && ownConsent === 'pending'
-  // Whoever has asked for the rematch as well need not be asked.
+  // Whoever has asked for the rematch as well need not be asked. Somebody else on the same device does.
   const { state: cameWith } = useLocation() as { state: unknown }
-  const coming = (cameWith as typeof COMING | null)?.coming === true
+  const comes = (cameWith as ReturnType<typeof coming> | null)?.coming === me.id
   const answered = useRef(false)
   useEffect(() => {
-    if (!coming || !invited || answered.current) return
+    if (!comes || !invited || answered.current) return
     answered.current = true
     // If it fails the question is still there.
     session.answer('accepted').catch(() => undefined)
-  }, [coming, invited, session])
+  }, [comes, invited, session])
 
   useEffect(() => {
     if (!event) return
@@ -366,7 +367,7 @@ function MatchScreenInner({ id }: { id: string }) {
       if (begun) {
         // It may have been given up without this device learning of it. Without a connection that stays open.
         const next = await api.match(begun).catch((error) => (error instanceof ApiError && error.status === 404 ? null : undefined))
-        if (next === undefined || (next && next.status !== 'aborted')) return navigate(`/match/${begun}`, { state: COMING })
+        if (next === undefined || (next && next.status !== 'aborted')) return navigate(`/match/${begun}`, { state: coming(me.id) })
       }
       let ghost: Ghost | null = null
       if ([...bots.values()].includes('ghost')) {
@@ -408,7 +409,7 @@ function MatchScreenInner({ id }: { id: string }) {
         remote: view.match.meta.remote,
         rematchOf: id,
       })
-      navigate(`/match/${nextId}`, { state: COMING })
+      navigate(`/match/${nextId}`, { state: coming(me.id) })
     } catch (err) {
       toast.show(errorText(err), 'danger')
     } finally {

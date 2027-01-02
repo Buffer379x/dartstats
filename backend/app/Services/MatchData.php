@@ -155,8 +155,8 @@ final class MatchData
         if ($list) {
             return $data + [
                 'myConsent' => $consent,
-                'waiting' => (bool) $m->waiting,
-                'invitedBy' => $m->waiting && $consent === 'pending' ? DB::table('players')->where('user_id', $m->created_by)->value('name') : null,
+                'waiting' => MatchWriter::waits($m),
+                'invitedBy' => MatchWriter::waits($m) && $consent === 'pending' ? DB::table('players')->where('user_id', $m->created_by)->value('name') : null,
             ];
         }
         $data += [
@@ -168,7 +168,7 @@ final class MatchData
             'createdBy' => $m->created_by,
             'tournament' => $m->tournament_id === null || ! Tournaments::visible($u)->where('id', $m->tournament_id)->exists() ? null : ['id' => $m->tournament_id, 'fixture' => $m->fixture],
             'remote' => (bool) $m->remote,
-            'waiting' => (bool) $m->waiting,
+            'waiting' => MatchWriter::waits($m),
             'rematch' => $m->remote && $m->status === 'finished' ? MatchWriter::rematch($m->id, $u) : null,
             'scorekeepers' => DB::table('match_scorekeepers')->where('match_id', $m->id)->orderBy('id')->pluck('user_id')->all(),
             'permissions' => MatchPolicy::permissions($u, $m),
@@ -214,7 +214,7 @@ final class MatchData
             'context' => 'sometimes|string|in:match,training',
             'mode' => 'sometimes|string|in:'.implode(',', array_keys(MatchEngine::MODES)),
         ] + ($player === null ? [] : ['opponent' => 'sometimes|'.Input::UUID])
-            + ($player === null ? [] : ['equipment' => 'sometimes|'.Input::UUID]) + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1'] : ['tz' => 'sometimes|string|max:64']));
+            + ($player === null ? [] : ['equipment' => 'sometimes|'.Input::UUID]) + ($list ? ['status' => 'sometimes|string|in:live,finished,aborted', 'cursor' => 'sometimes|string|max:512', 'counted' => 'sometimes|string|in:1', 'invited' => 'sometimes|string|in:1'] : ['tz' => 'sometimes|string|max:64']));
         foreach (['mode', 'context', 'status'] as $k) {
             if (isset($d[$k])) {
                 $query->where('matches.'.$k, $d[$k]);
@@ -238,6 +238,10 @@ final class MatchData
                 // The list also holds matches of others that were only written down.
                 $query->whereExists(fn ($q) => $q->from('match_participants as thrower')->whereColumn('thrower.match_id', 'matches.id')->where('thrower.player_id', $own));
             }
+        }
+        if (isset($d['invited'])) {
+            $query->where('matches.waiting', true)->where('matches.status', 'live')->where('matches.version', 0)
+                ->whereExists(fn ($q) => $q->from('match_participants as asked')->whereColumn('asked.match_id', 'matches.id')->where('asked.player_id', $player)->where('asked.consent', 'pending'));
         }
         if (isset($d['opponent'])) {
             // Statistics are visible to others, so a declined participation must not show up there.

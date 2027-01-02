@@ -44,7 +44,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |
 | POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`, im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
 | DELETE | `/me/board` | 204, der Code gilt sofort nicht mehr |
-| GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme. JSON enthält in `messages` auch die selbst geschriebenen Chat-Nachrichten, nicht die der anderen |
+| GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme. JSON enthält in `messages` auch die selbst geschriebenen Chat-Nachrichten, nicht die der anderen und nicht die eines früheren Kontos mit demselben Profil |
 
 Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect` sagt, welche Art es ist. Das Token steht im URL-Fragment, damit sie nicht in Server-Logs landen.
 
@@ -69,7 +69,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`, `counted=1` (mit `opponent`: nur Matches, denen beide zugestimmt haben). `revision` zeigt, welche von zwei Kopien neuer ist. `sides[].place` gibt es nur, wenn Plätze ausgespielt werden. `waiting` heißt, dass noch Zusagen fehlen; fehlt die eigene, nennt `invitedBy`, wer einlädt |
+| GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`, `counted=1` (mit `opponent`: nur Matches, denen beide zugestimmt haben). `revision` zeigt, welche von zwei Kopien neuer ist. `sides[].place` gibt es nur, wenn Plätze ausgespielt werden. `waiting` heißt, dass noch Zusagen fehlen; fehlt die eigene, nennt `invitedBy`, wer einlädt. `invited=1` liefert nur diese |
 | POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen. Mit `remote: true` und mindestens zwei Konten in der Aufstellung bekommen alle mitspielenden Konten das Eingaberecht, ohne in `scorekeepers` zu stehen. Mit `invite: true` dazu wartet das Match, bis alle zugesagt haben, siehe „Einladungen“. Mit `rematchOf` ist es die Revanche eines Remote-Matches, das die fragende Person sieht und in dem dieselben Profile standen, sonst bleibt die Angabe ohne Wirkung. Davon gibt es nur eine, solange sie nicht abgebrochen oder gelöscht ist: Wer zu spät kommt, erhält 409 `rematch_begun` mit ihrer ID in `rematch`, sofern er sie sehen darf. Ebenso nennt sie das beendete Match in `rematch`, seine `revision` steigt dabei. `tournament`, `remote`, `invite` und `rematchOf` gehören nicht zum Inhalt im Sinn von `id_conflict`. `lobby` schicken nur Geräte mit einer App bis 0.12.0, es bleibt ohne Wirkung |
 | POST | `/matches/revisions` | `{ ids }` (höchstens 500) → `{ [id]: revision }` der davon noch vorhandenen und sichtbaren. Damit erneuert ein Gerät veraltete Kopien und löscht die von entfernten Matches |
 | POST | `/matches/known` | wie `/matches/revisions`, nur die IDs als Liste. Für Geräte, auf denen noch die App bis 0.10.0 läuft |
@@ -86,7 +86,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 
 ### Einladungen
 
-Ein Match mit `remote` und `invite` beginnt mit `waiting: true`. Alle Konten außer dem eigenen haben dann `consent: 'pending'`, auch mit `consentMode: 'auto'`. Solange es wartet, antworten `events` und `claim` mit 409 `match_waiting`. Die letzte Zusage setzt `waiting` auf `false`, die erste Absage bricht das Match ab. War es eine Revanche, lässt sie sich danach neu anlegen. Wer eingeladen hat, zieht die Einladung mit `abort` zurück. Gäste werden nicht gefragt. Ohne `invite` beginnt das Match sofort, so wie bei Geräten mit einer App bis 0.12.0.
+Ein Match mit `remote` und `invite` beginnt mit `waiting: true`. Alle Konten außer dem eigenen haben dann `consent: 'pending'`, auch mit `consentMode: 'auto'`. Solange es wartet, antworten `events` und `claim` mit 409 `match_waiting`. Die letzte Zusage setzt `waiting` auf `false`, die erste Absage bricht das Match ab. War es eine Revanche, lässt sie sich danach neu anlegen. Wer eingeladen hat, zieht die Einladung mit `abort` zurück. Gäste werden nicht gefragt. Kommt ein Gast währenddessen zu einem Konto, muss auch dieses zusagen. Wird ein beteiligtes Konto gelöscht, ist das Match abgebrochen. Ohne `invite` beginnt das Match sofort, so wie bei Geräten mit einer App bis 0.12.0.
 
 `confirm` je Mitglied in `MatchMeta` sagt, ob dieser Spieler seine Aufnahmen in diesem Match bestätigen will (`confirmVisits`). Der Server prüft das nicht, es ist eine Frage der Eingabe.
 

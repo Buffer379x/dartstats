@@ -204,12 +204,22 @@ final class SessionController extends Controller
         }
 
         // Read again under a lock: another device may have changed another setting since this request began.
-        return DB::transaction(function () use ($user, $d) {
+        [$me, $confirms] = DB::transaction(function () use ($user, $d) {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $before = $user->settings['confirmVisits'] ?? 'off';
             $user->settings = ($d['settings'] ?? []) + $user->settings;
             $user->save();
 
-            return $user->me();
+            return [$user->me(), ($user->settings['confirmVisits'] ?? 'off') !== $before];
         }, 3);
+        if ($confirms) {
+            // Somebody else may enter for this player on their device.
+            DB::table('matches')
+                ->where('status', 'live')
+                ->whereIn('id', DB::table('match_participants')->select('match_id')->where('player_id', $me['playerId']))
+                ->increment('revision');
+        }
+
+        return $me;
     }
 }

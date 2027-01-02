@@ -167,6 +167,68 @@ class MatchTest extends TestCase
             ->assertJsonPath('sides.1.members.0.consent', 'accepted');
     }
 
+    public function test_a_waiting_match_when_something_changes_around_it(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        [$a, $b, $c] = User::factory(3)->create();
+        $signIn = fn (User $u) => $this->flushSession()->actingAs($u);
+        $invite = function (User ...$players) use ($signIn) {
+            $game = ['remote' => true, 'invite' => true] + $this->setupGame(...$players);
+            $signIn($players[0])->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('waiting', true);
+
+            return $game;
+        };
+        // The one that waits is found even when there is a page of others.
+        $game = $invite($a, $b);
+        $url = '/api/v1/matches/'.$game['id'];
+        $signIn($b)->getJson('/api/v1/matches?status=live&invited=1')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $game['id']);
+        $signIn($a)->getJson('/api/v1/matches?status=live&invited=1')->assertJsonCount(0, 'data');
+
+        // A version from before this has played it without asking. Then an answer is only about the statistics.
+        DB::table('matches')->where('id', $game['id'])->update(['version' => 1]);
+        $signIn($b)->getJson($url)->assertJsonPath('waiting', false);
+        $this->getJson('/api/v1/matches?status=live&invited=1')->assertJsonCount(0, 'data');
+        $this->putJson($url.'/participation', ['consent' => 'declined'])->assertNoContent();
+        $this->getJson($url)->assertJsonPath('status', 'live');
+
+        // Others may enter for somebody and have to learn what that player wants.
+        $revision = $this->getJson($url)->json('revision');
+        $this->patchJson('/api/v1/me', ['settings' => ['confirmVisits' => 'remote']])->assertOk();
+        $this->getJson($url)->assertJsonPath('revision', $revision + 1)->assertJsonPath('sides.1.members.0.confirm', true);
+        $this->patchJson('/api/v1/me', ['settings' => ['confirmVisits' => 'remote', 'theme' => 'dark']])->assertOk();
+        $this->getJson($url)->assertJsonPath('revision', $revision + 1);
+
+        // Whoever takes over the place of a guest is asked as well.
+        $guest = (string) Str::uuid();
+        $signIn($a)->postJson('/api/v1/players', ['id' => $guest, 'name' => 'Cleo'])->assertOk();
+        $game = ['remote' => true, 'invite' => true] + $this->setupGame($a, $b);
+        $game['sides'][] = ['name' => null, 'members' => [['id' => (string) Str::uuid(), 'playerId' => $guest]]];
+        $this->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('sides.2.members.0.consent', 'accepted');
+        $url = '/api/v1/matches/'.$game['id'];
+        $signIn($admin)->postJson('/api/v1/me/confirm-password', ['password' => 'password123'])->assertNoContent();
+        $this->postJson("/api/v1/players/$guest/merge", ['into' => $c->profile()->id])->assertNoContent();
+        $signIn($b)->putJson($url.'/participation', ['consent' => 'accepted'])->assertNoContent();
+        $this->getJson($url)->assertJsonPath('waiting', true)->assertJsonPath('sides.2.members.0.consent', 'pending');
+
+        // Nobody waits for an account that is gone. What it wrote stays, but the next owner of the profile does not get it.
+        $this->postJson($url.'/messages', ['id' => (string) Str::uuid(), 'text' => 'Bis gleich'])->assertOk();
+        $profile = $b->profile()->id;
+        $signIn($admin)->postJson('/api/v1/me/confirm-password', ['password' => 'password123'])->assertNoContent();
+        $this->deleteJson('/api/v1/admin/users/'.$b->id)->assertNoContent();
+        $signIn($a)->getJson($url)->assertJsonPath('status', 'aborted')->assertJsonPath('waiting', false);
+        $this->getJson($url.'/messages')->assertJsonPath('0.text', 'Bis gleich');
+        $next = User::factory()->create();
+        DB::table('players')->where('user_id', $next->id)->delete();
+        DB::table('players')->where('id', $profile)->update(['user_id' => $next->id]);
+        $this->assertSame([], json_decode($signIn($next)->get('/api/v1/me/export?format=json')->streamedContent(), true)['messages']);
+
+        // Left behind by a version that deletes matches and knows nothing of their messages.
+        DB::table('matches')->where('id', $game['id'])->delete();
+        $this->assertDatabaseCount('match_messages', 1);
+        $this->artisan('dartstats:prune')->assertSuccessful();
+        $this->assertDatabaseEmpty('match_messages');
+    }
+
     public function test_a_declined_rematch_can_be_asked_for_again(): void
     {
         [$a, $b] = User::factory(2)->create();

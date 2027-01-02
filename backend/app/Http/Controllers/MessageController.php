@@ -70,7 +70,7 @@ final class MessageController extends Controller
             $me = $u->profile()->id;
             $all = DB::table('match_messages')->where('match_id', $id);
             $old = $all->clone()->where('message_id', $d['id'])->first();
-            ApiError::ensure($old === null || $old->player_id === $me, 'id_conflict', 409);
+            ApiError::ensure($old === null || ($old->player_id === $me && $old->user_id === $u->id), 'id_conflict', 409);
             if (! $old) {
                 ApiError::ensure($all->clone()->count() < self::MOST, 'chat_full', 409);
             }
@@ -78,6 +78,7 @@ final class MessageController extends Controller
                 'match_id' => $id,
                 'message_id' => $d['id'],
                 'player_id' => $me,
+                'user_id' => $u->id,
                 'text' => $d['text'],
                 'created_at' => Input::now(),
             ]);

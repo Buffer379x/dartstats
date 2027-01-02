@@ -20,6 +20,8 @@ export interface MatchFilter extends StatsFilter {
   cursor?: string | null
   /** With an opponent: only what counts in the statistics of both. */
   counted?: '1'
+  /** Only those that wait for this account to say whether it takes part. */
+  invited?: '1'
 }
 
 export const api = {

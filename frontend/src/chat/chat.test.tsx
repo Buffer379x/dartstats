@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { ChatMessage } from '../api/types'
 import i18n from '../i18n'
+import * as vault from '../offline/vault'
 import { ToastProvider } from '../ui/Toast'
 import { ChatButton, ChatDialog } from './Chat'
 import { lastRead, rememberRead } from './read'
@@ -90,6 +91,21 @@ it('shows an own message at once and misses none written in between', async () =
   expect(api.sendMessage.mock.calls[0][1]).toEqual(api.sendMessage.mock.calls[1][1])
   await userEvent.type(input, '   {Enter}')
   expect(api.sendMessage).toHaveBeenCalledTimes(2)
+})
+
+it('never sends what somebody else wrote before signing in', async () => {
+  let answer = () => {}
+  api.sendMessage.mockImplementationOnce(() => new Promise((_, reject) => (answer = () => reject(new ApiError(0, 'offline')))))
+  const era = vi.spyOn(vault, 'era').mockReturnValue('1/0')
+  show()
+  await userEvent.click(screen.getByRole('button', { name: 'Chat' }))
+  await userEvent.type(screen.getByLabelText('Nachricht'), 'Eins{Enter}Zwei{Enter}')
+  cleanup()
+  era.mockReturnValue('2/1')
+  answer()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(api.sendMessage).toHaveBeenCalledTimes(1)
+  era.mockRestore()
 })
 
 it('remembers the latest matches only, and never goes back', () => {

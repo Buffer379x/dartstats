@@ -673,6 +673,23 @@ describe('match sync', () => {
       expect(second.getView().match?.meta.status).toBe('aborted')
     })
 
+    it('withdraws an invitation although it was never told that the others have it', async () => {
+      server.current.accepts = false
+      const config = { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } } as const
+      const sides = ['ada', 'ben'].map((id) => ({ name: null, players: [player(id)] }))
+      const id = await begin({ me, config, context: 'match', sides, remote: true })
+      server.current.loseNextResponse = true
+      await uploadPending()
+      expect(stored(id)?.status).toBe('live')
+      server.current.online = false
+      const session = await openSession(id, false)
+      expect(session.getView().match?.create).not.toBeNull()
+      server.current.online = true
+      await session.abort()
+      expect(stored(id)?.status).toBe('aborted')
+      expect(session.getView().match?.meta.status).toBe('aborted')
+    })
+
     it('begins at once on a server that cannot ask', async () => {
       server.current.beforeInvitations = true
       const { id, session } = await start()

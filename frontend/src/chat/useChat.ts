@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
 import type { ChatMessage, Me } from '../api/types'
+import * as vault from '../offline/vault'
 import { errorText } from '../ui/format'
 import { useToast } from '../ui/Toast'
 import { lastRead, rememberRead } from './read'
@@ -81,12 +82,16 @@ export function useChat(match: string, me: Pick<Me, 'id' | 'playerId'>, on: bool
   const queue = useRef(Promise.resolve())
   const send = (text: string, id: string = crypto.randomUUID()) => {
     setOutgoing((all) => [...all.filter((m) => m.id !== id), { id, text, failed: false }])
+    const writer = vault.era()
     queue.current = queue.current.then(async () => {
+      // Somebody else may have signed in on this device while it waited. It would be sent in their name.
+      if (vault.era() !== writer) return
       try {
         await api.sendMessage(match, { id, text })
         // Not taken from the answer: somebody else may have written in between.
         await refetch()
       } catch (error) {
+        if (vault.era() !== writer) return
         setOutgoing((all) => all.map((m) => (m.id === id ? { ...m, failed: true } : m)))
         if (!(error instanceof ApiError) || !error.isTransient) toast.show(errorText(error), 'danger')
       }

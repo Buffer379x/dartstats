@@ -70,7 +70,12 @@ describe('the caller', () => {
     expect(last(game, darts('Ada', 'D20', 'M', 'M'))).toEqual(['Killer'])
     expect(last(game, darts('Ada', 'D20', 'D19', 'D19'))).toEqual(['Killer', '2 Leben'])
     expect(last(game, darts('Ada', 'D20', 'M', 'M'), darts('Ben', 'D20', 'M', 'M'))).toEqual(['Kein Treffer'])
-    expect(last(game, darts('Ada', 'D20', 'M', 'M'), darts('Ben', 'M', 'M', 'M'), darts('Ada', 'D19', 'M', 'M'))).toEqual(['1 Leben'])
+    const visits = [darts('Ada', 'D20', 'M', 'M'), darts('Ben', 'M', 'M', 'M'), darts('Ada', 'D19', 'M', 'M')]
+    expect(last(game, ...visits)).toEqual(['1 Leben'])
+    // The same when all of them arrive at once.
+    const sides = game.sides.map((s) => ({ members: s.members.map((p) => p.id) }))
+    const events = visits.map((payload, i) => ({ id: String(i), type: 'visit' as const, payload }))
+    expect(callsFor(game, replay(game.config, sides, []), replay(game.config, sides, events))).toEqual(['1 Leben'])
   })
 
   it('is silent about what is taken back', () => {

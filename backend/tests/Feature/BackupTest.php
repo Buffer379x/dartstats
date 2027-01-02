@@ -126,6 +126,13 @@ class BackupTest extends TestCase
             $this->artisan('migrate', ['--force' => true])->assertSuccessful();
             $this->assertTrue(Schema::hasIndex('tournament_players', ['player_id']));
             $this->assertCount(1, Schema::getForeignKeys('tournament_players'));
+            Schema::table('match_messages', fn ($t) => $t->dropUnique(['match_id', 'message_id']));
+            Schema::table('matches', fn ($t) => $t->dropColumn('waiting'));
+            DB::table('migrations')->where('migration', 'like', '%add_invitations%')->delete();
+            $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+            $this->assertTrue(Schema::hasIndex('match_messages', ['match_id', 'message_id'], 'unique') && Schema::hasColumn('matches', 'waiting'));
+            // An older version drops the tables it knows when it restores a backup. Nothing may hold on to them.
+            $this->assertSame([], Schema::getForeignKeys('match_messages'));
             // A version that knew them has to have saved them.
             config(['dartstats.version' => '0.9.0']);
             foreach (['0.6.0' => 'assertSuccessful', '0.7.0' => 'assertFailed'] as $version => $expected) {

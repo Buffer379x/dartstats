@@ -300,7 +300,13 @@ export class MatchSession {
   async abort(): Promise<void> {
     // An upload under way may just be creating the match on the server.
     await this.syncing
-    if (this.require().create) return this.drop()
+    if (this.require().create) {
+      // Or the answer got lost. Then others can see it, and may be waiting for it.
+      const created = await api.match(this.id).catch(() => null)
+      if (!created) return this.drop()
+      this.apply({ ...this.require(), meta: fromDetail(created).meta, create: null })
+      await this.persist()
+    }
     await this.flush()
     const { leaseEpoch } = this.require().meta
     const meta = await api.abortMatch(this.id, { deviceId: deviceId(), leaseEpoch })

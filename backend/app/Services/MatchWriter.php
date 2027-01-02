@@ -138,6 +138,33 @@ final class MatchWriter
         return DB::table('matches')->where('id', $id)->firstOrFail();
     }
 
+    /**
+     * Whether the match has not begun because somebody still has to say yes. A version from before this can play it
+     * without asking and leaves the mark behind, so the mark alone says nothing.
+     */
+    public static function waits(\stdClass $m): bool
+    {
+        return $m->waiting && $m->status === 'live' && $m->version === 0;
+    }
+
+    /** An account goes. What it was invited to or has invited others to can no longer begin. */
+    public static function withdraw(int $user, string $player): void
+    {
+        $waiting = DB::table('matches')
+            ->where('waiting', true)
+            ->where('status', 'live')
+            ->where('version', 0)
+            ->where(fn ($q) => $q->where('created_by', $user)
+                ->orWhereIn('id', DB::table('match_participants')->select('match_id')->where('player_id', $player)))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+        foreach ($waiting as $m) {
+            DB::table('matches')->where('id', $m->id)->update(['status' => 'aborted', 'waiting' => false, 'revision' => $m->revision + 1]);
+            self::giveUpRematch($m);
+        }
+    }
+
     /** Somebody has answered the invitation. The match begins with the last yes and is over with the first no. */
     public function answered(\stdClass $m, bool $yes): void
     {
@@ -240,7 +267,7 @@ final class MatchWriter
             $this->conflict('version_conflict', $m, $u);
         }
         ApiError::ensure($m->status !== 'aborted', 'match_closed', 409);
-        ApiError::ensure(! $m->waiting, 'match_waiting', 409);
+        ApiError::ensure(! self::waits($m), 'match_waiting', 409);
         if ($m->status === 'finished') {
             $expired = $m->finished_at < now()->subDay()->format('Y-m-d H:i:s.u');
             // An undo may reopen the match for visits later in the same batch; the replay below checks them.

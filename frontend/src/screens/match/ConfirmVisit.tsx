@@ -55,12 +55,24 @@ export function ConfirmVisit({
     return () => observer.disconnect()
   }, [])
 
+  // What lies below it can be neither touched nor seen, so the keyboard must not reach it either. The key that was
+  // touched last gives up the focus: Enter means this button now, unless another one is chosen from here.
+  useLayoutEffect(() => {
+    const input = panel.current?.parentElement
+    if (document.activeElement instanceof HTMLElement && input?.contains(document.activeElement)) document.activeElement.blur()
+    const covered = [...(input?.children ?? [])].slice(1).filter((e) => e !== panel.current)
+    covered.forEach((e) => e.setAttribute('inert', ''))
+    return () => covered.forEach((e) => e.removeAttribute('inert'))
+  }, [])
+
   const confirm = useEffectEvent(() => {
     if (!early) onConfirm()
   })
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[role="dialog"]')) return
+      // A dart to take out, or the way back.
+      if (document.activeElement instanceof HTMLButtonElement) return
       e.preventDefault()
       confirm()
     }

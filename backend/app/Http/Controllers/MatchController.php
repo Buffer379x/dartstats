@@ -210,7 +210,7 @@ final class MatchController extends Controller
                 'leaseEpoch' => 'sometimes|required|integer:strict|min:1',
             ]);
             ApiError::ensure($m->status !== 'aborted', 'match_closed', 409);
-            ApiError::ensure(! $m->waiting, 'match_waiting', 409);
+            ApiError::ensure(! MatchWriter::waits($m), 'match_waiting', 409);
             $this->writer->unchanged($m, $u, $d);
             DB::table('matches')->where('id', $m->id)->update([
                 'lease_epoch' => $m->lease_epoch + 1,
@@ -230,7 +230,7 @@ final class MatchController extends Controller
             abort_unless(MatchPolicy::hosts($u, $m), 403);
             $d = Input::read(['deviceId' => self::DEVICE, 'leaseEpoch' => 'required|integer:strict|min:1']);
             // Nobody can take it over while it waits, and there is nothing to lose yet.
-            if (! $m->waiting) {
+            if (! MatchWriter::waits($m)) {
                 $this->writer->lease($m, $u, $d);
             }
             ApiError::ensure($m->status === 'live', 'match_closed', 409);
@@ -242,6 +242,7 @@ final class MatchController extends Controller
     public function destroy(string $id): Response
     {
         $this->change($id, 'manage', function ($m) {
+            DB::table('match_messages')->where('match_id', $m->id)->delete();
             DB::table('matches')->where('id', $m->id)->delete();
             MatchWriter::giveUpRematch($m);
         }, '');
@@ -273,7 +274,7 @@ final class MatchController extends Controller
             abort_unless($q->exists(), 403);
             $q->update($d);
             DB::table('matches')->where('id', $m->id)->increment('revision');
-            if ($m->waiting) {
+            if (MatchWriter::waits($m)) {
                 $this->writer->answered($m, $d['consent'] === 'accepted');
             }
         }, '');

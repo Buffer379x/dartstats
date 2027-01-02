@@ -78,7 +78,14 @@ final class PlayerData
             if (! $asked && $owner && $owner->id !== Auth::id() && $owner->settings['consentMode'] === 'confirm') {
                 $played->clone()->where('consent', 'accepted')->update(['consent' => 'pending']);
             }
+            if ($owner) {
+                // Nobody is taken into a match that waits for everybody without having been asked.
+                $played->clone()
+                    ->whereIn('match_id', DB::table('matches')->select('id')->where('waiting', true)->where('status', 'live')->where('version', 0)->where(fn ($q) => $q->whereNull('created_by')->orWhere('created_by', '!=', $owner->id)))
+                    ->update(['consent' => 'pending']);
+            }
             $played->update(['player_id' => $target]);
+            DB::table('match_messages')->where('player_id', $guest)->update(['player_id' => $target]);
             DB::table('players')->where('id', $guest)->update(['merged_into_id' => $target]);
             DB::table('invitations')->where('guest_player_id', $guest)->whereNull('used_at')->delete();
             DB::table('player_claims')
@@ -108,6 +115,7 @@ final class PlayerData
                     ->whereNotIn('player_id', DB::table('players')->select('id')->whereIn('id', Bots::ids())->whereNull('user_id'))
                     ->distinct()
                     ->pluck('match_id');
+                DB::table('match_messages')->whereIn('match_id', $chunk->diff($shared))->delete();
                 DB::table('matches')->whereIn('id', $chunk->diff($shared))->delete();
                 DB::table('match_participants')->whereIn('match_id', $shared)->where('player_id', $player)->update(['consent' => 'declined']);
                 DB::table('matches')->whereIn('id', $shared)->increment('revision');
@@ -134,8 +142,8 @@ final class PlayerData
             // Before the matches, like everywhere.
             DB::table('tournaments')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('data', 'id')->all(),
             DB::table('matches')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('revision', 'id')->all(),
-            // A message does not change its match.
-            DB::table('match_messages')->max('id'),
+            // A message does not change its match. One with a lower number may be stored after one with a higher.
+            [DB::table('match_messages')->count(), DB::table('match_messages')->max('id')],
             // Everything about the guests that goes with them, in the order of lock().
             $guests ? json_encode(array_map(fn ($q) => $q->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(), [
                 DB::table('invitations')->whereNotNull('guest_player_id'),
@@ -148,6 +156,7 @@ final class PlayerData
         DB::transaction(function () use ($guests, $present, $saved) {
             ApiError::ensure($present(true) === $saved, 'data_changed', 409);
             // Participants, events and statistics go with their match.
+            DB::table('match_messages')->delete();
             DB::table('matches')->delete();
             DB::table('tournaments')->delete();
             if (! $guests) {

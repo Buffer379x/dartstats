@@ -17,7 +17,9 @@ function result({ config }: ScoreMeta, visit: VisitRecord): string {
 
 /** The first double of the own number costs nobody a life. */
 function killer(before: MatchState, after: MatchState, visit: VisitRecord): string[] {
-  const armed = !before.sides[visit.side].opened && after.sides[visit.side].opened
+  // Several visits may have come at once. Nobody hits anything that counts before their own double.
+  const since = after.visits.slice(before.visits.length, -1)
+  const armed = !before.sides[visit.side].opened && after.sides[visit.side].opened && Boolean(visit.marks) && !since.some((v) => v.side === visit.side && v.marks)
   const lives = (visit.marks ?? 0) - (armed ? 1 : 0)
   return [
     ...(armed ? [i18n.t('caller.killer')] : []),

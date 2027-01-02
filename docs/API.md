@@ -14,7 +14,7 @@ Basis: `/api/v1`. Datenformen stehen verbindlich in [`frontend/src/api/types.ts`
 | 401 | `unauthenticated`, `invalid_credentials` |
 | 403 | `forbidden`, `account_disabled`, `password_confirmation_required` |
 | 404 | `not_found` |
-| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `lobby_closed`, `fixture_closed`, `season_exists`, `equipment_full`, `username_taken`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running`, `rollback_unavailable`, `rematch_begun` |
+| 409 | `version_conflict`, `lease_lost`, `id_conflict`, `match_closed`, `match_waiting`, `chat_full`, `fixture_closed`, `season_exists`, `equipment_full`, `username_taken`, `claim_conflict`, `update_unsupported`, `update_not_newer`, `update_running`, `rollback_unavailable`, `rematch_begun` |
 | 419 | `csrf_mismatch` |
 | 422 | `validation_failed` sowie alle Engine-Codes (`impossible_total`, `wrong_thrower`, …), `update_download_failed`, `update_invalid`, `update_failed` |
 | 429 | `too_many_requests` |
@@ -33,7 +33,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | POST | `/links/inspect` | *öffentlich*. `{ token }` → `{ kind: 'register'\|'password_reset', guestName, expiresAt }`; ungültig → 404 |
 | POST | `/register` | *öffentlich*. `{ token, username, name, password, locale }` → `Session` |
 | POST | `/password-reset` | *öffentlich*. `{ token, password }` → 204 |
-| PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me`. `settings.goals` ersetzt alle Ziele, je Zeitraum und Art höchstens eines. `settings.programs` ersetzt alle eigenen Trainingsprogramme, höchstens 20 mit verschiedenen Namen. Jede `config` muss sich allein spielen lassen, bei zufälligen Resten ist `targets` leer |
+| PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me`. `settings.goals` ersetzt alle Ziele, je Zeitraum und Art höchstens eines. `settings.programs` ersetzt alle eigenen Trainingsprogramme, höchstens 20 mit verschiedenen Namen. Jede `config` muss sich allein spielen lassen, bei zufälligen Resten ist `targets` leer. `settings.confirmVisits` (`off`, `remote`, `always`) sagt, ob vollständige Aufnahmen erst nach einer Bestätigung zählen |
 | PUT | `/me/username` | `{ username, password }` → `Me`. Verlangt das aktuelle Passwort (401 `invalid_credentials`), Großbuchstaben werden klein gespeichert, 409 `username_taken`. Sitzungen laufen weiter |
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
@@ -44,7 +44,7 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |
 | POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`, im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
 | DELETE | `/me/board` | 204, der Code gilt sofort nicht mehr |
-| GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme |
+| GET | `/me/export?format=json\|csv` | eigene Daten als Datei; CSV enthält eine Zeile je Aufnahme. JSON enthält in `messages` auch die selbst geschriebenen Chat-Nachrichten, nicht die der anderen |
 
 Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect` sagt, welche Art es ist. Das Token steht im URL-Fragment, damit sie nicht in Server-Logs landen.
 
@@ -69,18 +69,26 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`, `counted=1` (mit `opponent`: nur Matches, denen beide zugestimmt haben). `revision` zeigt, welche von zwei Kopien neuer ist. `sides[].place` gibt es nur, wenn Plätze ausgespielt werden |
-| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen. Mit `remote: true` und mindestens zwei Konten in der Aufstellung bekommen alle mitspielenden Konten das Eingaberecht, ohne in `scorekeepers` zu stehen. Mit `rematchOf` ist es die Revanche eines Remote-Matches, das die fragende Person sieht und in dem dieselben Profile standen, sonst bleibt die Angabe ohne Wirkung. Davon gibt es nur eine, solange sie nicht abgebrochen oder gelöscht ist: Wer zu spät kommt, erhält 409 `rematch_begun` mit ihrer ID in `rematch`, sofern er sie sehen darf. Ebenso nennt sie das beendete Match in `rematch`, seine `revision` steigt dabei. `lobby`, `tournament`, `remote` und `rematchOf` gehören nicht zum Inhalt im Sinn von `id_conflict` |
+| GET | `/matches` | `Page<MatchListItem>`. Filter: `status`, `mode`, `context`, `from`, `to`, `opponent`, `cursor`, `counted=1` (mit `opponent`: nur Matches, denen beide zugestimmt haben). `revision` zeigt, welche von zwei Kopien neuer ist. `sides[].place` gibt es nur, wenn Plätze ausgespielt werden. `waiting` heißt, dass noch Zusagen fehlen; fehlt die eigene, nennt `invitedBy`, wer einlädt |
+| POST | `/matches` | `CreateMatchRequest` → `MatchDetail`. Idempotent über `id`; gleiche `id` mit anderem Inhalt → 409 `id_conflict`. `config` je Modus steht in `engine/types.ts`. Auslosungen (Zahlen bei Killer, zufällige Reste) macht das Gerät vor dem Anlegen. Mit `remote: true` und mindestens zwei Konten in der Aufstellung bekommen alle mitspielenden Konten das Eingaberecht, ohne in `scorekeepers` zu stehen. Mit `invite: true` dazu wartet das Match, bis alle zugesagt haben, siehe „Einladungen“. Mit `rematchOf` ist es die Revanche eines Remote-Matches, das die fragende Person sieht und in dem dieselben Profile standen, sonst bleibt die Angabe ohne Wirkung. Davon gibt es nur eine, solange sie nicht abgebrochen oder gelöscht ist: Wer zu spät kommt, erhält 409 `rematch_begun` mit ihrer ID in `rematch`, sofern er sie sehen darf. Ebenso nennt sie das beendete Match in `rematch`, seine `revision` steigt dabei. `tournament`, `remote`, `invite` und `rematchOf` gehören nicht zum Inhalt im Sinn von `id_conflict`. `lobby` schicken nur Geräte mit einer App bis 0.12.0, es bleibt ohne Wirkung |
 | POST | `/matches/revisions` | `{ ids }` (höchstens 500) → `{ [id]: revision }` der davon noch vorhandenen und sichtbaren. Damit erneuert ein Gerät veraltete Kopien und löscht die von entfernten Matches |
 | POST | `/matches/known` | wie `/matches/revisions`, nur die IDs als Liste. Für Geräte, auf denen noch die App bis 0.10.0 läuft |
 | GET | `/matches/{id}` | `MatchDetail` |
 | GET | `/matches/{id}/changes?revision=R&version=V` | 204, wenn sich nichts geändert hat, sonst `MatchChanges` |
 | POST | `/matches/{id}/events` | `AppendEventsRequest` → `MatchMeta` |
 | POST | `/matches/{id}/claim` | `{ deviceId, version?, leaseEpoch? }` → `MatchDetail`; übernimmt die Eingabe und erhöht `leaseEpoch`. Mit `version` oder `leaseEpoch` nur, wenn das Match noch diesen Stand hat, sonst 409 `version_conflict` oder `lease_lost` mit `match`, und die Eingabe bleibt, wo sie ist |
-| POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta`. Im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins |
+| POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta`. Im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Solange Zusagen fehlen, von jedem ihrer Geräte |
 | DELETE | `/matches/{id}` | nur `manage` |
 | PUT | `/matches/{id}/scorekeepers` | `{ userIds }` → `MatchMeta`, nur `manage` |
 | PUT | `/matches/{id}/participation` | `{ consent: 'accepted'\|'declined' }` für das eigene Profil |
+| GET | `/matches/{id}/messages?after=S` | `ChatMessage[]` nach der Nummer `seq` S, höchstens 200 auf einmal. Für alle, die das Match sehen dürfen |
+| POST | `/matches/{id}/messages` | `{ id (UUID), text }` → `ChatMessage`, höchstens 500 Zeichen. Nur im Remote-Spiel und mit `permissions.score`, auch vor dem Beginn und nach dem Ende. Idempotent über `id`, 409 `chat_full` nach 2000 Nachrichten |
+
+### Einladungen
+
+Ein Match mit `remote` und `invite` beginnt mit `waiting: true`. Alle Konten außer dem eigenen haben dann `consent: 'pending'`, auch mit `consentMode: 'auto'`. Solange es wartet, antworten `events` und `claim` mit 409 `match_waiting`. Die letzte Zusage setzt `waiting` auf `false`, die erste Absage bricht das Match ab. War es eine Revanche, lässt sie sich danach neu anlegen. Wer eingeladen hat, zieht die Einladung mit `abort` zurück. Gäste werden nicht gefragt. Ohne `invite` beginnt das Match sofort, so wie bei Geräten mit einer App bis 0.12.0.
+
+`confirm` je Mitglied in `MatchMeta` sagt, ob dieser Spieler seine Aufnahmen in diesem Match bestätigen will (`confirmVisits`). Der Server prüft das nicht, es ist eine Frage der Eingabe.
 
 ### Eingaben anhängen
 
@@ -107,13 +115,7 @@ Codes stehen in der Cache-Tabelle, laufen von selbst ab und gehören in kein Bac
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| POST | `/lobbies` | neue Runde, `Lobby`. Gilt 3 Stunden |
-| GET | `/lobbies/{code}` | `Lobby`, 404 nach dem Ablauf |
-| POST | `/lobbies/{code}/join` | eigenes Profil eintragen → `Lobby`. Nach dem Start 409 `lobby_closed`, außer für alle, die schon dabei sind |
-| POST | `/lobbies/{code}/leave` | 204, nach dem Start 409 `lobby_closed` |
 | POST | `/boards/view` | *öffentlich*. `{ code, match?, revision?, version? }` → `BoardView`, 204 ohne Änderung. Der Code steht im Body, damit er nicht in Server-Logs landet |
-
-Das Match zur Runde entsteht mit `POST /matches` und dem Feld `lobby`. Damit ist die Runde geschlossen. Wer darin steht, hat genau diesem Match zugestimmt, auch mit `consentMode: 'confirm'`. Die Zustimmung gehört dem Konto, das beigetreten ist, und gilt einmal: nicht für ein späteres Match und nicht nach dem Löschen. Ist die Runde abgelaufen, entsteht das Match ohne diese Zustimmung. `Lobby.matchId` steht nur da, wenn die fragende Person das Match sehen darf.
 
 `BoardView` zeigt das freigegebene Match, danach jedes, das dieselbe Person nach der Freigabe beginnt, höchstens 24 Stunden lang. Früher begonnene erscheinen nie von selbst. Abgebrochene Matches fehlen. Enthalten sind nur Namen, Regeln und Eingaben, keine Konten und keine Player-IDs. Nach 20 falschen Codes in einer Minute antwortet der Server dieser IP-Adresse mit 429.
 

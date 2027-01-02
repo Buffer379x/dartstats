@@ -18,8 +18,12 @@ export type UploadStep =
 const conflictReason = (error: ApiError): ConflictReason =>
   error.code === 'lease_lost' || error.code === 'version_conflict' ? error.code : 'rejected'
 
-export const creation = (create: CreateMatchRequest, rematchOf?: string): CreateMatchRequest =>
-  rematchOf ? { ...create, rematchOf } : create
+/** The whole request for a match that the server does not know yet. */
+export const creation = (create: CreateMatchRequest, { rematchOf, invite }: Pick<LocalMatch, 'rematchOf' | 'invite'>): CreateMatchRequest => ({
+  ...create,
+  ...(rematchOf ? { rematchOf } : {}),
+  ...(invite ? { invite } : {}),
+})
 
 function acknowledge(m: LocalMatch, sent: OutboxEvent[], meta: MatchMeta): LocalMatch {
   const ids = new Set(sent.map((e) => e.id))
@@ -41,7 +45,7 @@ export async function uploadStep(match: LocalMatch): Promise<UploadStep> {
         await api.createGuest(guest)
         return { type: 'progress', change: (m) => ({ ...m, guests: m.guests.filter((g) => g.id !== guest.id) }) }
       }
-      const detail = await api.createMatch(creation(match.create, match.rematchOf))
+      const detail = await api.createMatch(creation(match.create, match))
       const { events: _events, ghost: _ghost, ...meta } = detail
       return { type: 'progress', change: (m) => ({ ...m, meta, create: null }) }
     }
@@ -62,7 +66,7 @@ export async function uploadStep(match: LocalMatch): Promise<UploadStep> {
     if (match.create && error.code === 'rematch_begun' && error.body?.rematch) {
       return { type: 'replaced', by: error.body.rematch, change: (m) => ({ ...m, rematchOf: undefined }) }
     }
-    if (refused && match.create && (match.rematchOf || match.create.tournament || match.create.lobby || match.create.remote)) {
+    if (refused && match.create && (match.invite || match.rematchOf || match.create.tournament || match.create.remote)) {
       // A server that was set back to an older version does not know these, or somebody else began the rematch while
       // this device was offline. The match counts more than what it belongs to.
       return {
@@ -70,10 +74,11 @@ export async function uploadStep(match: LocalMatch): Promise<UploadStep> {
         change: (m) => {
           if (!m.create) return m
           // The newest first: it may know the others.
+          if (m.invite && error.code === 'validation_failed') return { ...m, invite: undefined, meta: { ...m.meta, waiting: false } }
           if (m.rematchOf) return { ...m, rematchOf: undefined }
           const { remote, ...known } = m.create
           if (remote) return { ...m, create: known }
-          const { tournament: _tournament, lobby: _lobby, ...create } = known
+          const { tournament: _tournament, ...create } = known
           return { ...m, create }
         },
       }

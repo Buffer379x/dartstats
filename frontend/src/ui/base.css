@@ -212,7 +212,8 @@ textarea {
 /* On a panel and in a dialog, things to touch stand out from it, whatever lies on the ground. */
 .section,
 .block,
-.modal-panel {
+.modal-panel,
+.invitation {
   --surface: var(--fill);
   --surface-hover: var(--fill-hover);
   --surface-sunken: var(--fill-track);

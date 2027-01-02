@@ -62,7 +62,16 @@ final class MatchData
             ->join('players as a', 'a.id', 'p.player_id')
             ->orderBy('side')
             ->orderBy('position')
-            ->select(['p.*', 'a.name', 'a.user_id']);
+            ->leftJoin('users as u', 'u.id', 'a.user_id')
+            ->select(['p.*', 'a.name', 'a.user_id', 'u.settings']);
+    }
+
+    /** Whether this player wants to look at the darts of a visit once more before it is the turn of the next one. */
+    private static function confirms(\stdClass $participant, \stdClass $m): bool
+    {
+        $when = $participant->settings === null ? 'off' : json_decode($participant->settings, true)['confirmVisits'] ?? 'off';
+
+        return $when === 'always' || ($when === 'remote' && $m->remote);
     }
 
     /** @return list<\stdClass> */
@@ -127,7 +136,7 @@ final class MatchData
         foreach ($participants ?? self::participants($m->id) as $p) {
             $i = $p->side;
             $sides[$i] ??= ['name' => $names[$i], 'members' => []] + ($list ? array_intersect_key($summary[$i], array_flip(['setsWon', 'legsWon', 'points', 'place'])) : []);
-            $sides[$i]['members'][] = ['playerId' => $p->player_id, 'name' => $p->name] + ($list ? [] : ['id' => $p->id, 'type' => $p->user_id ? 'user' : (Bots::is($p->player_id) ? 'bot' : 'guest'), 'consent' => $p->consent]);
+            $sides[$i]['members'][] = ['playerId' => $p->player_id, 'name' => $p->name] + ($list ? [] : ['id' => $p->id, 'type' => $p->user_id ? 'user' : (Bots::is($p->player_id) ? 'bot' : 'guest'), 'consent' => $p->consent, 'confirm' => self::confirms($p, $m)]);
             if ($p->user_id === $u->id) {
                 $consent = $p->consent;
             }
@@ -144,7 +153,11 @@ final class MatchData
             'sides' => $sides,
         ];
         if ($list) {
-            return $data + ['myConsent' => $consent];
+            return $data + [
+                'myConsent' => $consent,
+                'waiting' => (bool) $m->waiting,
+                'invitedBy' => $m->waiting && $consent === 'pending' ? DB::table('players')->where('user_id', $m->created_by)->value('name') : null,
+            ];
         }
         $data += [
             'version' => $m->version,
@@ -155,6 +168,7 @@ final class MatchData
             'createdBy' => $m->created_by,
             'tournament' => $m->tournament_id === null || ! Tournaments::visible($u)->where('id', $m->tournament_id)->exists() ? null : ['id' => $m->tournament_id, 'fixture' => $m->fixture],
             'remote' => (bool) $m->remote,
+            'waiting' => (bool) $m->waiting,
             'rematch' => $m->remote && $m->status === 'finished' ? MatchWriter::rematch($m->id, $u) : null,
             'scorekeepers' => DB::table('match_scorekeepers')->where('match_id', $m->id)->orderBy('id')->pluck('user_id')->all(),
             'permissions' => MatchPolicy::permissions($u, $m),

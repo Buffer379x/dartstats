@@ -5,6 +5,7 @@ import { Dartboard } from '../../ui/Dartboard'
 import { dartShort, formatDartLabel } from '../../ui/format'
 import { IconKeypad, IconPlay } from '../../ui/icons'
 import { useToast } from '../../ui/Toast'
+import { ConfirmVisit, type Confirm } from './ConfirmVisit'
 import { DartSlots, type Redo } from './DartSlots'
 import { BIG_TREBLES, dartFromKeys, previewX01Darts, shortcutKeys } from './visitLogic'
 
@@ -19,6 +20,10 @@ interface DetailedInputProps {
   before: number
   opened: boolean
   config: X01Config
+  /** Points so far in a mode that counts up. Then there is no rest. */
+  collected?: number
+  /** With it a complete visit waits for a last look. */
+  confirm?: Confirm
   canUndo: boolean
   redo?: Redo
   disabled?: boolean
@@ -38,6 +43,8 @@ export function DetailedInput({
   before,
   opened,
   config,
+  collected,
+  confirm,
   canUndo,
   redo,
   disabled = false,
@@ -65,8 +72,8 @@ export function DetailedInput({
   )
 
   useEffect(() => {
-    onPreviewChange?.(darts.length > 0 ? preview.points : null, Math.max(1, 3 - darts.length), preview.opened)
-  }, [darts.length, preview.points, preview.opened, onPreviewChange])
+    onPreviewChange?.(darts.length > 0 ? preview.points : null, preview.complete ? 0 : 3 - darts.length, preview.opened)
+  }, [darts.length, preview.points, preview.opened, preview.complete, onPreviewChange])
 
   useEffect(() => {
     onBusyChange?.(darts.length > 0 || typed !== '')
@@ -74,11 +81,11 @@ export function DetailedInput({
 
   const addDart = useCallback(
     (code: DartCode) => {
-      if (disabled || darts.length >= 3) return
+      if (disabled || preview.complete) return
       setTyped('')
       const next = [...darts, code]
       const sim = previewX01Darts(before, opened, next, config)
-      if (sim.complete) {
+      if (sim.complete && !confirm) {
         onCommit({ participant, kind: 'darts', darts: next })
         setDarts([])
         setMod('S')
@@ -87,9 +94,10 @@ export function DetailedInput({
         setMod('S')
       }
     },
-    [disabled, darts, before, opened, config, onCommit, participant],
+    [disabled, darts, preview.complete, confirm, before, opened, config, onCommit, participant],
   )
 
+  const visit: DartsVisitInput = { participant, kind: 'darts', darts }
   const removeAt = (index: number) => {
     setDarts((prev) => prev.filter((_, i) => i !== index))
   }
@@ -107,7 +115,7 @@ export function DetailedInput({
         else setDarts((prev) => prev.slice(0, -1))
       } else if (key === 'S' || key === 'D' || key === 'T') {
         setMod(key === mod ? 'S' : key)
-      } else if (/^\d$/.test(key)) {
+      } else if (/^\d$/.test(key) && !preview.complete) {
         setTyped((prev) => (prev + key).slice(0, 3))
       } else if (key === 'ENTER' && typed !== '') {
         const code = dartFromKeys(mod, Number(typed))
@@ -122,7 +130,7 @@ export function DetailedInput({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [disabled, typed, mod, addDart, toast, t])
+  }, [disabled, typed, mod, preview.complete, addDart, toast, t])
 
   return (
     <div className="score-input keys-detailed">
@@ -183,6 +191,20 @@ export function DetailedInput({
       ) : (
         <BoardInput back={onBoard} disabled={disabled} onSelect={addDart} onClose={() => onSwitch(false)} />
       )}
+
+      {confirm && preview.complete ? (
+        <ConfirmVisit
+          points={preview.scored}
+          remark={
+            preview.bust ? { tone: 'danger', text: t('match.bust') }
+              : preview.finish ? { tone: 'green', text: t('match.checkoutLabel') }
+                : collected !== undefined ? { tone: 'neutral', text: t('match.cricketPoints'), rest: collected + preview.scored }
+                  : { tone: 'neutral', text: t('match.rest'), rest: preview.points }
+          }
+          ending={confirm(visit)}
+          onConfirm={() => onCommit(visit)}
+        />
+      ) : null}
     </div>
   )
 }

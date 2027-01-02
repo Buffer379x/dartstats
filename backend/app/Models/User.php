@@ -26,6 +26,7 @@ class User extends Authenticatable
         'statsVisibility' => 'members',
         'preferredDoubles' => [],
         'inputMode' => 'detailed',
+        'confirmVisits' => 'off',
         'goals' => [],
         'programs' => [],
     ];

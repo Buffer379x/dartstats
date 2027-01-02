@@ -79,6 +79,10 @@ Später verschiebt sich dort nur etwas, wenn auf einem anderen Gerät etwas gesc
 
 Die Spielanleitung (`<GuideDialog>`) ist für alle Spiele gleich gebaut: worum es geht neben einem Board, auf dem die Felder des Beispiels leuchten, dann nummerierte Schritte, ein oder zwei Aufnahmen mit Ergebnis und zuletzt die Einstellungen. In der Auswahl des Spiels steht nur die Zeile, die sie öffnet.
 
+Eine Einladung zum Remote-Match erscheint als Karte oben über jeder Seite, nur nicht während eines Matches. „Später“ legt sie unter „Offene Anfragen“ auf der Startseite ab. Im Match selbst steht die Tafel schon da, und statt der Tasten sieht man, wer zugesagt hat. So ändert sich nichts an der Aufteilung, wenn es losgeht.
+
+Der Chat ist eine Sprechblase in der Kopfzeile des Matches, die Zahl daran zählt ungelesene Nachrichten. Er öffnet sich als Dialog, auf dem Handy als Blatt über der Tastatur. Er unterbricht nie die Eingabe, und es gibt ihn nur im Remote-Spiel. Nach dem Match steht er unter der Statistik.
+
 Im Turnier liegt auf einer Fläche, was sich öffnen oder spielen lässt. Begegnungen, auf die noch gewartet wird, haben nur eine Linie. Der Sieger steht kräftig, der Verlierer tritt zurück.
 
 Die Anzeige für den Fernseher (`/tv`) ist dieselbe Tafel ohne Tasten. Alle Größen wachsen mit dem Bildschirm, weil dort die Grundschriftgröße (`rem`) steigt. Es gibt nichts zu bedienen außer der Code-Eingabe und den Knöpfen für Ansagen und den ganzen Bildschirm.
@@ -100,6 +104,7 @@ Mit der Tastatur: Pfeile für Tage und Wochen, Pos1 und Ende für die Woche, Bil
 - Spiele mit Ziel (Shanghai, Halve-It, Bob's 27 und andere): Es gibt nur Tasten für Felder, die gerade zählen, und eine große für „Daneben“. Das Ziel steht auf der Tafel im selben Streifen wie sonst der Checkout-Weg. Punktabzug für eine Aufnahme ohne Treffer erscheint erst, wenn sie vorbei ist, und färbt die Fläche rot wie ein Bust.
 - Wirft der Dart Bot, liegt sein Board über den Tasten, die darunter ihre Größe behalten. Die Darts erscheinen einzeln an der Stelle, an der sie stecken. „Überspringen“ trägt die Aufnahme sofort ein.
 - Beim Ghost leuchten die getroffenen Felder (`--board-hit`), die übrigen treten zurück. Eine Summe erscheint als Zahl über dem leeren Board. Darunter steht, von wann das Leg ist.
+- Bestätigen („Fertig“, im Profil einschaltbar): Nach dem letzten Dart legt sich das Ergebnis mit einer großen Taste über die Felder, die drei Darts darüber bleiben zum Ändern erreichbar. Beendet die Aufnahme Leg oder Match, steht das dabei. Die Taste nimmt in den ersten 350 ms nichts an, weil der letzte Dart an derselben Stelle lag. Bei der Summe ist „OK“ schon die Bestätigung, einen zweiten Schritt gibt es nicht.
 - Tastatur: Die Kürzel stehen am Desktop unter der Tafel. Sie gelten auch, solange das Board statt der Tasten zu sehen ist.
 
 ## Was am ersten Entwurf nicht stimmte

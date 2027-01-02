@@ -83,6 +83,12 @@ final class ExportController extends Controller
                 $first = false;
             }
             if (! $csv) {
+                echo '],"messages":[';
+                $first = true;
+                foreach (DB::table('match_messages')->where('player_id', $me['playerId'])->orderBy('id')->lazy(250) as $c) {
+                    echo ($first ? '' : ',').json_encode(['matchId' => $c->match_id, 'text' => $c->text, 'sentAt' => Input::iso($c->created_at)]);
+                    $first = false;
+                }
                 echo ']}';
             }
             fclose($out);

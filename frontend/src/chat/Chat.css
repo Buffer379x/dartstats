@@ -1,0 +1,123 @@
+/* What the players of a remote match write to each other. */
+
+.chat-button {
+  position: relative;
+}
+
+/* On top of the picture, so that nothing in the bar moves when it comes. */
+.chat-badge {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-full);
+  background: var(--danger-fill);
+  color: var(--turn-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.chat {
+  min-height: min(44dvh, 380px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.chat:focus {
+  outline: none;
+}
+
+.chat:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-message {
+  max-width: min(85%, 480px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+}
+
+.chat-own {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.chat-head {
+  padding: var(--sp-2) var(--sp-1) var(--sp-1);
+}
+
+.chat-text {
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-block);
+  background: var(--fill);
+  line-height: var(--leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-own .chat-text {
+  background: var(--green-soft);
+}
+
+.chat-failed {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--danger);
+}
+
+.chat-form {
+  flex: 1;
+  display: flex;
+  gap: var(--sp-2);
+}
+
+.chat-form .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-form .btn {
+  flex: none;
+  width: 50px;
+}
+
+/* A browser lays its keyboard over the page, so the dialog moves up by as much. */
+.modal-backdrop:has(.chat) {
+  padding-bottom: var(--keyboard, 0px);
+}
+
+.modal-backdrop:has(.chat) .modal-panel {
+  max-height: calc(var(--seen, 100dvh) - var(--safe-top) - var(--sp-3));
+}
+
+.modal-body:has(.chat) {
+  padding-bottom: var(--sp-3);
+}
+
+@media (min-width: 744px) {
+  .modal-backdrop:has(.chat) {
+    padding-bottom: calc(var(--sp-6) + var(--keyboard, 0px));
+  }
+
+  .modal-backdrop:has(.chat) .modal-panel {
+    max-height: calc(var(--seen, 100dvh) - var(--sp-12));
+  }
+}

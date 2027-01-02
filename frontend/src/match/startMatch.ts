@@ -33,8 +33,6 @@ export async function startMatch(input: {
   sides: NewMatchSide[]
   /** What the ghost throws, if it takes part. */
   ghost?: Ghost | null
-  /** Code of the lobby in which the players gathered. */
-  lobby?: string
   tournament?: TournamentFixtureRef
   /** Everybody enters their own visits. */
   remote?: boolean
@@ -52,7 +50,7 @@ export async function startMatch(input: {
     const owner = vault.owner()
     let begun = match
     try {
-      begun = fromDetail(await api.createMatch(creation(match.create, match.rematchOf)))
+      begun = fromDetail(await api.createMatch(creation(match.create, match)))
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (error.code === 'rematch_begun' && error.body?.rematch) return error.body.rematch

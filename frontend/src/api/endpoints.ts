@@ -1,7 +1,7 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
   Achievement, AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostLegChoice, GhostRules, Invitation, LastMatch, League,
-  Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Pulse, RankingEntry, RestoreResult, Role,
+  ChatMessage, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Pulse, RankingEntry, RestoreResult, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
 
@@ -84,6 +84,9 @@ export const api = {
   setScorekeepers: (id: string, userIds: number[]) => put<MatchMeta>(`/matches/${id}/scorekeepers`, { userIds }),
   setParticipation: (id: string, consent: Exclude<Consent, 'pending'>) =>
     put<void>(`/matches/${id}/participation`, { consent }),
+  /** Those after this number, the oldest first, 200 at most. */
+  messages: (id: string, after: number, signal?: AbortSignal) => get<ChatMessage[]>(`/matches/${id}/messages${query({ after })}`, signal),
+  sendMessage: (id: string, body: { id: string; text: string }) => post<ChatMessage>(`/matches/${id}/messages`, body),
 
   tournaments: (signal?: AbortSignal) => get<TournamentSummary[]>('/tournaments', signal),
   tournament: (id: string, signal?: AbortSignal) => get<Tournament>(`/tournaments/${id}`, signal),
@@ -92,11 +95,6 @@ export const api = {
   deleteTournament: (id: string) => del(`/tournaments/${id}`),
   setWalkover: (id: string, fixture: string, body: SetWalkoverRequest) =>
     put<Tournament>(`/tournaments/${id}/walkovers/${fixture}`, body),
-
-  openLobby: () => post<Lobby>('/lobbies'),
-  lobby: (code: string, signal?: AbortSignal) => get<Lobby>(`/lobbies/${encodeURIComponent(code)}`, signal),
-  joinLobby: (code: string) => post<Lobby>(`/lobbies/${encodeURIComponent(code)}/join`),
-  leaveLobby: (code: string) => post<void>(`/lobbies/${encodeURIComponent(code)}/leave`),
 
   /** undefined = none is open. */
   sharedBoard: () => get<SharedBoard | undefined>('/me/board'),

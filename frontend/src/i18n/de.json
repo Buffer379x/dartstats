@@ -43,12 +43,13 @@
     "update_invalid": "Das Paket ist nicht echt oder beschädigt. Es wurde nichts verändert.",
     "update_failed": "Das Update ließ sich nicht vorbereiten. Ist genug Speicherplatz frei? Es wurde nichts verändert.",
     "data_changed": "Gerade wird gespielt. Es wurde nichts gelöscht. Versuche es gleich noch einmal.",
-    "lobby_closed": "Diese Runde hat schon begonnen.",
     "fixture_closed": "Diese Begegnung läuft schon oder ist entschieden.",
     "season_exists": "Diese Liga hat schon eine neuere Saison.",
     "restore_code_wrong": "Der Code stimmt nicht oder ist älter als eine Stunde.",
     "restore_code_failed": "Die Datei mit dem Code lässt sich nicht anlegen. Ist genug Speicherplatz frei?",
-    "backup_invalid": "Dieses Backup ist beschädigt, unvollständig oder von einer neueren Version. Es wurde nichts verändert."
+    "backup_invalid": "Dieses Backup ist beschädigt, unvollständig oder von einer neueren Version. Es wurde nichts verändert.",
+    "match_waiting": "Das Match wartet noch auf eine Zusage.",
+    "chat_full": "In diesen Chat passt keine weitere Nachricht."
   },
   "common": {
     "appName": "DartStats",
@@ -184,8 +185,8 @@
     "addToTeam": "Hinzufügen zu {{team}}",
     "remote": "Remote-Match",
     "remoteHint": "Jeder wirft bei sich zu Hause und gibt auf dem eigenen Gerät ein.",
-    "remoteOn": "Bei den anderen erscheint das Match auf der Startseite. Eingeben kann immer, wer gerade wirft.",
-    "remoteNeeds": "Ein Remote-Match braucht mindestens zwei Spieler mit eigenem Konto. Füge noch jemanden hinzu, oder lade mit einem Code ein.",
+    "remoteOn": "Die anderen bekommen eine Anfrage. Sobald alle zugesagt haben, geht es los.",
+    "remoteNeeds": "Ein Remote-Match braucht mindestens zwei Spieler mit eigenem Konto. Füge noch jemanden hinzu.",
     "remoteOffline": "Ein Remote-Match braucht eine Verbindung. Schalte es aus, um hier zu spielen."
   },
   "bot": {
@@ -361,7 +362,12 @@
     "enterHere": "Hier eingeben",
     "takeBack": "Letzte Aufnahme zurücknehmen",
     "playedOn": "Inzwischen wurde weitergespielt.",
-    "toRematch": "Zur Revanche"
+    "toRematch": "Zur Revanche",
+    "confirmVisit": "Fertig",
+    "endsMatch": "Damit ist das Match beendet.",
+    "endsLeg": "Damit ist das Leg beendet.",
+    "correctHint": "Zum Ändern oben einen Dart antippen.",
+    "endsRound": "Das ist die letzte Aufnahme."
   },
   "training": {
     "title": "Training",
@@ -836,7 +842,12 @@
     "display": "Anzeige",
     "atTheBoard": "Am Board",
     "inputModeHint": "Womit ein Match beginnt. Umschalten geht zwischen zwei Aufnahmen.",
-    "visibilityHint": "Wer deine Statistik und deine Erfolge sieht."
+    "visibilityHint": "Wer deine Statistik und deine Erfolge sieht.",
+    "confirmVisits": "Eingabe bestätigen",
+    "confirmOff": "Aus",
+    "confirmRemote": "Nur remote",
+    "confirmAlways": "Immer",
+    "confirmHint": "Nach dem letzten Dart zählt die Aufnahme erst mit „Fertig“. So kannst du einen Vertipper noch ändern, bevor andere dran sind."
   },
   "admin": {
     "title": "Verwaltung",
@@ -970,29 +981,13 @@
     "minus": "Minus {{points}}",
     "requires": "{{name}} braucht {{points}}",
     "leg": "Game Shot. Leg {{leg}} geht an {{name}}",
-    "match": "Game Shot. Das Match geht an {{name}}"
+    "match": "Game Shot. Das Match geht an {{name}}",
+    "killer": "Killer"
   },
   "codes": {
     "code": "Code",
     "qrLabel": "QR-Code",
     "copyLink": "Link kopieren",
-    "invite": "Mit Code einladen",
-    "inviteTitle": "Mitspieler einladen",
-    "inviteHint": "Mitspieler mit eigenem Konto scannen den Code oder tippen auf ihrer Startseite auf „Mit Code beitreten“.",
-    "nobodyYet": "Noch ist niemand beigetreten.",
-    "joined": "Dabei: {{names}}",
-    "done": "Fertig",
-    "joinTitle": "Mit Code beitreten",
-    "joinDesc": "Den Code zeigt das Gerät, auf dem das Match angelegt wird.",
-    "next": "Weiter",
-    "join": "Beitreten",
-    "leave": "Doch nicht mitspielen",
-    "invitedBy": "{{name}} lädt dich zu einem Match ein.",
-    "waiting": "Du bist dabei. Sobald {{name}} das Match startet, geht es hier weiter.",
-    "startedWithout": "{{name}} hat das Match ohne dich gestartet.",
-    "ended": "Dieser Code ist nicht oder nicht mehr gültig.",
-    "otherCode": "Anderen Code eingeben",
-    "needsConnection": "Zum Beitreten braucht es eine Verbindung.",
     "boardTitle": "Auf dem Fernseher zeigen",
     "boardDesc": "Zeigt den Spielstand groß auf einem Fernseher oder einem anderen Gerät. Dort ist keine Anmeldung nötig.",
     "boardPrivacy": "Wer den Code hat, sieht 24 Stunden lang Namen, Spielstand und die Werte aus diesem Match und aus allen weiteren, die du startest. Profile und frühere Ergebnisse sind nicht dabei. Du kannst die Anzeige jederzeit beenden.",
@@ -1006,13 +1001,10 @@
     "tvEntry": "Spielstand mit Code ansehen",
     "waitingForMatch": "Hier erscheint das nächste Match.",
     "fullscreen": "Ganzer Bildschirm",
-    "changed": "Gerade ist jemand dazugekommen oder gegangen. Prüfe die Aufstellung und starte dann.",
     "boardOther": "Deine Anzeige zeigt gerade nicht dieses Match.",
     "boardSwitch": "Dieses Match zeigen",
     "boardRunning": "Deine Anzeige für den Fernseher ist für alle mit dem Code offen.",
-    "boardOpen": "Öffnen",
-    "newCode": "Neuen Code erstellen",
-    "joinConsent": "Mit dem Beitritt stimmst du zu, dass dieses Match in deiner Statistik zählt."
+    "boardOpen": "Öffnen"
   },
   "tournament": {
     "title": "Turniere",
@@ -1496,5 +1488,31 @@
         ]
       ]
     }
+  },
+  "invite": {
+    "by": "{{name}} lädt dich zu einem Match ein",
+    "accept": "Mitspielen",
+    "decline": "Ablehnen",
+    "later": "Später antworten",
+    "counts": "Mit deiner Zusage zählt das Match in deiner Statistik.",
+    "waitingFor": "Warten auf {{names}}",
+    "hint": "Das Match beginnt, sobald alle zugesagt haben.",
+    "withdraw": "Einladung zurückziehen",
+    "there": "Dabei",
+    "open": "Noch offen",
+    "declinedBy": "{{name}} spielt nicht mit",
+    "again": "Neu aufstellen",
+    "waiting": "Wartet auf Zusage"
+  },
+  "chat": {
+    "title": "Chat",
+    "unread_one": "Chat, {{count}} neue Nachricht",
+    "unread_other": "Chat, {{count}} neue Nachrichten",
+    "empty": "Noch keine Nachrichten.",
+    "message": "Nachricht",
+    "send": "Senden",
+    "failed": "Nicht gesendet.",
+    "again": "Erneut senden",
+    "news": "Neue Nachricht von {{name}}"
   }
 }

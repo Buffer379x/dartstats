@@ -9,6 +9,8 @@ export type Locale = 'de' | 'en'
 export type ThemeChoice = 'system' | 'light' | 'dark'
 /** auto: matches entered by others count at once. confirm: only after I accept them. */
 export type ConsentMode = 'auto' | 'confirm'
+/** remote: only where everybody enters on their own device. */
+export type ConfirmVisits = 'off' | 'remote' | 'always'
 export type Consent = 'pending' | 'accepted' | 'declined'
 export type MatchContext = 'match' | 'training'
 export type MatchStatus = 'live' | 'finished' | 'aborted'
@@ -22,6 +24,8 @@ export interface UserSettings {
   /** Best first, 1..20 and 25. */
   preferredDoubles: number[]
   inputMode: 'quick' | 'detailed'
+  /** When a visit that is complete waits for a last look before it counts. Missing in the answer of an older server. */
+  confirmVisits?: ConfirmVisits
   /** One for each period and kind at most. */
   goals: Goal[]
   /** 20 at most, each name once. */
@@ -95,6 +99,8 @@ export interface MatchParticipant {
   /** 'bot': the scoring device throws for it, the Dart Bot or the ghost. Which one follows from the player id. */
   type: 'user' | 'guest' | 'bot'
   consent: Consent
+  /** Wants to confirm their visits in this match. Left out by this device, which does not know it of others. */
+  confirm?: boolean
 }
 
 export interface MatchSide {
@@ -126,6 +132,8 @@ export interface MatchMeta {
   scorekeepers: number[]
   /** Everybody enters what they throw on their own device. */
   remote: boolean
+  /** Not everybody has accepted yet. Until then nobody can enter anything, and the first no ends the match. */
+  waiting?: boolean
   /** The next one between the same players, if `remote` and it has begun and was not given up. */
   rematch: string | null
   permissions: MatchPermissions
@@ -212,6 +220,23 @@ export interface MatchListItem {
     place?: number | null
   }[]
   myConsent: Consent | null
+  /** See MatchMeta. */
+  waiting?: boolean
+  /** Who asks me to take part, as long as I have not answered and the match waits for it. */
+  invitedBy?: string | null
+}
+
+/** Written by a player of a remote match. */
+export interface ChatMessage {
+  /** Given by the device, so that one sent twice is stored once. */
+  id: string
+  /** Grows from one to the next. */
+  seq: number
+  playerId: string
+  name: string
+  /** 1..500 characters */
+  text: string
+  sentAt: string
 }
 
 export interface Page<T> {
@@ -228,10 +253,10 @@ export interface CreateMatchRequest {
   deviceId: string
   /** With the ghost among the players, and only then. */
   ghost?: Ghost
-  /** Code of the own lobby it grew out of. Whoever joined there has agreed to this match. */
-  lobby?: string
   /** Everybody enters their own visits. Needs two accounts, otherwise it is ignored. */
   remote?: boolean
+  /** With `remote`: the match waits until everybody else with an account has accepted. */
+  invite?: boolean
   /** With `remote`: the match it is the rematch of. There is one at a time, a second one is refused with `rematch_begun`. */
   rematchOf?: string
   /** Counts there if the fixture is open and the players are those of it. Otherwise it is an ordinary match. */
@@ -576,20 +601,6 @@ export interface Tournament extends TournamentSummary {
   rounds: Fixture[][]
   /** League only. Equal in wins, leg difference and legs won means the same place. */
   standings: Standing[] | null
-}
-
-/** Where players gather before a match. */
-export interface Lobby {
-  code: string
-  url: string
-  expiresAt: string
-  host: string
-  isHost: boolean
-  joined: boolean
-  players: { playerId: string; name: string }[]
-  /** The match has begun. Without matchId I do not take part. */
-  started: boolean
-  matchId: string | null
 }
 
 /** The own scoreboard for a television. */

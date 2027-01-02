@@ -33,6 +33,9 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Aufnahme eintragen | `session.score(visit)`, `undo()`, `amend(eventId, visit)`, `endPlaces()`; werfen `EngineError` mit `code` |
 | Eingabe übernehmen | `session.claim()`, wenn `view.canClaim` |
 | Remote-Spiel | `view.turn` sagt, wer dran ist (`own`, `other`). Die Übernahme geschieht von selbst, dazu `session.takeBack(schritte)` und `session.enterForOthers()` |
+| Zusage | `view.match.waiting`: noch nicht alle dabei, `turn` ist dann `null`. `session.answer('accepted' \| 'declined')`. Außerhalb des Matches `useInvitations()` und `useAnswerInvitation()` |
+| Chat | `useChat(match, me)` im Match, `<ChatSection>` zum Nachlesen, beides in `src/chat` |
+| Aufnahme bestätigen | `confirm` an der Eingabe: bekommt die Aufnahme und sagt mit `endingOf()`, was sie beendet. Ohne `confirm` zählt sie sofort |
 | Konflikt lösen | `view.match.conflict`: `session.claim()` oder `session.discardLocal()` |
 | Checkout-Weg | `suggestCheckouts(rest, darts, out, { preferredDoubles })` |
 | Braucht der Checkout die Dartzahl? | `minDartsToFinish(rest, out, opened, in) < 3` |

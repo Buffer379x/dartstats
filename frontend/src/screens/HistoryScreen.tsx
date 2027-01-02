@@ -7,6 +7,7 @@ import type { MatchDetail, MatchListItem } from '../api/types'
 import { forgetPlayed } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
+import { ChatSection } from '../chat/Chat'
 import { bestResult, replay } from '../engine'
 import { engineSides, loadAllLocal, removeLocal, toListItem, unsyncedIds } from '../match/localMatch'
 import { useMatchDetail } from '../match/useMatchDetail'
@@ -380,6 +381,8 @@ function MatchHistoryDetail({
       ) : null}
 
       <MatchStatsView meta={detail} state={state} />
+
+      <ChatSection match={detail.id} remote={detail.remote} offline={offline} />
 
       {legs.map((leg) => {
         const winner = winnerOf(leg.set, leg.leg)

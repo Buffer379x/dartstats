@@ -8,8 +8,8 @@ import { useSession } from './session'
 
 const POLL_FAST = 5_000
 const POLL_SLOW = 15_000
-/** Without any change for this long, asking less often is enough. */
-const SLOW_AFTER = 120_000
+/** Without any change for this long, asking less often is enough. Until then an invitation to a match comes soon. */
+const SLOW_AFTER = 600_000
 
 /** What has to be loaded again when a mark has changed. */
 const QUERIES: Record<keyof Pulse, string[]> = {

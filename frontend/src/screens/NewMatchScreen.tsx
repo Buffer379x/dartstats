@@ -12,7 +12,7 @@ import { canHaveGhost, chosenGhost, ghostOf, ghostRules } from '../match/ghost'
 import { drawn, startMatch } from '../match/startMatch'
 import { errorText, fmtInt } from '../ui/format'
 import { programKey } from '../ui/modes'
-import { IconArrowUp, IconClose, IconPlus, IconQr, IconShuffle } from '../ui/icons'
+import { IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
 import { PageHeader } from '../ui/PageHeader'
 import {
   Block,
@@ -29,12 +29,14 @@ import {
 } from '../ui/primitives'
 import { shuffled } from '../ui/shuffled'
 import { useToast } from '../ui/Toast'
-import { InviteDialog } from './codes/InviteDialog'
-import { useLobby } from './codes/useLobby'
 import { GameFields } from './setup/GameFields'
 import { GhostFields } from './setup/GhostFields'
-import { soloWith, teamsWith, type TeamDraft } from './setup/lineup'
 import { useGameSetup } from './setup/useGameSetup'
+
+interface TeamDraft {
+  name: string
+  playerIds: string[]
+}
 
 /** Somewhat below the average of a pub player, so that the first match is not lost at once. */
 const FIRST_BOT = 4
@@ -192,15 +194,6 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
     }
   }
 
-  const [inviteOpen, setInviteOpen] = useState(false)
-  // Into both line-ups, so that switching to teams and back neither loses nor revives anybody.
-  const lobby = useLobby((change) => {
-    // Somebody whose account is newer than the list on this screen.
-    if (change.joined.some((id) => !playerMap.has(id))) void playersQuery.refetch()
-    setSoloIds((prev) => soloWith(prev, change))
-    setTeamDrafts((prev) => teamsWith(prev, change))
-  })
-
   /** Another strength is another player, in the same place. */
   const changeLevel = (direction: -1 | 1) => {
     const next = level + direction
@@ -256,10 +249,6 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
     setStarting(true)
     setSubmitError(null)
     try {
-      if (!(await lobby.settled())) {
-        setSubmitError(t('codes.changed'))
-        return
-      }
       const sides = teamsEnabled
         ? validTeams.map((td) => ({
             name: td.name.trim() || null,
@@ -270,8 +259,7 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
             players: [playerMap.get(id)!].filter(Boolean),
           }))
 
-      const id = await startMatch({ me, config, context: 'match', sides, ghost, lobby: lobby.code, remote })
-      lobby.forget()
+      const id = await startMatch({ me, config, context: 'match', sides, ghost, remote })
       navigate(`/match/${id}`)
     } catch (err) {
       setSubmitError(errorText(err))
@@ -496,17 +484,6 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
                   </Button>
                 </form>
 
-                {offline ? null : (
-                  <Button
-                    onClick={() => {
-                      lobby.open()
-                      setInviteOpen(true)
-                    }}
-                  >
-                    <IconQr size={20} />
-                    {t('codes.invite')}
-                  </Button>
-                )}
               </div>
             )}
           </Section>
@@ -533,8 +510,6 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
           </div>
         </div>
       </div>
-
-      <InviteDialog open={inviteOpen} lobby={lobby.lobby} ended={lobby.ended} error={lobby.error} onRetry={lobby.open} onClose={() => setInviteOpen(false)} />
     </div>
   )
 }

@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
-import type { Ghost, MatchMeta, Player } from '../api/types'
+import type { Consent, Ghost, MatchMeta, Player } from '../api/types'
 import { ghostsQuery } from '../app/ghosts'
 import { usePlayers } from '../app/players'
 import { usePwaUpdate } from '../app/pwaContext'
 import { useMe, useSession } from '../app/session'
 import { CallerToggle } from '../caller/CallerToggle'
 import { useCaller } from '../caller/useCaller'
+import { ChatButton, ChatDialog, ChatSection } from '../chat/Chat'
+import { useChat } from '../chat/useChat'
 import { effectiveVisits, type DartCode, type VisitInput, type VisitRecord } from '../engine'
 import { botsIn, courseOf, undoSteps } from '../match/bots'
 import { botVisit } from '../match/botThrow'
@@ -42,15 +44,19 @@ import { ShareBoardDialog } from './codes/ShareBoardDialog'
 import { BotInput, type BotVisit } from './match/BotInput'
 import { CricketInput, CricketMarks } from './match/CricketView'
 import { DetailedInput, type OnBoard } from './match/DetailedInput'
+import { InvitePanel } from './match/InvitePanel'
 import { MatchSummary } from './match/MatchSummary'
 import { QuickKeypad } from './match/QuickKeypad'
 import { Scoreboard, useCheckoutRoute } from './match/Scoreboard'
 import { TargetInput } from './match/TargetInput'
 import { AmendVisitSheet, VisitSheet } from './match/VisitHistory'
-import { aimsOf, previewX01Darts, scoringOf, sidesAfter } from './match/visitLogic'
+import { aimsOf, endingOf, previewX01Darts, scoringOf, sidesAfter } from './match/visitLogic'
 import { Comparison } from './stats/Comparison'
 import { MatchStatsView } from './stats/MatchStatsView'
 import './match/MatchScreen.css'
+
+/** Goes along on the way to a match that somebody else has begun for both. */
+const COMING = { coming: true }
 
 /** A bot has no favourites. */
 const NO_DOUBLES: number[] = []
@@ -122,8 +128,23 @@ function MatchScreenInner({ id }: { id: string }) {
 
   const { movedTo } = view
   useEffect(() => {
-    if (movedTo) void navigate(`/match/${movedTo}`, { replace: true })
+    if (movedTo) void navigate(`/match/${movedTo}`, { replace: true, state: COMING })
   }, [movedTo, navigate])
+
+  const live = view.match?.meta
+  const chat = useChat(id, me, live?.remote === true && view.match?.create === null, live?.revision)
+  const ownConsent = live?.sides.flatMap((s) => s.members).find((m) => m.playerId === me.playerId)?.consent
+  const invited = live?.waiting === true && live.status === 'live' && ownConsent === 'pending'
+  // Whoever has asked for the rematch as well need not be asked.
+  const { state: cameWith } = useLocation() as { state: unknown }
+  const coming = (cameWith as typeof COMING | null)?.coming === true
+  const answered = useRef(false)
+  useEffect(() => {
+    if (!coming || !invited || answered.current) return
+    answered.current = true
+    // If it fails the question is still there.
+    session.answer('accepted').catch(() => undefined)
+  }, [coming, invited, session])
 
   useEffect(() => {
     if (!event) return
@@ -291,6 +312,13 @@ function MatchScreenInner({ id }: { id: string }) {
     else toast.show(t('match.playedOn'))
   })
 
+  const handleAnswer = (consent: Exclude<Consent, 'pending'>) => act(async () => {
+    await session.answer(consent)
+    if (consent === 'accepted') return
+    void queries.invalidateQueries({ queryKey: ['matches'] })
+    navigate('/')
+  })
+
   const handleClaim = async () => {
     setBusyAction(true)
     try {
@@ -338,7 +366,7 @@ function MatchScreenInner({ id }: { id: string }) {
       if (begun) {
         // It may have been given up without this device learning of it. Without a connection that stays open.
         const next = await api.match(begun).catch((error) => (error instanceof ApiError && error.status === 404 ? null : undefined))
-        if (next === undefined || (next && next.status !== 'aborted')) return navigate(`/match/${begun}`)
+        if (next === undefined || (next && next.status !== 'aborted')) return navigate(`/match/${begun}`, { state: COMING })
       }
       let ghost: Ghost | null = null
       if ([...bots.values()].includes('ghost')) {
@@ -380,7 +408,7 @@ function MatchScreenInner({ id }: { id: string }) {
         remote: view.match.meta.remote,
         rematchOf: id,
       })
-      navigate(`/match/${nextId}`)
+      navigate(`/match/${nextId}`, { state: COMING })
     } catch (err) {
       toast.show(errorText(err), 'danger')
     } finally {
@@ -502,6 +530,10 @@ function MatchScreenInner({ id }: { id: string }) {
   const isAborted = meta.status === 'aborted'
   const isFinished = state.status === 'finished'
   const isLive = !isAborted && !isFinished
+  // The match has never begun because somebody did not want to. Whoever said so knows.
+  const declined = isAborted && meta.remote && meta.version === 0
+    ? meta.sides.flatMap((s) => s.members).find((m) => m.consent === 'declined' && m.playerId !== me.playerId)
+    : undefined
 
   const syncLabel = {
     synced: t('match.syncSynced'),
@@ -516,21 +548,29 @@ function MatchScreenInner({ id }: { id: string }) {
   // Who only enters their own visits neither ends the match for everybody nor shows it to strangers.
   const mayHost = meta.permissions.manage || meta.scorekeepers.includes(me.id)
 
+  // Nobody throws before all of them are there. The keys stay where they will be.
+  const waitsForOthers = isLive && meta.waiting === true
   // While a bot throws, the keys stay where they are without doing anything. So nothing moves.
   const locked = thrownForIt !== null
   // The same while somebody else enters on another device.
   const waiting = isLive && view.turn !== null && !view.canScore && !view.otherTab && conflict === null
+  const idle = locked || waiting || waitsForOthers
+  const throwing = meta.sides.flatMap((s) => s.members).find((m) => m.id === state.thrower)
+  // Every account decides for itself. For a guest that is whoever enters.
+  const own = me.settings.confirmVisits
+  const wantsConfirm = throwing?.type === 'user' && throwing.playerId !== me.playerId ? throwing.confirm === true : own === 'always' || (own === 'remote' && meta.remote)
   const entry = {
     canUndo,
     redo,
-    disabled: locked || waiting,
+    disabled: idle,
+    confirm: wantsConfirm && !idle ? (visit: VisitInput) => endingOf(meta, eventsOf(match), state, visit) : undefined,
     onCommit: handleScore,
     onUndo: handleUndo,
-    onBusyChange: locked || waiting ? undefined : setEntering,
+    onBusyChange: idle ? undefined : setEntering,
   }
-  const forDarts = { ...entry, onBoard, onSwitch: setOnBoard, meta, events: eventsOf(match), onPreviewChange: locked || waiting ? undefined : handleDartsPreview }
+  const forDarts = { ...entry, onBoard, onSwitch: setOnBoard, meta, events: eventsOf(match), onPreviewChange: idle ? undefined : handleDartsPreview }
   const input =
-    isLive && (view.canScore || waiting) && state.thrower ? (
+    isLive && (view.canScore || waiting || waitsForOthers) && state.thrower ? (
       scoring ? (
         inputMode === 'quick' ? (
           <QuickKeypad
@@ -549,11 +589,12 @@ function MatchScreenInner({ id }: { id: string }) {
             before={scoring.before}
             opened={scoring.opened}
             config={scoring.rules}
+            collected={scoring.collected}
             {...entry}
             onBoard={onBoard}
             onSwitch={setOnBoard}
             route={route}
-            onPreviewChange={locked || waiting ? undefined : handlePreview}
+            onPreviewChange={idle ? undefined : handlePreview}
           />
         )
       ) : isCricket ? (
@@ -572,7 +613,7 @@ function MatchScreenInner({ id }: { id: string }) {
     const { points, opened } = previewX01Darts(scoring.before, scoring.opened, darts, scoring.rules)
     handlePreview(points, Math.max(1, 3 - darts.length), opened)
   }
-  const dialogOpen = menuOpen || historyOpen || statsOpen || guideOpen || abortOpen || scorekeepersOpen || boardOpen || amending !== null
+  const dialogOpen = menuOpen || historyOpen || statsOpen || guideOpen || abortOpen || scorekeepersOpen || boardOpen || chat.open || amending !== null
   const active = state.throwerSide === null ? null : state.sides[state.throwerSide]
   const aims = aimsOf(meta.config, state, [])
 
@@ -630,13 +671,15 @@ function MatchScreenInner({ id }: { id: string }) {
             </Button>
           ) : null}
 
-          {layout === 'phone' && isLive ? (
+          {meta.remote && match.create === null ? <ChatButton chat={chat} /> : null}
+
+          {layout === 'phone' && isLive && !waitsForOthers ? (
             <Button variant="ghost" iconOnly aria-label={t('match.history')} onClick={() => setHistoryOpen(true)}>
               <IconHistory size={22} />
             </Button>
           ) : null}
 
-          {isLive ? (
+          {isLive && !waitsForOthers ? (
             <Button variant="ghost" iconOnly aria-label={t('match.menu')} onClick={() => setMenuOpen(true)}>
               <IconMore size={22} />
             </Button>
@@ -644,7 +687,7 @@ function MatchScreenInner({ id }: { id: string }) {
         </div>
       </header>
 
-      {view.storageFailed || view.otherTab || (!view.canScore && isLive && !waiting) ? (
+      {view.storageFailed || view.otherTab || (!view.canScore && isLive && !waiting && !waitsForOthers) ? (
         <div className="match-notices">
           {view.storageFailed ? (
             <Notice tone="danger" role="alert">
@@ -656,7 +699,7 @@ function MatchScreenInner({ id }: { id: string }) {
             <Notice tone="warning">
               <span>{t('match.otherTabNotice')}</span>
             </Notice>
-          ) : !view.canScore && isLive && !waiting ? (
+          ) : !view.canScore && isLive && !waiting && !waitsForOthers ? (
             <Notice>
               <span>
                 <span className="strong">{t('match.readOnlyBanner')}</span>{' '}
@@ -675,11 +718,18 @@ function MatchScreenInner({ id }: { id: string }) {
       {isAborted ? (
         <div className="page">
           <EmptyState
-            title={t('match.abortedTitle')}
+            title={declined ? t('invite.declinedBy', { name: declined.name }) : t('match.abortedTitle')}
             action={
-              <Button variant="primary" onClick={() => navigate('/')}>
-                {t('match.backHome')}
-              </Button>
+              <div className="row">
+                {declined ? (
+                  <Button variant="primary" onClick={() => navigate('/play')}>
+                    {t('invite.again')}
+                  </Button>
+                ) : null}
+                <Button variant={declined ? 'secondary' : 'primary'} onClick={() => navigate('/')}>
+                  {t('match.backHome')}
+                </Button>
+              </div>
             }
           />
         </div>
@@ -695,7 +745,9 @@ function MatchScreenInner({ id }: { id: string }) {
           rematchBusy={busyAction}
           rematchBegun={Boolean(view.match.meta.rematch)}
           saved={view.sync === 'synced'}
-        />
+        >
+          <ChatSection match={id} remote={meta.remote} offline={offline} />
+        </MatchSummary>
       ) : (
         <>
         <p className="sr-only" aria-live="polite">
@@ -738,6 +790,20 @@ function MatchScreenInner({ id }: { id: string }) {
                 onUndo={handleUndo}
               />
             </div>
+          ) : input && waitsForOthers ? (
+            <div className="stage-input stage-bot">
+              <div className="bot-keys" inert>
+                {input}
+              </div>
+              <InvitePanel
+                meta={meta}
+                invited={invited}
+                mayWithdraw={mayHost}
+                busy={busyAction}
+                onAnswer={(consent) => void handleAnswer(consent)}
+                onWithdraw={() => void handleAbort()}
+              />
+            </div>
           ) : input && waiting ? (
             <div className="stage-input stage-bot">
               <div className="bot-keys" inert>
@@ -766,7 +832,7 @@ function MatchScreenInner({ id }: { id: string }) {
       )}
 
       {input && layout === 'desktop' ? (
-        <p className="match-keys" style={waiting ? { visibility: 'hidden' } : undefined}>
+        <p className="match-keys" style={waiting || waitsForOthers ? { visibility: 'hidden' } : undefined}>
           {t(isCricket ? 'match.shortcutsCricket' : !twoInputs ? 'modes.shortcuts' : inputMode === 'quick' ? 'match.shortcutsQuick' : 'match.shortcutsDetailed')}
         </p>
       ) : null}
@@ -918,6 +984,8 @@ function MatchScreenInner({ id }: { id: string }) {
       >
         <p className="muted">{t('match.abortConfirmDesc')}</p>
       </Modal>
+
+      <ChatDialog chat={chat} mayWrite={meta.permissions.score && !offline} />
 
       <ShareBoardDialog matchId={meta.id} open={boardOpen} onClose={() => setBoardOpen(false)} />
 

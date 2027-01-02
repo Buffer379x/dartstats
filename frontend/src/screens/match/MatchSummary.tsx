@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { MatchMeta, PlayerStats, ProgramStats } from '../../api/types'
@@ -23,6 +23,7 @@ export function MatchSummary({
   rematchBusy,
   rematchBegun,
   saved,
+  children,
 }: {
   meta: MatchMeta
   state: MatchState
@@ -37,6 +38,8 @@ export function MatchSummary({
   rematchBegun: boolean
   /** The server has all of it. */
   saved: boolean
+  /** Below the statistics. */
+  children?: ReactNode
 }) {
   const { t } = useTranslation()
   const queries = useQueryClient()
@@ -133,6 +136,8 @@ export function MatchSummary({
       {saved && meta.sides.some((side) => side.members.some((m) => m.playerId === me.playerId)) ? <NewAchievements matchId={meta.id} /> : null}
 
       <MatchStatsView meta={meta} state={state} />
+
+      {children}
     </div>
   )
 }

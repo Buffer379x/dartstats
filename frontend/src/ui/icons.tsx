@@ -259,13 +259,21 @@ export function IconSpeaker({ size = 20, off = false, ...p }: IconProps & { off?
   )
 }
 
-export function IconQr({ size = 20, ...p }: IconProps) {
+/** A speech bubble: what the players of a remote match write to each other. */
+export function IconChat({ size = 20, ...p }: IconProps) {
   return (
     <svg {...base(size)} {...p}>
-      <rect x="4" y="4" width="6" height="6" rx="1" />
-      <rect x="14" y="4" width="6" height="6" rx="1" />
-      <rect x="4" y="14" width="6" height="6" rx="1" />
-      <path d="M14 14h2v2M20 14v2M14 20h2M19 20h1v-1" />
+      <path d="M12 4c5 0 9 3.3 9 7.5S17 19 12 19c-1 0-2-.1-2.9-.4L4 21l1.3-4.1C3.9 15.5 3 13.6 3 11.5 3 7.3 7 4 12 4z" />
+      <path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" strokeWidth={2.4} />
+    </svg>
+  )
+}
+
+export function IconSend({ size = 20, ...p }: IconProps) {
+  return (
+    <svg {...base(size)} {...p}>
+      <path d="M12 20V5" />
+      <path d="M5.5 11.5L12 5l6.5 6.5" />
     </svg>
   )
 }

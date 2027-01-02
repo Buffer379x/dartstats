@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Policies\MatchPolicy;
 use App\Services\Boards;
 use App\Services\Ghosts;
-use App\Services\Lobbies;
 use App\Services\MatchData;
 use App\Services\MatchWriter;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -128,7 +127,9 @@ final class MatchController extends Controller
             'sides.*.members.*.playerId' => Input::UUID.'|distinct:strict',
             'startedAt' => 'required|string',
             'deviceId' => self::DEVICE,
+            // From versions before 0.13.0, where players could gather with a code. Without effect.
             'lobby' => 'sometimes|required|string|max:32',
+            'invite' => 'sometimes|required|boolean:strict',
             'remote' => 'sometimes|required|boolean:strict',
             'rematchOf' => 'sometimes|'.Input::UUID,
             'tournament' => 'sometimes|required|array:id,fixture',
@@ -145,7 +146,7 @@ final class MatchController extends Controller
         ]);
         $u = Auth::user();
         $create = fn () => DB::transaction(function () use ($u, $d) {
-            $m = Lobbies::start($u, $d['lobby'] ?? null, fn ($agreed) => $this->writer->create($u, $d, $agreed));
+            $m = $this->writer->create($u, $d);
 
             return [$m, MatchData::resource($m, $u, 'detail')];
         }, 3);
@@ -209,6 +210,7 @@ final class MatchController extends Controller
                 'leaseEpoch' => 'sometimes|required|integer:strict|min:1',
             ]);
             ApiError::ensure($m->status !== 'aborted', 'match_closed', 409);
+            ApiError::ensure(! $m->waiting, 'match_waiting', 409);
             $this->writer->unchanged($m, $u, $d);
             DB::table('matches')->where('id', $m->id)->update([
                 'lease_epoch' => $m->lease_epoch + 1,
@@ -226,9 +228,13 @@ final class MatchController extends Controller
     {
         return $this->change($id, 'score', function ($m, $u) {
             abort_unless(MatchPolicy::hosts($u, $m), 403);
-            $this->writer->lease($m, $u, Input::read(['deviceId' => self::DEVICE, 'leaseEpoch' => 'required|integer:strict|min:1']));
+            $d = Input::read(['deviceId' => self::DEVICE, 'leaseEpoch' => 'required|integer:strict|min:1']);
+            // Nobody can take it over while it waits, and there is nothing to lose yet.
+            if (! $m->waiting) {
+                $this->writer->lease($m, $u, $d);
+            }
             ApiError::ensure($m->status === 'live', 'match_closed', 409);
-            DB::table('matches')->where('id', $m->id)->update(['status' => 'aborted', 'revision' => $m->revision + 1]);
+            DB::table('matches')->where('id', $m->id)->update(['status' => 'aborted', 'waiting' => false, 'revision' => $m->revision + 1]);
             MatchWriter::giveUpRematch($m);
         });
     }
@@ -267,6 +273,9 @@ final class MatchController extends Controller
             abort_unless($q->exists(), 403);
             $q->update($d);
             DB::table('matches')->where('id', $m->id)->increment('revision');
+            if ($m->waiting) {
+                $this->writer->answered($m, $d['consent'] === 'accepted');
+            }
         }, '');
 
         return response()->noContent();

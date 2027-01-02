@@ -525,6 +525,7 @@
 /* ---- Keys ------------------------------------------------------------------------------------- */
 
 .score-input {
+  position: relative;
   --key-max: 112px;
   --gap: 6px;
   display: flex;
@@ -1544,4 +1545,86 @@
   from {
     visibility: hidden;
   }
+}
+
+/* ---- The visit is complete and waits for a last look -------------------------------------- */
+
+/* From below the darts down to the edge. Opaque, and the keys below it cannot be reached. */
+.confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4) calc(var(--sp-2) + var(--safe-bottom));
+  background: var(--keypad);
+  text-align: center;
+}
+
+.confirm-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--sp-1) var(--sp-4);
+}
+
+.confirm-points {
+  font-size: var(--fig-xl);
+  line-height: 1;
+}
+
+.confirm-remark {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.confirm-remark .fig {
+  font-size: var(--fig-lg);
+}
+
+.confirm-ending {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.confirm-key {
+  max-width: 420px;
+  min-height: 64px;
+  font-size: var(--text-lg);
+}
+
+/* Only too early for a moment. It would flicker. */
+.confirm-key:disabled {
+  opacity: 1;
+}
+
+/* ---- The others have not accepted yet ------------------------------------------------------- */
+
+.invite {
+  padding: var(--sp-4);
+  text-align: center;
+}
+
+.invite-people {
+  width: min(100%, 320px);
+  display: grid;
+  gap: var(--sp-1);
+  text-align: left;
+}
+
+.invite-people li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.invite-answers {
+  width: min(100%, 380px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
 }

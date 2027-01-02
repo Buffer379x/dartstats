@@ -45,7 +45,7 @@ export function MatchRow({
 
   const outcome =
     match.status === 'live'
-      ? t('history.statusLive')
+      ? t(match.waiting ? 'invite.waiting' : 'history.statusLive')
       : match.status === 'aborted'
         ? t('history.statusAborted')
         : points

@@ -33,12 +33,3 @@
   width: 100%;
   max-width: 360px;
 }
-
-.lobby {
-  max-width: 480px;
-}
-
-.lobby-players {
-  display: grid;
-  gap: var(--sp-1);
-}

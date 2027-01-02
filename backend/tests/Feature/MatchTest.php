@@ -123,6 +123,111 @@ class MatchTest extends TestCase
         $this->flushSession()->actingAs($a)->postJson('/api/v1/matches', $alone)->assertOk()->assertJsonPath('remote', false)->assertJsonPath('scorekeepers', []);
     }
 
+    public function test_a_remote_match_begins_once_everybody_has_agreed(): void
+    {
+        [$a, $b, $c, $stranger] = User::factory(4)->create();
+        $signIn = fn (User $u) => $this->flushSession()->actingAs($u);
+        $game = ['remote' => true, 'invite' => true] + $this->setupGame($a, $b, $c);
+        $url = '/api/v1/matches/'.$game['id'];
+        $signIn($a)->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('waiting', true)
+            ->assertJsonPath('sides.0.members.0.consent', 'accepted')->assertJsonPath('sides.1.members.0.consent', 'pending');
+        $this->postJson('/api/v1/matches', Arr::except($game, 'invite'))->assertOk()->assertJsonPath('waiting', true);
+        $visit = $this->event($game['sides'][0]['members'][0]['id'], ['total' => 26]);
+        $batch = ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => 0, 'events' => [$visit]];
+        $this->postJson($url.'/events', $batch)->assertConflict()->assertJsonPath('code', 'match_waiting');
+        $this->getJson('/api/v1/matches?status=live')->assertJsonPath('data.0.waiting', true)->assertJsonPath('data.0.invitedBy', null);
+
+        $signIn($b)->postJson($url.'/claim', ['deviceId' => 'two'])->assertConflict()->assertJsonPath('code', 'match_waiting');
+        $this->getJson('/api/v1/matches?status=live')->assertJsonPath('data.0.invitedBy', $a->profile()->name);
+        $this->putJson($url.'/participation', ['consent' => 'accepted'])->assertNoContent();
+        $this->getJson($url)->assertJsonPath('waiting', true)->assertJsonPath('revision', 2);
+        $signIn($stranger)->putJson($url.'/participation', ['consent' => 'accepted'])->assertNotFound();
+        $signIn($c)->putJson($url.'/participation', ['consent' => 'accepted'])->assertNoContent();
+        $this->getJson($url.'/changes?version=0&revision=2')->assertOk()->assertJsonPath('meta.waiting', false);
+        $signIn($a)->postJson($url.'/events', $batch)->assertOk();
+
+        // Changing one's mind about the statistics later does not end the match.
+        $signIn($b)->putJson($url.'/participation', ['consent' => 'declined'])->assertNoContent();
+        $this->getJson($url)->assertJsonPath('status', 'live');
+
+        // One no, and nobody waits any longer.
+        $second = ['remote' => true, 'invite' => true] + $this->setupGame($a, $b, $c);
+        $url = '/api/v1/matches/'.$second['id'];
+        $signIn($a)->postJson('/api/v1/matches', $second)->assertOk();
+        $signIn($c)->putJson($url.'/participation', ['consent' => 'declined'])->assertNoContent();
+        $signIn($b)->putJson($url.'/participation', ['consent' => 'accepted'])->assertNoContent();
+        $this->getJson($url)->assertJsonPath('status', 'aborted')->assertJsonPath('waiting', false)->assertJsonPath('sides.2.members.0.consent', 'declined');
+
+        // Withdrawn by whoever has set it up. In the same place nobody is asked.
+        $third = ['remote' => true, 'invite' => true] + $this->setupGame($a, $b);
+        $signIn($a)->postJson('/api/v1/matches', $third)->assertOk();
+        // From another of the host's devices: nothing has been entered yet.
+        $this->postJson("/api/v1/matches/$third[id]/abort", ['deviceId' => 'two', 'leaseEpoch' => 1])->assertOk()->assertJsonPath('waiting', false);
+        $this->postJson('/api/v1/matches', ['invite' => true] + $this->setupGame($a, $b))->assertOk()->assertJsonPath('waiting', false)
+            ->assertJsonPath('sides.1.members.0.consent', 'accepted');
+    }
+
+    public function test_a_declined_rematch_can_be_asked_for_again(): void
+    {
+        [$a, $b] = User::factory(2)->create();
+        $signIn = fn (User $u) => $this->flushSession()->actingAs($u);
+        $game = ['remote' => true] + $this->setupGame($a, $b);
+        $signIn($a)->postJson('/api/v1/matches', $game)->assertOk();
+        $won = $this->event($game['sides'][0]['members'][0]['id'], ['total' => 100, 'dartsUsed' => 2]);
+        $this->postJson("/api/v1/matches/$game[id]/events", ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => 0, 'events' => [$won]])->assertOk();
+        $again = fn () => ['remote' => true, 'invite' => true, 'rematchOf' => $game['id']] + $this->setupGame($b, $a);
+        $first = $again();
+        $this->postJson('/api/v1/matches', $first)->assertOk()->assertJsonPath('waiting', true);
+        $signIn($b)->getJson('/api/v1/matches/'.$game['id'])->assertJsonPath('rematch', $first['id']);
+        $this->putJson("/api/v1/matches/$first[id]/participation", ['consent' => 'declined'])->assertNoContent();
+        $this->getJson('/api/v1/matches/'.$game['id'])->assertJsonPath('rematch', null);
+        $this->postJson('/api/v1/matches', $again())->assertOk();
+    }
+
+    public function test_players_of_a_remote_match_write_to_each_other(): void
+    {
+        [$a, $b, $stranger] = User::factory(3)->create();
+        $signIn = fn (User $u) => $this->flushSession()->actingAs($u);
+        $game = ['remote' => true, 'invite' => true] + $this->setupGame($a, $b);
+        $url = "/api/v1/matches/$game[id]/messages";
+        $signIn($a)->postJson('/api/v1/matches', $game)->assertOk();
+        $this->getJson($url)->assertOk()->assertExactJson([]);
+        $hello = ['id' => (string) Str::uuid(), 'text' => 'Gut Dart! 🎯'];
+        $first = $this->postJson($url, $hello)->assertOk()->assertJsonPath('name', $a->profile()->name)->assertJsonPath('text', $hello['text'])->json();
+        // The answer got lost.
+        $this->postJson($url, $hello)->assertOk()->assertExactJson($first);
+        $this->postJson($url, ['id' => (string) Str::uuid(), 'text' => ' '])->assertUnprocessable();
+        $this->postJson($url, ['id' => (string) Str::uuid(), 'text' => str_repeat('x', 501)])->assertUnprocessable();
+
+        $signIn($b)->postJson($url, $hello)->assertConflict()->assertJsonPath('code', 'id_conflict');
+        $this->postJson($url, ['id' => (string) Str::uuid(), 'text' => 'Dir auch'])->assertOk();
+        $this->getJson($url)->assertJsonCount(2);
+        $this->getJson($url.'?after='.$first['seq'])->assertJsonCount(1)->assertJsonPath('0.text', 'Dir auch')->assertJsonPath('0.playerId', $b->profile()->id);
+        $this->getJson("/api/v1/matches/$game[id]")->assertJsonPath('revision', 1);
+        $signIn($stranger)->getJson($url)->assertNotFound();
+        $this->postJson($url, ['id' => (string) Str::uuid(), 'text' => 'Hallo'])->assertNotFound();
+        $export = json_decode($signIn($b)->get('/api/v1/me/export?format=json')->streamedContent(), true);
+        $this->assertSame(['Dir auch'], array_column($export['messages'], 'text'));
+
+        // Around one board there is no need to.
+        $here = $this->setupGame($a, $b);
+        $signIn($a)->postJson('/api/v1/matches', $here)->assertOk();
+        $this->postJson("/api/v1/matches/$here[id]/messages", ['id' => (string) Str::uuid(), 'text' => 'Hallo'])->assertUnprocessable();
+
+        $this->deleteJson("/api/v1/matches/$game[id]")->assertNoContent();
+        $this->assertDatabaseEmpty('match_messages');
+    }
+
+    public function test_a_match_tells_who_wants_to_confirm_a_visit(): void
+    {
+        [$a, $b] = User::factory(2)->create();
+        $this->actingAs($a)->patchJson('/api/v1/me', ['settings' => ['confirmVisits' => 'sometimes']])->assertUnprocessable();
+        $this->patchJson('/api/v1/me', ['settings' => ['confirmVisits' => 'remote']])->assertOk()->assertJsonPath('settings.confirmVisits', 'remote');
+        $this->postJson('/api/v1/matches', $this->setupGame($a, $b))->assertOk()->assertJsonPath('sides.0.members.0.confirm', false);
+        $this->postJson('/api/v1/matches', ['remote' => true] + $this->setupGame($a, $b))->assertOk()
+            ->assertJsonPath('sides.0.members.0.confirm', true)->assertJsonPath('sides.1.members.0.confirm', false);
+    }
+
     public function test_atomic_finish_consent_stats_and_reopen(): void
     {
         [$a,$b] = User::factory(2)->create();

@@ -17,7 +17,7 @@ Umgesetzt: Shanghai, Around the Clock, High Score, Halve-It, Baseball und Killer
 
 ## Phase 3 – Community und Multiplayer
 
-Umgesetzt: Match-Codes und QR-Einladungen, Anzeige für Zuschauer und Fernseher, Ranglisten, Turniere, Ligen mit Saisons, Remote-Spiel mit wechselndem Eingabegerät.
+Umgesetzt: Anzeige für Zuschauer und Fernseher, Ranglisten, Turniere, Ligen mit Saisons, Remote-Spiel mit wechselndem Eingabegerät, Zusage der Mitspieler und Chat. Match-Codes und QR-Einladungen gab es bis 0.12.0, die Zusage in der App hat sie ersetzt.
 
 ## Phase 4 – Erweiterungen
 
@@ -55,5 +55,14 @@ Was ein Abgleich mit dem Projektauftrag und die offenen Punkte der früheren Pha
 | Spielanleitung für jedes Spiel und Trainingsprogramm | umgesetzt |
 | Änderungen von anderen Geräten erscheinen von selbst | umgesetzt |
 | Benutzername ändern | umgesetzt |
+
+## Wünsche nach 0.12.0
+
+| Paket | Stand |
+|---|---|
+| Remote-Match beginnt erst, wenn alle zugesagt haben, statt mit einem Einladungscode | umgesetzt |
+| Chat im Remote-Match, mit Zahl der ungelesenen Nachrichten, gespeichert zum Match | umgesetzt |
+| Aufnahmen auf Wunsch erst nach „Fertig“ eintragen | umgesetzt |
+| Aufgenommene Stimmen für die Ansagen | in Arbeit |
 
 Die App zeigt keine Platzhalter für fehlende Funktionen.

@@ -1,6 +1,6 @@
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
-import type { ClaimExpectation, MatchChanges, MatchDetail, MatchMeta, Me } from '../api/types'
+import type { ClaimExpectation, Consent, MatchChanges, MatchDetail, MatchMeta, Me } from '../api/types'
 import type { MatchState, VisitInput } from '../engine'
 import { movesGhost } from './ghost'
 import { botsIn } from './bots'
@@ -247,7 +247,7 @@ export class MatchSession {
     const { match, me } = this
     const thrower = this.view.state?.status === 'live' ? this.view.state.thrower : null
     // Not what the server says about the end: it may have been taken back here just now.
-    if (!match?.meta.remote || !me || thrower === null || match.meta.status === 'aborted') return null
+    if (!match?.meta.remote || match.meta.waiting || !me || thrower === null || match.meta.status === 'aborted') return null
     const member = match.meta.sides.flatMap((s) => s.members).find((m) => m.id === thrower)!
     // Bots throw on the device that has just been used, and whoever set up the match enters for the guests.
     const own = member.type === 'bot' ? this.holdsLease() : member.type === 'guest' ? match.meta.createdBy === me.id : member.playerId === me.playerId
@@ -306,6 +306,13 @@ export class MatchSession {
     const meta = await api.abortMatch(this.id, { deviceId: deviceId(), leaseEpoch })
     this.apply({ ...this.require(), meta })
     await this.persist()
+  }
+
+  /** Says whether this account takes part in a match that waits for it. */
+  async answer(consent: Exclude<Consent, 'pending'>): Promise<void> {
+    await api.setParticipation(this.id, consent)
+    await this.refresh()
+    this.schedule(0)
   }
 
   /** Resolves when everything entered so far is stored on this device, with false if that failed. */
@@ -375,7 +382,7 @@ export class MatchSession {
     this.view = { ...this.view, ...change }
     const turn = this.turn()
     if (mine && turn === 'own') this.claimed = this.count()
-    const allowed = match !== null && match.meta.permissions.score && match.meta.status !== 'aborted'
+    const allowed = match !== null && match.meta.permissions.score && match.meta.status !== 'aborted' && !match.meta.waiting
     this.view = {
       ...this.view,
       turn,
@@ -479,7 +486,8 @@ export class MatchSession {
       // The scoring device only has to notice a takeover.
       this.schedule(isUnsynced(now) ? 0 : 15_000)
     } else {
-      this.schedule(Date.now() - this.lastChange > SLOW_AFTER ? POLL_SLOW : POLL_FAST)
+      // Everybody sits there and looks at it until the last one has accepted.
+      this.schedule(!now.meta.waiting && Date.now() - this.lastChange > SLOW_AFTER ? POLL_SLOW : POLL_FAST)
     }
   }
 

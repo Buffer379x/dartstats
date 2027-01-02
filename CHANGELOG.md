@@ -4,6 +4,23 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.13.0] - 2027-01-02
+
+### Neu
+
+- Ein Remote-Match beginnt erst, wenn alle Mitspieler zugesagt haben. Sie bekommen die Einladung in der geöffneten App auf jeder Seite angezeigt und können mitspielen, ablehnen oder später antworten. Bis dahin wartet die Match-Ansicht und zeigt, wer schon dabei ist. Lokale Matches beginnen wie bisher sofort
+- Chat im Remote-Match: eine Sprechblase oben mit der Zahl der ungelesenen Nachrichten. Neue Nachrichten erscheinen nach etwa einer Sekunde. Der Chat wird mit dem Match gespeichert und steht danach in der Match-Statistik
+- „Eingabe bestätigen“ im Profil: Auf Wunsch zählt eine Aufnahme erst nach „Fertig“, nur im Remote-Match oder immer. So lässt sich ein Vertipper ändern, bevor der Nächste dran ist oder das Match endet. Beendet die Aufnahme ein Leg oder das Match, steht es dabei. Voreingestellt ist „Aus“
+
+### Geändert
+
+- „Mit Code beitreten“ und der Einladungscode für Matches sind entfallen, die Zusage in der App ersetzt beides. Der Code für den Fernseher und die Einladungslinks für neue Konten bleiben
+- Änderungen von anderen Geräten erscheinen länger ohne Verzögerung, auch wenn die App eine Weile unbenutzt offen ist
+
+### Behoben
+
+- In Killer sagte die Ansage „1 Leben“, wenn jemand zum Killer wurde
+
 ## [0.12.0] - 2027-01-02
 
 ### Neu

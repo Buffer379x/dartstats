@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TotalVisitInput, X01Config } from '../../engine'
 import { IconBackspace, IconUndo } from '../../ui/icons'
+import { ConfirmVisit, type Confirm } from './ConfirmVisit'
 import { RedoKey, type Redo } from './DartSlots'
 import { VisitDetailsSheet } from './VisitDetailsSheet'
 import { evaluateQuickTotal, getQuickVisitPrompt, type QuickVisitPrompt } from './visitLogic'
@@ -15,6 +16,8 @@ interface QuickKeypadProps {
   config: X01Config
   /** Points so far in a mode that counts up. Then there is no rest and no bust. */
   collected?: number
+  /** With it nothing counts at the first touch: a sum has its OK, and a bust is asked for. */
+  confirm?: Confirm
   canUndo: boolean
   redo?: Redo
   disabled?: boolean
@@ -35,6 +38,7 @@ export function QuickKeypad({
   opened,
   config,
   collected,
+  confirm,
   canUndo,
   redo,
   disabled = false,
@@ -45,13 +49,14 @@ export function QuickKeypad({
   const { t } = useTranslation()
   const [digits, setDigits] = useState('')
   const [pending, setPending] = useState<PendingVisit | null>(null)
+  const [asking, setAsking] = useState(false)
 
   const typed = digits === '' ? null : Number.parseInt(digits, 10)
   const preview = typed !== null ? evaluateQuickTotal(before, opened, typed, config) : null
 
   useEffect(() => {
-    onBusyChange?.(digits !== '' || pending !== null)
-  }, [digits, pending, onBusyChange])
+    onBusyChange?.(digits !== '' || pending !== null || asking)
+  }, [digits, pending, asking, onBusyChange])
 
   const submitScore = useCallback(
     (value: number | null, forceBust: boolean) => {
@@ -82,6 +87,12 @@ export function QuickKeypad({
     [disabled, before, opened, config, onCommit, participant],
   )
 
+  const pressBust = useCallback(() => {
+    // The dialog about the darts has a button of its own.
+    if (confirm && !getQuickVisitPrompt(before, opened, null, true, config).needsSheet) setAsking(true)
+    else submitScore(null, true)
+  }, [confirm, before, opened, config, submitScore])
+
   const pressDigit = useCallback(
     (d: string) => {
       if (disabled || pending) return
@@ -103,7 +114,7 @@ export function QuickKeypad({
   // Keyboard shortcuts for quick scoring on desktop
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (disabled || pending) return
+      if (disabled || pending || asking) return
       const target = e.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
       if (document.querySelector('[role="dialog"]')) return
@@ -119,12 +130,12 @@ export function QuickKeypad({
         submitScore(typed, false)
       } else if (collected === undefined && (e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
-        submitScore(null, true)
+        pressBust()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [disabled, pending, pressDigit, pressBackspace, typed, preview, collected, submitScore])
+  }, [disabled, pending, asking, pressDigit, pressBackspace, typed, preview, collected, submitScore, pressBust])
 
   const remark = !preview
     ? null
@@ -158,7 +169,7 @@ export function QuickKeypad({
             <IconBackspace size={22} />
           </button>
         ) : (
-          <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !canUndo} onClick={onUndo}>
+          <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || asking || !canUndo} onClick={onUndo}>
             <IconUndo size={22} />
           </button>
         )}
@@ -166,7 +177,7 @@ export function QuickKeypad({
 
       <div className="keys keys-presets">
         {COMMON_SCORES.map((score) => (
-          <button key={score} type="button" className="key key-flat" disabled={disabled} onClick={() => submitScore(score, false)}>
+          <button key={score} type="button" className="key key-flat" disabled={disabled} onClick={() => (confirm ? setDigits(String(score)) : submitScore(score, false))}>
             {score}
           </button>
         ))}
@@ -179,7 +190,7 @@ export function QuickKeypad({
           </button>
         ))}
         {collected === undefined ? (
-          <button type="button" className="key key-word key-bust" disabled={disabled} onClick={() => submitScore(null, true)}>
+          <button type="button" className="key key-word key-bust" disabled={disabled} onClick={pressBust}>
             {t('match.bust')}
           </button>
         ) : null}
@@ -197,6 +208,15 @@ export function QuickKeypad({
           {t('match.submit')}
         </button>
       </div>
+
+      {confirm && asking ? (
+        <ConfirmVisit
+          remark={{ tone: 'danger', text: t('match.bust') }}
+          ending={confirm({ participant, kind: 'total', total: null, bust: true })}
+          onConfirm={() => submitScore(null, true)}
+          onBack={() => setAsking(false)}
+        />
+      ) : null}
 
       {pending ? (
         <VisitDetailsSheet

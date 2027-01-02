@@ -188,3 +188,56 @@
 .shell-main:focus {
   outline: none;
 }
+
+/* ---- Somebody waits with a match ----------------------------------------------------- */
+
+.invitation-place {
+  position: fixed;
+  top: calc(var(--sp-2) + var(--safe-top));
+  right: calc(var(--sp-2) + var(--safe-right));
+  left: calc(var(--sp-2) + var(--safe-left));
+  z-index: var(--z-notice);
+  pointer-events: none;
+}
+
+.invitation {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-3) var(--sp-2);
+  padding: var(--sp-3) var(--sp-2) var(--sp-4) var(--sp-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sheet);
+  background: var(--panel);
+  box-shadow: var(--shadow-sheet);
+  animation: invitationIn var(--dur-med) var(--ease-out);
+}
+
+.invitation-text {
+  display: grid;
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+
+.invitation-answers {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+  padding-right: var(--sp-2);
+}
+
+@media (min-width: 744px) {
+  .invitation-place {
+    left: auto;
+    top: calc(var(--sp-4) + var(--safe-top));
+    right: calc(var(--sp-4) + var(--safe-right));
+    width: 380px;
+  }
+}
+
+@keyframes invitationIn {
+  from {
+    transform: translateY(-120%);
+  }
+}

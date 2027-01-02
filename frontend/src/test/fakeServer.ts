@@ -16,6 +16,10 @@ export class FakeServer {
   older = false
   /** As before everybody could enter their own visits. */
   beforeRemote = false
+  /** As before the others were asked. */
+  beforeInvitations = false
+  /** Everybody who is invited accepts at once. */
+  accepts = true
   matches = new Map<string, MatchDetail>()
   guests = new Map<string, string>()
   requests = 0
@@ -62,7 +66,7 @@ export class FakeServer {
     createMatch: (body: CreateMatchRequest) =>
       this.respond(() => {
         if (this.refuse) throw new ApiError(422, 'invalid')
-        if ((this.older && body.tournament) || (this.beforeRemote && (body.remote || body.rematchOf))) throw new ApiError(422, 'validation_failed')
+        if ((this.older && body.tournament) || (this.beforeRemote && (body.remote || body.rematchOf)) || ((this.beforeRemote || this.beforeInvitations) && body.invite)) throw new ApiError(422, 'validation_failed')
         const known = this.matches.get(body.id)
         if (known) return known
         const before = this.matches.get(body.rematchOf ?? '')
@@ -70,16 +74,22 @@ export class FakeServer {
         if (before) Object.assign(before, { rematch: body.id, revision: before.revision + 1 })
         const match: MatchDetail = {
           id: body.id, config: body.config, context: body.context, status: 'live', version: 0, revision: 1,
-          leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [], remote: body.remote ?? false, rematch: null,
+          leaseEpoch: 1, controllerDeviceId: body.deviceId, controllerName: 'Me', createdBy: 1, scorekeepers: [], remote: body.remote ?? false, waiting: body.invite === true && !this.accepts, rematch: null,
           permissions: { score: true, manage: true }, startedAt: body.startedAt, finishedAt: null, winner: null, events: [],
           ghost: body.ghost ?? null, tournament: body.tournament ?? null,
           sides: body.sides.map((s) => ({
             name: s.name,
-            members: s.members.map((m) => ({ ...m, name: m.playerId, type: 'user' as const, consent: 'accepted' as const })),
+            members: s.members.map((m) => ({ ...m, name: m.playerId, type: 'user' as const, consent: body.invite && !this.accepts && m.playerId !== 'ada' ? 'pending' as const : 'accepted' as const })),
           })),
         }
         this.matches.set(body.id, match)
         return match
+      }),
+    setParticipation: (id, consent) =>
+      this.respond(() => {
+        const match = this.find(id)
+        for (const side of match.sides) for (const m of side.members) if (m.consent === 'pending') m.consent = consent
+        Object.assign(match, { waiting: false, revision: match.revision + 1, status: consent === 'accepted' ? match.status : 'aborted' })
       }),
     appendEvents: (id: string, body: AppendEventsRequest) =>
       this.respond(() => {

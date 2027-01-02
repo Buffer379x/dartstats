@@ -33,6 +33,7 @@ async function startMatch(start = 501, tournament?: { id: string; fixture: strin
 }
 
 const open: MatchSession[] = []
+const opened = (session: MatchSession) => void open.push(session)
 async function openSession(id: string, waitForLock = true) {
   const session = new MatchSession(id)
   open.push(session)
@@ -565,7 +566,7 @@ describe('match sync', () => {
 
     // Begun without a connection: whoever has not thrown yet goes on in the other one,
     server.current.online = false
-    const idle = await openSession(await again())
+    const idle = await openSession(await again(), false)
     expect(idle.id).not.toBe(first)
     server.current.online = true
     document.dispatchEvent(new Event('visibilitychange'))
@@ -580,6 +581,10 @@ describe('match sync', () => {
     // and for everybody else it is an ordinary match then, so that nothing is lost.
     server.current.online = false
     const offline = await again()
+    // Begun before the others were asked first. Now nobody throws until the server knows of it.
+    const copy = (await loadLocal(offline))!
+    expect(copy.meta.waiting).toBe(true)
+    await saveLocal({ ...copy, invite: undefined, meta: { ...copy.meta, waiting: false } })
     const later = await openSession(offline)
     total(later, 60)
     // A version from before sends all of this.
@@ -639,6 +644,41 @@ describe('match sync', () => {
       await synced(session)
       return { id: match.id, session }
     }
+
+    it('waits until the others have accepted', async () => {
+      server.current.accepts = false
+      const config = { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 1, sets: 1 } } as const
+      const sides = ['ada', 'ben'].map((id) => ({ name: null, players: [player(id)] }))
+      const open = async (id: string, who: { id: number; playerId: string }) => {
+        const session = new MatchSession(id, who)
+        opened(session)
+        await session.start()
+        await synced(session)
+        return session
+      }
+      const id = await begin({ me, config, context: 'match', sides, remote: true })
+      // A version from before sends all of this.
+      expect((await loadLocal(id))?.create).not.toHaveProperty('invite')
+      const host = await open(id, me)
+      expect(stored(id)).toMatchObject({ waiting: true })
+      expect(host.getView()).toMatchObject({ canScore: false, canClaim: false, turn: null })
+      expect(() => total(host, 60)).toThrow()
+      await server.current.api.setParticipation!(id, 'accepted')
+      host.retry()
+      await vi.waitFor(() => expect(host.getView()).toMatchObject({ canScore: true, turn: 'own' }))
+
+      // One no ends it, and whoever said so sees that at once.
+      const second = await open(await begin({ me, config, context: 'match', sides, remote: true }), { id: 2, playerId: 'ben' })
+      await second.answer('declined')
+      expect(second.getView().match?.meta.status).toBe('aborted')
+    })
+
+    it('begins at once on a server that cannot ask', async () => {
+      server.current.beforeInvitations = true
+      const { id, session } = await start()
+      expect(stored(id)).toMatchObject({ remote: true, version: 1 })
+      expect(session.getView().turn).toBe('other')
+    })
 
     it('passes the input on and gets it back with the next turn', async () => {
       const { id, session } = await start()

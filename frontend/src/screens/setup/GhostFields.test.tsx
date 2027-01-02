@@ -25,7 +25,6 @@ vi.mock('../../app/players', () => ({
   useCreateGuest: () => vi.fn(),
 }))
 vi.mock('../../match/startMatch', () => ({ startMatch: mocks.startMatch, drawn: (config: GameConfig) => config }))
-vi.mock('../codes/useLobby', () => ({ useLobby: () => ({ settled: () => Promise.resolve(true), forget: () => {}, open: () => {} }) }))
 
 const config: GameConfig = { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 3, sets: 1 } }
 const { format: _format, ...rules } = config

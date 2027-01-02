@@ -65,6 +65,14 @@ describe('the caller', () => {
     expect(last(game, darts('Ada', 'T20', 'S19', 'M'))).toEqual(['4 Marks'])
   })
 
+  it('tells a new killer from a life lost', () => {
+    const game = meta({ mode: 'killer', lives: 3, numbers: [20, 19], format: { type: 'first_to', legs: 1, sets: 1 } } as GameConfig)
+    expect(last(game, darts('Ada', 'D20', 'M', 'M'))).toEqual(['Killer'])
+    expect(last(game, darts('Ada', 'D20', 'D19', 'D19'))).toEqual(['Killer', '2 Leben'])
+    expect(last(game, darts('Ada', 'D20', 'M', 'M'), darts('Ben', 'D20', 'M', 'M'))).toEqual(['Kein Treffer'])
+    expect(last(game, darts('Ada', 'D20', 'M', 'M'), darts('Ben', 'M', 'M', 'M'), darts('Ada', 'D19', 'M', 'M'))).toEqual(['1 Leben'])
+  })
+
   it('is silent about what is taken back', () => {
     const game = meta(x01(301))
     const sides = game.sides.map((s) => ({ members: s.members.map((p) => p.id) }))

@@ -134,6 +134,8 @@ final class PlayerData
             // Before the matches, like everywhere.
             DB::table('tournaments')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('data', 'id')->all(),
             DB::table('matches')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('revision', 'id')->all(),
+            // A message does not change its match.
+            DB::table('match_messages')->max('id'),
             // Everything about the guests that goes with them, in the order of lock().
             $guests ? json_encode(array_map(fn ($q) => $q->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(), [
                 DB::table('invitations')->whereNotNull('guest_player_id'),

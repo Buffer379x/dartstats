@@ -86,7 +86,7 @@ class BackupTest extends TestCase
                 $zip = new ZipArchive;
                 $zip->open($bad);
                 $manifest = ['appVersion' => $version] + $b->manifest($zip);
-                foreach (['tournaments', 'tournament_players', 'equipment'] as $table) {
+                foreach (['tournaments', 'tournament_players', 'equipment', 'match_messages'] as $table) {
                     $zip->deleteName("tables/$table.jsonl");
                     unset($manifest['tables'][$table], $manifest['sha256']["tables/$table.jsonl"]);
                 }
@@ -103,16 +103,16 @@ class BackupTest extends TestCase
                 $zip = new ZipArchive;
                 $zip->open($bad);
                 $manifest = ['appVersion' => '0.0.9', 'lastMigration' => '2027_01_05_000000_add_remote_matches'] + $b->manifest($zip);
-                $rows = array_filter(explode("\n", $zip->getFromName('tables/migrations.jsonl')), fn ($row) => $row !== '' && ! preg_match('/add_(equipment|rematches)/', $row));
+                $rows = array_filter(explode("\n", $zip->getFromName('tables/migrations.jsonl')), fn ($row) => $row !== '' && ! preg_match('/add_(equipment|rematches|invitations)/', $row));
                 $migrations = implode("\n", $rows)."\n";
-                $matches = str_replace(',"rematch_of":null', '', $zip->getFromName('tables/matches.jsonl'), $changed);
+                $matches = preg_replace('/,"rematch_of":null|,"waiting":(false|0)/', '', $zip->getFromName('tables/matches.jsonl'), -1, $changed);
                 $this->assertGreaterThan(0, $changed);
                 foreach (['migrations' => $migrations, 'matches' => $matches] as $changed => $content) {
                     $zip->addFromString("tables/$changed.jsonl", $content);
                     $manifest['sha256']["tables/$changed.jsonl"] = hash('sha256', $content);
                 }
                 $manifest['tables']['migrations'] = count($rows);
-                foreach (array_unique(['equipment', $table]) as $gone) {
+                foreach (array_unique(['equipment', 'match_messages', $table]) as $gone) {
                     $zip->deleteName("tables/$gone.jsonl");
                     unset($manifest['tables'][$gone], $manifest['sha256']["tables/$gone.jsonl"]);
                 }
@@ -133,7 +133,7 @@ class BackupTest extends TestCase
                 $zip = new ZipArchive;
                 $zip->open($bad);
                 $manifest = ['appVersion' => $version] + $b->manifest($zip);
-                foreach (['tournaments', 'tournament_players', 'equipment'] as $table) {
+                foreach (['tournaments', 'tournament_players', 'equipment', 'match_messages'] as $table) {
                     $zip->deleteName("tables/$table.jsonl");
                     unset($manifest['tables'][$table], $manifest['sha256']["tables/$table.jsonl"]);
                 }

@@ -14,14 +14,13 @@ final class MatchWriter
 {
     /**
      * @param  array<mixed>  $d
-     * @param  array<string, int>  $agreed  Accounts that have agreed to this match already, by profile.
      */
-    public function create(User $u, array $d, array $agreed = []): \stdClass
+    public function create(User $u, array $d): \stdClass
     {
         $id = $d['id'];
         $started = Input::date($d['startedAt']);
         // What the match belongs to is not part of it: an older version refuses these, and the client repeats without them.
-        $hash = hash('sha256', Input::canonical(Arr::except($d, ['lobby', 'tournament', 'remote', 'rematchOf'])));
+        $hash = hash('sha256', Input::canonical(Arr::except($d, ['lobby', 'tournament', 'remote', 'invite', 'rematchOf'])));
         // Before any match, like everywhere. Devices that start the same fixture wait here for each other.
         if (isset($d['tournament'])) {
             DB::table('tournaments')->where('id', $d['tournament']['id'])->lockForUpdate()->value('id');
@@ -77,13 +76,16 @@ final class MatchWriter
             ->get()
             ->keyBy('id');
         $accounts = User::whereIn('id', $players->pluck('user_id')->filter())->get()->keyBy('id');
+        // Everybody enters what they throw themselves. That takes at least two accounts.
+        $remote = ($d['remote'] ?? false) && $accounts->count() > 1;
+        // Nobody throws before all of them have said that they are there.
+        $invited = $remote && ($d['invite'] ?? false);
         $sides = $rows = [];
         foreach ($d['sides'] as $i => $side) {
             foreach ($side['members'] as $j => $member) {
                 $p = $players->get($target[$member['playerId']]);
                 ApiError::ensure($p !== null);
-                $pending = $p->user_id && $p->user_id !== $u->id && $accounts[$p->user_id]->settings['consentMode'] === 'confirm'
-                    && ($agreed[$p->id] ?? null) !== $p->user_id;
+                $pending = $p->user_id && $p->user_id !== $u->id && ($invited || $accounts[$p->user_id]->settings['consentMode'] === 'confirm');
                 $sides[$i]['members'][] = $member['id'];
                 $rows[] = [
                     'id' => $member['id'],
@@ -95,8 +97,6 @@ final class MatchWriter
                 ];
             }
         }
-        // Everybody enters what they throw themselves. That takes at least two accounts.
-        $remote = ($d['remote'] ?? false) && $accounts->count() > 1;
         if ($before && $this->players($before->id) !== collect($rows)->pluck('player_id')->sort()->values()->all()) {
             $before = null;
         }
@@ -121,6 +121,7 @@ final class MatchWriter
             'side_count' => count($sides),
             'ghost' => isset($d['ghost']) ? json_encode($d['ghost']) : null,
             'remote' => $remote,
+            'waiting' => $invited,
             'rematch_of' => $before?->id,
             'status' => 'live',
             'version' => 0,
@@ -135,6 +136,24 @@ final class MatchWriter
         DB::table('match_participants')->insert($rows);
 
         return DB::table('matches')->where('id', $id)->firstOrFail();
+    }
+
+    /** Somebody has answered the invitation. The match begins with the last yes and is over with the first no. */
+    public function answered(\stdClass $m, bool $yes): void
+    {
+        $open = DB::table('match_participants as p')
+            ->join('players as a', 'a.id', 'p.player_id')
+            ->where('p.match_id', $m->id)
+            ->where('p.consent', 'pending')
+            ->whereNotNull('a.user_id')
+            ->exists();
+        if ($yes && $open) {
+            return;
+        }
+        DB::table('matches')->where('id', $m->id)->update(['waiting' => false] + ($yes ? [] : ['status' => 'aborted']));
+        if (! $yes) {
+            self::giveUpRematch($m);
+        }
     }
 
     /** @return list<string> */
@@ -221,6 +240,7 @@ final class MatchWriter
             $this->conflict('version_conflict', $m, $u);
         }
         ApiError::ensure($m->status !== 'aborted', 'match_closed', 409);
+        ApiError::ensure(! $m->waiting, 'match_waiting', 409);
         if ($m->status === 'finished') {
             $expired = $m->finished_at < now()->subDay()->format('Y-m-d H:i:s.u');
             // An undo may reopen the match for visits later in the same batch; the replay below checks them.

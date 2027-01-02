@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router'
+import { InvitationCard } from './InvitationCard'
 import { useMe, useSession } from './session'
 import { usePwaUpdate } from './pwaContext'
 import { useLiveData } from './useLiveData'
@@ -106,7 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <BrandMark size={32} />
             {layout === 'desktop' ? <span>{t('common.appName')}</span> : null}
           </NavLink>
-          {main.map((item) => link(item, item.to === '/' ? ['/play', '/lobby'] : undefined))}
+          {main.map((item) => link(item, item.to === '/' ? ['/play'] : undefined))}
           {link(tournaments)}
           <div className="sidebar-gap" />
           {offline ? <Tag tone="warning">{t('common.offline')}</Tag> : null}
@@ -138,9 +139,11 @@ export function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
+      {inMatch ? null : <InvitationCard enabled={!offline} />}
+
       {hasTabbar ? (
         <nav className="tabbar" aria-label={t('nav.label')}>
-          {main.map((item) => link(item, item.to === '/' ? ['/lobby', '/tournaments'] : undefined))}
+          {main.map((item) => link(item, item.to === '/' ? ['/tournaments'] : undefined))}
           {link(profileTab, ['/players', '/admin'])}
         </nav>
       ) : null}

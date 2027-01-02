@@ -18,10 +18,10 @@ final class Codes
     /** Nothing that looks like something else on a television. */
     private const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
-    /** lobby: for members. board: opens without signing in, so it is longer. */
-    private const LENGTHS = ['lobby' => 6, 'board' => 8];
+    /** board: opens without signing in, so it is long. */
+    private const LENGTHS = ['board' => 8];
 
-    private const HOURS = ['lobby' => 3, 'board' => 24];
+    private const HOURS = ['board' => 24];
 
     /**
      * One change after the other for everything that belongs to this person. The lock is a row and

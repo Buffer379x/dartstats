@@ -43,12 +43,13 @@
     "update_invalid": "The package is not genuine or is damaged. Nothing was changed.",
     "update_failed": "The update could not be prepared. Is there enough free disk space? Nothing was changed.",
     "data_changed": "Somebody is playing right now. Nothing was deleted. Try again in a moment.",
-    "lobby_closed": "This round has already begun.",
     "fixture_closed": "This fixture is being played or has been decided.",
     "season_exists": "This league already has a newer season.",
     "restore_code_wrong": "The code is wrong or older than an hour.",
     "restore_code_failed": "The file with the code cannot be created. Is there enough free space?",
-    "backup_invalid": "This backup is damaged, incomplete or from a newer version. Nothing was changed."
+    "backup_invalid": "This backup is damaged, incomplete or from a newer version. Nothing was changed.",
+    "match_waiting": "The match is still waiting for somebody to accept.",
+    "chat_full": "This chat cannot take any more messages."
   },
   "common": {
     "appName": "DartStats",
@@ -184,8 +185,8 @@
     "addToTeam": "Add to {{team}}",
     "remote": "Remote match",
     "remoteHint": "Everybody throws at home and enters on their own device.",
-    "remoteOn": "The others find the match on their home screen. Whoever is throwing can enter.",
-    "remoteNeeds": "A remote match needs at least two players with an account of their own. Add somebody, or invite them with a code.",
+    "remoteOn": "The others are asked first. It starts as soon as everybody has accepted.",
+    "remoteNeeds": "A remote match needs at least two players with an account of their own. Add somebody.",
     "remoteOffline": "A remote match needs a connection. Switch it off to play here."
   },
   "bot": {
@@ -364,7 +365,12 @@
     "enterHere": "Enter here",
     "takeBack": "Take back the last visit",
     "playedOn": "The match has gone on in the meantime.",
-    "toRematch": "To the rematch"
+    "toRematch": "To the rematch",
+    "confirmVisit": "Done",
+    "endsMatch": "This ends the match.",
+    "endsLeg": "This ends the leg.",
+    "correctHint": "To change it, tap a dart above.",
+    "endsRound": "This is the last visit."
   },
   "training": {
     "title": "Training",
@@ -839,7 +845,12 @@
     "display": "Display",
     "atTheBoard": "At the board",
     "inputModeHint": "What a match starts with. It can be switched between two visits.",
-    "visibilityHint": "Who sees your statistics and achievements."
+    "visibilityHint": "Who sees your statistics and achievements.",
+    "confirmVisits": "Confirm entries",
+    "confirmOff": "Off",
+    "confirmRemote": "Remote only",
+    "confirmAlways": "Always",
+    "confirmHint": "After the last dart a visit only counts once you tap “Done”. So you can still fix a slip before it is somebody else’s turn."
   },
   "admin": {
     "title": "Administration",
@@ -973,29 +984,13 @@
     "minus": "Minus {{points}}",
     "requires": "{{name}}, you require {{points}}",
     "leg": "Game shot. Leg {{leg}} goes to {{name}}",
-    "match": "Game shot, and the match, {{name}}"
+    "match": "Game shot, and the match, {{name}}",
+    "killer": "Killer"
   },
   "codes": {
     "code": "Code",
     "qrLabel": "QR code",
     "copyLink": "Copy link",
-    "invite": "Invite with a code",
-    "inviteTitle": "Invite players",
-    "inviteHint": "Players with an account scan the code or tap “Join with a code” on their home screen.",
-    "nobodyYet": "Nobody has joined yet.",
-    "joined": "Joined: {{names}}",
-    "done": "Done",
-    "joinTitle": "Join with a code",
-    "joinDesc": "The code is on the device where the match is being set up.",
-    "next": "Next",
-    "join": "Join",
-    "leave": "Leave again",
-    "invitedBy": "{{name}} invites you to a match.",
-    "waiting": "You are in. As soon as {{name}} starts the match, it continues here.",
-    "startedWithout": "{{name}} has started the match without you.",
-    "ended": "This code is not valid or has expired.",
-    "otherCode": "Enter another code",
-    "needsConnection": "Joining needs a connection.",
     "boardTitle": "Show on a television",
     "boardDesc": "Shows the score in large figures on a television or another device. Nobody has to sign in there.",
     "boardPrivacy": "For 24 hours, whoever has the code sees the names, the score and the figures of this match and of every other one you start. Profiles and earlier results are not included. You can stop it at any time.",
@@ -1009,13 +1004,10 @@
     "tvEntry": "Watch a score with a code",
     "waitingForMatch": "The next match will appear here.",
     "fullscreen": "Full screen",
-    "changed": "Somebody has just joined or left. Check the line-up, then start.",
     "boardOther": "Your display is not showing this match at the moment.",
     "boardSwitch": "Show this match",
     "boardRunning": "Your display for the television is open to everybody with the code.",
-    "boardOpen": "Open",
-    "newCode": "Create a new code",
-    "joinConsent": "By joining you agree that this match counts in your statistics."
+    "boardOpen": "Open"
   },
   "tournament": {
     "title": "Tournaments",
@@ -1499,5 +1491,31 @@
         ]
       ]
     }
+  },
+  "invite": {
+    "by": "{{name}} invites you to a match",
+    "accept": "Join in",
+    "decline": "Decline",
+    "later": "Answer later",
+    "counts": "If you accept, the match counts in your statistics.",
+    "waitingFor": "Waiting for {{names}}",
+    "hint": "The match starts as soon as everybody has accepted.",
+    "withdraw": "Withdraw the invitation",
+    "there": "In",
+    "open": "No answer yet",
+    "declinedBy": "{{name}} is not playing",
+    "again": "Set up again",
+    "waiting": "Waiting for an answer"
+  },
+  "chat": {
+    "title": "Chat",
+    "unread_one": "Chat, {{count}} new message",
+    "unread_other": "Chat, {{count}} new messages",
+    "empty": "No messages yet.",
+    "message": "Message",
+    "send": "Send",
+    "failed": "Not sent.",
+    "again": "Send again",
+    "news": "New message from {{name}}"
   }
 }

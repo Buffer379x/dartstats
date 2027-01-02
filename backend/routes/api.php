@@ -47,6 +47,8 @@ Route::middleware('access')->group(function () {
     Route::delete('matches/{id}', [Controllers\MatchController::class, 'destroy'])->whereUuid('id');
     Route::put('matches/{id}/scorekeepers', [Controllers\MatchController::class, 'scorekeepers'])->whereUuid('id');
     Route::put('matches/{id}/participation', [Controllers\MatchController::class, 'participation'])->whereUuid('id');
+    Route::get('matches/{id}/messages', [Controllers\MessageController::class, 'index'])->whereUuid('id');
+    Route::post('matches/{id}/messages', [Controllers\MessageController::class, 'store'])->whereUuid('id')->middleware('throttle:60,1,chat');
     Route::get('tournaments', [Controllers\TournamentController::class, 'index']);
     Route::post('tournaments', [Controllers\TournamentController::class, 'store']);
     Route::get('tournaments/{id}', [Controllers\TournamentController::class, 'show'])->whereUuid('id');
@@ -60,12 +62,6 @@ Route::middleware('access')->group(function () {
     Route::get('me/board', [Controllers\BoardController::class, 'show']);
     Route::post('me/board', [Controllers\BoardController::class, 'store']);
     Route::delete('me/board', [Controllers\BoardController::class, 'destroy']);
-    Route::post('lobbies', [Controllers\LobbyController::class, 'store'])->middleware('throttle:30,1,lobby-open');
-    Route::middleware('throttle:120,1,lobby')->group(function () {
-        Route::get('lobbies/{code}', [Controllers\LobbyController::class, 'show']);
-        Route::post('lobbies/{code}/join', [Controllers\LobbyController::class, 'join']);
-        Route::post('lobbies/{code}/leave', [Controllers\LobbyController::class, 'leave']);
-    });
 });
 Route::prefix('admin')->middleware('access:admin')->group(function () {
     Route::get('users', [Controllers\AdminController::class, 'users']);

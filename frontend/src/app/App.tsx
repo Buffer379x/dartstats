@@ -8,7 +8,6 @@ import { AuthScreen } from '../screens/AuthScreen'
 import { HistoryScreen } from '../screens/HistoryScreen'
 import { HomeScreen } from '../screens/HomeScreen'
 import { JoinScreen } from '../screens/JoinScreen'
-import { LobbyScreen } from '../screens/LobbyScreen'
 import { MatchScreen } from '../screens/MatchScreen'
 import { NewMatchScreen } from '../screens/NewMatchScreen'
 import { PlayersScreen } from '../screens/PlayersScreen'
@@ -74,7 +73,6 @@ function AppRoutes() {
               <Routes>
                 <Route path="/" element={<HomeScreen />} />
                 <Route path="/play" element={<NewMatchScreen />} />
-                <Route path="/lobby" element={<LobbyScreen />} />
                 <Route path="/match/:id" element={<MatchScreen />} />
                 <Route path="/training" element={<TrainingScreen />} />
                 <Route path="/tournaments" element={<TournamentsScreen />} />

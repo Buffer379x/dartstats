@@ -29,6 +29,7 @@ final class Backups
         'match_participants',
         'match_scorekeepers',
         'match_events',
+        'match_messages',
         'match_results',
         'match_visits',
         'match_darts',
@@ -42,6 +43,7 @@ final class Backups
     private const ADDED = [
         ['since' => '0.7.0', 'migration' => '2027_01_04_000000_add_tournaments', 'tables' => ['tournaments', 'tournament_players']],
         ['since' => '0.8.0', 'migration' => '2027_01_06_000000_add_equipment', 'tables' => ['equipment']],
+        ['since' => '0.13.0', 'migration' => '2027_01_08_000000_add_invitations_to_matches_and_chat', 'tables' => ['match_messages']],
     ];
 
     /** Belong to a running installation. Copies of sign-in sessions have no place in a backup. */

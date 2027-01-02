@@ -9,11 +9,20 @@ import { scoringOf } from '../screens/match/visitLogic'
 function result({ config }: ScoreMeta, visit: VisitRecord): string {
   const nothing = i18n.t('caller.nothing')
   if (config.mode === 'cricket') return visit.marks ? i18n.t('caller.marks', { count: visit.marks }) : nothing
-  if (config.mode === 'killer') return visit.marks ? i18n.t('caller.lives', { count: visit.marks }) : nothing
   if (visit.bust && config.mode === 'halveit') return i18n.t('caller.halved')
   if (visit.bust && config.mode === 'bobs27') return i18n.t('caller.minus', { points: visit.before - visit.after })
   if (visit.bust) return i18n.t('match.bust')
   return visit.score > 0 ? String(visit.score) : nothing
+}
+
+/** The first double of the own number costs nobody a life. */
+function killer(before: MatchState, after: MatchState, visit: VisitRecord): string[] {
+  const armed = !before.sides[visit.side].opened && after.sides[visit.side].opened
+  const lives = (visit.marks ?? 0) - (armed ? 1 : 0)
+  return [
+    ...(armed ? [i18n.t('caller.killer')] : []),
+    ...(lives > 0 ? [i18n.t('caller.lives', { count: lives })] : armed ? [] : [i18n.t('caller.nothing')]),
+  ]
 }
 
 /** What is left for whoever throws next, as soon as they can finish with one visit. */
@@ -61,5 +70,6 @@ export function callsFor(meta: ScoreMeta, before: MatchState, after: MatchState,
     const place = formatPlace(after.sides[visit.side].place)
     return [names ? i18n.t('match.placed', { name: side(visit.side), place }) : i18n.t('caller.placedPlain', { place }), ...rest]
   }
+  if (meta.config.mode === 'killer') return killer(before, after, visit)
   return [result(meta, visit), ...rest]
 }

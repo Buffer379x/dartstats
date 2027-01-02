@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 import { api } from '../api/endpoints'
 import type { MatchListItem, Player } from '../api/types'
 import { forgetPlayed, ghostsQuery } from '../app/ghosts'
+import { isInvitation, liveMatchesQuery, useAnswerInvitation, useInvitations } from '../app/invitations'
 import { useLastSetup } from '../app/lastSetup'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
@@ -18,7 +19,7 @@ import { startMatch } from '../match/startMatch'
 import { TrendLineChart } from '../ui/Charts'
 import { trendPoints } from './stats/periods'
 import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
-import { IconDart, IconPlay, IconQr, IconTraining, IconTrophy } from '../ui/icons'
+import { IconDart, IconPlay, IconTraining, IconTrophy } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, mergeMatchLists, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace } from '../ui/modes'
@@ -65,11 +66,9 @@ export function HomeScreen() {
     networkMode: 'always',
   })
 
-  const liveServerQuery = useQuery({
-    queryKey: ['matches', 'live'],
-    queryFn: ({ signal }) => api.matches({ status: 'live' }, signal),
-    enabled: !offline,
-  })
+  const liveServerQuery = useQuery({ ...liveMatchesQuery, enabled: !offline })
+  const invitations = useInvitations(!offline)
+  const answerInvitation = useAnswerInvitation()
 
   const recentServerQuery = useQuery({
     queryKey: ['matches', 'recent'],
@@ -135,13 +134,13 @@ export function HomeScreen() {
     ),
     [localMatches, liveServerQuery.data, recentServerQuery.data, unsyncedIds],
   )
-  const runningMatches = useMemo(() => allMatches.filter((m) => m.status === 'live'), [allMatches])
+  const runningMatches = useMemo(() => allMatches.filter((m) => m.status === 'live' && !isInvitation(m)), [allMatches])
   const recentMatches = useMemo(() => allMatches.filter((m) => m.status === 'finished').slice(0, 6), [allMatches])
 
   const pendingConsents = useMemo(
     () =>
       [...(liveServerQuery.data?.data ?? []), ...(recentServerQuery.data?.data ?? [])].filter(
-        (m) => m.myConsent === 'pending',
+        (m) => m.myConsent === 'pending' && !m.waiting,
       ),
     [liveServerQuery.data, recentServerQuery.data],
   )
@@ -243,17 +242,13 @@ export function HomeScreen() {
           {current ? <RunningMatch match={current} onResume={() => open(current)} /> : null}
 
           <div className="home-start">
-            <button type="button" className={`home-tile ${current ? '' : 'home-tile-main'}`} onClick={() => navigate('/play')}>
+            <button type="button" className={`home-tile home-tile-new ${current ? '' : 'home-tile-main'}`} onClick={() => navigate('/play')}>
               <IconDart size={24} />
               {t('home.newMatch')}
             </button>
             <button type="button" className="home-tile" onClick={() => navigate('/training')}>
               <IconTraining size={24} />
               {t('nav.training')}
-            </button>
-            <button type="button" className="home-tile" onClick={() => navigate('/lobby')}>
-              <IconQr size={24} />
-              {t('codes.joinTitle')}
             </button>
             <button type="button" className="home-tile" onClick={() => navigate('/tournaments')}>
               <IconTrophy size={24} />
@@ -283,9 +278,20 @@ export function HomeScreen() {
             </Section>
           ) : null}
 
-          {pendingConsents.length > 0 || pendingClaims.length > 0 ? (
+          {invitations.putOff.length > 0 || pendingConsents.length > 0 || pendingClaims.length > 0 ? (
             <Section title={t('home.pendingActions')}>
               <Block className="block-rows">
+                {invitations.putOff.map((m) => (
+                  <Request
+                    key={m.id}
+                    text={t('invite.by', { name: m.invitedBy })}
+                    sub={formatModeShort(m.config)}
+                    yes={t('invite.accept')}
+                    no={t('invite.decline')}
+                    busy={answerInvitation.isPending}
+                    onAnswer={(yes) => answerInvitation.mutate({ id: m.id, yes })}
+                  />
+                ))}
                 {pendingConsents.map((m) => (
                   <Request
                     key={m.id}
@@ -411,7 +417,7 @@ function RunningMatch({ match, onResume }: { match: MatchListItem; onResume: () 
   const { t } = useTranslation()
   const sets = match.config.format.sets > 1
   return (
-    <Section className="running" title={t('home.running')} topic="games" aside={<span className="small muted">{`${formatModeShort(match.config)}, ${fmtDay(match.startedAt)}`}</span>}>
+    <Section className="running" title={t('home.running')} topic="games" aside={<span className="small muted">{`${formatModeShort(match.config)}, ${match.waiting ? t('invite.waiting') : fmtDay(match.startedAt)}`}</span>}>
         <div className={match.sides.length > 2 ? 'running-many' : 'running-sides'}>
           {match.sides.map((side, i) => (
             <div key={i} className="running-side">

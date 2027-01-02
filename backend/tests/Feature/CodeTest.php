@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\Codes;
-use App\Services\Lobbies;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -44,114 +43,6 @@ class CodeTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         return $this->flushSession();
-    }
-
-    public function test_players_gather_in_a_lobby_and_learn_which_match_it_is(): void
-    {
-        [$host, $guest, $late, $stranger] = User::factory(4)->create();
-        $guest->forceFill(['settings' => ['consentMode' => 'confirm'] + $guest->settings])->save();
-        $late->forceFill(['settings' => ['consentMode' => 'confirm'] + $late->settings])->save();
-        $this->postJson('/api/v1/lobbies')->assertUnauthorized();
-        $lobby = $this->as($host)->postJson('/api/v1/lobbies')->assertOk()->assertJsonPath('isHost', true)->assertJsonPath('players', [])->json();
-        $this->assertStringEndsWith('/lobby#'.$lobby['code'], $lobby['url']);
-        $url = '/api/v1/lobbies/'.$lobby['code'];
-        // Typed by hand, with a gap and in small letters.
-        $typed = '/api/v1/lobbies/'.strtolower(substr($lobby['code'], 0, 3).'-'.substr($lobby['code'], 3));
-        $this->as($guest)->getJson($typed)->assertOk()->assertJsonPath('joined', false)->assertJsonPath('host', $host->profile()->name);
-        $this->postJson($typed.'/join')->assertOk()->assertJsonPath('joined', true);
-        $this->postJson($url.'/join')->assertOk()->assertJsonCount(1, 'players');
-        $this->as($stranger)->postJson($url.'/join')->assertJsonCount(2, 'players');
-        $this->postJson($url.'/leave')->assertNoContent();
-        $this->getJson('/api/v1/lobbies/ZZZZZZ')->assertNotFound();
-        $this->postJson('/api/v1/lobbies/'.str_repeat('Z', 300).'/join')->assertNotFound();
-
-        $match = ['lobby' => $lobby['code']] + $this->match($host, $guest, $late);
-        $this->as($host)->getJson($url)->assertJsonPath('players.0.playerId', $guest->profile()->id)->assertJsonCount(1, 'players');
-        $this->postJson('/api/v1/matches', $match)->assertOk()
-            ->assertJsonPath('sides.1.members.0.consent', 'accepted')
-            ->assertJsonPath('sides.2.members.0.consent', 'pending');
-        $this->as($guest)->getJson($url)->assertJsonPath('matchId', $match['id']);
-        // Not in the line-up, so there is nothing to follow.
-        $this->as($stranger)->getJson($url)->assertJsonPath('matchId', null);
-        $this->postJson($url.'/join')->assertConflict()->assertJsonPath('code', 'lobby_closed');
-
-        // For those who are in, a second tap changes nothing.
-        $this->as($guest)->postJson($url.'/join')->assertOk()->assertJsonPath('matchId', $match['id']);
-        // Too late to go, as the match counts already.
-        $this->postJson($url.'/leave')->assertConflict()->assertJsonPath('code', 'lobby_closed');
-
-        // The next lobby is another one, and this one still leads to its match.
-        $next = $this->as($host)->postJson('/api/v1/lobbies')->assertJsonPath('players', [])->json('code');
-        $this->assertNotSame($lobby['code'], $next);
-        $this->as($guest)->getJson($url)->assertJsonPath('matchId', $match['id']);
-    }
-
-    public function test_joining_is_the_consent_to_one_match_of_the_host(): void
-    {
-        [$host, $other, $guest] = User::factory(3)->create();
-        $guest->forceFill(['settings' => ['consentMode' => 'confirm'] + $guest->settings])->save();
-        $code = $this->as($host)->postJson('/api/v1/lobbies')->json('code');
-        $url = '/api/v1/lobbies/'.$code;
-        $this->as($guest)->postJson($url.'/join')->assertOk();
-        $consent = fn ($user, $match, $expected) => $this->as($user)->postJson('/api/v1/matches', $match)->assertOk()
-            ->assertJsonPath('sides.1.members.0.consent', $expected);
-
-        $consent($other, ['lobby' => $code] + $this->match($other, $guest), 'pending');
-        $this->getJson($url)->assertJsonPath('started', false);
-        $consent($host, $this->match($host, $guest), 'pending');
-        $match = ['lobby' => $code] + $this->match($host, $guest);
-        $consent($host, $match, 'accepted');
-        // The answer got lost, so the same request comes again.
-        $consent($host, $match, 'accepted');
-        $consent($host, ['lobby' => $code] + $this->match($host, $guest), 'pending');
-        $this->getJson($url)->assertJsonPath('matchId', $match['id']);
-        $this->deleteJson('/api/v1/matches/'.$match['id'])->assertNoContent();
-        $consent($host, $match, 'pending');
-    }
-
-    public function test_a_consent_stays_with_the_account_that_gave_it(): void
-    {
-        [$host, $guest, $disabled, $successor] = User::factory(4)->create();
-        $successor->forceFill(['settings' => ['consentMode' => 'confirm'] + $successor->settings])->save();
-        $profile = $guest->profile()->id;
-        $code = $this->as($host)->postJson('/api/v1/lobbies')->json('code');
-        $url = '/api/v1/lobbies/'.$code;
-        $this->as($guest)->postJson($url.'/join')->assertOk();
-        $this->as($disabled)->postJson($url.'/join')->assertJsonCount(2, 'players');
-        $disabled->forceFill(['is_active' => false])->save();
-        DB::table('players')->where('user_id', $successor->id)->delete();
-        DB::table('players')->where('id', $profile)->update(['user_id' => $successor->id]);
-
-        $this->as($host)->getJson($url)->assertJsonPath('players', []);
-        $match = ['lobby' => $code] + $this->match($host, $successor->refresh());
-        $this->assertSame($profile, $match['sides'][1]['members'][0]['playerId']);
-        $this->postJson('/api/v1/matches', $match)->assertOk()->assertJsonPath('sides.1.members.0.consent', 'pending');
-    }
-
-    public function test_a_consent_is_used_up_only_together_with_the_match(): void
-    {
-        [$host, $guest] = User::factory(2)->create();
-        $code = $this->as($host)->postJson('/api/v1/lobbies')->json('code');
-        $url = '/api/v1/lobbies/'.$code;
-        $this->as($guest)->postJson($url.'/join')->assertOk();
-        try {
-            DB::transaction(fn () => Lobbies::start($host, $code, fn () => (object) ['id' => 'x']) && throw new \RuntimeException);
-            $this->fail();
-        } catch (\RuntimeException) {
-        }
-        $this->getJson($url)->assertOk()->assertJsonPath('started', false)->assertJsonCount(1, 'players');
-    }
-
-    public function test_a_lobby_ends_with_its_host_and_its_time(): void
-    {
-        [$host, $other] = User::factory(2)->create();
-        $url = '/api/v1/lobbies/'.$this->as($host)->postJson('/api/v1/lobbies')->json('code');
-        $host->forceFill(['is_active' => false])->save();
-        $this->as($other)->getJson($url)->assertNotFound();
-        $host->forceFill(['is_active' => true])->save();
-        $this->getJson($url)->assertOk();
-        $this->travel(4)->hours();
-        $this->getJson($url)->assertNotFound();
     }
 
     public function test_a_board_shows_names_and_score_without_signing_in_and_follows_the_next_match(): void

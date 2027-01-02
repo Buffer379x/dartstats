@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../api/endpoints'
-import type { ConsentMode, Locale, ThemeChoice, UserSettings } from '../api/types'
+import type { ConfirmVisits, ConsentMode, Locale, ThemeChoice, UserSettings } from '../api/types'
 import { useMe, useSession } from '../app/session'
 import { CallerToggle } from '../caller/CallerToggle'
 import { errorText, formatDoubleLabel } from '../ui/format'
@@ -248,6 +248,17 @@ export function ProfileScreen() {
                 ],
                 (inputMode) => patchSettings({ inputMode }),
                 t('profile.inputModeHint'),
+              )}
+              {option<ConfirmVisits>(
+                t('profile.confirmVisits'),
+                settings.confirmVisits ?? 'off',
+                [
+                  { value: 'off', label: t('profile.confirmOff') },
+                  { value: 'remote', label: t('profile.confirmRemote') },
+                  { value: 'always', label: t('profile.confirmAlways') },
+                ],
+                (confirmVisits) => patchSettings({ confirmVisits }),
+                t('profile.confirmHint'),
               )}
               <CallerToggle id="profile-caller" />
               <Setting label={t('profile.preferredDoubles')} hint={t('profile.preferredDoublesHint')} wide>

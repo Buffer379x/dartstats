@@ -8,46 +8,6 @@ async function device(browser: Browser, baseURL: string, viewport?: { width: num
   return (await browser.newContext({ baseURL, locale: 'de-DE', ...(viewport ? { viewport } : {}) })).newPage()
 }
 
-test('a friend joins with a code and follows the match', async ({ page, browser, baseURL }) => {
-  await signIn(page)
-  await page.goto('/play')
-  await page.getByRole('button', { name: '301', exact: true }).click()
-  // Whoever played last time is not part of this.
-  for (const name of ['Ben', 'Cleo']) {
-    const remove = page.getByRole('button', { name: `${name} entfernen` })
-    if (await remove.isVisible()) await remove.click()
-  }
-  await page.getByRole('button', { name: 'Mit Code einladen' }).click()
-  const invitation = await code(page)
-  expect(invitation).toMatch(/^[2-9A-Z]{6}$/)
-  await expect(page.getByRole('img', { name: 'QR-Code' })).toBeVisible()
-  await expectNoSidewaysScroll(page)
-
-  const friend = await device(browser, baseURL!)
-  await signIn(friend, 'ben')
-  await friend.getByRole('button', { name: 'Mit Code beitreten' }).click()
-  await friend.getByLabel('Code').fill(`${invitation.slice(0, 3).toLowerCase()} ${invitation.slice(3)}`)
-  await friend.getByRole('button', { name: 'Weiter' }).click()
-  await expect(friend.getByText('Ada lädt dich zu einem Match ein.')).toBeVisible()
-  await expectNoSidewaysScroll(friend)
-  await friend.getByRole('button', { name: 'Beitreten', exact: true }).click()
-  await expect(friend.getByText(/^Du bist dabei/)).toBeVisible()
-
-  await expect(page.getByText('Dabei: Ben')).toBeVisible()
-  await page.getByRole('button', { name: 'Fertig' }).click()
-  await expect(page.getByRole('button', { name: 'Ben entfernen' })).toBeVisible()
-  // Still invited and still in the line-up after a detour.
-  await page.goto('/')
-  await page.goto('/play')
-  await page.getByRole('button', { name: '301', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Ben entfernen' })).toBeVisible()
-  await page.getByRole('button', { name: 'Match starten' }).click()
-  await expect(page).toHaveURL(/\/match\//)
-  await expect(friend).toHaveURL(page.url())
-  await expect(score(friend, 0)).toHaveText('301')
-  await friend.context().close()
-})
-
 test('a television shows the score without an account until it is stopped', async ({ page, browser, baseURL }) => {
   await signIn(page)
   await startMatch(page)

@@ -28,6 +28,8 @@ export interface LocalMatch {
    * server refuses what it does not know.
    */
   rematchOf?: string
+  /** The same: the others are asked first. */
+  invite?: boolean
   /** Guests created offline that must exist before the match. */
   guests: { id: string; name: string }[]
   /** What the ghost throws. Copies from before 0.6.0 know nothing of it. */
@@ -66,17 +68,19 @@ export function newLocalMatch(input: {
   /** Players of this list that the server does not know yet. */
   newGuests: { id: string; name: string }[]
   ghost?: Ghost | null
-  lobby?: string
   tournament?: TournamentFixtureRef
   remote?: boolean
   rematchOf?: string
 }): LocalMatch {
   const id = crypto.randomUUID()
   const startedAt = new Date().toISOString()
+  // Whoever plays somewhere else says first whether they are there.
+  const isOther = (p: Player) => p.type === 'user' && p.id !== input.me.playerId
+  const invite = input.remote === true && input.sides.some((side) => side.players.some(isOther))
   const sides = input.sides.map((side) => ({
     name: side.name,
     members: side.players.map((p) => ({
-      id: crypto.randomUUID(), playerId: p.id, name: p.name, type: p.type, consent: 'accepted' as const,
+      id: crypto.randomUUID(), playerId: p.id, name: p.name, type: p.type, consent: invite && isOther(p) ? 'pending' as const : 'accepted' as const,
     })),
   }))
   const used = new Set(sides.flatMap((s) => s.members.map((m) => m.playerId)))
@@ -86,7 +90,7 @@ export function newLocalMatch(input: {
       id, config: input.config, context: input.context, sides, status: 'live', version: 0, revision: 0,
       leaseEpoch: 1, controllerDeviceId: input.deviceId, controllerName: input.me.name, createdBy: input.me.id,
       scorekeepers: [], permissions: { score: true, manage: true }, tournament: input.tournament ?? null,
-      remote: input.remote ?? false, rematch: null, startedAt, finishedAt: null, winner: null,
+      remote: input.remote ?? false, waiting: invite, rematch: null, startedAt, finishedAt: null, winner: null,
     },
     acked: [],
     outbox: [],
@@ -94,10 +98,10 @@ export function newLocalMatch(input: {
       id, config: input.config, context: input.context, startedAt, deviceId: input.deviceId,
       sides: sides.map((s) => ({ name: s.name, members: s.members.map((m) => ({ id: m.id, playerId: m.playerId })) })),
       ...(input.ghost ? { ghost: input.ghost } : {}),
-      ...(input.lobby ? { lobby: input.lobby } : {}),
       ...(input.tournament ? { tournament: input.tournament } : {}),
       ...(input.remote ? { remote: true } : {}),
     },
+    ...(invite ? { invite } : {}),
     ...(input.remote && input.rematchOf ? { rematchOf: input.rematchOf } : {}),
     guests: input.newGuests.filter((g) => used.has(g.id)),
     ghost: input.ghost ?? null,
@@ -118,6 +122,7 @@ export function toListItem(m: LocalMatch): MatchListItem {
       ...(state.sides[i].place === undefined ? {} : { place: state.sides[i].place }),
     })),
     myConsent: null,
+    waiting: m.meta.waiting,
   }
 }
 

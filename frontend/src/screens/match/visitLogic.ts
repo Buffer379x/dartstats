@@ -15,6 +15,7 @@ import {
   type MatchState,
   type SideState,
   type Target,
+  type VisitInput,
   type X01Config,
 } from '../../engine'
 import type { MatchMeta } from '../../api/types'
@@ -206,6 +207,18 @@ export function isComplete(meta: MatchMeta, events: MatchEvent[], participant: s
     return true
   } catch {
     return false
+  }
+}
+
+/** What is over once this visit counts. */
+export function endingOf(meta: MatchMeta, events: MatchEvent[], state: MatchState, visit: VisitInput): 'match' | 'leg' | 'last' | null {
+  try {
+    const next = replay(meta.config, engineSides(meta), [...events, { id: 'preview', type: 'visit', payload: visit }])
+    // Alone there is no match to end, it was the last round.
+    if (next.status === 'finished') return meta.sides.length > 1 ? 'match' : 'last'
+    return next.legs.length > state.legs.length ? 'leg' : null
+  } catch {
+    return null
   }
 }
 

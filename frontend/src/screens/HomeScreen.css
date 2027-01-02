@@ -55,6 +55,7 @@
   background: var(--turn);
 }
 
+.home-tile-new,
 .home-last {
   grid-column: 1 / -1;
 }

@@ -96,6 +96,13 @@ export function fmtShortDate(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat(localeTag(), { day: '2-digit', month: '2-digit' }).format(date)
 }
 
+/** When something was written: the time, and the day unless it is today. */
+export function fmtMoment(iso: string): string {
+  const date = parse(iso)
+  const time = new Intl.DateTimeFormat(localeTag(), { timeStyle: 'short' }).format(date)
+  return date.toDateString() === new Date().toDateString() ? time : `${fmtDay(iso)}, ${time}`
+}
+
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return NULL_DISPLAY
   const date = parse(iso)

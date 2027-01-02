@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { parseDart, type DartCode, type MatchState } from '../../engine'
+import { parseDart, type DartCode, type DartsVisitInput, type MatchState } from '../../engine'
 import { dartShort, formatDartLabel } from '../../ui/format'
 import { sideDisplayName } from '../../ui/matchHelpers'
 import type { DartInputProps } from './CricketView'
+import { ConfirmVisit } from './ConfirmVisit'
 import { DartSlots } from './DartSlots'
 import { BoardInput, BoardKey } from './DetailedInput'
 import { isComplete, targetKeys } from './visitLogic'
@@ -14,6 +15,7 @@ export function TargetInput({
   events,
   state,
   participant,
+  confirm,
   canUndo,
   redo,
   disabled = false,
@@ -38,18 +40,21 @@ export function TargetInput({
   const killer = meta.config.mode === 'killer'
   const keys = useMemo(() => targetKeys(meta.config, state, darts), [meta.config, state, darts])
 
+  const visit: DartsVisitInput = { participant, kind: 'darts', darts }
+  const complete = useMemo(() => confirm !== undefined && darts.length > 0 && isComplete(meta, events, participant, darts), [confirm, darts, meta, events, participant])
+
   const addDart = useCallback(
     (code: DartCode) => {
-      if (disabled || darts.length >= 3) return
+      if (disabled || complete) return
       const next = [...darts, code]
-      if (isComplete(meta, events, participant, next)) {
+      if (!confirm && isComplete(meta, events, participant, next)) {
         onCommit({ participant, kind: 'darts', darts: next })
         setDarts([])
       } else {
         setDarts(next)
       }
     },
-    [disabled, darts, meta, events, onCommit, participant],
+    [disabled, darts, complete, confirm, meta, events, onCommit, participant],
   )
 
   // Keyboard: S, D and T for a hit in that ring, 0 for a miss.
@@ -122,6 +127,8 @@ export function TargetInput({
           </div>
         </>
       )}
+
+      {confirm && complete ? <ConfirmVisit ending={confirm(visit)} onConfirm={() => onCommit(visit)} /> : null}
     </div>
   )
 }

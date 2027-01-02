@@ -68,7 +68,7 @@ Zurück zur vorigen Version geht es mit denselben zwei Anfragen in umgekehrter R
 
 **12. Präfix für alle Tabellen.** Der Tarif enthält eine Datenbank, also muss DartStats sie teilen können. `DB_PREFIX` gilt für Tabellen, Indizes und Fremdschlüssel. Befehle, die die ganze Datenbank leeren (`migrate:fresh`, `db:wipe`), sind in Produktion gesperrt. Bevor Installation oder Wiederherstellung Tabellen löschen, prüft `App\Services\Tables`, ob sie wirklich zu DartStats gehören, und bricht sonst ab.
 
-**13. Kurze Codes statt weiterer Rechte.** Zum Beitreten und für die Anzeige am Fernseher gibt es Codes zum Abtippen und als QR-Code. Abtippen ist der Hauptweg: Eine Web-App auf dem Home-Bildschirm des iPhones hat eigene Cookies, ein gescannter Link öffnet dagegen Safari. Die Codes liegen in der Cache-Tabelle statt in eigenen Tabellen. Sie gelten nur Stunden, ein verlorener Code ist durch einen neuen ersetzt, und nach einem Code-Rollback stören keine unbekannten Tabellen.
+**13. Kurze Codes statt weiterer Rechte.** Für die Anzeige am Fernseher gibt es einen Code zum Abtippen und als QR-Code. Die Codes liegen in der Cache-Tabelle statt in eigenen Tabellen. Sie gelten nur Stunden, ein verlorener Code ist durch einen neuen ersetzt, und nach einem Code-Rollback stören keine unbekannten Tabellen. Bis 0.12.0 gab es auch Codes zum Beitreten. Sie sind seit der Zusage in der App (15) überflüssig.
 
 Die Anzeige ist die einzige Stelle, an der Matchdaten ohne Anmeldung sichtbar sind. Deshalb: nur nach ausdrücklichem Start durch eine Person mit Eingaberecht, 8 Zeichen aus 31 (rund 850 Milliarden Möglichkeiten), Sperre nach 20 Fehlversuchen je Minute und Adresse, 24 Stunden Laufzeit, jederzeit beendbar, und nur Namen und Spielstand.
 
@@ -79,6 +79,10 @@ Eine Liga ist keine eigene Tabelle. Jede Saison ist ein Turnier mit derselben `l
 Die neuen Tabellen haben keine Fremdschlüssel auf ältere. Nach einem Code-Rollback kennt die ältere Version sie nicht, und ihre Wiederherstellung könnte sonst `players` nicht ersetzen.
 
 **15. Remote-Spiel ist ein wanderndes Eingaberecht.** Es bleibt bei genau einem Gerät, das eingibt. In einem Match mit `remote` übernimmt das Gerät des Werfers die Eingabe von selbst, sobald es an der Reihe ist, mit derselben Übernahme wie von Hand. So gelten alle Regeln für Versionen, Konflikte und Korrekturen weiter, und ohne WebSockets genügt das Abfragen alle 2 Sekunden. Das Gerät nennt dabei den Stand, den es kennt, und der Server lehnt ab, wenn inzwischen etwas geschehen ist. So nimmt keine verspätete Anfrage jemandem die Eingabe weg, und niemand gibt versehentlich für den Falschen ein. Jedes Gerät übernimmt einen Zug nur einmal, auch nach dem Neuladen. Deshalb kann die andere Seite ihre Aufnahme zurücknehmen oder für jemanden eingeben, dessen Gerät aus ist. Für Gäste gibt ein, wer das Match angelegt hat. Abbrechen und auf dem Fernseher zeigen darf es nur, wer es angelegt hat oder ausdrücklich als Scorekeeper bestimmt ist, denn das Eingaberecht bekommen die Mitspieler hier ohne Zutun des Erstellers. Der Dart Bot wirft auf dem Gerät, das zuletzt eingegeben hat.
+
+Es beginnt erst, wenn alle mit eigenem Konto zugesagt haben. Bis dahin steht das Match auf `waiting`, und der Server nimmt keine Eingaben an. Die Zusage ist dieselbe wie bei „Matches bestätigen“ (`consent`), es gibt also keinen zweiten Weg, an einem Match teilzunehmen. Die Einladung erscheint in der geöffneten App auf jeder Seite, mit dem ohnehin laufenden Abgleich. Eine Benachrichtigung bei geschlossener App gibt es nicht: Web Push läuft über die Server von Apple, Google und Mozilla.
+
+Der Chat fragt jede Sekunde nach neuen Nachrichten, nach 10 Minuten ohne Nachricht und ohne Bedienung alle 5 Sekunden, im Hintergrund gar nicht. Offen gehaltene Anfragen (Long Polling, SSE) wären kaum schneller, belegen auf Webhosting aber je Gerät dauerhaft einen der wenigen PHP-Prozesse. Eigene Nachrichten erscheinen sofort. Nachrichten eines Matches werden nacheinander gespeichert, damit beim Abfragen nach einer Nummer keine kleinere mehr nachkommt. Sie gehören zum Match, stehen in der Match-Statistik und im Backup und verschwinden mit ihm.
 
 **16. Ansagen kommen nur aus dem Gerät.** Die Sprachausgabe des Browsers bietet auch Stimmen an, die jeden Namen und jede Zahl an den Hersteller senden. Benutzt werden nur Stimmen mit `localService`. Gibt es keine in der Sprache der App, bleibt der Schalter gesperrt. Die Einstellung gehört zum Gerät und nicht zum Konto, damit nicht jedes Handy im Raum spricht.
 
@@ -102,9 +106,10 @@ player_claims, invitations, settings                  ├──n match_results  
 |---|---|
 | `users` | Zugang: `username` (eindeutig), Passwort-Hash, `role`, `is_active`, `settings` (JSON) |
 | `players` | Profil: UUID, `name`, `user_id` (leer = Gast, Dart Bot oder Ghost, die beiden letzten erkennbar an der festen ID), `created_by`, `archived_at`, `merged_into_id` |
-| `matches` | UUID, `mode`, `context`, `config` (JSON), `status`, `version`, `revision`, `lease_epoch`, `controller_device_id`, `controller_user_id`, `created_by`, `winner_side`, `summary` (JSON für Listen), `remote`, `rematch_of` (Match, dessen Revanche es ist, ohne Fremdschlüssel), `ghost` (JSON, Legs des Ghosts, damit auch ein anderes Gerät die Eingabe übernehmen kann), Zeiten |
+| `matches` | UUID, `mode`, `context`, `config` (JSON), `status`, `version`, `revision`, `lease_epoch`, `controller_device_id`, `controller_user_id`, `created_by`, `winner_side`, `summary` (JSON für Listen), `remote`, `waiting` (es fehlen Zusagen), `rematch_of` (Match, dessen Revanche es ist, ohne Fremdschlüssel), `ghost` (JSON, Legs des Ghosts, damit auch ein anderes Gerät die Eingabe übernehmen kann), Zeiten |
 | `match_participants` | UUID, `match_id`, `player_id`, `side`, `position`, `consent` |
 | `match_events` | `match_id`, `seq`, `event_id` (UUID), `type`, `payload` (JSON), `user_id`, `device_id`, Zeiten; `unique(match_id, seq)`, `unique(match_id, event_id)` |
+| `match_messages` | Chat im Remote-Spiel: `match_id`, `message_id` (UUID), `player_id`, `text`, `created_at`; `unique(match_id, message_id)` |
 | `match_visits` | eine Zeile je gültiger Aufnahme mit den Feldern von `VisitRecord` |
 | `match_darts` | eine Zeile je einzeln erfasstem Dart: Code, Rest davor, Versuch, Treffer |
 | `match_results` | eine Zeile je Teilnehmer: gewonnen, Legs, Sätze, Punkte, Darts |
@@ -124,7 +129,7 @@ Migrationen sind nur erweiternd. Entfernt wird eine Spalte frühestens ein Relea
 | nicht angemeldet | Anmeldung, Einladung einlösen, Health-Check, mit Code die freigegebene Anzeige |
 | Mitglied | Spielerliste, Statistiken und Rangliste der Profile mit `statsVisibility = members`, Matches mit eigener Beteiligung, Turniere mit eigener Teilnahme und alle Ergebnisse darin |
 | Ersteller eines Matches | verwalten, Scorekeeper bestimmen |
-| Ersteller und bestimmte Scorekeeper, im Remote-Spiel alle mitspielenden Konten | Punkte eingeben (jeweils ein Gerät) |
+| Ersteller und bestimmte Scorekeeper, im Remote-Spiel alle mitspielenden Konten | Punkte eingeben (jeweils ein Gerät), im Remote-Spiel Nachrichten schreiben |
 | Ersteller eines Turniers | Begegnungen ohne Spiel entscheiden, Turnier löschen |
 | Admin | Verwaltung, alle Matches und Turniere |
 

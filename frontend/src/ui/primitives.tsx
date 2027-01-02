@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconOffline, TopicMark, type Topic } from './icons'
 import './primitives.css'
@@ -152,7 +152,7 @@ export function Field({
   )
 }
 
-export function TextInput({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function TextInput({ className = '', ...props }: ComponentProps<'input'>) {
   return <input className={`input ${className}`.trim()} {...props} />
 }
 

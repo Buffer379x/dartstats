@@ -178,7 +178,9 @@ export async function loadAll<T>(kind: VaultRecord['kind']): Promise<T[]> {
 }
 
 export async function remove(name: string): Promise<void> {
-  await (await db()).delete('records', recordId(current().userId, name))
+  // Whose it is, is settled now and not once the database is open.
+  const id = recordId(current().userId, name)
+  await (await db()).delete('records', id)
 }
 
 /** For tests: forget the in-memory state as if the app had been closed. */

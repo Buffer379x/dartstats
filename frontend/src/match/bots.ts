@@ -1,5 +1,5 @@
 import type { Player } from '../api/types'
-import { effectiveVisits } from '../engine'
+import { effectiveVisits, type VisitInput } from '../engine'
 import { eventsOf, type LocalMatch } from './localMatch'
 
 /** Same as in backend/app/Services/Bots.php. The ids are fixed, so a bot can be chosen offline. */
@@ -56,4 +56,17 @@ export function undoSteps(match: LocalMatch): number {
   const visits = effectiveVisits(eventsOf(match))
   const last = visits.findLastIndex(({ input }) => input === 'stop' || !bots.has(input.participant))
   return last < 0 ? 0 : visits.length - last
+}
+
+/**
+ * What has been thrown, in order. The same course means the same score, whoever entered it and however
+ * often something was taken back in between. What is missing and what is null is the same here: the
+ * server writes down both as null.
+ */
+export function courseOf(visits: readonly { input: VisitInput | 'stop' }[]): string {
+  return JSON.stringify(visits.map(({ input }) => {
+    if (input === 'stop') return input
+    if (input.kind === 'darts') return [input.participant, input.darts]
+    return [input.participant, input.total, input.bust ?? false, input.dartsUsed ?? null, input.doubleAttempts ?? null]
+  }))
 }

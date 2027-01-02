@@ -13,7 +13,6 @@ use App\Services\Ghosts;
 use App\Services\PlayerData;
 use App\Services\PlayerStats;
 use App\Services\Rankings;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -204,22 +203,6 @@ final class PlayerController extends Controller
         return response()->noContent();
     }
 
-    private function pending(): Builder
-    {
-        $q = DB::table('player_claims as c')
-            ->join('players as g', 'g.id', 'c.guest_id')
-            ->join('players as u', 'u.user_id', 'c.user_id')
-            ->whereNull('g.user_id')
-            ->whereNull('g.merged_into_id')
-            ->where('c.status', 'pending')
-            ->select('c.*', 'g.name as guest', 'g.created_by', 'u.name as claimant', 'u.id as target');
-        if (Auth::user()->role !== 'admin') {
-            $q->where(fn ($b) => $b->where('g.created_by', Auth::id())->orWhere('c.user_id', Auth::id()));
-        }
-
-        return $q;
-    }
-
     /**
      * @return array<mixed>
      */
@@ -239,7 +222,7 @@ final class PlayerController extends Controller
      */
     public function claims(): array
     {
-        return $this->pending()->get()->map($this->resource(...))->all();
+        return PlayerData::claims(Auth::user())->get()->map($this->resource(...))->all();
     }
 
     /**
@@ -256,7 +239,7 @@ final class PlayerController extends Controller
                 DB::table('player_claims')->insert($key + ['created_at' => Input::now()]);
             }
 
-            return $this->resource($this->pending()->where('guest_id', $id)->where('c.user_id', Auth::id())->firstOrFail());
+            return $this->resource(PlayerData::claims(Auth::user())->where('guest_id', $id)->where('c.user_id', Auth::id())->firstOrFail());
         });
     }
 
@@ -273,11 +256,11 @@ final class PlayerController extends Controller
     private function decide(int $id, bool $approve): Response
     {
         DB::transaction(function () use ($id, $approve) {
-            $c = $this->pending()->where('c.id', $id)->firstOrFail();
+            $c = PlayerData::claims(Auth::user())->where('c.id', $id)->firstOrFail();
             if ($approve) {
                 PlayerData::lock([$c->guest_id, $c->target]);
             }
-            $c = $this->pending()->where('c.id', $id)->lockForUpdate()->firstOrFail();
+            $c = PlayerData::claims(Auth::user())->where('c.id', $id)->lockForUpdate()->firstOrFail();
             abort_unless($this->resource($c)['canDecide'] || (! $approve && $c->user_id === Auth::id()), 403);
             $audit = ['decided_at' => Input::now(), 'decided_by' => Auth::id()];
             if ($approve) {

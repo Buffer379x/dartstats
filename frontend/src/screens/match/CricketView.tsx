@@ -10,7 +10,7 @@ import {
 } from '../../engine'
 import { sideDisplayName } from '../../ui/matchHelpers'
 import { DartSlots, type Redo } from './DartSlots'
-import { BoardInput, BoardKey } from './DetailedInput'
+import { BoardInput, BoardKey, type OnBoard } from './DetailedInput'
 import { isComplete } from './visitLogic'
 
 /** One, two, three hits as on a chalkboard: a stroke, a cross, a cross in a circle. */
@@ -91,8 +91,8 @@ export interface DartInputProps {
   redo?: Redo
   disabled?: boolean
   /** The dartboard instead of the keys. */
-  onBoard: boolean
-  onSwitch: (onBoard: boolean) => void
+  onBoard: OnBoard
+  onSwitch: (onBoard: OnBoard) => void
   onCommit: (visit: DartsVisitInput) => void
   onUndo: () => void
   onPreviewChange?: (darts: DartCode[]) => void
@@ -150,7 +150,7 @@ export function CricketInput({
       />
 
       {onBoard ? (
-        <BoardInput highlight={CRICKET_TARGETS} disabled={disabled} onSelect={addDart} onClose={() => onSwitch(false)} />
+        <BoardInput back={onBoard} highlight={CRICKET_TARGETS} disabled={disabled} onSelect={addDart} onClose={() => onSwitch(false)} />
       ) : (
         <>
           {/* Every field that counts has its own key, so each dart is one touch. */}
@@ -179,7 +179,7 @@ export function CricketInput({
             <button type="button" className="key key-word" disabled={disabled} onClick={() => addDart('M')}>
               {t('match.miss')}
             </button>
-            <BoardKey onClick={() => onSwitch(true)} />
+            <BoardKey onSwitch={onSwitch} />
           </div>
         </>
       )}

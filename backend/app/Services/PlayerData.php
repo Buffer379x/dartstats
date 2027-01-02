@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Http\ApiError;
 use App\Http\Input;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,23 @@ use Illuminate\Support\Facades\DB;
 /** Merging profiles and emptying them. None of it can be taken back in the app. */
 final class PlayerData
 {
+    /** The open requests to take over a guest that this person made or may decide. */
+    public static function claims(User $u): Builder
+    {
+        $q = DB::table('player_claims as c')
+            ->join('players as g', 'g.id', 'c.guest_id')
+            ->join('players as u', 'u.user_id', 'c.user_id')
+            ->whereNull('g.user_id')
+            ->whereNull('g.merged_into_id')
+            ->where('c.status', 'pending')
+            ->select('c.*', 'g.name as guest', 'g.created_by', 'u.name as claimant', 'u.id as target');
+        if ($u->role !== 'admin') {
+            $q->where(fn ($b) => $b->where('g.created_by', $u->id)->orWhere('c.user_id', $u->id));
+        }
+
+        return $q;
+    }
+
     /**
      * Profiles nobody else can change until the transaction ends. Always in this order: a
      * registration takes the invitation before the guest too.

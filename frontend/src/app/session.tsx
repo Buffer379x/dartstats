@@ -51,7 +51,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     current.current = state
   }, [state])
 
-  const accept = useCallback(async (session: Session) => {
+  /** Counts sign-ins and sign-outs. What was asked for before one of them no longer counts after it. */
+  const turn = useRef(0)
+  /** Counts what was saved for the account. An answer asked for before may not know it yet. */
+  const edits = useRef(0)
+  const changing = useRef<Promise<unknown>>(Promise.resolve())
+  /** The vault goes from one account to the next in one piece. */
+  const inTurn = useCallback(<T,>(change: () => Promise<T>): Promise<T> => {
+    const next = changing.current.then(change)
+    changing.current = next.catch(() => undefined)
+    return next
+  }, [])
+
+  const enter = useCallback(async (session: Session) => {
     if (!session.user || !session.offlineKey) {
       const wasSignedIn = (await vault.resume()) !== null
       await vault.lock()
@@ -74,7 +86,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })
   }, [queries])
 
+  const accept = useCallback((session: Session) => {
+    turn.current++
+    return inTurn(() => enter(session))
+  }, [enter, inTurn])
+
   const check = useCallback(async () => {
+    const asked = turn.current
+    const inTime = (change: () => Promise<void>) => inTurn(async () => {
+      if (turn.current === asked) await change()
+    })
     try {
       if (flag()) {
         // Signed out while offline: the cookie is still valid and has to go first.
@@ -83,32 +104,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         })
         flag(false)
       }
-      await accept(await api.session())
+      for (;;) {
+        const known = edits.current
+        const session = await api.session()
+        if (turn.current !== asked) return
+        if (edits.current !== known) continue
+        return await inTime(() => enter(session))
+      }
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (!error.isTransient) {
         // The server was reached and refused, for example a disabled account. No offline access then.
-        await vault.lock()
-        queries.clear()
-        setState({ status: 'anonymous', expired: false, offline: false })
-        return
-      }
-      if (current.current.status === 'ready') {
-        if (vault.expired()) {
+        return inTime(async () => {
           await vault.lock()
           queries.clear()
-          setState({ status: 'anonymous', expired: true, offline: true })
-          return
+          setState({ status: 'anonymous', expired: false, offline: false })
+        })
+      }
+      if (turn.current !== asked) return
+      if (current.current.status === 'ready') {
+        if (vault.expired()) {
+          return inTime(async () => {
+            await vault.lock()
+            queries.clear()
+            setState({ status: 'anonymous', expired: true, offline: true })
+          })
         }
         setState((s) => (s.status === 'ready' ? { ...s, offline: true } : s))
         return
       }
-      const userId = flag() ? null : await vault.resume()
-      const me = userId === null ? null : await vault.load<Me>('me')
-      if (me) await restoreLastSetup()
-      setState(me ? { status: 'ready', me, offline: true } : { status: 'anonymous', expired: false, offline: true })
+      return inTime(async () => {
+        const userId = flag() ? null : await vault.resume()
+        const me = userId === null ? null : await vault.load<Me>('me')
+        if (me) await restoreLastSetup()
+        setState(me ? { status: 'ready', me, offline: true } : { status: 'anonymous', expired: false, offline: true })
+      })
     }
-  }, [accept, queries])
+  }, [enter, inTurn, queries])
 
   useEffect(() => {
     queueMicrotask(() => void check())
@@ -166,12 +198,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () =>
       onUnauthenticated(() => {
         if (current.current.status !== 'ready') return
-        void vault.lock().then(() => {
+        turn.current++
+        void inTurn(async () => {
+          await vault.lock()
           queries.clear()
           setState({ status: 'anonymous', expired: true, offline: false })
         })
       }),
-    [queries],
+    [inTurn, queries],
   )
 
   const value = useMemo<SessionApi>(
@@ -179,15 +213,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       state,
       accept,
       setMe(me) {
+        // The answer may come after somebody else has signed in.
+        if (vault.owner() !== me.id) return
+        edits.current++
         void vault.save('cache', 'me', me)
-        setState((s) => (s.status === 'ready' ? { ...s, me } : s))
+        setState((s) => (s.status === 'ready' && s.me.id === me.id ? { ...s, me } : s))
       },
       unsyncedMatches: countUnsynced,
       async signOut() {
+        turn.current++
         flag(true)
-        await vault.wipe()
-        queries.clear()
-        setState({ status: 'anonymous', expired: false, offline: false })
+        await inTurn(async () => {
+          await vault.wipe()
+          queries.clear()
+          setState({ status: 'anonymous', expired: false, offline: false })
+        })
         accounts?.postMessage(null)
         await api.logout().then(
           () => flag(false),
@@ -196,7 +236,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       retry: () => void check(),
     }),
-    [state, accept, check, queries],
+    [state, accept, check, inTurn, queries],
   )
   return <Context value={value}>{children}</Context>
 }

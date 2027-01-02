@@ -177,7 +177,8 @@ export function HomeScreen() {
   }
 
   const handleQuickStart = async () => {
-    if (!resolvedLastSetup) {
+    // Played from home the last time, which takes a connection. It must not become another kind of match unasked.
+    if (!resolvedLastSetup || (offline && lastSetup?.remote)) {
       navigate('/play')
       return
     }
@@ -194,7 +195,7 @@ export function HomeScreen() {
         context: 'match',
         sides,
         ghost,
-        remote: !offline && lastSetup?.remote === true,
+        remote: lastSetup?.remote === true,
       })
       navigate(`/match/${id}`)
     } catch (err) {

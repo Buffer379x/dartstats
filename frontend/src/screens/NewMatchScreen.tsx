@@ -102,6 +102,7 @@ export function NewMatchScreen() {
   // Takes two people who can sign in, and a connection.
   const canBeRemote = !offline && [...selectedSet].filter((id) => playerMap.get(id)?.type === 'user').length > 1
   const remote = canBeRemote && remoteWanted
+  const remoteMissing = canBeRemote ? null : offline ? 'newMatch.remoteOffline' as const : 'newMatch.remoteNeeds' as const
 
   const chosenBot = [...selectedSet].find((id) => botLevel(id) !== null)
   const [lastLevel, setLastLevel] = useState(() => botLevel(chosenBot ?? '') ?? FIRST_BOT)
@@ -119,7 +120,7 @@ export function NewMatchScreen() {
   const ghost = withGhost ? ghostOf(ownGhosts, ghostKind) : null
 
   const validationError = useMemo<string | null>(() => {
-    if (remoteWanted && !offline && !canBeRemote) return t('newMatch.remoteNeeds')
+    if (remoteWanted && remoteMissing) return t(remoteMissing)
     if (teamsEnabled) {
       if (validTeams.length < 2) return t('newMatch.equalTeamsHint')
       const firstLen = validTeams[0].playerIds.length
@@ -139,7 +140,7 @@ export function NewMatchScreen() {
       if (err instanceof EngineError) return errorText(err)
       return t('errors.invalid_config')
     }
-  }, [teamsEnabled, validTeams, validSoloIds, config, remoteWanted, offline, canBeRemote, t])
+  }, [teamsEnabled, validTeams, validSoloIds, config, remoteWanted, remoteMissing, t])
 
   const addPlayer = (id: string) => {
     if (selectedSet.has(id)) return
@@ -315,15 +316,13 @@ export function NewMatchScreen() {
                     }}
                   />
                   {/* Always there, so that it is found before somebody to play with has been chosen. */}
-                  {offline ? null : (
-                    <Toggle
-                      id="remote-toggle"
-                      label={t('newMatch.remote')}
-                      hint={t(!remoteWanted ? 'newMatch.remoteHint' : canBeRemote ? 'newMatch.remoteOn' : 'newMatch.remoteNeeds')}
-                      checked={remoteWanted}
-                      onChange={setRemoteWanted}
-                    />
-                  )}
+                  <Toggle
+                    id="remote-toggle"
+                    label={t('newMatch.remote')}
+                    hint={t(remoteWanted ? (remoteMissing ?? 'newMatch.remoteOn') : 'newMatch.remoteHint')}
+                    checked={remoteWanted}
+                    onChange={setRemoteWanted}
+                  />
                   {teamsEnabled ? (
                     <Stepper
                       label={t('newMatch.sideCount')}

@@ -13,12 +13,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ### Geändert
 
-- Der Wechsel zwischen Tasten und Board liegt jetzt in beiden Ansichten an derselben Stelle unten rechts, weit weg von „Rückgängig“. Das Board bleibt danach für das ganze Match
-- „Jeder gibt selbst ein“ heißt jetzt „Remote-Match“ und steht immer bei den Spielern. Fehlt jemand mit eigenem Konto, sagt die App das
+- Der Wechsel zwischen Tasten und Board liegt jetzt in beiden Ansichten an genau derselben Stelle unten rechts, in allen Spielen und Ausrichtungen, weit weg von „Rückgängig“. Das Board bleibt danach für das ganze Match
+- „Jeder gibt selbst ein“ heißt jetzt „Remote-Match“ und steht immer bei den Spielern. Fehlt jemand mit eigenem Konto oder die Verbindung, sagt die App das, statt ein gewöhnliches Match zu beginnen
 
 ### Behoben
 
 - Ein Match, das auf einem anderen Gerät beendet oder abgebrochen wurde, stand weiter als laufend auf der Startseite
+- Antworten des Servers, die erst nach dem Abmelden oder nach einem Kontowechsel eintreffen, ändern nichts mehr
+- Ein Gast, der angelegt wurde, während die Spielerliste lud, konnte wieder aus ihr verschwinden
 - Auf dem Handy im Querformat war die Taste „Miss“ neben dem Board nur halb so hoch wie eine Fingerkuppe
 
 ## [0.10.0] - 2027-01-01

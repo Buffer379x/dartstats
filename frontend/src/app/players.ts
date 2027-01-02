@@ -10,6 +10,18 @@ const PENDING = 'pending-guests'
 
 type PendingGuest = { id: string; name: string }
 
+let changing: Promise<unknown> = Promise.resolve()
+/** One after the other: between reading and writing the list somebody could be added to it. */
+function changePending(owner: number | null, change: (list: PendingGuest[]) => PendingGuest[]): Promise<void> {
+  const turn = changing.then(async () => {
+    if (vault.owner() !== owner) return
+    const list = (await vault.load<PendingGuest[]>(PENDING)) ?? []
+    if (vault.owner() === owner) await vault.save('cache', PENDING, change(list))
+  })
+  changing = turn.catch(() => undefined)
+  return turn
+}
+
 const toPlayer = (g: PendingGuest): Player => ({
   id: g.id, name: g.name, userId: null, type: 'guest', isMe: false, canManage: true, archived: false,
 })
@@ -27,7 +39,9 @@ async function loadPlayers(): Promise<Player[]> {
       // It may have been merged into somebody who is on the list already.
       if (!players.some((p) => p.id === player.id)) players.push(player)
     }
-    if (pending.length > 0 && vault.owner() === owner) await vault.save('cache', PENDING, [])
+    const sent = new Set(pending.map((g) => g.id))
+    // Another one may have been added in the meantime.
+    if (sent.size > 0) await changePending(owner, (list) => list.filter((g) => !sent.has(g.id)))
     pending = []
     if (vault.owner() === owner) await vault.save('cache', 'players', players)
   } catch (error) {
@@ -49,16 +63,19 @@ export function useCreateGuest() {
   return useCallback(
     async (name: string): Promise<Player> => {
       const guest = { id: crypto.randomUUID(), name: name.trim() }
+      const owner = vault.owner()
       let player: Player
       try {
         player = await api.createGuest(guest)
       } catch (error) {
         if (!(error instanceof ApiError) || !error.isTransient) throw error
-        const pending = (await vault.load<PendingGuest[]>(PENDING)) ?? []
-        await vault.save('cache', PENDING, [...pending, guest])
+        await changePending(owner, (list) => [...list, guest])
         player = toPlayer(guest)
       }
-      queries.setQueryData<Player[]>(KEY, (old) => [...(old ?? []), player])
+      // An answer still under way knows nothing of this guest.
+      await queries.cancelQueries({ queryKey: KEY })
+      queries.setQueryData<Player[]>(KEY, (old) => old && [...old.filter((p) => p.id !== player.id), player])
+      if (!queries.getQueryData(KEY)) await queries.invalidateQueries({ queryKey: KEY })
       return player
     },
     [queries],

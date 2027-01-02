@@ -185,7 +185,8 @@
     "remote": "Remote match",
     "remoteHint": "Everybody throws at home and enters on their own device.",
     "remoteOn": "The others find the match on their home screen. Whoever is throwing can enter.",
-    "remoteNeeds": "A remote match needs at least two players with an account of their own. Add somebody, or invite them with a code."
+    "remoteNeeds": "A remote match needs at least two players with an account of their own. Add somebody, or invite them with a code.",
+    "remoteOffline": "A remote match needs a connection. Switch it off to play here."
   },
   "bot": {
     "strength": "Dart Bot strength",
@@ -1100,15 +1101,15 @@
     "format": [
       [
         "First to",
-        "Whoever wins this many legs first wins the match."
+        "Whoever wins this many legs first wins."
       ],
       [
         "Best of",
-        "At most this many legs are played, and the majority wins. Only for two players or two teams."
+        "At most this many legs are played, and the majority wins. For two players or teams at the most."
       ],
       [
         "Sets",
-        "With more than one set, legs win a set and sets win the match."
+        "With more than one set, the legs only decide the set and start over in the next one. The sets decide the match, counted like the legs."
       ]
     ],
     "places": [
@@ -1127,7 +1128,7 @@
       ],
       "examples": [
         "100 left: triple 20 leaves 40, double 20 wins the leg.",
-        "32 left: 20 and 12 make zero, but without a double. Bust, 32 remain."
+        "32 left with Double Out: 20 and 12 make zero, but without a double. Bust, 32 remain."
       ],
       "options": [
         [
@@ -1165,7 +1166,7 @@
         "Whatever you hit there afterwards scores its value in points, as long as somebody else still has it open."
       ],
       "examples": [
-        "Treble 20 closes the 20. The single after it scores 20 points, the 5 does not count."
+        "Triple 20 closes the 20. The single after it scores 20 points if somebody else still has it open. The 5 does not count."
       ],
       "options": [
         [
@@ -1174,7 +1175,7 @@
         ],
         [
           "Cut-Throat",
-          "The points go to everybody who still has the field open. Here few points are good."
+          "The points go to all others who still have the field open. Whoever has closed everything and has no more points than the others wins."
         ],
         [
           "No-Score",
@@ -1188,7 +1189,7 @@
         "Round 1 is thrown at the 1, round 2 at the 2 and so on.",
         "Hits on this number score their value, nothing else counts.",
         "Single, double and triple of the number in one visit are a Shanghai. It wins the leg at once.",
-        "If the lead is tied, play goes on with the next number until somebody leads alone."
+        "If the lead is tied, play goes on with the next number, after the 20 with the bull, until somebody leads alone."
       ],
       "examples": [
         "Round 5: 5 and triple 5 make 20 points, the 12 does not count.",
@@ -1263,7 +1264,7 @@
       "steps": [
         "Inning 1 is thrown at the 1, inning 9 at the 9. Everybody has one visit in each.",
         "A single is one run, a double two, a triple three. The value of the number does not matter.",
-        "If the lead is tied, play goes on with the 10 until somebody leads alone."
+        "If the lead is tied, play goes on with 10, 11 and so on, after the 20 with the bull, until somebody leads alone."
       ],
       "examples": [
         "Inning 3: 3 and triple 3 are 4 runs, the 17 does not count."
@@ -1286,6 +1287,10 @@
         [
           "Lives",
           "How often somebody has to be hit before they are out."
+        ],
+        [
+          "Teams",
+          "A team has one number and shares its lives. Once one of you is a killer, all of you are."
         ]
       ]
     },
@@ -1360,7 +1365,7 @@
       "goal": "Every checkout raises the rest by 1, every failed attempt lowers it. The highest checkout counts.",
       "steps": [
         "Finish the rest that is shown within the visits allowed.",
-        "If you do, the next rest is 1 higher.",
+        "If you do, the next rest is 1 higher, up to 501 at the most.",
         "If you do not, it is 1 lower, but never lower than at the start.",
         "If you score too much, the whole visit does not count and the rest is what it was before."
       ],

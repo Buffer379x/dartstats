@@ -6,7 +6,7 @@ import * as vault from '../offline/vault'
 import { FakeServer } from '../test/fakeServer'
 import { countUnsynced, refreshCopies, uploadPending } from './background'
 import { loadAllLocal, loadLocal, newLocalMatch, removeLocal, saveLocal } from './localMatch'
-import { ghostPlayer } from './bots'
+import { courseOf, ghostPlayer } from './bots'
 import { GhostMovedError, MatchSession } from './session'
 import { startMatch as begin } from './startMatch'
 
@@ -76,6 +76,14 @@ describe('match sync', () => {
       expect(await loadAllLocal()).toEqual([])
       expect(stored(id)).toBeUndefined()
     }
+  })
+
+  it('offers what was taken back only where it was taken back', () => {
+    const visit = (total: number) => ({ input: { participant: 'a', kind: 'total' as const, total } })
+    const before = courseOf([visit(41)])
+    // The server sends what was left open as null, and a second time it has another id.
+    expect(courseOf([{ input: { ...visit(41).input, bust: false, dartsUsed: null, doubleAttempts: null } }])).toBe(before)
+    for (const other of [[visit(61)], [], [visit(41), visit(0)], [visit(41), { input: 'stop' as const }]]) expect(courseOf(other)).not.toBe(before)
   })
 
   it('refuses a correction that moves the ghost into another leg', async () => {
@@ -169,7 +177,7 @@ describe('match sync', () => {
     await vi.waitFor(async () => expect((await refreshCopies()).dropped).toBe(1))
     expect((await loadAllLocal()).map((m) => m.id).sort()).toEqual([kept, unsent, never].sort())
     server.current.online = false
-    await expect(refreshCopies()).rejects.toThrow()
+    expect(await refreshCopies()).toEqual({ dropped: 0, renewed: 0, due: true })
   })
 
   it('fetches what was finished or aborted elsewhere, but leaves input of its own alone', async () => {
@@ -194,7 +202,70 @@ describe('match sync', () => {
     expect((await loadLocal(unsent))?.meta.status).toBe('live')
     expect((await loadLocal(unsent))?.outbox).toHaveLength(1)
     // Nothing is fetched twice.
-    expect(await refreshCopies()).toEqual({ dropped: 0, renewed: 0 })
+    expect(await refreshCopies()).toEqual({ dropped: 0, renewed: 0, due: false })
+  })
+
+  it('looks after many old copies bit by bit, those still running first, and tells what was done before a failure', async () => {
+    const ids: string[] = []
+    for (let i = 0; i < 13; i++) {
+      const id = await startMatch()
+      const session = await openSession(id)
+      await synced(session)
+      session.stop()
+      await vi.waitFor(async () => expect((await loadLocal(id))?.create).toBeNull())
+      const match = server.current.matches.get(id)!
+      Object.assign(match, { revision: match.revision + 1 })
+      if (i < 12) await saveLocal({ ...(await loadLocal(id))!, meta: { ...(await loadLocal(id))!.meta, status: 'finished' } })
+      ids.push(id)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    server.current.matches.delete(ids[0])
+    const fetched: string[] = []
+    const { match } = server.current.api
+    server.current.api.match = (id) => {
+      fetched.push(id)
+      if (fetched.length === 3) throw new ApiError(0, 'offline')
+      return match!(id)
+    }
+    expect(await refreshCopies()).toEqual({ dropped: 1, renewed: 2, due: true })
+    expect(fetched[0]).toBe(ids[12])
+    expect(await refreshCopies()).toEqual({ dropped: 0, renewed: 10, due: false })
+    for (const id of ids.slice(1)) expect((await loadLocal(id))?.meta.revision).toBe(server.current.matches.get(id)!.revision)
+  })
+
+  it('leaves the copies of another account alone that signs in meanwhile', async () => {
+    for (const gone of [true, false]) {
+      await vault.unlock(1, KEY, 60)
+      const id = await startMatch()
+      const session = await openSession(id)
+      await synced(session)
+      session.stop()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      const match = server.current.matches.get(id)!
+      const own = (await loadLocal(id))!
+      // The other one has a copy of the same match.
+      await vault.unlock(2, OTHER_KEY, 60)
+      const visit = { participant: own.meta.sides[0].members[0].id, kind: 'total' as const, total: 60 }
+      await saveLocal({ ...own, outbox: [{ id: crypto.randomUUID(), type: 'visit', payload: visit, createdAt: new Date().toISOString() }] })
+      await vault.unlock(1, KEY, 60)
+      await saveLocal(own)
+      if (gone) server.current.matches.delete(id)
+      else Object.assign(match, { revision: match.revision + 1 })
+
+      // Between reading the copy and writing it somebody else signs in.
+      const decrypt = crypto.subtle.decrypt.bind(crypto.subtle)
+      let reads = 0
+      const spy = vi.spyOn(crypto.subtle, 'decrypt').mockImplementation(async (...args) => {
+        const plain = await decrypt(...(args as Parameters<typeof decrypt>))
+        if (++reads === 2) await vault.unlock(2, OTHER_KEY, 60)
+        return plain
+      })
+      expect(await refreshCopies()).toMatchObject({ dropped: 0, renewed: 0 })
+      spy.mockRestore()
+      expect(vault.owner()).toBe(2)
+      expect(await loadLocal(id)).toMatchObject({ meta: { revision: own.meta.revision }, outbox: [{ payload: visit }] })
+      await vault.wipe()
+    }
   })
 
   it('keeps input that was made while the server said the match is gone', async () => {

@@ -644,9 +644,18 @@
   font-size: var(--text-base);
 }
 
-.key-switch,
-.keys-board .key {
+.key-switch {
   height: var(--key);
+}
+
+/* The key back is as large as the one that led here, whatever that got in its own row. */
+.keys-board .key-word {
+  height: auto;
+  min-height: var(--key);
+}
+
+.keys-board .key-switch {
+  place-self: end;
 }
 
 /* Single, double and triple of the number, or the one field that counts. */

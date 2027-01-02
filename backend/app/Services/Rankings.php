@@ -11,13 +11,23 @@ final class Rankings
     // Raw SQL must not name tables or aliases: both get the table prefix (DB_PREFIX).
 
     /**
+     * The accounts whose figures this person does not get to see.
+     *
+     * @return list<int>
+     */
+    public static function hidden(User $u): array
+    {
+        return User::where('id', '!=', $u->id)->orderBy('id')->get()->filter(fn (User $o) => $o->settings['statsVisibility'] === 'private')->pluck('id')->values()->all();
+    }
+
+    /**
      * Whoever keeps their statistics to themselves is missing, except for themselves.
      *
      * @return list<array<string, mixed>>
      */
     public static function get(User $u): array
     {
-        $private = User::where('id', '!=', $u->id)->get()->filter(fn (User $o) => $o->settings['statsVisibility'] === 'private')->pluck('id');
+        $private = self::hidden($u);
         $players = DB::table('players')
             ->whereNull('merged_into_id')
             ->whereNull('archived_at')

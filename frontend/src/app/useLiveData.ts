@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type Query, type QueryClient } from '@tanstack/react-query'
+import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
 import type { Pulse } from '../api/types'
 import { refreshCopies } from '../match/background'
@@ -19,6 +20,24 @@ const QUERIES: Record<keyof Pulse, string[]> = {
   account: ['equipment'],
 }
 
+const ALL = Object.values(QUERIES).flat()
+
+/**
+ * Loads again what is on the screen and marks the rest as old. Throws if that failed for want of a
+ * connection, so that it is tried once more.
+ */
+export async function reloadQueries(queries: QueryClient, keys: readonly string[], older = Infinity): Promise<void> {
+  const concerned = (q: Query) => keys.includes(String(q.queryKey[0])) && q.state.dataUpdatedAt < older
+  // The answer to a first request still under way would be taken for the new one, although it may be older.
+  await Promise.allSettled(queries.getQueryCache().findAll({ predicate: concerned }).map((q) => (q.state.data === undefined ? q.promise : undefined)))
+  try {
+    await queries.invalidateQueries({ predicate: concerned }, { throwOnError: true })
+  } catch (error) {
+    // What the server refuses it will refuse again. The screen says so itself.
+    if (error instanceof ApiError && error.isTransient) throw error
+  }
+}
+
 /**
  * Keeps what is on the screen up to date with what happens on other devices. The host cannot call a
  * device, so the app asks every few seconds whether anything has changed, and only then loads it. It
@@ -32,49 +51,62 @@ export function useLiveData(enabled: boolean, pathname: string): void {
     reload.current = retry
   }, [retry])
   const marks = useRef<Pulse | null>(null)
+  /** Some copies on this device still have to be looked after. */
+  const due = useRef(false)
   const askNow = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     if (!enabled) return
     let stopped = false
     let running = false
+    let again = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let lastChange = Date.now()
-
-    const invalidate = (keys: Iterable<string>) => {
-      for (const key of new Set(keys)) void queries.invalidateQueries({ queryKey: [key] })
-    }
+    const aborted = new AbortController()
 
     const ask = async () => {
-      if (stopped || running || document.visibilityState !== 'visible') return
+      if (stopped || document.visibilityState !== 'visible') return
+      if (running) {
+        again = true
+        return
+      }
       running = true
       clearTimeout(timer)
+      let wait = 0
       try {
-        const next = await api.pulse()
+        const asked = Date.now()
+        const next = await api.pulse(aborted.signal)
+        if (stopped) return
         const before = marks.current
         const changed = (Object.keys(QUERIES) as (keyof Pulse)[]).filter((part) => before?.[part] !== next[part])
-        if (!stopped && changed.length > 0) {
-          lastChange = Date.now()
-          if (changed.includes('matches')) {
-            const { dropped, renewed } = await refreshCopies()
-            // What is not on the screen must not come back from the cache.
-            if (dropped > 0) queries.removeQueries({ type: 'inactive' })
-            if (dropped > 0) invalidate(Object.values(QUERIES).flat())
-            else if (renewed > 0) invalidate(['local-matches'])
-          }
-          if (stopped) return
-          // At the beginning everything has just been loaded.
-          if (before) {
-            invalidate(changed.flatMap((part) => QUERIES[part]))
-            if (changed.includes('account')) reload.current()
-          }
-        }
+        if (changed.length > 0) lastChange = Date.now()
+        // First what is on the screen. The copies can take longer, and the lists do not wait for them.
+        // At the beginning most of it has just been loaded.
+        if (changed.length > 0) await reloadQueries(queries, before ? changed.flatMap((part) => QUERIES[part]) : ALL, before ? Infinity : asked)
+        if (stopped) return
+        if (before && changed.includes('account')) reload.current()
         marks.current = next
+        due.current ||= changed.includes('matches')
+        if (due.current) {
+          const copies = await refreshCopies()
+          due.current = copies.due
+          // What is not on the screen must not come back from the cache.
+          if (copies.dropped > 0) queries.removeQueries({ type: 'inactive', predicate: (q) => ALL.includes(String(q.queryKey[0])) })
+          if (copies.dropped > 0) await reloadQueries(queries, ALL)
+          else if (copies.renewed > 0) await reloadQueries(queries, ['local-matches'])
+        }
       } catch {
-        // Without an answer the marks stay, so the next one still shows the difference.
+        // Without an answer the marks stay, so the next one still shows the difference. It may be that
+        // the server has trouble, or was set back to a version that cannot tell: no need to hurry.
+        wait = POLL_SLOW
       } finally {
         running = false
-        if (!stopped) timer = setTimeout(() => void ask(), Date.now() - lastChange > SLOW_AFTER ? POLL_SLOW : POLL_FAST)
+        if (again && !wait) {
+          again = false
+          void ask()
+        } else if (!stopped) {
+          timer = setTimeout(() => void ask(), wait || (Date.now() - lastChange > SLOW_AFTER ? POLL_SLOW : POLL_FAST))
+        }
       }
     }
 
@@ -88,6 +120,7 @@ export function useLiveData(enabled: boolean, pathname: string): void {
     window.addEventListener('focus', wake)
     return () => {
       stopped = true
+      aborted.abort()
       askNow.current = null
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', wake)

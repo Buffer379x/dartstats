@@ -45,7 +45,8 @@ function Guide({ guide, solo, places, label }: { guide: GuideId; solo: boolean; 
   ]
 
   return (
-    <article className="guide" aria-label={label}>
+    // Takes the focus, so that the arrow keys scroll: there is nothing else in it to go to.
+    <article className="guide" aria-label={label} tabIndex={0}>
       <div className="guide-goal">
         <p>{t(`guide.${guide}.goal`)}</p>
         <div className="guide-board" aria-hidden="true">

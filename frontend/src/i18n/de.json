@@ -185,7 +185,8 @@
     "remote": "Remote-Match",
     "remoteHint": "Jeder wirft bei sich zu Hause und gibt auf dem eigenen Gerät ein.",
     "remoteOn": "Bei den anderen erscheint das Match auf der Startseite. Eingeben kann immer, wer gerade wirft.",
-    "remoteNeeds": "Ein Remote-Match braucht mindestens zwei Spieler mit eigenem Konto. Füge noch jemanden hinzu, oder lade mit einem Code ein."
+    "remoteNeeds": "Ein Remote-Match braucht mindestens zwei Spieler mit eigenem Konto. Füge noch jemanden hinzu, oder lade mit einem Code ein.",
+    "remoteOffline": "Ein Remote-Match braucht eine Verbindung. Schalte es aus, um hier zu spielen."
   },
   "bot": {
     "strength": "Stärke des Dart Bots",
@@ -1097,15 +1098,15 @@
     "format": [
       [
         "First to",
-        "Wer zuerst so viele Legs gewonnen hat, gewinnt das Match."
+        "Wer zuerst so viele Legs gewonnen hat, gewinnt."
       ],
       [
         "Best of",
-        "Es werden höchstens so viele Legs gespielt, die Mehrheit gewinnt. Das geht nur zu zweit oder mit zwei Teams."
+        "Es werden höchstens so viele Legs gespielt, und die Mehrheit gewinnt. Das geht mit höchstens zwei Spielern oder Teams."
       ],
       [
         "Sätze",
-        "Bei mehr als einem Satz gewinnen die Legs erst einen Satz, und die Sätze das Match."
+        "Bei mehr als einem Satz entscheiden die Legs nur den Satz und beginnen im nächsten von vorn. Die Sätze entscheiden das Match, gezählt wie die Legs."
       ]
     ],
     "places": [
@@ -1124,7 +1125,7 @@
       ],
       "examples": [
         "Rest 100: Triple 20 lässt 40, Double 20 beendet das Leg.",
-        "Rest 32: 20 und 12 ergeben null, aber ohne Double. Bust, es bleibt bei 32."
+        "Rest 32 bei Double Out: 20 und 12 ergeben null, aber ohne Double. Bust, es bleibt bei 32."
       ],
       "options": [
         [
@@ -1162,7 +1163,7 @@
         "Was du danach darauf triffst, bringt dir seinen Wert als Punkte, solange es noch jemand anderes offen hat."
       ],
       "examples": [
-        "Triple 20 schließt die 20. Das Single danach bringt 20 Punkte, die 5 zählt nicht."
+        "Triple 20 schließt die 20. Das Single danach bringt 20 Punkte, wenn jemand anderes sie noch offen hat. Die 5 zählt nicht."
       ],
       "options": [
         [
@@ -1171,7 +1172,7 @@
         ],
         [
           "Cut-Throat",
-          "Die Punkte bekommen alle, die das Feld noch offen haben. Hier sind wenige Punkte gut."
+          "Die Punkte bekommen alle anderen, die das Feld noch offen haben. Wer alles geschlossen und dabei nicht mehr Punkte hat als die anderen, gewinnt."
         ],
         [
           "No-Score",
@@ -1185,7 +1186,7 @@
         "Runde 1 geht auf die 1, Runde 2 auf die 2 und so weiter.",
         "Treffer auf diese Zahl zählen mit ihrem Wert, alles andere zählt nicht.",
         "Single, Double und Triple der Zahl in einer Aufnahme sind ein Shanghai. Damit gewinnst du das Leg sofort.",
-        "Steht es an der Spitze gleich, geht es mit der nächsten Zahl weiter, bis jemand allein führt."
+        "Steht es an der Spitze gleich, geht es mit der nächsten Zahl weiter, nach der 20 mit Bull, bis jemand allein führt."
       ],
       "examples": [
         "Runde 5: 5 und Triple 5 ergeben 20 Punkte, die 12 zählt nicht.",
@@ -1260,7 +1261,7 @@
       "steps": [
         "Inning 1 geht auf die 1, Inning 9 auf die 9. Jeder hat je Inning eine Aufnahme.",
         "Ein Single ist ein Run, ein Double sind zwei, ein Triple drei. Der Wert der Zahl spielt keine Rolle.",
-        "Steht es an der Spitze gleich, geht es mit der 10 weiter, bis jemand allein führt."
+        "Steht es an der Spitze gleich, geht es mit 10, 11 und so weiter, nach der 20 mit Bull, bis jemand allein führt."
       ],
       "examples": [
         "Inning 3: 3 und Triple 3 sind 4 Runs, die 17 zählt nicht."
@@ -1283,6 +1284,10 @@
         [
           "Leben",
           "So oft muss jemand getroffen werden, bis er ausscheidet."
+        ],
+        [
+          "Teams",
+          "Ein Team hat eine Zahl und gemeinsame Leben. Ist einer von euch Killer, seid ihr es alle."
         ]
       ]
     },
@@ -1357,7 +1362,7 @@
       "goal": "Jeder Checkout hebt den Rest um 1, jeder Fehlversuch senkt ihn. Es zählt der höchste Checkout.",
       "steps": [
         "Beende den angezeigten Rest in den erlaubten Aufnahmen.",
-        "Gelingt es, ist der nächste Rest um 1 höher.",
+        "Gelingt es, ist der nächste Rest um 1 höher, bis höchstens 501.",
         "Gelingt es nicht, ist er um 1 niedriger, aber nie niedriger als beim Start.",
         "Triffst du zu viel, zählt die ganze Aufnahme nicht, und der Rest ist wieder wie vor ihr."
       ],

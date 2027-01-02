@@ -12,7 +12,7 @@ import { useMe, useSession } from '../app/session'
 import { CallerToggle } from '../caller/CallerToggle'
 import { useCaller } from '../caller/useCaller'
 import { effectiveVisits, type DartCode, type VisitInput, type VisitRecord } from '../engine'
-import { botsIn, undoSteps } from '../match/bots'
+import { botsIn, courseOf, undoSteps } from '../match/bots'
 import { botVisit } from '../match/botThrow'
 import { ghostOf, ghostRules, ghostVisit, nextGhost } from '../match/ghost'
 import { eventsOf } from '../match/localMatch'
@@ -41,7 +41,7 @@ import { useToast } from '../ui/Toast'
 import { ShareBoardDialog } from './codes/ShareBoardDialog'
 import { BotInput, type BotVisit } from './match/BotInput'
 import { CricketInput, CricketMarks } from './match/CricketView'
-import { DetailedInput } from './match/DetailedInput'
+import { DetailedInput, type OnBoard } from './match/DetailedInput'
 import { MatchSummary } from './match/MatchSummary'
 import { QuickKeypad } from './match/QuickKeypad'
 import { Scoreboard, useCheckoutRoute } from './match/Scoreboard'
@@ -90,9 +90,9 @@ function MatchScreenInner({ id }: { id: string }) {
   /** What just happened on the board. It goes away by itself. */
   const [event, setEvent] = useState<{ legWon?: string; bustSide?: number } | null>(null)
   const [busyAction, setBusyAction] = useState(false)
-  const [onBoard, setOnBoard] = useState(false)
-  /** What has been taken back since the last entry, the latest at the end, and the visit it came after. */
-  const [takenBack, setTakenBack] = useState<{ after: string | undefined; visits: VisitInput[] }[]>([])
+  const [onBoard, setOnBoard] = useState<OnBoard>(false)
+  /** What has been taken back since the last entry, the latest at the end, and everything that came before it. */
+  const [takenBack, setTakenBack] = useState<{ before: string; visits: VisitInput[] }[]>([])
 
   useCaller(view.match?.meta, view.state)
 
@@ -159,8 +159,8 @@ function MatchScreenInner({ id }: { id: string }) {
     if (!view.match) return () => undefined
     const all = effectiveVisits(eventsOf(view.match))
     const gone = all.slice(-undoable).flatMap(({ input }) => (input === 'stop' ? [] : [input]))
-    const after = all.at(-undoable - 1)?.id
-    return () => setTakenBack((prev) => (gone.length === undoable ? [...prev, { after, visits: gone }] : []))
+    const before = courseOf(all.slice(0, -undoable))
+    return () => setTakenBack((prev) => (gone.length === undoable ? [...prev, { before, visits: gone }] : []))
   }, [view.match, undoable])
   const handleUndo = useCallback(() => {
     if (undoable === 0) return
@@ -175,18 +175,21 @@ function MatchScreenInner({ id }: { id: string }) {
     }
   }, [session, toast, undoable, remember])
 
-  const lastId = view.state?.visits.at(-1)?.eventId
   const again = takenBack.at(-1)
+  // Another device may have corrected something since. Then it is another match that the visit would go into.
+  const fits = useMemo(
+    () => view.match !== null && again !== undefined && again.before === courseOf(effectiveVisits(eventsOf(view.match))),
+    [view.match, again],
+  )
   const redo = useMemo(() => {
-    if (!again || again.after !== lastId) return undefined
+    if (!again || !fits) return undefined
     const [first] = again.visits
     return {
       visit: first.kind === 'darts' ? first.darts.map(dartShort).join(' ') : first.bust ? t('match.bust') : String(first.total),
       onRedo: () => {
         try {
-          let after = lastId
-          for (const visit of again.visits) after = session.score(visit).visits.at(-1)?.eventId
-          setTakenBack((prev) => prev.slice(0, -1).map((one, i, rest) => (i === rest.length - 1 ? { ...one, after } : one)))
+          for (const visit of again.visits) session.score(visit)
+          setTakenBack((prev) => prev.slice(0, -1))
           setPreview(null)
         } catch (err) {
           setTakenBack([])
@@ -194,7 +197,7 @@ function MatchScreenInner({ id }: { id: string }) {
         }
       },
     }
-  }, [again, lastId, session, toast, t])
+  }, [again, fits, session, toast, t])
 
   const handleStop = () => {
     setMenuOpen(false)

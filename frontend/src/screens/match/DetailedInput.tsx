@@ -11,6 +11,9 @@ import { BIG_TREBLES, dartFromKeys, previewX01Darts, shortcutKeys } from './visi
 const SEGMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const
 const NO_ROUTE: DartCode[] = []
 
+/** Whether the board is shown, and then how large the key was that led to it. */
+export type OnBoard = false | { width: number; height: number }
+
 interface DetailedInputProps {
   participant: string
   before: number
@@ -20,8 +23,8 @@ interface DetailedInputProps {
   redo?: Redo
   disabled?: boolean
   /** The dartboard instead of the keys. It stays for the whole match. */
-  onBoard: boolean
-  onSwitch: (onBoard: boolean) => void
+  onBoard: OnBoard
+  onSwitch: (onBoard: OnBoard) => void
   /** Suggested way out for the darts in hand. */
   route?: DartCode[]
   onCommit: (visit: DartsVisitInput) => void
@@ -174,11 +177,11 @@ export function DetailedInput({
             <button type="button" className="key key-word key-miss" disabled={disabled} onClick={() => addDart('M')}>
               {t('match.miss')}
             </button>
-            <BoardKey onClick={() => onSwitch(true)} />
+            <BoardKey onSwitch={onSwitch} />
           </div>
         </>
       ) : (
-        <BoardInput disabled={disabled} onSelect={addDart} onClose={() => onSwitch(false)} />
+        <BoardInput back={onBoard} disabled={disabled} onSelect={addDart} onClose={() => onSwitch(false)} />
       )}
     </div>
   )
@@ -186,12 +189,13 @@ export function DetailedInput({
 
 /**
  * Changes from the keys to the board. Always the last key at the bottom, where the key that leads back
- * is as well: touching the same place twice changes nothing, and the key that takes back is far away.
+ * is as well, in the same size: touching the same place twice changes nothing, and the key that takes back
+ * is far away.
  */
-export function BoardKey({ onClick }: { onClick: () => void }) {
+export function BoardKey({ onSwitch }: { onSwitch: (onBoard: OnBoard) => void }) {
   const { t } = useTranslation()
   return (
-    <button type="button" className="key key-icon key-flat key-switch" aria-label={t('match.boardView')} onClick={onClick}>
+    <button type="button" className="key key-icon key-flat key-switch" aria-label={t('match.boardView')} onClick={(e) => onSwitch({ width: e.currentTarget.offsetWidth, height: e.currentTarget.offsetHeight })}>
       <IconPlay size={22} />
     </button>
   )
@@ -199,11 +203,14 @@ export function BoardKey({ onClick }: { onClick: () => void }) {
 
 /** The dartboard instead of the keys, with everything that is not on it. */
 export function BoardInput({
+  back,
   disabled = false,
   highlight,
   onSelect,
   onClose,
 }: {
+  /** The size of the key that leads back. */
+  back: { width: number; height: number }
   disabled?: boolean
   highlight?: readonly number[]
   onSelect: (code: DartCode) => void
@@ -217,7 +224,7 @@ export function BoardInput({
         <button type="button" className="key key-word" disabled={disabled} onClick={() => onSelect('M')}>
           {t('match.miss')}
         </button>
-        <button type="button" className="key key-icon key-flat key-switch" aria-label={t('match.keysView')} onClick={onClose}>
+        <button type="button" className="key key-icon key-flat key-switch" style={back} aria-label={t('match.keysView')} onClick={onClose}>
           <IconKeypad size={22} />
         </button>
       </div>

@@ -94,6 +94,48 @@ final class PulseTest extends TestCase
         $this->assertSame(['players'], $this->changed($cleo));
     }
 
+    public function test_nothing_is_told_about_what_others_keep_to_themselves(): void
+    {
+        [$ada, $ben, $cleo] = User::factory(3)->create();
+        foreach ([$ada, $ben, $cleo] as $u) {
+            $this->changed($u);
+        }
+        $finish = function (User $u): string {
+            $id = $this->match($u, $u);
+            $member = $this->getJson("/api/v1/matches/$id")->json('sides.0.members.0.id');
+            $visit = fn (int $total) => ['id' => (string) Str::uuid(), 'type' => 'visit', 'createdAt' => '2026-01-01T10:01:00Z', 'payload' => ['participant' => $member, 'kind' => 'total', 'total' => $total]];
+            $this->postJson("/api/v1/matches/$id/events", ['deviceId' => 'one', 'leaseEpoch' => 1, 'baseVersion' => 0, 'events' => [$visit(100), ['payload' => ['dartsUsed' => 1] + $visit(1)['payload']] + $visit(1)]])
+                ->assertOk()->assertJsonPath('status', 'finished');
+
+            return $id;
+        };
+        $finish($ben);
+        $this->assertSame(['results'], $this->changed($ada));
+        // Who may see the figures has changed, and with it what the others have on the screen.
+        $this->as($ben)->patchJson('/api/v1/me', ['settings' => ['statsVisibility' => 'private']])->assertOk();
+        $this->assertSame(['results'], $this->changed($ada));
+        $this->changed($ben);
+        $one = $finish($ben);
+        $this->assertSame([], $this->changed($ada));
+        $this->assertSame(['matches', 'results'], $this->changed($ben));
+
+        // One goes, another one comes: as many as before, and just as often changed.
+        $this->as($ben)->deleteJson("/api/v1/matches/$one")->assertNoContent();
+        $finish($ben);
+        $this->assertSame(['matches', 'results'], $this->changed($ben));
+
+        // Only those who asked for a guest or may decide learn of the request.
+        $guest = (string) Str::uuid();
+        $this->as($ben)->postJson('/api/v1/players', ['id' => $guest, 'name' => 'Gast'])->assertSuccessful();
+        foreach ([$ada, $ben, $cleo] as $u) {
+            $this->changed($u);
+        }
+        $this->as($cleo)->postJson("/api/v1/players/$guest/claims")->assertSuccessful();
+        $this->assertSame([], $this->changed($ada));
+        $this->assertSame(['players'], $this->changed($ben));
+        $this->assertSame(['players'], $this->changed($cleo));
+    }
+
     public function test_a_device_learns_which_of_its_copies_are_out_of_date(): void
     {
         [$ada, $ben, $cleo] = User::factory(3)->create();

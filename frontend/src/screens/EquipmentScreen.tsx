@@ -129,7 +129,10 @@ function EquipmentDialog({ id, known, onClose }: { id: string; known?: Equipment
   const act = async (change: () => Promise<Equipment[]>, close = true) => {
     setBusy(true)
     try {
-      queries.setQueryData(equipmentKey(me.id), await change())
+      const list = await change()
+      // An answer still under way is from before.
+      await queries.cancelQueries({ queryKey: equipmentKey(me.id) })
+      queries.setQueryData(equipmentKey(me.id), list)
       void queries.invalidateQueries({ queryKey: ['stats'] })
       toast.show(t('common.saved'), 'primary')
       if (close) onClose()

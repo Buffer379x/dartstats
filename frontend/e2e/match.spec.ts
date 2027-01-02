@@ -312,6 +312,34 @@ test('the key to the board and the one back are the same, and taking back is und
   await expect(page.getByRole('button', { name: 'Tasten', exact: true })).toBeVisible()
 })
 
+test('the key back lies exactly on the key to the board, in every game and both ways round', async ({ page }) => {
+  await signIn(page)
+  const { width, height } = page.viewportSize()!
+  for (const game of ['301', 'Cricket', 'Shanghai', 'Killer']) {
+    await page.goto('/play')
+    await page.getByRole('button', { name: game, exact: true }).click()
+    const start = page.getByRole('button', { name: 'Match starten' })
+    // From the second game on the players are still chosen.
+    if (game === '301') await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()
+    await start.click()
+    await expect(page).toHaveURL(/\/match\//)
+    if (game === '301') await inputMode(page, 'Einzeldarts')
+    for (const size of [{ width, height }, { width: height, height: width }]) {
+      await page.setViewportSize(size)
+      const place = async (name: string) => {
+        const { x, y, width: w, height: h } = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+        return [x, y, x + w, y + h]
+      }
+      const there = await place('Board')
+      await page.getByRole('button', { name: 'Board', exact: true }).click()
+      const back = await place('Tasten')
+      there.forEach((edge, i) => expect(Math.abs(edge - back[i])).toBeLessThan(3))
+      await page.getByRole('button', { name: 'Tasten', exact: true }).click()
+    }
+    await page.setViewportSize({ width, height })
+  }
+})
+
 test('every game comes with its guide, before and during the match', async ({ page }) => {
   await signIn(page)
   await page.goto('/play')
@@ -321,6 +349,8 @@ test('every game comes with its guide, before and during the match', async ({ pa
     const guide = page.getByRole('dialog', { name: game })
     await expect(guide.getByRole('listitem').first()).toBeVisible()
     await expect(guide.getByText('Best of', { exact: true })).toBeVisible()
+    // The arrow keys scroll it: there is nothing else to go to.
+    await expect(guide.getByRole('article')).toBeFocused()
     await expectNoSidewaysScroll(page)
     await page.keyboard.press('Escape')
   }

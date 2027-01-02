@@ -88,6 +88,7 @@ export function TargetInput({
 
       {onBoard ? (
         <BoardInput
+          back={onBoard}
           highlight={[...new Set(keys.map(({ code }) => parseDart(code).segment))]}
           disabled={disabled}
           onSelect={addDart}
@@ -117,7 +118,7 @@ export function TargetInput({
             <button type="button" className="key key-word" disabled={disabled} onClick={() => addDart('M')}>
               {t('modes.missed')}
             </button>
-            <BoardKey onClick={() => onSwitch(true)} />
+            <BoardKey onSwitch={onSwitch} />
           </div>
         </>
       )}

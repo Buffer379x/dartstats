@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Http\Input;
 use App\Models\User;
 use App\Policies\MatchPolicy;
 use Illuminate\Database\Query\Builder;
@@ -22,14 +21,14 @@ final class Pulse
     public static function marks(User $user): array
     {
         $matches = self::state(MatchPolicy::visible($user));
+        $hidden = Rankings::hidden($user);
 
-        return array_map(fn ($seen) => substr(hash('sha256', Input::canonical($seen)), 0, 16), [
+        return array_map(fn ($seen) => substr(hash('sha256', json_encode($seen, JSON_THROW_ON_ERROR)), 0, 16), [
             'matches' => $matches,
-            // Everybody's results, as the rankings show them. They count once a match is over.
-            'results' => self::state(DB::table('matches')->where('status', 'finished')),
+            'results' => [$hidden, self::results($hidden)],
             'players' => [
                 self::rows(DB::table('players')->orderBy('id'), ['id', 'name', 'user_id', 'archived_at', 'merged_into_id']),
-                self::rows(DB::table('player_claims')->where('status', 'pending')->orderBy('id'), ['id']),
+                self::rows(PlayerData::claims($user)->orderBy('c.id'), ['c.id']),
             ],
             'tournaments' => [
                 self::rows(Tournaments::visible($user)->orderBy('id'), ['id', 'data']),
@@ -43,13 +42,29 @@ final class Pulse
     }
 
     /**
-     * Every change of a match raises its revision, every new one has its own beginning.
+     * Every change of a match raises its revision. Together with the ids nothing goes unnoticed, not even
+     * a match that takes the place of another one. Sums would be shorter, but not any faster.
      *
-     * @return array<mixed>
+     * @return array<string, int>
      */
     private static function state(Builder $matches): array
     {
-        return (array) $matches->selectRaw('count(*) as n, sum(revision) as r, sum(version) as v, max(started_at) as s, max(finished_at) as f')->first();
+        return $matches->orderBy('id')->pluck('revision', 'id')->all();
+    }
+
+    /**
+     * The results this person may see, as in the rankings. They count once a match is over. Two simple
+     * questions, put together here: as one they take the database several times as long.
+     *
+     * @param  list<int>  $hidden
+     * @return array<string, int>
+     */
+    private static function results(array $hidden): array
+    {
+        $players = DB::table('players')->whereNotIn('id', Bots::ids())->where(fn ($q) => $q->whereNull('user_id')->orWhereNotIn('user_id', $hidden))->pluck('id');
+        $played = DB::table('match_participants')->where('consent', 'accepted')->whereIn('player_id', $players)->pluck('match_id', 'match_id')->all();
+
+        return array_intersect_key(self::state(DB::table('matches')->where('status', 'finished')), $played);
     }
 
     /**

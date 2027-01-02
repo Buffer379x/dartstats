@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.11.0] - 2027-01-02
+
 ### Neu
 
 - Spielanleitung für jedes Spiel und jedes Trainingsprogramm: worum es geht, Schritt für Schritt, mit Beispielen und einer Erklärung der Einstellungen. Zu finden unter der Auswahl des Spiels und während des Matches im Menü

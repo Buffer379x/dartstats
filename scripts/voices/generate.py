@@ -40,6 +40,8 @@ NUMBERS = {
 }
 NUMBERS["de"] |= {word.removeprefix("ein"): n for word, n in NUMBERS["de"].items() if word.startswith("einhundert")}
 NUMBERS["de"] |= {ordinal(n, "de") + "r": str(n) for n in range(1, SIDES + 1)}
+# What the listener writes now and then for "sechs", which sounds the same.
+NUMBERS["de"]["sex"] = "6"
 NUMBERS["en"] |= {ordinal(n, "en_GB"): str(n) for n in range(1, SIDES + 1)}
 # Turn the meaning around, however few letters they are.
 DECISIVE = {"kein", "no", "minus"}

@@ -150,7 +150,7 @@ final class PlayerData
             ])) : '',
             // Signing in and out changes nothing that matters.
             $last ? json_encode([
-                DB::table('users')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(['id', 'username', 'role', 'settings']),
+                DB::table('users')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(['id', 'username', 'role', 'is_active', 'settings']),
                 DB::table('players')->whereNotNull('user_id')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(),
                 DB::table('equipment')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(),
             ]) : '',

@@ -697,7 +697,13 @@ describe('match sync', () => {
       await session.close()
       // A result that has not arrived yet is sent before.
       Object.assign(stored(id)!, { status: 'finished', revision: stored(id)!.revision + 1 })
+      // A copy of it says nothing about what has just happened.
+      server.current.online = false
       const other = await openSession(id, false)
+      expect(other.getView().fresh).toBe(false)
+      server.current.online = true
+      other.retry()
+      await vi.waitFor(() => expect(other.getView().fresh).toBe(true))
       expect(other.getView().match?.meta.closed).toBe(true)
       const calls = vi.spyOn(server.current.api, 'closeMatch')
       await other.close()

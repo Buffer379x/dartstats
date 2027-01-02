@@ -66,6 +66,9 @@ export function forgetLastSetup(queries: QueryClient): void {
   queries.removeQueries({ queryKey: lastSetupQuery.queryKey })
 }
 
+/** Only the line-up. Which matches the server knew is still needed for one that is played without a connection. */
+export const emptyLastSetup = () => cache.change((answer) => ({ ...answer, last: null }))
+
 /**
  * What was played last, as long as that is not longer ago than the account wants. After that it is gone, here too.
  * Shown without the server, it may be out of date although there is a connection. So it is asked for again.
@@ -79,7 +82,7 @@ export function useRecentSetup(): LastMatch | null {
     if (until === null) return
     const over = () => {
       setNow(Date.now())
-      cache.forget()
+      emptyLastSetup()
     }
     const timer = setTimeout(over, Math.max(0, until - Date.now()))
     return () => clearTimeout(timer)

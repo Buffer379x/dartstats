@@ -153,7 +153,8 @@ function MatchScreenInner({ id }: { id: string }) {
   // match begins. Only what happens now, so that an old result can be looked at in peace.
   const followed = useRef<{ closed: boolean; rematch: string | null } | null>(null)
   const over = live?.status === 'finished' && ownConsent !== undefined
-  const known = live !== undefined
+  // A copy on this device may be older than what the others did in the meantime.
+  const known = view.fresh && live !== undefined
   const closed = live?.closed === true
   const rematch = live?.rematch ?? null
   useEffect(() => {
@@ -667,6 +668,7 @@ function MatchScreenInner({ id }: { id: string }) {
             <span className="muted truncate">
               {isLive ? matchProgress(meta.config, state) : null}
             </span>
+            {isFinished && me.demo ? <Tag tone="warning">{t('nav.demo')}</Tag> : null}
             {layout !== 'phone' && !countsRounds ? <span className="match-rules truncate">{formatRules(meta.config)}</span> : null}
           </div>
         )}

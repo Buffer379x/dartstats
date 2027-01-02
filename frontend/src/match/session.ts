@@ -32,6 +32,8 @@ export interface MatchView {
   storageFailed: boolean
   /** Somebody else was faster with this rematch. It goes on in that match. */
   movedTo: string | null
+  /** What is shown has been compared with the server at least once since it was opened. */
+  fresh: boolean
 }
 
 /** While everybody looks at it until the last one has accepted. */
@@ -59,7 +61,7 @@ export class MatchSession {
   private match: LocalMatch | null = null
   private view: MatchView = {
     phase: 'loading', match: null, state: null, sync: 'synced', canScore: false, turn: null, canClaim: false, otherTab: false,
-    storageFailed: false, movedTo: null,
+    storageFailed: false, movedTo: null, fresh: false,
   }
   private readonly listeners = new Set<() => void>()
   private writing: Promise<void> = Promise.resolve()
@@ -328,7 +330,7 @@ export class MatchSession {
     if (!meta.remote || meta.closed) return
     // The last visit may still be on its way.
     await this.flush()
-    await api.closeMatch(this.id).catch(() => undefined)
+    await api.closeMatch(this.id, this.require().meta.version).catch(() => undefined)
   }
 
   /** Says whether this account takes part in a match that waits for it. */
@@ -561,7 +563,7 @@ export class MatchSession {
       }
       this.offline = false
       this.retryDelay = RETRY_MIN
-      this.emit()
+      this.emit({ fresh: true })
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
       if (error.status === 404) {

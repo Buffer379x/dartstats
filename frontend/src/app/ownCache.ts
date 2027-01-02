@@ -34,6 +34,13 @@ export function ownCache<T>(name: string, ask: () => Promise<T>) {
         return { value: known, cached: true }
       }
     },
+    /** Changes what is remembered, if anything is. What the server answers next goes before it. */
+    change(next: (value: T) => T): void {
+      void inTurn(vault.era(), async () => {
+        const known = await vault.load<T>(name)
+        if (known) await vault.save('cache', name, next(known))
+      })
+    },
     /** Also what is still under way is worth nothing any more. */
     forget(): void {
       kept = asked

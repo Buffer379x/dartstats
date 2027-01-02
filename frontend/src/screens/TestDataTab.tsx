@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
@@ -84,6 +84,7 @@ function Invented({ data }: { data: TestData }) {
   const [asking, setAsking] = useState(false)
 
   const invent = useMutation({
+    mutationKey: KEY,
     networkMode: 'always',
     mutationFn: async () => {
       setDone(0)
@@ -102,6 +103,9 @@ function Invented({ data }: { data: TestData }) {
       reloadAccount()
     },
   })
+  // It goes on when the page is left, and would fill again what is deleted in between.
+  const busy = useIsMutating({ mutationKey: KEY }) > 0
+  const progress = invent.isPending ? t('admin.testBusy', { done, all: PARTS.length }) : busy ? t('admin.testRunning') : null
   const clear = useFinalAction(() => api.admin.clearTestData(), t('admin.testCleared'), () => setAsking(false))
   const some = data.matches + data.tournaments > 0
   const amount = [t('admin.testMatches', { count: data.matches }), t('admin.testTournaments', { count: data.tournaments })].join(', ')
@@ -110,11 +114,11 @@ function Invented({ data }: { data: TestData }) {
     <Section title={t('admin.tabTestData')} hint={t('admin.testHint')} aside={some ? <span className="small muted">{amount}</span> : null}>
       <Block className="block-rows">
         <Setting label={t('admin.testInvent')}>
-          <Button disabled={invent.isPending || clear.isPending} onClick={() => invent.mutate()}>
-            {invent.isPending ? t('admin.testBusy', { done, all: PARTS.length }) : t(some ? 'admin.testMore' : 'admin.testMake')}
+          <Button disabled={busy || clear.isPending} onClick={() => invent.mutate()}>
+            {progress ?? t(some ? 'admin.testMore' : 'admin.testMake')}
           </Button>
         </Setting>
-        {some && !invent.isPending ? (
+        {some && !busy ? (
           <Setting label={t('admin.testClear')}>
             <Button variant="danger-soft" onClick={() => setAsking(true)}>
               {t('common.delete')}
@@ -123,7 +127,7 @@ function Invented({ data }: { data: TestData }) {
         ) : null}
       </Block>
       <p className="sr-only" role="status">
-        {invent.isPending ? t('admin.testBusy', { done, all: PARTS.length }) : ''}
+        {progress}
       </p>
       <Modal
         open={asking}

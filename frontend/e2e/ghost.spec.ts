@@ -75,10 +75,12 @@ test('a leg just played is the next ghost, and its sums stay sums', async ({ pag
   await press(page, 'Überspringen')
   await expect(score(page, 0)).toHaveText('40')
 
-  // The same line-up from the start page, as it was the last time.
+  // The same line-up as it was the last time, the ghost in front.
   await expect(page.getByText('Synchron').first()).toBeAttached()
-  await page.goto('/')
-  await page.getByRole('button', { name: /Ghost – Ada/ }).click()
+  await page.goto('/play')
+  await press(page, 'Wie zuletzt')
+  await expect(page.locator('.lineup-name').first()).toContainText('Ghost')
+  await press(page, 'Match starten')
   await expect(score(page, 1)).toHaveText(start)
 })
 

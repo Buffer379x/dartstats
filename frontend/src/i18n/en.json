@@ -958,7 +958,7 @@
     "version": "Version",
     "tabTestData": "Test data",
     "unlock": "Open",
-    "testHint": "Makes up matches, training sessions, a knockout and a league for the players there are. They count in the statistics. While there are any, “Demo mode” is shown everywhere. Deleting them leaves everything else as it is.",
+    "testHint": "Makes up matches, training sessions, a knockout and a league for the players there are. They count in the statistics. While there are any, the app shows “Demo mode”. Deleting them leaves everything else as it is.",
     "testInvent": "Random data",
     "testMake": "Create",
     "testMore": "Create more",
@@ -981,7 +981,8 @@
     "resetValuesGone": "All matches, training sessions, tournaments and statistics are deleted, running matches too.",
     "resetValuesStays": "All players, settings and backups stay. A backup is made first.",
     "resetValuesConfirm": "Delete results",
-    "resetAllAccounts": "Delete all other accounts too"
+    "resetAllAccounts": "Delete all other accounts too",
+    "testRunning": "Being created …"
   },
   "caller": {
     "title": "Call the scores",
@@ -1594,11 +1595,11 @@
     "factInvite": "By invitation only",
     "factInviteText": "You create the accounts yourselves. Guests play without one.",
     "factQuiet": "No ads, no tracking",
-    "factQuietText": "The app asks no other service and reports nothing.",
+    "factQuietText": "Nothing is loaded from other services in the browser, and nobody analyses how you play.",
     "factOffline": "Plays on without a connection",
     "factOfflineText": "On the home screen like an app. What was played offline follows later.",
     "factBackup": "Backups and export",
-    "factBackupText": "Backups are made by themselves. Your own data comes as JSON and CSV.",
+    "factBackupText": "By itself before every update, every day if you like. Your own data comes as JSON and CSV.",
     "factUpdate": "Updates with one click",
     "factUpdateText": "Signed, with a backup first and a way back.",
     "invented": "The names and results in the pictures are made up.",

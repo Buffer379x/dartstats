@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Http\ApiError;
 use App\Models\User;
 use App\Services\Backups;
+use App\Services\MatchWriter;
 use App\Services\PlayerData;
+use App\Services\Tournaments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -233,6 +235,47 @@ class PlayerDataTest extends TestCase
         $this->getJson('/api/v1/session')->assertJsonPath('user.id', $admin->id);
     }
 
+    public function test_emptying_everything_never_leaves_only_a_blocked_account(): void
+    {
+        [$admin, $other] = [$this->user('admin'), $this->user('admin')];
+        try {
+            // The other administrator is faster, while the backup is being made.
+            PlayerData::resetAll(true, fn () => DB::table('users')->where('id', $admin->id)->update(['is_active' => false]), $admin);
+            $this->fail();
+        } catch (ApiError $error) {
+            $this->assertSame('data_changed', $error->getMessage());
+        }
+        $this->assertDatabaseHas('users', ['id' => $other->id]);
+    }
+
+    public function test_an_invented_tournament_leaves_out_what_is_really_being_played(): void
+    {
+        $admin = $this->user('admin');
+        $this->signIn($admin);
+        foreach (['Tom', 'Kim', 'Eva'] as $name) {
+            $this->guest($name);
+        }
+        $begun = false;
+        // Somebody begins one of its matches as soon as it is there.
+        DB::listen(function ($query) use (&$begun, $admin) {
+            if ($begun || ! str_starts_with($query->sql, 'update') || ! str_contains($query->sql, 'demo')) {
+                return;
+            }
+            $begun = true;
+            $t = DB::table('tournaments')->first();
+            $shown = Tournaments::resource($t, $admin);
+            $fixture = $shown['rounds'][0][0];
+            app(MatchWriter::class)->create($admin, [
+                'id' => (string) Str::uuid(), 'config' => $shown['config'], 'context' => 'match', 'startedAt' => now()->toISOString(), 'deviceId' => 'one',
+                'sides' => array_map(fn ($e) => ['name' => null, 'members' => [['id' => (string) Str::uuid(), 'playerId' => $shown['entrants'][$e]['members'][0]['playerId']]]], $fixture['entrants']),
+                'tournament' => ['id' => $t->id, 'fixture' => $fixture['id']],
+            ]);
+        });
+        // Only the other semi-final can be played.
+        $this->postJson('/api/v1/admin/test-data', ['part' => 'knockout', 'name' => 'Cup'])->assertOk()->assertExactJson(['matches' => 1, 'tournaments' => 1]);
+        $this->assertTrue($begun);
+    }
+
     public function test_test_data_is_marked_and_goes_without_what_was_really_played(): void
     {
         [$member, $admin] = [$this->user(), $this->user('admin')];
@@ -260,6 +303,8 @@ class PlayerDataTest extends TestCase
         $this->assertDatabaseMissing('match_participants', ['consent' => 'pending']);
         $finished = array_column($this->getJson('/api/v1/tournaments')->assertOk()->json(), 'finished', 'name');
         $this->assertSame([true, false], [$finished['Cup'], $finished['League']]);
+        // A real match would keep the invented legs its ghost throws.
+        $this->getJson('/api/v1/me/ghosts')->assertOk()->assertExactJson([]);
         // What was invented is not what was played last.
         $this->getJson('/api/v1/me/last-match')->assertNoContent();
         $this->flushSession()->actingAs($member)->getJson('/api/v1/session')->assertJsonPath('user.demo', true);

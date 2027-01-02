@@ -296,16 +296,19 @@ class MatchTest extends TestCase
         $url = "/api/v1/matches/$game[id]";
         $this->actingAs($a)->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('closed', false);
         // Not while it is being played.
-        $this->postJson("$url/close")->assertNoContent();
+        $this->postJson("$url/close")->assertUnprocessable();
+        $this->postJson("$url/close", ['version' => 0])->assertNoContent();
         $this->getJson($url)->assertJsonPath('closed', false);
         DB::table('matches')->where('id', $game['id'])->update(['status' => 'finished', 'finished_at' => now()->subHours(2)]);
-        $this->postJson("$url/close")->assertNoContent();
+        $this->postJson("$url/close", ['version' => 0])->assertNoContent();
         $this->getJson($url)->assertJsonPath('closed', false);
         DB::table('matches')->where('id', $game['id'])->update(['finished_at' => now()]);
-        $this->flushSession()->actingAs($c)->postJson("$url/close")->assertNotFound();
+        $this->flushSession()->actingAs($c)->postJson("$url/close", ['version' => 0])->assertNotFound();
         $before = $this->flushSession()->actingAs($b)->getJson($url)->json('revision');
-        $this->postJson("$url/close")->assertNoContent();
-        $this->postJson("$url/close")->assertNoContent();
+        // Another end than the one they look at.
+        $this->postJson("$url/close", ['version' => 1])->assertNoContent();
+        $this->postJson("$url/close", ['version' => 0])->assertNoContent();
+        $this->postJson("$url/close", ['version' => 0])->assertNoContent();
         $this->getJson("$url/changes?version=0&revision=$before")->assertOk()->assertJsonPath('meta.closed', true)->assertJsonPath('meta.revision', $before + 1);
     }
 
@@ -915,9 +918,12 @@ class MatchTest extends TestCase
         $first = ['createdAt' => now()->subHours(4)->toISOString()] + $this->event($p, ['total' => 100, 'dartsUsed' => 2]);
         $send(0, $first)->assertOk()->assertJsonPath('finishedAt', $first['createdAt']);
         $second = ['createdAt' => now()->subHour()->toISOString()] + $this->event($p, ['total' => 100, 'dartsUsed' => 3]);
-        $send(1, $undo(), $second)->assertOk()->assertJsonPath('finishedAt', $second['createdAt']);
+        // Whoever went home had seen the other end. A correction alone changes nothing about that.
+        DB::table('matches')->update(['closed' => true]);
+        $send(1, $undo(), $second)->assertOk()->assertJsonPath('finishedAt', $second['createdAt'])->assertJsonPath('closed', false);
+        DB::table('matches')->update(['closed' => true]);
         $amend = fn (int $darts) => ['id' => (string) Str::uuid(), 'type' => 'amend', 'payload' => ['target' => $second['id'], 'visit' => ['participant' => $p, 'kind' => 'total', 'total' => $darts ? 100 : 0, 'dartsUsed' => $darts ?: null]], 'createdAt' => now()->toISOString()];
-        $send(3, $amend(2))->assertOk()->assertJsonPath('finishedAt', $second['createdAt']);
+        $send(3, $amend(2))->assertOk()->assertJsonPath('finishedAt', $second['createdAt'])->assertJsonPath('closed', true);
         $third = $this->event($p, ['total' => 100, 'dartsUsed' => 2]);
         $third['createdAt'] = now()->subMinutes(5)->toISOString();
         $send(4, $amend(0), $third)->assertOk()->assertJsonPath('finishedAt', $third['createdAt']);

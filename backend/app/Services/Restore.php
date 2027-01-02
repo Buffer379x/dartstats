@@ -214,6 +214,9 @@ final class Restore
 
             return;
         }
+        // An update that was interrupted may have left columns behind that the version of the backup does not know.
+        $known = array_flip(Schema::getColumnListing($table));
+        $rows = array_map(fn ($row) => array_intersect_key($row, $known), $rows);
         if ($table === 'players') {
             $rows = array_map(fn ($row) => ['merged_into_id' => null] + $row, $rows);
         }

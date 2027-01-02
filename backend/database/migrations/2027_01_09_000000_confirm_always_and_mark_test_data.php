@@ -16,6 +16,8 @@ return new class extends Migration
             $settings = ['confirmVisits' => 'always'] + json_decode($user->settings, true);
             DB::table('users')->where('id', $user->id)->update(['settings' => json_encode($settings)]);
         }
+        // Matches that are being played carry the choice of their players. Devices only fetch what has changed.
+        DB::table('matches')->where('status', 'live')->increment('revision');
         // Somebody has gone from the result to the home screen, and all others with them.
         if (! Schema::hasColumn('matches', 'closed')) {
             Schema::table('matches', fn (Blueprint $t) => $t->boolean('closed')->default(false));

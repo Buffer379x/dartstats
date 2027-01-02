@@ -9,7 +9,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ### Neu
 
 - Seite `/about`: stellt DartStats auf Deutsch und Englisch vor, mit Bildern aus der App und einem Leg zum Ausprobieren. Sie ist ohne Anmeldung erreichbar und zeigt keine eigenen Daten
-- Bereich „Testdaten“ in der Verwaltung, mit dem Passwort geschützt: erfindet auf Knopfdruck Matches, Trainings, ein K.-o.-Turnier und eine Liga für die vorhandenen Spieler und löscht genau diese wieder. Solange es sie gibt, steht auf allen Geräten „Demo-Modus“
+- Bereich „Testdaten“ in der Verwaltung, mit dem Passwort geschützt: erfindet auf Knopfdruck Matches, Trainings, ein K.-o.-Turnier und eine Liga für die vorhandenen Spieler und löscht genau diese wieder. Solange es sie gibt, steht auf allen Geräten „Demo-Modus“, nur nicht während eines laufenden Matches
 - Alles zurücksetzen gibt es dort in zwei Stufen: nur die Werte, oder auch die Gäste und auf Wunsch alle anderen Konten
 - „Wie zuletzt“ auf der Seite für ein neues Match trägt Spieler und Einstellungen des letzten Matches ein. Der Button erscheint nur eine Zeit lang nach einem Match, im Profil einstellbar, voreingestellt sind 60 Minuten
 
@@ -27,6 +27,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ### Behoben
 
+- „Alles zurücksetzen“ meldete bei sehr vielen Matches nach 20 Sekunden einen Verbindungsfehler, obwohl es weiterlief
+- Ein Backup, das nach einem unterbrochenen Update mit der alten Version entstanden ist, lässt sich wiederherstellen
 - Bei englischer Browsersprache war die Anmeldeseite für Screenreader als deutsch ausgezeichnet
 
 ## [0.13.0] - 2027-01-02

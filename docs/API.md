@@ -78,7 +78,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | POST | `/matches/{id}/events` | `AppendEventsRequest` → `MatchMeta` |
 | POST | `/matches/{id}/claim` | `{ deviceId, version?, leaseEpoch? }` → `MatchDetail`; übernimmt die Eingabe und erhöht `leaseEpoch`. Mit `version` oder `leaseEpoch` nur, wenn das Match noch diesen Stand hat, sonst 409 `version_conflict` oder `lease_lost` mit `match`, und die Eingabe bleibt, wo sie ist |
 | POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta`. Im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Solange Zusagen fehlen, von jedem ihrer Geräte |
-| POST | `/matches/{id}/close` | 204. Vom Ergebnis eines Remote-Matches zur Startseite: setzt `closed` in `MatchMeta`, und die anderen folgen. Nur beendet und bis eine Stunde danach. Wird das Ende zurückgenommen, fällt `closed` weg |
+| POST | `/matches/{id}/close` | `{ version }` → 204. Vom Ergebnis eines Remote-Matches zur Startseite: setzt `closed` in `MatchMeta`, und die anderen folgen. Nur beendet und bis eine Stunde danach. `version` ist das Ende, das man gesehen hat: passt es nicht mehr, ändert sich nichts. Wird das Ende zurückgenommen, fällt `closed` weg |
 | DELETE | `/matches/{id}` | nur `manage` |
 | PUT | `/matches/{id}/scorekeepers` | `{ userIds }` → `MatchMeta`, nur `manage` |
 | PUT | `/matches/{id}/participation` | `{ consent: 'accepted'\|'declined' }` für das eigene Profil |

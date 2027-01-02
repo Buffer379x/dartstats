@@ -232,10 +232,12 @@ test('a member without admin rights can name a scorekeeper', async ({ page }) =>
 test('the app opens without a connection and starts a match', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright emulates offline service workers in Chromium only')
   await signIn(page)
-  await page.goto('/play')
-  await expect(page.locator('.player-pool').getByRole('button', { name: /^Cleo/ })).toBeVisible()
   await page.evaluate(() => navigator.serviceWorker.ready)
+  // The start page is enough to have everything for it.
+  const players = page.waitForResponse('**/api/v1/players')
   await page.reload()
+  await (await players).finished()
+  await expect(page.getByRole('button', { name: 'Neues Match' })).toBeVisible()
   await context.setOffline(true)
   await page.reload()
   await startMatch(page)

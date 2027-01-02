@@ -1,4 +1,4 @@
-import { API_BASE, del, get, patch, post, put, query } from './client'
+import { API_BASE, LONG, del, get, patch, post, put, query } from './client'
 import type {
   Achievement, AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostLegChoice, GhostRules, Invitation, LastMatch, League,
   ChatMessage, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Pulse, RankingEntry, RestoreResult, Role,
@@ -85,7 +85,7 @@ export const api = {
     post<MatchDetail>(`/matches/${id}/claim`, { deviceId, ...expected }),
   abortMatch: (id: string, body: { deviceId: string; leaseEpoch: number }) => post<MatchMeta>(`/matches/${id}/abort`, body),
   /** From the result to the home screen, and the others with me. */
-  closeMatch: (id: string) => post<void>(`/matches/${id}/close`),
+  closeMatch: (id: string, version: number) => post<void>(`/matches/${id}/close`, { version }),
   deleteMatch: (id: string) => del(`/matches/${id}`),
   setScorekeepers: (id: string, userIds: number[]) => put<MatchMeta>(`/matches/${id}/scorekeepers`, { userIds }),
   setParticipation: (id: string, consent: Exclude<Consent, 'pending'>) =>
@@ -129,7 +129,7 @@ export const api = {
     /** Likewise for the version before, which is still on the webspace. */
     rollback: (version: string) => post<{ version: string }>('/admin/updates/rollback', { version }),
     /** accounts: all but the own one. Only together with the guests. */
-    resetAll: (body: { guests: boolean; accounts?: boolean }) => post<void>('/admin/reset', body),
+    resetAll: (body: { guests: boolean; accounts?: boolean }) => post<void>('/admin/reset', body, LONG),
     testData: () => get<TestData>('/admin/test-data'),
     /** Takes a few seconds for each part. */
     inventTestData: (body: { part: 'matches' } | { part: 'knockout' | 'league'; name: string }) => post<TestData>('/admin/test-data', body),

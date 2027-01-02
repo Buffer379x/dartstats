@@ -115,9 +115,10 @@ final class TestData
             ], $kind === 'league' ? ['league_id' => $id, 'season' => 1] : ['league_id' => null, 'season' => null], $user);
             DB::table('tournaments')->where('id', $id)->update(['demo' => true, 'created_at' => $time]);
         });
+        // Somebody may really play in it meanwhile. Their match is left to them, and what comes after it too.
         do {
             $t = Tournaments::resource(DB::table('tournaments')->where('id', $id)->firstOrFail(), $user);
-            $open = array_values(array_filter(array_merge(...$t['rounds']), fn ($f) => $f['winner'] === null && ! in_array(null, $f['entrants'], true)));
+            $open = array_values(array_filter(array_merge(...$t['rounds']), fn ($f) => $f['winner'] === null && $f['match'] === null && ! in_array(null, $f['entrants'], true)));
             if (count($open) <= ($kind === 'league' ? 1 : 0)) {
                 return;
             }

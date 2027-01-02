@@ -955,7 +955,7 @@
     "version": "Version",
     "tabTestData": "Testdaten",
     "unlock": "Öffnen",
-    "testHint": "Erfindet Matches, Trainings, ein K.-o.-Turnier und eine Liga für die vorhandenen Spieler. Sie zählen in den Statistiken mit. Solange es sie gibt, steht überall „Demo-Modus“. Gelöscht werden nur die erfundenen Daten.",
+    "testHint": "Erfindet Matches, Trainings, ein K.-o.-Turnier und eine Liga für die vorhandenen Spieler. Sie zählen in den Statistiken mit. Solange es sie gibt, zeigt die App „Demo-Modus“. Gelöscht werden nur die erfundenen Daten.",
     "testInvent": "Zufällige Daten",
     "testMake": "Erzeugen",
     "testMore": "Mehr erzeugen",
@@ -978,7 +978,8 @@
     "resetValuesGone": "Alle Matches, Trainings, Turniere und Statistiken werden gelöscht, auch laufende Matches.",
     "resetValuesStays": "Alle Spieler, Einstellungen und Backups bleiben. Vorher entsteht automatisch ein Backup.",
     "resetValuesConfirm": "Werte löschen",
-    "resetAllAccounts": "Auch alle anderen Konten löschen"
+    "resetAllAccounts": "Auch alle anderen Konten löschen",
+    "testRunning": "Wird erzeugt …"
   },
   "caller": {
     "title": "Ergebnisse ansagen",
@@ -1591,11 +1592,11 @@
     "factInvite": "Nur mit Einladung",
     "factInviteText": "Konten legt ihr selbst an. Gäste spielen ohne Konto mit.",
     "factQuiet": "Keine Werbung, kein Tracking",
-    "factQuietText": "Die App fragt keinen anderen Dienst und meldet nichts weiter.",
+    "factQuietText": "Im Browser wird nichts von anderen Diensten geladen, und niemand wertet aus, wie ihr spielt.",
     "factOffline": "Spielt ohne Netz weiter",
     "factOfflineText": "Auf dem Startbildschirm wie eine App. Was offline gespielt wurde, kommt später nach.",
     "factBackup": "Backups und Export",
-    "factBackupText": "Sicherungen entstehen von selbst. Die eigenen Daten gibt es als JSON und CSV.",
+    "factBackupText": "Vor jedem Update von selbst, auf Wunsch jeden Tag. Die eigenen Daten gibt es als JSON und CSV.",
     "factUpdate": "Updates mit einem Klick",
     "factUpdateText": "Signiert, mit Backup davor und einem Weg zurück.",
     "invented": "Namen und Ergebnisse auf den Bildern sind erfunden.",

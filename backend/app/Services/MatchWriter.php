@@ -316,7 +316,7 @@ final class MatchWriter
             'status' => $state['status'],
             'winner_side' => $state['winner'],
             'finished_at' => $finished ? ($endedBefore ?? $rows[count($rows) - 1]['created_at']) : null,
-            'closed' => $finished && $m->closed,
+            'closed' => $finished && $endedBefore && $m->closed,
         ];
         DB::table('matches')->where('id', $m->id)->update($values);
         if ($finished || $m->status === 'finished') {

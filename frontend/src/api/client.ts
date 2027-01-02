@@ -39,14 +39,17 @@ function xsrfToken(): string | null {
   return match ? decodeURIComponent(match[1]) : null
 }
 
-async function send(method: string, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+/** For what takes the server long with many matches: a backup first, then deleting. */
+export const LONG = 180_000
+
+async function send(method: string, path: string, body: unknown, signal?: AbortSignal, patience = 20_000): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET') {
     const token = xsrfToken()
     if (token) headers['X-XSRF-TOKEN'] = token
   }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const timeout = AbortSignal.timeout(20_000)
+  const timeout = AbortSignal.timeout(patience)
   try {
     return await fetch(API_BASE + path, {
       method,
@@ -62,14 +65,14 @@ async function send(method: string, path: string, body: unknown, signal?: AbortS
   }
 }
 
-export async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, patience?: number): Promise<T> {
   const asked = signIns
-  let response = await send(method, path, body, signal)
+  let response = await send(method, path, body, signal, patience)
   if (response.status === 419) {
     // The CSRF cookie expired. Any GET renews it, then the request is safe to repeat.
     await send('GET', '/session', undefined, signal)
     // Unless somebody else has signed in since: it was not asked for in their name.
-    if (asked === signIns) response = await send(method, path, body, signal)
+    if (asked === signIns) response = await send(method, path, body, signal, patience)
   }
   if (response.status === 204) return undefined as T
   const json = response.headers.get('content-type')?.includes('json')
@@ -90,7 +93,7 @@ export async function request<T>(method: string, path: string, body?: unknown, s
 }
 
 export const get = <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal)
-export const post = <T>(path: string, body: unknown = {}) => request<T>('POST', path, body)
+export const post = <T>(path: string, body: unknown = {}, patience?: number) => request<T>('POST', path, body, undefined, patience)
 export const put = <T>(path: string, body: unknown = {}) => request<T>('PUT', path, body)
 export const patch = <T>(path: string, body: unknown = {}) => request<T>('PATCH', path, body)
 export const del = <T = void>(path: string) => request<T>('DELETE', path)

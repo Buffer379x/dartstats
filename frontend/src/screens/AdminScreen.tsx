@@ -222,7 +222,8 @@ function UsersTab() {
             >
               {user.role === 'admin' ? t('admin.makeUser') : t('admin.makeAdmin')}
             </button>
-            {profile ? (
+            {/* The own ones are emptied in the profile, with the password. */}
+            {profile && user.id !== me.id ? (
               <button type="button" className="menu-row menu-row-danger" disabled={busy} onClick={() => act(() => setEmptying(profile))}>
                 {t('players.reset')}
               </button>

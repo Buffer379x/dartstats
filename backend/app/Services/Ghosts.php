@@ -93,6 +93,8 @@ final class Ghosts
             ->where('p.player_id', $player)
             ->where('p.consent', 'accepted')
             ->where('matches.status', 'finished')
+            // A real match keeps what its ghost throws, and nobody has thrown that.
+            ->where('matches.demo', false)
             ->whereIn('matches.mode', self::MODES)
             // In a team the others have thrown a part of the leg.
             ->whereNotExists(fn ($q) => $q->from('match_participants as mate')

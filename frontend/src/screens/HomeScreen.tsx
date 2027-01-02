@@ -6,6 +6,7 @@ import { api } from '../api/endpoints'
 import type { MatchListItem } from '../api/types'
 import { forgetPlayed } from '../app/ghosts'
 import { isInvitation, liveMatchesQuery, useAnswerInvitation, useInvitations } from '../app/invitations'
+import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { GoalRow } from '../goals/GoalRow'
 import { goalKey, useGoals } from '../goals/goals'
@@ -49,6 +50,9 @@ export function HomeScreen() {
 
   const [syncing, setSyncing] = useState(false)
   const [showAllRunning, setShowAllRunning] = useState(false)
+
+  // Remembered from here on, so that a match can begin without a connection.
+  usePlayers()
 
   const from30d = useMemo(() => thirtyDaysAgoIso(), [])
 

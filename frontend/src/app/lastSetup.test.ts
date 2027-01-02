@@ -6,7 +6,7 @@ import type { GameConfig } from '../engine'
 import { loadAllLocal, newLocalMatch, saveLocal } from '../match/localMatch'
 import * as vault from '../offline/vault'
 import { forgetPlayed } from './ghosts'
-import { lastSetupQuery } from './lastSetup'
+import { emptyLastSetup, lastSetupQuery } from './lastSetup'
 
 const lastMatch = vi.hoisted(() => vi.fn())
 vi.mock('../api/endpoints', () => ({ api: { lastMatch } }))
@@ -69,6 +69,18 @@ it('is a newer match the server does not have yet, but no exercise and nothing o
   expect(await opponent()).toBe('cleo')
   await local('new', '2026-12-03T10:00:00.000Z')
   expect(await opponent()).toBe('new')
+})
+
+it('is emptied after its time, and still knows what is played afterwards', async () => {
+  await local('cleo', server.startedAt, { uploaded: true })
+  lastMatch.mockResolvedValue(server)
+  await load()
+  emptyLastSetup()
+  offline()
+  await vi.waitFor(async () => expect(await opponent()).toBeNull())
+  // Uploaded while there was a connection, over without one.
+  await local('eva', '2026-12-02T10:00:00.000Z', { uploaded: true })
+  expect(await opponent()).toBe('eva')
 })
 
 it('is the last known one without a connection, until it is forgotten', async () => {

@@ -105,7 +105,8 @@ class BackupTest extends TestCase
                 $manifest = ['appVersion' => '0.0.9', 'lastMigration' => '2027_01_05_000000_add_remote_matches'] + $b->manifest($zip);
                 $rows = array_filter(explode("\n", $zip->getFromName('tables/migrations.jsonl')), fn ($row) => $row !== '' && ! preg_match('/add_(equipment|rematches|invitations)|confirm_always/', $row));
                 $migrations = implode("\n", $rows)."\n";
-                $matches = preg_replace('/,"rematch_of":null|,"(waiting|closed|demo)":(false|0)/', '', $zip->getFromName('tables/matches.jsonl'), -1, $changed);
+                // One of an update that was interrupted stays: the version of the backup does not know it.
+                $matches = preg_replace('/,"rematch_of":null|,"(waiting|demo)":(false|0)/', '', $zip->getFromName('tables/matches.jsonl'), -1, $changed);
                 $this->assertGreaterThan(0, $changed);
                 foreach (['migrations' => $migrations, 'matches' => $matches] as $changed => $content) {
                     $zip->addFromString("tables/$changed.jsonl", $content);

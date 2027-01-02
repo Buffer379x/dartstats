@@ -4,6 +4,16 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.14.1] - 2027-01-02
+
+### Neu
+
+- Drei neue Stimmen für die Ansagen: „Caller“, „Ruhig“ und „Klar“, auf Deutsch und Englisch, auch ohne Internet. Auswählen und anhören im Profil, im Menü des Matches und auf der Anzeige für den Fernseher. Die Stimme des Geräts bleibt als vierte Möglichkeit
+
+### Behoben
+
+- Kamen nach einer Pause mehrere Aufnahmen auf einmal an, wurde auch ein Leg noch angesagt, nach dem längst weitergespielt wurde
+
 ## [0.14.0] - 2027-01-02
 
 ### Neu
@@ -93,7 +103,6 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ### Neu
 
 - Zurück zur vorigen Version: Unter *Verwaltung → Softwareaktualisierung* genügt ein Knopf, falls eine neue Version nicht gefällt. Die Daten bleiben, vorher entsteht ein Backup
-- Drei neue Stimmen für die Ansagen: „Caller“, „Ruhig“ und „Klar“, auf Deutsch und Englisch, auch ohne Internet. Auswählen und anhören im Profil, im Menü des Matches und auf der Anzeige für den Fernseher. Die Stimme des Geräts bleibt als vierte Möglichkeit
 - Spielernamen ansagen lässt sich abschalten: Dann sind nur noch Punkte, Reste, Legs und das Match zu hören, auch auf der Anzeige für den Fernseher
 
 ### Geändert

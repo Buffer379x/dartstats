@@ -22,11 +22,7 @@ export function CallerToggle({ id }: { id: string }) {
         <>
           <Setting
             label={t('caller.voice')}
-            hint={
-              <span role="status">
-                {t(pack === 'loading' ? 'caller.loading' : pack === 'failed' ? 'caller.failed' : recorded ? 'caller.voiceHint' : 'caller.deviceHint')}
-              </span>
-            }
+            hint={t(recorded ? 'caller.voiceHint' : 'caller.deviceHint')}
             wide
             htmlFor={`${id}-voice`}
           >
@@ -40,6 +36,10 @@ export function CallerToggle({ id }: { id: string }) {
               </SelectInput>
               <Button onClick={() => setCallerVoice(voice)}>{t(pack === 'failed' ? 'common.retry' : 'caller.listen')}</Button>
             </div>
+            {/* What happens right now is not an explanation, so it is not behind the question mark. */}
+            <p className="small muted" role="status">
+              {pack === 'loading' ? t('caller.loading') : pack === 'failed' ? t('caller.failed') : null}
+            </p>
           </Setting>
           <Toggle
             id={`${id}-names`}

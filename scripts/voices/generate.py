@@ -25,7 +25,8 @@ from vocabulary import SIDES, VOCABULARY, VOICES, file_of, ordinal
 
 MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 LANGUAGES = {"de": "German", "en": "English"}
-BATCH = 24
+# More at once is hardly faster, and 24 took more than 20 GB of memory.
+BATCH = 8
 TRIES = 5
 # A word on its own is over before the small listener has understood it, and comes out slurred more often.
 SHORT_TRIES = 15

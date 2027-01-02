@@ -130,11 +130,12 @@ final class PlayerData
     }
 
     /**
-     * Deletes all matches and tournaments of everybody, on request the guests too. Accounts, settings and backups
-     * stay. Nothing is deleted that the backup may not contain.
+     * Deletes all matches and tournaments of everybody, on request the guests too, and with them all accounts but
+     * one. Settings and backups stay. Nothing is deleted that the backup may not contain.
      */
-    public static function resetAll(bool $guests, \Closure $backup): void
+    public static function resetAll(bool $guests, \Closure $backup, ?User $last = null): void
     {
+        ApiError::ensure($guests || ! $last);
         $present = fn (bool $lock = false) => [
             // Before the matches, like everywhere.
             DB::table('tournaments')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->pluck('data', 'id')->all(),
@@ -147,15 +148,28 @@ final class PlayerData
                 DB::table('players')->whereNull('user_id'),
                 DB::table('player_claims'),
             ])) : '',
+            // Signing in and out changes nothing that matters.
+            $last ? json_encode([
+                DB::table('users')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(['id', 'username', 'role', 'settings']),
+                DB::table('players')->whereNotNull('user_id')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(),
+                DB::table('equipment')->orderBy('id')->when($lock, fn ($q) => $q->lockForUpdate())->get(),
+            ]) : '',
         ];
         $saved = $present();
         $backup();
-        DB::transaction(function () use ($guests, $present, $saved) {
+        DB::transaction(function () use ($guests, $last, $present, $saved) {
             ApiError::ensure($present(true) === $saved, 'data_changed', 409);
             // Participants, events and statistics go with their match.
             DB::table('match_messages')->delete();
             DB::table('matches')->delete();
             DB::table('tournaments')->delete();
+            foreach ($last ? User::where('id', '!=', $last->id)->orderBy('id')->get() : [] as $user) {
+                Accounts::revoke($user);
+                // A link they have given to somebody would open the door again.
+                DB::table('invitations')->where('created_by', $user->id)->whereNull('used_at')->delete();
+                // What is left is a guest, and goes with them.
+                Accounts::delete($user);
+            }
             if (! $guests) {
                 return;
             }

@@ -18,8 +18,9 @@ DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch
 | Grün (`--turn`) | nur für den aktiven Spieler und die eine wichtigste Aktion eines Bildschirms |
 | Grün getönt (`--green-soft`) | was gewählt ist: Spiel, Zeitraum, Zeile in einer Liste. Der Umschalter mit zwei bis vier Möglichkeiten bleibt neutral, seine Auswahl liegt erhaben darauf |
 | Grün als Text (`--green`) | Links, der gewählte Bereich der Navigation. Im Match: Checkout-Weg, geschlossene Cricket-Felder und Tasten, die Double oder Triple eintragen |
-| Rot, Bernstein | Bust, Löschen und Fehler, Hinweise mit Handlungsbedarf |
-| Sieg, Niederlage | `OutcomeTag`: getönt in Grün oder Rot, immer mit dem Wort. Nur aus eigener Sicht, bei fremden Matches steht „Sieg für Ben“ ohne Farbe |
+| Rot, Bernstein | Bust, Löschen und Fehler, Hinweise mit Handlungsbedarf, „Demo-Modus“ |
+| Orange (`--guest`) | nur das Kennzeichen für Gäste (`GuestTag`), überall dasselbe |
+| Sieg, Niederlage | `OutcomeTag`: getönt in Grün oder Rot, immer mit dem Wort. Steht vor dem Ergebnis, das rechts am Rand unter den anderen steht und mit der eigenen Seite beginnt. Nur aus eigener Sicht, bei fremden Matches steht „Sieg für Ben“ ohne Farbe |
 | Themen | Scoring grün, Finish bernstein, Training beere, Matches und Turniere neutral (`--topic-*`). Das Zeichen vor der Überschrift ist der Ring des Logos, in dem je Thema ein anderes Viertel leuchtet. Balken und Linien im Feld haben dieselbe Farbe. Nie zwei Themen in einem Diagramm |
 | Ergebnis | Zählt nur ein Leg und kein X01 oder Cricket, stehen die Punkte an der Stelle der Legs |
 | Text | Sofia Sans, auf jedem Gerät dieselbe, in 12, 13, 15, 17, 20 und 28 px. Keine Versalien, keine gesperrten Beschriftungen |
@@ -28,7 +29,8 @@ DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch
 | Radien | 10 Bedienelement, 14 Feld, 18 Dialog |
 | Schatten | nur unter Dialogen. Keine Verläufe, kein Leuchten, kein Milchglas |
 | Felder | `Section` mit Überschrift, `Block` ohne. Ineinander und in Dialogen verlieren sie ihre Fläche von selbst, es gibt nie Kasten in Kasten. Kein Feld steht neben einer Lücke |
-| Einstellungen | `Setting`: links Name und was sie bewirkt, rechts das Bedienelement, alle eines Feldes gleich breit. Sie gelten sofort, ohne „Speichern“. Nur der Anzeigename wird bestätigt |
+| Erklärungen | hinter einem Fragezeichen (`Hint`, über `hint` an `Setting`, `Toggle`, `Stepper`, `Section`), nie als Absatz auf der Seite. Sichtbar bleibt, was zum Weitermachen fehlt, und Text in Dialogen |
+| Einstellungen | `Setting`: links der Name, rechts das Bedienelement, alle eines Feldes gleich breit. Sie gelten sofort, ohne „Speichern“. Nur der Anzeigename wird bestätigt |
 | Datum | `PeriodPicker` und `DateField`, nie das Datumsfeld des Browsers |
 | Zustände | in Worten und nur, wenn sie etwas ändern. „Beendet“ steht nicht an jedem beendeten Match |
 | Auswahl am Board | Single, Double, Triple hell auf dunkel umgekehrt, weil Grün dort schon den Checkout-Weg zeigt |
@@ -87,6 +89,10 @@ Im Turnier liegt auf einer Fläche, was sich öffnen oder spielen lässt. Begegn
 
 Die Anzeige für den Fernseher (`/tv`) ist dieselbe Tafel ohne Tasten. Alle Größen wachsen mit dem Bildschirm, weil dort die Grundschriftgröße (`rem`) steigt. Es gibt nichts zu bedienen außer der Code-Eingabe und den Knöpfen für Ansagen und den ganzen Bildschirm.
 
+## Die Seite `/about`
+
+Sie wirbt mit dem, was die App ist: oben die echte Tafel und das echte Board mit einem offenen Leg (`LastLeg`, dieselbe Engine), darunter Bilder aus der App. Farben, Schrift und Bedienelemente sind die der App, nur die Überschriften sind größer (`--text-headline`, `--text-display`, nirgends sonst). Keine Überzeilen, keine Kacheln, kein Werbespruch am Namen. Die Bilder gibt es je Sprache und Design, für schmale Bildschirme vom Handy. Sie entstehen mit `ABOUT_SHOTS=1 npx playwright test about-shots --project=desktop-chromium` aus der Demo und werden nach sichtbaren Änderungen neu aufgenommen. Der Service Worker lädt sie nicht vor.
+
 ## Zeitraum und Datum
 
 Das Feld zeigt den Zeitraum in Worten („30 Tage“, „10. bis 20. Dez. 2026“). Es öffnet die üblichen Zeiträume und daneben einen Kalender. Ein Tipp auf einen üblichen wählt und schließt. Im Kalender sind es zwei Tage, in beliebiger Reihenfolge, dazwischen färbt sich das Band. Ein Tipp auf den Monat führt zur Übersicht des Jahres, damit auch weit zurückliegende Tage nah sind. Tage in der Zukunft sind gesperrt.
@@ -104,7 +110,8 @@ Mit der Tastatur: Pfeile für Tage und Wochen, Pos1 und Ende für die Woche, Bil
 - Spiele mit Ziel (Shanghai, Halve-It, Bob's 27 und andere): Es gibt nur Tasten für Felder, die gerade zählen, und eine große für „Daneben“. Das Ziel steht auf der Tafel im selben Streifen wie sonst der Checkout-Weg. Punktabzug für eine Aufnahme ohne Treffer erscheint erst, wenn sie vorbei ist, und färbt die Fläche rot wie ein Bust.
 - Wirft der Dart Bot, liegt sein Board über den Tasten, die darunter ihre Größe behalten. Die Darts erscheinen einzeln an der Stelle, an der sie stecken. „Überspringen“ trägt die Aufnahme sofort ein.
 - Beim Ghost leuchten die getroffenen Felder (`--board-hit`), die übrigen treten zurück. Eine Summe erscheint als Zahl über dem leeren Board. Darunter steht, von wann das Leg ist.
-- Bestätigen („Fertig“, im Profil einschaltbar): Nach dem letzten Dart legt sich das Ergebnis mit einer großen Taste über die Felder, die drei Darts darüber bleiben zum Ändern erreichbar. Beendet die Aufnahme Leg oder Match, steht das dabei. Die Taste nimmt in den ersten 350 ms nichts an, weil der letzte Dart an derselben Stelle lag. Bei der Summe ist „OK“ schon die Bestätigung, einen zweiten Schritt gibt es nicht.
+- Ein Dart lässt sich an seinem Platz ändern: antippen markiert ihn grün, die nächste Eingabe ersetzt ihn, „Rückgängig“ nimmt ihn heraus. Wäre die Aufnahme damit früher zu Ende, fallen die Darts danach weg.
+- Bestätigen („Fertig“, im Profil abschaltbar): Nach dem letzten Dart legt sich das Ergebnis mit einer großen Taste über die Felder, die drei Darts darüber bleiben zum Ändern erreichbar. Beendet die Aufnahme Leg oder Match, steht das dabei. Die Taste nimmt in den ersten 350 ms nichts an, weil der letzte Dart an derselben Stelle lag. Bei der Summe ist „OK“ schon die Bestätigung, einen zweiten Schritt gibt es nicht.
 - Tastatur: Die Kürzel stehen am Desktop unter der Tafel. Sie gelten auch, solange das Board statt der Tasten zu sehen ist.
 
 ## Was am ersten Entwurf nicht stimmte

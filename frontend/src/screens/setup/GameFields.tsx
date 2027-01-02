@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SegmentRule } from '../../engine'
 import { GuideDialog } from '../../ui/Guide'
+import { Hint } from '../../ui/Hint'
 import type { GuideId } from '../../ui/guides'
 import { IconBook, IconChevronRight } from '../../ui/icons'
 import { modeName } from '../../ui/modes'
@@ -209,7 +210,10 @@ export function GameFields({
           ))}
           {solo ? null : (
             <div className="option-row">
-              <span>{t('newMatch.format')}</span>
+              <span>
+                {t('newMatch.format')}
+                {bestOf ? null : <Hint about={t('newMatch.format')}>{t('newMatch.bestOfHint')}</Hint>}
+              </span>
               <SegmentedControl
                 ariaLabel={t('newMatch.format')}
                 value={game.formatType}
@@ -242,14 +246,9 @@ export function GameFields({
             />
           )}
           {places ? (
-            <Toggle id="places-toggle" label={t('newMatch.playPlaces')} checked={game.places} onChange={(on) => onChange({ places: on })} />
+            <Toggle id="places-toggle" label={t('newMatch.playPlaces')} hint={t('newMatch.placesHint')} checked={game.places} onChange={(on) => onChange({ places: on })} />
           ) : null}
         </Block>
-      ) : null}
-      {!solo && !bestOf ? (
-        <p className="small muted">
-          {t('newMatch.bestOfHint')} {places ? t('newMatch.placesHint') : null}
-        </p>
       ) : null}
     </div>
   )

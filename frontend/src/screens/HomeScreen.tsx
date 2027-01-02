@@ -3,23 +3,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/endpoints'
-import type { MatchListItem, Player } from '../api/types'
-import { forgetPlayed, ghostsQuery } from '../app/ghosts'
+import type { MatchListItem } from '../api/types'
+import { forgetPlayed } from '../app/ghosts'
 import { isInvitation, liveMatchesQuery, useAnswerInvitation, useInvitations } from '../app/invitations'
-import { useLastSetup } from '../app/lastSetup'
-import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { GoalRow } from '../goals/GoalRow'
 import { goalKey, useGoals } from '../goals/goals'
 import { uploadPending } from '../match/background'
 import { loadAllLocal, toListItem, unsyncedIds as unsyncedIdsOf } from '../match/localMatch'
-import { GHOST_ID, knownBot } from '../match/bots'
-import { ghostOf, ghostRules } from '../match/ghost'
-import { startMatch } from '../match/startMatch'
 import { TrendLineChart } from '../ui/Charts'
 import { trendPoints } from './stats/periods'
 import { errorText, fmtDay, fmtDec, fmtInt, fmtPct } from '../ui/format'
-import { IconDart, IconPlay, IconTraining, IconTrophy } from '../ui/icons'
+import { IconDart, IconTraining, IconTrophy } from '../ui/icons'
 import { useLayout } from '../ui/layout'
 import { formatModeShort, mergeMatchLists, sideDisplayName } from '../ui/matchHelpers'
 import { formatPlace } from '../ui/modes'
@@ -54,10 +49,7 @@ export function HomeScreen() {
 
   const [syncing, setSyncing] = useState(false)
   const [showAllRunning, setShowAllRunning] = useState(false)
-  const [quickBusy, setQuickBusy] = useState(false)
 
-  const lastQuery = useLastSetup()
-  const lastSetup = lastQuery.data ?? null
   const from30d = useMemo(() => thirtyDaysAgoIso(), [])
 
   const localQuery = useQuery({
@@ -96,8 +88,6 @@ export function HomeScreen() {
   const runningTournaments = (tournamentsQuery.data ?? []).filter((item) => !item.finished).slice(0, RUNNING_SHOWN)
 
   const goals = useGoals(!offline)
-
-  const playersQuery = usePlayers()
 
   const consentMutation = useMutation({
     mutationFn: ({ id, consent }: { id: string; consent: 'accepted' | 'declined' }) =>
@@ -150,17 +140,6 @@ export function HomeScreen() {
     [claimsQuery.data],
   )
 
-  const resolvedLastSetup = useMemo(() => {
-    if (!lastSetup || !playersQuery.data) return null
-    const byId = new Map<string, Player>(playersQuery.data.map((p) => [p.id, p]))
-    const sides = lastSetup.sides.map((s) => ({
-      name: s.name,
-      players: s.playerIds.map((id) => knownBot(id) ?? byId.get(id)).filter((p): p is Player => p !== undefined && !p.archived),
-    }))
-    if (sides.length === 0 || sides.some((s) => s.players.length === 0)) return null
-    return { config: lastSetup.config, sides }
-  }, [lastSetup, playersQuery.data])
-
   const handleSync = async () => {
     setSyncing(true)
     try {
@@ -176,39 +155,6 @@ export function HomeScreen() {
     }
   }
 
-  const handleQuickStart = async () => {
-    // Played from home the last time, which takes a connection and two accounts. It must not become another kind of match unasked.
-    const accounts = resolvedLastSetup?.sides.flatMap((s) => s.players).filter((p) => p.type === 'user').length ?? 0
-    if (!resolvedLastSetup || (lastSetup?.remote && (offline || accounts < 2))) {
-      navigate('/play')
-      return
-    }
-    setQuickBusy(true)
-    try {
-      const { config, sides } = resolvedLastSetup
-      const withGhost = sides.some((s) => s.players.some((p) => p.id === GHOST_ID))
-      const before = lastSetup?.ghost
-      const now = withGhost ? ghostOf(ghostRules(await queries.fetchQuery(ghostsQuery), config), before?.kind ?? 'random') : null
-      const ghost = now && before?.kind === 'chosen' ? before : now
-      // Its legs may have been deleted since. The setup says what is missing.
-      if (withGhost && !ghost) return navigate('/play')
-      const id = await startMatch({
-        me,
-        config,
-        context: 'match',
-        sides,
-        ghost,
-        remote: lastSetup?.remote === true,
-      })
-      navigate(`/match/${id}`)
-    } catch (err) {
-      toast.show(errorText(err), 'danger')
-      navigate('/play')
-    } finally {
-      setQuickBusy(false)
-    }
-  }
-
   const stats = statsQuery.data
   const [current, ...otherRunning] = runningMatches
   const hasAnyMatches = runningMatches.length > 0 || recentMatches.length > 0
@@ -218,7 +164,7 @@ export function HomeScreen() {
   const waited = useWaited()
   const board = useSharedBoard(!offline)
   const arriving = board.isLoading || localQuery.isLoading || liveServerQuery.isLoading || recentServerQuery.isLoading
-    || tournamentsQuery.isLoading || claimsQuery.isLoading || lastQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
+    || tournamentsQuery.isLoading || claimsQuery.isLoading
   const open = (m: MatchListItem) => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)
 
   return (
@@ -254,18 +200,6 @@ export function HomeScreen() {
               <IconTrophy size={24} />
               {t('nav.tournaments')}
             </button>
-            {resolvedLastSetup ? (
-              <button type="button" className="home-last" disabled={quickBusy} onClick={handleQuickStart}>
-                <span className="grow">
-                  <span className="strong">{t('home.quickStartLast')}</span>
-                  <span className="small muted truncate">
-                    {resolvedLastSetup.sides.map((s) => s.name || s.players.map((p) => p.name).join(' & ')).join(' – ')}
-                    {`, ${formatModeShort(resolvedLastSetup.config)}`}
-                  </span>
-                </span>
-                <IconPlay size={22} />
-              </button>
-            ) : null}
           </div>
 
           {runningTournaments.length > 0 ? (

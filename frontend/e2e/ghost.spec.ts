@@ -1,18 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn } from './helpers'
+import { choosePlayers, confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn } from './helpers'
 
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 const ghost = (page: Page) => page.locator('.player-pool').getByRole('button', { name: /^Ghost/ })
-/** Only who is asked for, whatever the match before was. */
-async function onlyAda(page: Page): Promise<void> {
-  await page.goto('/play')
-  await expect(page.getByRole('button', { name: 'Ada entfernen' })).toBeVisible()
-  for (const other of await page.getByRole('button', { name: /^(?!Ada).* entfernen$/ }).all()) await other.click()
-}
-
 test('the ghost throws the own earlier legs, and undo takes its visit along', async ({ page }) => {
   await signIn(page)
-  await onlyAda(page)
+  await choosePlayers(page, 'Ada')
   await press(page, '501')
   await ghost(page).click()
   const kinds = page.getByRole('group', { name: 'Welcher Ghost' })
@@ -43,7 +36,7 @@ test('the ghost throws the own earlier legs, and undo takes its visit along', as
 
 test('a leg just played is the next ghost, and its sums stay sums', async ({ page }) => {
   await signIn(page)
-  await onlyAda(page)
+  await choosePlayers(page, 'Ada')
   // Too high for a double in the first visit. And a start of its own for every device, since all of them use the same database.
   const start = String(180 + ['iphone', 'ipad-portrait', 'ipad-landscape', 'desktop-chromium', 'desktop-webkit'].indexOf(test.info().project.name))
   await press(page, 'X01')
@@ -63,6 +56,7 @@ test('a leg just played is the next ghost, and its sums stay sums', async ({ pag
   await expect(page.getByText('Synchron').first()).toBeAttached()
 
   await page.goto('/play')
+  await press(page, 'Wie zuletzt')
   await ghost(page).click()
   await expect(page.getByText(/^Aus 1 Leg$/)).toBeVisible()
   await press(page, 'Match starten')
@@ -90,7 +84,7 @@ test('a leg just played is the next ghost, and its sums stay sums', async ({ pag
 
 test('the legs the ghost throws can be chosen, and the line-up is the same on another device until the match is gone', async ({ page, browser }) => {
   await signIn(page)
-  await onlyAda(page)
+  await choosePlayers(page, 'Ada')
   await press(page, '501')
   await ghost(page).click()
   await press(page, 'Selbst auswählen')
@@ -124,9 +118,11 @@ test('the legs the ghost throws can be chosen, and the line-up is the same on an
   const other = await browser.newContext()
   const phone = await other.newPage()
   await signIn(phone)
-  const again = phone.getByRole('button', { name: /Wie zuletzt starten/ })
-  await expect(again).toContainText('Ada – Ghost, 501')
+  await phone.goto('/play')
+  const again = phone.getByRole('button', { name: 'Wie zuletzt' })
   await again.click()
+  await expect(phone.getByText(/^2 Legs, Average/)).toBeVisible()
+  await press(phone, 'Match starten')
   await inputMode(phone, 'Summe')
   await enter(phone, 60)
   await press(phone, 'Überspringen')
@@ -140,15 +136,15 @@ test('the legs the ghost throws can be chosen, and the line-up is the same on an
       return (await fetch(`/api/v1/matches/${match}`, { method: 'DELETE', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } })).status
     }, id)).toBe(204)
   }
-  await phone.goto('/')
-  await expect(phone.getByRole('button', { name: 'Turniere' })).toBeVisible()
+  await phone.goto('/play')
+  await expect(ghost(phone)).toBeVisible()
   await expect(again).toHaveCount(0)
   await other.close()
 })
 
 test('there is no ghost where the others decide what a visit is worth, nor in teams', async ({ page }) => {
   await signIn(page)
-  await onlyAda(page)
+  await choosePlayers(page, 'Ada')
   await press(page, 'Cricket')
   await expect(ghost(page)).toHaveCount(0)
   await press(page, '501')

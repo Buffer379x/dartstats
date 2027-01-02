@@ -78,8 +78,8 @@ export function MatchRow({
         </span>
       </span>
       <span className="match-row-result">
-        {result ? <span className="fig fig-md">{result}</span> : null}
         {!outcome ? null : tone === 'neutral' ? <span className="small muted">{outcome}</span> : <OutcomeTag outcome={tone}>{outcome}</OutcomeTag>}
+        {result ? <span className="match-row-score fig fig-md">{result}</span> : null}
       </span>
     </button>
   )

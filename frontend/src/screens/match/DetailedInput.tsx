@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DartCode, DartsVisitInput, X01Config } from '../../engine'
 import { Dartboard } from '../../ui/Dartboard'
@@ -7,6 +7,7 @@ import { IconKeypad, IconPlay } from '../../ui/icons'
 import { useToast } from '../../ui/Toast'
 import { ConfirmVisit, type Confirm } from './ConfirmVisit'
 import { DartSlots, type Redo } from './DartSlots'
+import { useVisitDarts } from './useVisitDarts'
 import { BIG_TREBLES, dartFromKeys, previewX01Darts, shortcutKeys } from './visitLogic'
 
 const SEGMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const
@@ -58,7 +59,7 @@ export function DetailedInput({
 }: DetailedInputProps) {
   const { t } = useTranslation()
   const toast = useToast()
-  const [darts, setDarts] = useState<DartCode[]>([])
+  const { darts, at, before: thrown, including, put, choose, takeOut } = useVisitDarts()
   const [mod, setMod] = useState<'S' | 'D' | 'T'>('S')
   const [typed, setTyped] = useState('')
   const [places, setPlaces] = useState(BIG_TREBLES)
@@ -70,71 +71,72 @@ export function DetailedInput({
     () => previewX01Darts(before, opened, darts, config),
     [before, opened, darts, config],
   )
+  const complete = preview.complete && at === null
+  // What is left is counted up to the dart that is being replaced, so that the way out begins with that one.
+  const upTo = thrown.length
+  const shown = useMemo(
+    () => previewX01Darts(before, opened, darts.slice(0, upTo), config),
+    [before, opened, darts, upTo, config],
+  )
 
   useEffect(() => {
-    onPreviewChange?.(darts.length > 0 ? preview.points : null, preview.complete ? 0 : 3 - darts.length, preview.opened)
-  }, [darts.length, preview.points, preview.opened, preview.complete, onPreviewChange])
+    onPreviewChange?.(upTo > 0 ? shown.points : null, complete ? 0 : 3 - upTo, shown.opened)
+  }, [upTo, shown.points, shown.opened, complete, onPreviewChange])
 
   useEffect(() => {
     onBusyChange?.(darts.length > 0 || typed !== '')
   }, [darts.length, typed, onBusyChange])
 
-  const addDart = useCallback(
-    (code: DartCode) => {
-      if (disabled || preview.complete) return
-      setTyped('')
-      const next = [...darts, code]
-      const sim = previewX01Darts(before, opened, next, config)
-      if (sim.complete && !confirm) {
-        onCommit({ participant, kind: 'darts', darts: next })
-        setDarts([])
-        setMod('S')
-      } else {
-        setDarts(next)
-        setMod('S')
-      }
-    },
-    [disabled, darts, preview.complete, confirm, before, opened, config, onCommit, participant],
-  )
-
-  const visit: DartsVisitInput = { participant, kind: 'darts', darts }
-  const removeAt = (index: number) => {
-    setDarts((prev) => prev.filter((_, i) => i !== index))
+  const addDart = (code: DartCode) => {
+    if (disabled || complete) return
+    setTyped('')
+    setMod('S')
+    const over = (all: DartCode[]) => previewX01Darts(before, opened, all, config).complete
+    const next = including(code, over)
+    if (over(next) && !confirm) {
+      onCommit({ participant, kind: 'darts', darts: next })
+      put([])
+    } else {
+      put(next)
+    }
   }
 
+  const visit: DartsVisitInput = { participant, kind: 'darts', darts }
+
   // Keyboard: T or D for the ring, the number, Enter. 0 is a miss, 25 the outer bull, 50 the bull.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (disabled || e.metaKey || e.ctrlKey || e.altKey) return
-      const target = e.target as HTMLElement | null
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
-      if (document.querySelector('[role="dialog"]')) return
-      const key = e.key.toUpperCase()
-      if (key === 'BACKSPACE') {
-        if (typed !== '') setTyped(typed.slice(0, -1))
-        else setDarts((prev) => prev.slice(0, -1))
-      } else if (key === 'S' || key === 'D' || key === 'T') {
-        setMod(key === mod ? 'S' : key)
-      } else if (/^\d$/.test(key) && !preview.complete) {
-        setTyped((prev) => (prev + key).slice(0, 3))
-      } else if (key === 'ENTER' && typed !== '') {
-        const code = dartFromKeys(mod, Number(typed))
-        if (code) addDart(code)
-        else toast.show(t('errors.invalid_dart'), 'danger')
-        setMod('S')
-        setTyped('')
-      } else {
-        return
-      }
-      e.preventDefault()
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (disabled || e.metaKey || e.ctrlKey || e.altKey) return
+    const target = e.target as HTMLElement | null
+    if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+    if (document.querySelector('[role="dialog"]')) return
+    const key = e.key.toUpperCase()
+    if (key === 'BACKSPACE') {
+      if (typed !== '') setTyped(typed.slice(0, -1))
+      else if (darts.length > 0) takeOut()
+    } else if (key === 'S' || key === 'D' || key === 'T') {
+      setMod(key === mod ? 'S' : key)
+    } else if (/^\d$/.test(key) && !complete) {
+      setTyped((prev) => (prev + key).slice(0, 3))
+    } else if (key === 'ENTER' && typed !== '') {
+      const code = dartFromKeys(mod, Number(typed))
+      if (code) addDart(code)
+      else toast.show(t('errors.invalid_dart'), 'danger')
+      setMod('S')
+      setTyped('')
+    } else {
+      return
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [disabled, typed, mod, preview.complete, addDart, toast, t])
+    e.preventDefault()
+  })
+  useEffect(() => {
+    const listen = (e: KeyboardEvent) => onKeyDown(e)
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  }, [])
 
   return (
     <div className="score-input keys-detailed">
-      <DartSlots darts={darts} typed={typed && `${mod === 'S' ? '' : mod}${typed}`} disabled={disabled} canUndo={canUndo} redo={redo} onRemove={removeAt} onClearTyped={() => setTyped('')} onUndo={onUndo} />
+      <DartSlots darts={darts} at={at} typed={typed && `${mod === 'S' ? '' : mod}${typed}`} disabled={disabled} canUndo={canUndo} redo={redo} onChoose={choose} onTakeOut={takeOut} onClearTyped={() => setTyped('')} onUndo={onUndo} />
 
       {!onBoard ? (
         <>
@@ -192,7 +194,7 @@ export function DetailedInput({
         <BoardInput back={onBoard} disabled={disabled} onSelect={addDart} onClose={() => onSwitch(false)} />
       )}
 
-      {confirm && preview.complete ? (
+      {confirm && complete ? (
         <ConfirmVisit
           points={preview.scored}
           remark={

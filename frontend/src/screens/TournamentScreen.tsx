@@ -314,7 +314,7 @@ function League({ tournament, box }: { tournament: Tournament; box: Box }) {
   const played = rounds.filter(done)
   return (
     <div className="league">
-      <Section title={t('tournament.table')} topic="games">
+      <Section title={t('tournament.table')} topic="games" hint={t('tournament.tableHint')}>
         <Standings label={t('tournament.table')} rows={tournament.standings!.map((row) => ({ ...row, name: entrantName(tournament, row.entrant) }))} />
       </Section>
       <div className="league-lists">
@@ -356,7 +356,6 @@ function Standings({ label, rows }: { label: string; rows: (Omit<Standing, 'entr
           </tbody>
         </table>
       </div>
-      <p className="small muted">{t('tournament.tableHint')}</p>
     </>
   )
 }
@@ -376,7 +375,7 @@ function Seasons({ id }: { id: string }) {
   if (!query.data) return query.isError ? <ErrorState message={errorText(query.error)} onRetry={() => void query.refetch()} /> : <LoadingState />
   return (
     <div className="league">
-      <Section title={t('tournament.total')} topic="games">
+      <Section title={t('tournament.total')} topic="games" hint={t('tournament.tableHint')}>
         <Standings label={t('tournament.total')} rows={query.data.total.map((row) => ({ ...row, name: sideDisplayName(row) }))} />
       </Section>
       <Section title={t('tournament.seasons')} topic="games">

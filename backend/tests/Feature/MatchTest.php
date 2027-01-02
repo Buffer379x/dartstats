@@ -289,9 +289,32 @@ class MatchTest extends TestCase
         $this->assertDatabaseEmpty('match_messages');
     }
 
+    public function test_whoever_leaves_the_result_takes_the_others_along(): void
+    {
+        [$a, $b, $c] = User::factory(3)->create();
+        $game = ['remote' => true] + $this->setupGame($a, $b);
+        $url = "/api/v1/matches/$game[id]";
+        $this->actingAs($a)->postJson('/api/v1/matches', $game)->assertOk()->assertJsonPath('closed', false);
+        // Not while it is being played.
+        $this->postJson("$url/close")->assertNoContent();
+        $this->getJson($url)->assertJsonPath('closed', false);
+        DB::table('matches')->where('id', $game['id'])->update(['status' => 'finished', 'finished_at' => now()->subHours(2)]);
+        $this->postJson("$url/close")->assertNoContent();
+        $this->getJson($url)->assertJsonPath('closed', false);
+        DB::table('matches')->where('id', $game['id'])->update(['finished_at' => now()]);
+        $this->flushSession()->actingAs($c)->postJson("$url/close")->assertNotFound();
+        $before = $this->flushSession()->actingAs($b)->getJson($url)->json('revision');
+        $this->postJson("$url/close")->assertNoContent();
+        $this->postJson("$url/close")->assertNoContent();
+        $this->getJson("$url/changes?version=0&revision=$before")->assertOk()->assertJsonPath('meta.closed', true)->assertJsonPath('meta.revision', $before + 1);
+    }
+
     public function test_a_match_tells_who_wants_to_confirm_a_visit(): void
     {
         [$a, $b] = User::factory(2)->create();
+        $this->actingAs($b)->getJson('/api/v1/session')->assertJsonPath('user.settings.confirmVisits', 'always');
+        $this->patchJson('/api/v1/me', ['settings' => ['confirmVisits' => 'off']])->assertOk();
+        $this->flushSession();
         $this->actingAs($a)->patchJson('/api/v1/me', ['settings' => ['confirmVisits' => 'sometimes']])->assertUnprocessable();
         $this->patchJson('/api/v1/me', ['settings' => ['confirmVisits' => 'remote']])->assertOk()->assertJsonPath('settings.confirmVisits', 'remote');
         $this->postJson('/api/v1/matches', $this->setupGame($a, $b))->assertOk()->assertJsonPath('sides.0.members.0.confirm', false);

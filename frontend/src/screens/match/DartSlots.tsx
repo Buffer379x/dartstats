@@ -21,19 +21,23 @@ export function RedoKey({ redo, disabled }: { redo: Redo; disabled: boolean }) {
   )
 }
 
-/** The three darts of the visit. Touching one takes it out again. */
+/** The three darts of the visit. Touching one chooses it, and what is entered next takes its place. */
 export function DartSlots({
   darts,
+  at = null,
   typed = '',
   disabled = false,
   fixed = false,
   canUndo,
   redo,
-  onRemove,
+  onChoose,
+  onTakeOut,
   onClearTyped,
   onUndo,
 }: {
   darts: DartCode[]
+  /** The one that is being replaced. */
+  at?: number | null
   /** Being typed on a keyboard, not a dart yet. */
   typed?: string
   disabled?: boolean
@@ -41,7 +45,9 @@ export function DartSlots({
   fixed?: boolean
   canUndo?: boolean
   redo?: Redo
-  onRemove?: (index: number) => void
+  onChoose?: (index: number) => void
+  /** The one that is chosen, or the last. */
+  onTakeOut?: () => void
   onClearTyped?: () => void
   /** Takes back the previous visit. The same key first drops what is being typed, then the darts in hand, the last one first. */
   onUndo?: () => void
@@ -49,9 +55,10 @@ export function DartSlots({
   const { t } = useTranslation()
   const takeBack = () => {
     if (typed) onClearTyped?.()
-    else if (darts.length > 0 && !fixed) onRemove?.(darts.length - 1)
+    else if (darts.length > 0 && !fixed) onTakeOut?.()
     else onUndo?.()
   }
+  const next = at ?? darts.length
   return (
     <div className={`slots ${onUndo ? '' : 'slots-plain'}`}>
       {redo && darts.length === 0 && !typed ? <RedoKey redo={redo} disabled={disabled} /> : [0, 1, 2].map((idx) => {
@@ -60,17 +67,18 @@ export function DartSlots({
           <button
             key={idx}
             type="button"
-            className={`slot fig ${code ? 'slot-filled' : ''} ${idx === darts.length ? 'slot-next' : ''}`}
+            className={`slot fig ${code ? 'slot-filled' : ''} ${idx === next ? 'slot-next' : ''}`}
             disabled={!code || disabled || fixed}
-            aria-label={code ? (fixed ? formatDartLabel(code) : `${t('match.removeDart')} ${formatDartLabel(code)}`) : t('match.dartSlot', { index: idx + 1 })}
-            onClick={() => onRemove?.(idx)}
+            aria-label={code ? (fixed ? formatDartLabel(code) : t('match.changeDart', { index: idx + 1, dart: formatDartLabel(code) })) : t('match.dartSlot', { index: idx + 1 })}
+            aria-pressed={code && !fixed ? idx === at : undefined}
+            onClick={() => onChoose?.(idx)}
           >
-            {code ? dartShort(code) : idx === darts.length ? typed : null}
+            {idx === next && typed ? typed : code ? dartShort(code) : null}
           </button>
         )
       })}
       {onUndo ? (
-        <button type="button" className="key key-icon" aria-label={t('match.undo')} disabled={disabled || !(canUndo || typed || (darts.length > 0 && !fixed))} onClick={takeBack}>
+        <button type="button" className="key key-icon" aria-label={t(at === null ? 'match.undo' : 'match.removeDart')} disabled={disabled || !(canUndo || typed || (darts.length > 0 && !fixed))} onClick={takeBack}>
           <IconUndo size={22} />
         </button>
       ) : null}

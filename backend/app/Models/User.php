@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\TestData;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -26,7 +27,8 @@ class User extends Authenticatable
         'statsVisibility' => 'members',
         'preferredDoubles' => [],
         'inputMode' => 'detailed',
-        'confirmVisits' => 'off',
+        'confirmVisits' => 'always',
+        'lastSetupMinutes' => 60,
         'goals' => [],
         'programs' => [],
     ];
@@ -59,6 +61,7 @@ class User extends Authenticatable
             'playerId' => $p->id,
             // Accounts from before a setting existed do not have it.
             'settings' => $this->settings + self::DEFAULTS,
+            'demo' => TestData::present(),
         ];
     }
 }

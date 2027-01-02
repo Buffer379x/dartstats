@@ -34,6 +34,7 @@ final class MatchData
         $m = DB::table('matches')
             ->where('created_by', $user->id)
             ->whereNull('tournament_id')
+            ->where('demo', false)
             ->where(fn ($q) => $q->where('context', 'match')->orWhere('side_count', '>', 1))
             ->whereNotIn('id', DB::table('match_participants')->select('match_id')->where('player_id', $user->profile()->id)->where('consent', 'declined'))
             ->orderByDesc('started_at')
@@ -49,6 +50,7 @@ final class MatchData
 
         return [
             'startedAt' => Input::iso($m->started_at),
+            'playedAt' => Input::iso($m->finished_at ?? DB::table('match_events')->where('match_id', $m->id)->max('created_at') ?? $m->started_at),
             'config' => json_decode($m->config, true),
             'sides' => $sides,
             'remote' => (bool) $m->remote,
@@ -69,7 +71,7 @@ final class MatchData
     /** Whether this player wants to look at the darts of a visit once more before it is the turn of the next one. */
     private static function confirms(\stdClass $participant, \stdClass $m): bool
     {
-        $when = $participant->settings === null ? 'off' : json_decode($participant->settings, true)['confirmVisits'] ?? 'off';
+        $when = $participant->settings === null ? 'off' : json_decode($participant->settings, true)['confirmVisits'] ?? User::DEFAULTS['confirmVisits'];
 
         return $when === 'always' || ($when === 'remote' && $m->remote);
     }
@@ -169,6 +171,7 @@ final class MatchData
             'tournament' => $m->tournament_id === null || ! Tournaments::visible($u)->where('id', $m->tournament_id)->exists() ? null : ['id' => $m->tournament_id, 'fixture' => $m->fixture],
             'remote' => (bool) $m->remote,
             'waiting' => MatchWriter::waits($m),
+            'closed' => (bool) $m->closed,
             'rematch' => $m->remote && $m->status === 'finished' ? MatchWriter::rematch($m->id, $u) : null,
             'scorekeepers' => DB::table('match_scorekeepers')->where('match_id', $m->id)->orderBy('id')->pluck('user_id')->all(),
             'permissions' => MatchPolicy::permissions($u, $m),

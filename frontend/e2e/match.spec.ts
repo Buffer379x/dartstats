@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { choosePeriod, confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch, untilStored } from './helpers'
+import { choosePeriod, choosePlayers, confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch, untilStored } from './helpers'
 
 test('quick scoring: score, undo, correct, finish, statistics', async ({ page }) => {
   await signIn(page)
@@ -163,9 +163,8 @@ test('the ranking leads to the statistics behind a place', async ({ page }) => {
 
 test('cricket marks', async ({ page }) => {
   await signIn(page)
-  await page.goto('/play')
+  await choosePlayers(page, 'Ada', 'Cleo')
   await page.getByRole('button', { name: 'Cricket', exact: true }).click()
-  await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()
   await page.getByRole('button', { name: 'Match starten' }).click()
   await page.getByRole('button', { name: 'T20', exact: true }).click()
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Miss', exact: true }).click()
@@ -268,7 +267,7 @@ test('scores and keys are both visible on a phone in landscape', async ({ page }
     await expectNoSidewaysScroll(page)
   }
   await page.getByRole('button', { name: 'Miss' }).click()
-  await expect(page.getByRole('button', { name: /^Dart entfernen/ })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /^Dart 1, .* ändern$/ })).toHaveCount(1)
 })
 
 test('the key to the board and the one back are the same, and taking back is undone with one touch', async ({ page }) => {
@@ -316,11 +315,9 @@ test('the key back lies exactly on the key to the board, in every game and both 
   await signIn(page)
   const { width, height } = page.viewportSize()!
   for (const game of ['301', 'Cricket', 'Shanghai', 'Killer']) {
-    await page.goto('/play')
+    await choosePlayers(page, 'Ada', 'Cleo')
     await page.getByRole('button', { name: game, exact: true }).click()
     const start = page.getByRole('button', { name: 'Match starten' })
-    // From the second game on the players are still chosen.
-    if (game === '301') await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()
     await start.click()
     await expect(page).toHaveURL(/\/match\//)
     if (game === '301') await inputMode(page, 'Einzeldarts')

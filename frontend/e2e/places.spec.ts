@@ -1,17 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn } from './helpers'
+import { choosePlayers, confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn } from './helpers'
 
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 const row = (page: Page, name: string) => page.locator('.board-row').filter({ hasText: name })
 
 /** 101 with Ada, Cleo and Ben, entered as sums. */
 async function startWithPlaces(page: Page): Promise<void> {
-  await page.goto('/play')
+  await choosePlayers(page, 'Ada', 'Cleo', 'Ben')
   await press(page, 'X01')
   await page.getByLabel('Startwert').fill('101')
-  for (const name of ['Cleo', 'Ben']) {
-    await page.locator('.player-pool').getByRole('button', { name: new RegExp(`^${name}`) }).click()
-  }
   await page.getByRole('switch', { name: 'Plätze ausspielen' }).click()
   await press(page, 'Match starten')
   await expect(score(page, 0)).toHaveText('101')

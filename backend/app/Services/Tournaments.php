@@ -393,6 +393,33 @@ final class Tournaments
     }
 
     /**
+     * @param  array<mixed>  $d  Checked before.
+     * @param  array<string, mixed>  $more  League and season.
+     */
+    public static function insert(array $d, array $more, User $u): void
+    {
+        DB::table('tournaments')->insert($more + [
+            'id' => $d['id'],
+            'name' => $d['name'],
+            'kind' => $d['kind'],
+            'config' => json_encode($d['config']),
+            'data' => json_encode([
+                'names' => array_column($d['entrants'], 'name'),
+                'times' => $d['times'] ?? 1,
+                'third' => $d['third'] ?? false,
+                'walkovers' => (object) [],
+            ]),
+            'created_by' => $u->id,
+            'created_at' => Input::now(),
+        ]);
+        foreach ($d['entrants'] as $i => $entrant) {
+            foreach ($entrant['playerIds'] as $j => $player) {
+                DB::table('tournament_players')->insert(['tournament_id' => $d['id'], 'player_id' => $player, 'entrant' => $i, 'position' => $j]);
+            }
+        }
+    }
+
+    /**
      * Nobody plays this one: the winner goes on without a match. null takes it back.
      *
      * @param  array<mixed>  $shown  The pair it was decided for.

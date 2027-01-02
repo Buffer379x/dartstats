@@ -130,11 +130,10 @@ class BotTest extends TestCase
     {
         $user = User::factory()->create(['password' => Hash::make('longpassword')]);
         $me = $user->profile()->id;
-        $this->actingAs($user)->postJson('/api/v1/me/confirm-password', ['password' => 'longpassword'])->assertNoContent();
         $match = $this->match([$me, Bots::ids()[3]]);
-        $this->postJson('/api/v1/matches', $match)->assertOk();
+        $this->actingAs($user)->postJson('/api/v1/matches', $match)->assertOk();
         $this->win($match, 0);
-        $this->postJson("/api/v1/players/$me/reset")->assertNoContent();
+        $this->postJson("/api/v1/players/$me/reset", ['password' => 'longpassword'])->assertNoContent();
         $this->assertDatabaseCount('matches', 0);
     }
 }

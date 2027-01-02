@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { enter, expectNoSidewaysScroll, score, signIn, startMatch } from './helpers'
+import { choosePlayers, enter, expectNoSidewaysScroll, score, signIn, startMatch } from './helpers'
 
 const code = (page: Page) => page.getByTestId('code').textContent().then((text) => text!.replace(' ', ''))
 
@@ -34,13 +34,13 @@ test('a television shows the score without an account until it is stopped', asyn
   await expectNoSidewaysScroll(tv)
 
   // The next match comes by itself.
-  await page.goto('/play')
+  await choosePlayers(page, 'Ada', 'Cleo')
   await page.getByRole('button', { name: '501', exact: true }).click()
   await page.getByRole('button', { name: 'Match starten' }).click()
   await expect(score(tv, 0)).toHaveText('501')
 
   // Looking at it from another match changes nothing until asked to.
-  await page.goto('/play')
+  await choosePlayers(page, 'Ada', 'Cleo')
   await page.getByRole('button', { name: '301', exact: true }).click()
   const shares: string[] = []
   page.on('request', (r) => { if (r.url().endsWith('/me/board')) shares.push(r.method()) })

@@ -1,22 +1,17 @@
 import { expect, test } from '@playwright/test'
-import { confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch } from './helpers'
+import { choosePlayers, confirmDetails, enter, expectNoSidewaysScroll, inputMode, score, signIn, startMatch } from './helpers'
 
 test('two people in different places take turns on their own devices', async ({ page, browser, baseURL }) => {
   test.slow()
   await signIn(page)
   await page.goto('/play')
   await page.getByRole('button', { name: '301', exact: true }).click()
-  // Whoever played last time is not part of this.
-  for (const name of ['Ben', 'Cleo']) {
-    const remove = page.getByRole('button', { name: `${name} entfernen` })
-    if (await remove.isVisible()) await remove.click()
-  }
   // Found before anybody has been chosen, and it says what is missing.
-  await page.getByLabel('Remote-Match').click()
-  await expect(page.getByText(/braucht mindestens zwei Spieler mit eigenem Konto/).first()).toBeVisible()
+  await page.getByRole('switch', { name: 'Remote-Match' }).click()
+  await expect(page.getByText(/braucht mindestens zwei Spieler mit eigenem Konto/).filter({ visible: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Match starten' })).toBeDisabled()
-  await page.locator('.player-pool').getByRole('button', { name: /^Ben/ }).click()
-  await expect(page.getByLabel('Remote-Match')).toBeChecked()
+  for (const name of [/^Ada/, /^Ben/]) await page.locator('.player-pool').getByRole('button', { name }).click()
+  await expect(page.getByRole('switch', { name: 'Remote-Match' })).toBeChecked()
   await expectNoSidewaysScroll(page)
   for (let i = 3; i > 1; i--) await page.getByRole('button', { name: 'Legs -' }).click()
   await page.getByRole('button', { name: 'Match starten' }).click()
@@ -79,26 +74,34 @@ test('two people in different places take turns on their own devices', async ({ 
   // What was written stays with the match.
   await expect(page.getByRole('heading', { name: 'Chat' })).toBeVisible()
   await expect(page.locator('.summary').getByText('Dir auch')).toBeVisible()
-  // Whoever is second with the rematch gets into the one that has begun, without being asked once more.
   await page.getByRole('button', { name: 'Revanche' }).click()
   await expect(page.getByText('Warten auf Ben')).toBeVisible()
-  // Without doing anything: the other device learns that it has begun.
-  await friend.getByRole('button', { name: 'Zur Revanche' }).click()
+  // Without doing anything: the rematch takes the other one along.
   await expect(friend).toHaveURL(page.url())
   await expect(friend.getByRole('button', { name: 'Miss', exact: true })).toBeVisible()
   await expect(page.getByText('Ben ist dran')).toBeVisible()
+
+  // And so does whoever goes home from the result.
+  for (const [who, other, total] of [[friend, 'Ada', 180], [page, 'Ben', 100]] as const) {
+    await inputMode(who, 'Summe')
+    await enter(who, total)
+    await expect(who.getByText(`${other} ist dran`)).toBeVisible()
+  }
+  await enter(friend, 121)
+  await confirmDetails(friend)
+  await expect(page.getByText('Ben gewinnt das Match')).toBeVisible({ timeout: 10_000 })
+  await friend.getByRole('button', { name: 'Zur Startseite' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByText('Match geschlossen')).toBeVisible()
   await context.close()
 })
 
 test('a match that somebody declines does not begin', async ({ page, browser, baseURL }) => {
   await signIn(page)
   const invite = async () => {
-    await page.goto('/play')
+    await choosePlayers(page, 'Ada', 'Ben')
     await page.getByRole('button', { name: '301', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Ada entfernen' })).toBeVisible()
-    const ben = page.getByRole('button', { name: 'Ben entfernen' })
-    if (!(await ben.isVisible())) await page.locator('.player-pool').getByRole('button', { name: /^Ben/ }).click()
-    if (!(await page.getByLabel('Remote-Match').isChecked())) await page.getByLabel('Remote-Match').click()
+    await page.getByRole('switch', { name: 'Remote-Match' }).click()
     await page.getByRole('button', { name: 'Match starten' }).click()
     await expect(page.getByText('Warten auf Ben')).toBeVisible()
   }
@@ -138,15 +141,16 @@ test('a visit counts only after a last look, for whoever wants that', async ({ p
   const done = page.getByRole('button', { name: 'Fertig' })
   await expect(done).toBeVisible()
   await expectNoSidewaysScroll(page)
-  // Meant was the treble 18.
-  await page.getByRole('button', { name: /^Dart entfernen .*18$/ }).click()
+  // Meant was the treble 20. It stays the first one.
+  await page.getByRole('button', { name: /^Dart 1, .*20, ändern$/ }).click()
   await expect(done).toBeHidden()
   await press('Triple')
-  await press('T18')
-  await expect(score(page, 0)).toHaveText('208')
+  await press('T20')
+  await expect(page.locator('.slot').first()).toHaveText('T20')
+  await expect(score(page, 0)).toHaveText('204')
   await done.click()
   await expect(done).toBeHidden()
-  await expect(score(page, 0)).toHaveText('208')
+  await expect(score(page, 0)).toHaveText('204')
 
   // The guest of the same device: whoever enters decides.
   for (let i = 0; i < 3; i++) await press('Miss')
@@ -159,7 +163,7 @@ test('a visit counts only after a last look, for whoever wants that', async ({ p
   for (let i = 0; i < 3; i++) await press('Miss')
   await done.click()
   await press('Double')
-  await press('D14')
+  await press('D12')
   await expect(page.getByText('Damit ist das Match beendet.')).toBeVisible()
   await expectNoSidewaysScroll(page)
   await done.click()

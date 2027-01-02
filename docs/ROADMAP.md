@@ -65,4 +65,17 @@ Was ein Abgleich mit dem Projektauftrag und die offenen Punkte der früheren Pha
 | Aufnahmen auf Wunsch erst nach „Fertig“ eintragen | umgesetzt |
 | Aufgenommene Stimmen für die Ansagen | in Arbeit |
 
+## Wünsche nach 0.13.0
+
+| Paket | Stand |
+|---|---|
+| Ein Dart behält beim Ändern seinen Platz | umgesetzt |
+| Eingabe bestätigen als Voreinstellung | umgesetzt |
+| Nach dem Remote-Match gehen alle gemeinsam zur Startseite oder in die Revanche | umgesetzt |
+| Testdaten, Demo-Modus und Zurücksetzen in einem geschützten Bereich | umgesetzt |
+| „Wie zuletzt“ füllt das neue Match aus, mit einstellbarer Frist | umgesetzt |
+| Erklärungen hinter Fragezeichen, Kennzeichen für Gäste, einheitliche Ergebnisse | umgesetzt |
+| Seite, die DartStats vorstellt | umgesetzt |
+| Einladungen erscheinen schneller | umgesetzt |
+
 Die App zeigt keine Platzhalter für fehlende Funktionen.

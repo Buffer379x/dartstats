@@ -6,10 +6,13 @@ import type { Pulse } from '../api/types'
 import { refreshCopies } from '../match/background'
 import { useSession } from './session'
 
-const POLL_FAST = 5_000
-const POLL_SLOW = 15_000
-/** Without any change for this long, asking less often is enough. Until then an invitation to a match comes soon. */
+/** An invitation to a match should be there as soon as it is sent. The question costs the host about 20 ms. */
+const POLL_FAST = 1_500
+const POLL_SLOW = 5_000
+/** Without any change for this long, asking less often is enough. */
 const SLOW_AFTER = 600_000
+/** After a question without an answer. */
+const PAUSE = 15_000
 
 /** What has to be loaded again when a mark has changed. */
 const QUERIES: Record<keyof Pulse, string[]> = {
@@ -100,7 +103,7 @@ export function useLiveData(enabled: boolean, pathname: string): void {
       } catch {
         // Without an answer the marks stay, so the next one still shows the difference. It may be that
         // the server has trouble, or was set back to a version that cannot tell: no need to hurry.
-        wait = POLL_SLOW
+        wait = PAUSE
       } finally {
         running = false
         if (again && !wait) {

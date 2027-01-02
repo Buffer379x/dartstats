@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/client'
 import { api } from '../api/endpoints'
@@ -5,6 +6,7 @@ import type { LastMatch } from '../api/types'
 import { loadAllLocal, type LocalMatch } from '../match/localMatch'
 import * as vault from '../offline/vault'
 import { ownCache } from './ownCache'
+import { useMe } from './session'
 
 /** Nobody waits longer than this for what is only a shortcut. */
 const PATIENCE = 3_000
@@ -47,6 +49,7 @@ async function loadLastSetup(): Promise<{ last: LastMatch | null; cached: boolea
   // Of the uploaded ones only those its last answer cannot tell of. The others may have been left out of it on purpose.
   const local = own.filter((m) => m.create !== null || (cached && value && !value.known.includes(m.id))).map((m): LastMatch => ({
     startedAt: m.meta.startedAt,
+    playedAt: m.meta.finishedAt ?? [...m.acked, ...m.outbox].at(-1)?.createdAt ?? m.meta.startedAt,
     config: m.meta.config,
     sides: m.meta.sides.map((side) => ({ name: side.name, playerIds: side.members.map((member) => member.playerId) })),
     remote: m.meta.remote,
@@ -63,6 +66,23 @@ export function forgetLastSetup(queries: QueryClient): void {
   queries.removeQueries({ queryKey: lastSetupQuery.queryKey })
 }
 
-/** Shown without the server, it may be out of date although there is a connection. So it is asked for again. */
-export const useLastSetup = () =>
-  useQuery({ ...lastSetupQuery, select: ({ last }) => last, refetchInterval: (query) => (query.state.data?.cached ? AGAIN : false) })
+/**
+ * What was played last, as long as that is not longer ago than the account wants. After that it is gone, here too.
+ * Shown without the server, it may be out of date although there is a connection. So it is asked for again.
+ */
+export function useRecentSetup(): LastMatch | null {
+  const minutes = useMe().settings.lastSetupMinutes ?? 60
+  const { data } = useQuery({ ...lastSetupQuery, select: ({ last }) => last, refetchInterval: (query) => (query.state.data?.cached ? AGAIN : false) })
+  const [now, setNow] = useState(Date.now)
+  const until = data ? Date.parse(data.playedAt ?? data.startedAt) + minutes * 60_000 : null
+  useEffect(() => {
+    if (until === null) return
+    const over = () => {
+      setNow(Date.now())
+      cache.forget()
+    }
+    const timer = setTimeout(over, Math.max(0, until - Date.now()))
+    return () => clearTimeout(timer)
+  }, [until])
+  return data && until !== null && now < until ? data : null
+}

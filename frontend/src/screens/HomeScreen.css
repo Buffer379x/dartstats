@@ -24,8 +24,7 @@
 }
 
 /* Everything to begin with, equally large, the picture first. */
-.home-tile,
-.home-last {
+.home-tile {
   display: flex;
   align-items: center;
   gap: var(--sp-3);
@@ -40,8 +39,7 @@
   text-align: left;
 }
 
-.home-tile svg,
-.home-last svg {
+.home-tile svg {
   flex-shrink: 0;
   color: var(--green);
 }
@@ -55,18 +53,12 @@
   background: var(--turn);
 }
 
-.home-tile-new,
-.home-last {
+.home-tile-new {
   grid-column: 1 / -1;
 }
 
-.home-last .grow > span {
-  display: block;
-}
-
 @media (hover: hover) {
-  .home-tile:hover,
-  .home-last:hover {
+  .home-tile:hover {
     background: var(--fill-hover);
   }
 

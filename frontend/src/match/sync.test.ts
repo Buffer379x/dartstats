@@ -692,6 +692,18 @@ describe('match sync', () => {
       expect(session.getView().match?.meta.status).toBe('aborted')
     })
 
+    it('takes the others home from the result, and only from there', async () => {
+      const { id, session } = await start()
+      await session.close()
+      // A result that has not arrived yet is sent before.
+      Object.assign(stored(id)!, { status: 'finished', revision: stored(id)!.revision + 1 })
+      const other = await openSession(id, false)
+      expect(other.getView().match?.meta.closed).toBe(true)
+      const calls = vi.spyOn(server.current.api, 'closeMatch')
+      await other.close()
+      expect(calls).not.toHaveBeenCalled()
+    })
+
     it('begins at once on a server that cannot ask', async () => {
       server.current.beforeInvitations = true
       const { id, session } = await start()

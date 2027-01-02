@@ -15,7 +15,7 @@ import { Block, Button, Field, OfflineBanner, Section, SegmentedControl, SelectI
 import { applyTheme } from '../ui/theme'
 import { useToast } from '../ui/Toast'
 import { ChangeUsername } from './ChangeUsername'
-import { ResetPlayerDialog } from './PlayerData'
+import { ResetOwnDialog } from './PlayerData'
 import './ProfileScreen.css'
 
 const ALL_DOUBLES = [20, 16, 8, 18, 12, 10, 4, 14, 6, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1, 25]
@@ -77,6 +77,17 @@ export function ProfileScreen() {
     e.preventDefault()
     const clean = name.trim()
     if (clean && clean !== me.name) save.mutate({ name: clean })
+  }
+
+  // Only while it is being typed.
+  const [minutes, setMinutes] = useState<string | null>(null)
+  const saveMinutes = (e?: { preventDefault: () => void }) => {
+    e?.preventDefault()
+    if (minutes === null) return
+    setMinutes(null)
+    const wanted = Number(minutes)
+    if (!/^\d{1,4}$/.test(minutes) || wanted < 1 || wanted > 1440) toast.show(t('profile.minutesInvalid'), 'danger')
+    else if (wanted !== (me.settings.lastSetupMinutes ?? 60)) patchSettings({ lastSetupMinutes: wanted })
   }
 
   const doubles = settings.preferredDoubles
@@ -251,7 +262,7 @@ export function ProfileScreen() {
               )}
               {option<ConfirmVisits>(
                 t('profile.confirmVisits'),
-                settings.confirmVisits ?? 'off',
+                settings.confirmVisits ?? 'always',
                 [
                   { value: 'off', label: t('profile.confirmOff') },
                   { value: 'remote', label: t('profile.confirmRemote') },
@@ -260,6 +271,21 @@ export function ProfileScreen() {
                 (confirmVisits) => patchSettings({ confirmVisits }),
                 t('profile.confirmHint'),
               )}
+              <Setting label={t('profile.lastSetup')} hint={t('profile.lastSetupHint')} htmlFor="profile-last-setup">
+                <form className="row" onSubmit={saveMinutes}>
+                  <TextInput
+                    id="profile-last-setup"
+                    className="profile-number"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={minutes ?? settings.lastSetupMinutes ?? 60}
+                    disabled={offline}
+                    onChange={(e) => setMinutes(e.target.value)}
+                    onBlur={saveMinutes}
+                  />
+                  <span className="muted">{t('profile.minutes')}</span>
+                </form>
+              </Setting>
               <CallerToggle id="profile-caller" />
               <Setting label={t('profile.preferredDoubles')} hint={t('profile.preferredDoublesHint')} wide>
                 {availableDoubles.length > 0 ? (
@@ -420,7 +446,7 @@ export function ProfileScreen() {
       </Modal>
 
       <ChangeUsername open={renaming} onClose={() => setRenaming(false)} />
-      <ResetPlayerDialog own player={emptying ? { id: me.playerId, name: me.name } : null} onClose={() => setEmptying(false)} />
+      <ResetOwnDialog open={emptying} playerId={me.playerId} onClose={() => setEmptying(false)} />
 
       <Modal
         open={signOutWarnCount !== null}

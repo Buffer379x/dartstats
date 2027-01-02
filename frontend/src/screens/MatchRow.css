@@ -3,7 +3,7 @@
   font-weight: 600;
 }
 
-/* Result and outcome each in a column of their own, so that the eye can run down them. */
+/* The word first, then the result at the edge, so that the results stand below each other. */
 .match-row-result {
   display: flex;
   align-items: center;
@@ -20,9 +20,14 @@
   white-space: nowrap;
 }
 
+.match-row-score {
+  min-width: 2.1ch;
+  text-align: right;
+}
+
 @container (max-width: 380px) {
   .match-row-result {
-    flex-direction: column;
+    flex-direction: column-reverse;
     align-items: flex-end;
     gap: 2px;
   }

@@ -167,13 +167,14 @@ final class SessionController extends Controller
     {
         $d = Input::read([
             'name' => 'sometimes|'.Input::NAME,
-            'settings' => 'sometimes|array:locale,theme,consentMode,statsVisibility,preferredDoubles,inputMode,confirmVisits,goals,programs',
+            'settings' => 'sometimes|array:locale,theme,consentMode,statsVisibility,preferredDoubles,inputMode,confirmVisits,lastSetupMinutes,goals,programs',
             'settings.locale' => 'sometimes|string|in:de,en',
             'settings.theme' => 'sometimes|string|in:system,light,dark',
             'settings.consentMode' => 'sometimes|string|in:auto,confirm',
             'settings.statsVisibility' => 'sometimes|string|in:members,private',
             'settings.inputMode' => 'sometimes|string|in:quick,detailed',
             'settings.confirmVisits' => 'sometimes|string|in:off,remote,always',
+            'settings.lastSetupMinutes' => 'sometimes|integer:strict|between:1,1440',
             'settings.preferredDoubles' => 'sometimes|array|list|max:21',
             'settings.preferredDoubles.*' => 'integer:strict|distinct|in:1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,25',
             'settings.goals' => 'sometimes|array|list|max:8',
@@ -206,11 +207,11 @@ final class SessionController extends Controller
         // Read again under a lock: another device may have changed another setting since this request began.
         [$me, $confirms] = DB::transaction(function () use ($user, $d) {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-            $before = $user->settings['confirmVisits'] ?? 'off';
+            $before = $user->settings['confirmVisits'] ?? User::DEFAULTS['confirmVisits'];
             $user->settings = ($d['settings'] ?? []) + $user->settings;
             $user->save();
 
-            return [$user->me(), ($user->settings['confirmVisits'] ?? 'off') !== $before];
+            return [$user->me(), ($user->settings['confirmVisits'] ?? User::DEFAULTS['confirmVisits']) !== $before];
         }, 3);
         if ($confirms) {
             // Somebody else may enter for this player on their device.

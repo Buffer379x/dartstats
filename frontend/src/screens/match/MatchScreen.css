@@ -755,6 +755,13 @@
   background: var(--surface);
 }
 
+/* This one is replaced by what is entered next. */
+.slot[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
 .entry {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 48px;

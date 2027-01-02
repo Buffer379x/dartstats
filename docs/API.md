@@ -33,14 +33,14 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | POST | `/links/inspect` | *öffentlich*. `{ token }` → `{ kind: 'register'\|'password_reset', guestName, expiresAt }`; ungültig → 404 |
 | POST | `/register` | *öffentlich*. `{ token, username, name, password, locale }` → `Session` |
 | POST | `/password-reset` | *öffentlich*. `{ token, password }` → 204 |
-| PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me`. `settings.goals` ersetzt alle Ziele, je Zeitraum und Art höchstens eines. `settings.programs` ersetzt alle eigenen Trainingsprogramme, höchstens 20 mit verschiedenen Namen. Jede `config` muss sich allein spielen lassen, bei zufälligen Resten ist `targets` leer. `settings.confirmVisits` (`off`, `remote`, `always`) sagt, ob vollständige Aufnahmen erst nach einer Bestätigung zählen |
+| PATCH | `/me` | `{ name?, settings? (Teilmenge) }` → `Me`. `settings.goals` ersetzt alle Ziele, je Zeitraum und Art höchstens eines. `settings.programs` ersetzt alle eigenen Trainingsprogramme, höchstens 20 mit verschiedenen Namen. Jede `config` muss sich allein spielen lassen, bei zufälligen Resten ist `targets` leer. `settings.confirmVisits` (`off`, `remote`, `always`) sagt, ob vollständige Aufnahmen erst nach einer Bestätigung zählen, voreingestellt `always`. `settings.lastSetupMinutes` (1 bis 1440, voreingestellt 60): so lange nach einem Match bietet die App dessen Aufstellung noch einmal an. `demo` in der Antwort: es gibt Testdaten |
 | PUT | `/me/username` | `{ username, password }` → `Me`. Verlangt das aktuelle Passwort (401 `invalid_credentials`), Großbuchstaben werden klein gespeichert, 409 `username_taken`. Sitzungen laufen weiter |
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/pulse` | `Pulse`: je Bereich eine Marke ohne eigene Bedeutung. Eine andere als zuvor heißt, dass sich dort etwas geändert hat, was ich sehen darf |
 | GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 40, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs`, `random` ist bei jeder Anfrage eine andere Auswahl. `total` zählt alle Legs dieser Regeln, auch die nicht mitgeschickten |
 | GET | `/me/ghosts/legs` | `{ legs: GhostLegChoice[], total }`: alle eigenen Legs zum Auswählen, 30 auf einmal. `rules` ist `config` aus `/me/ghosts` als JSON, `sort` `recent` oder `best`, `offset` die Zahl der schon geladenen. `against` nennt die Gegner und gehört nicht in `CreateMatchRequest` |
-| GET | `/me/last-match` | `LastMatch`: Regeln, Aufstellung und Ghost des zuletzt begonnenen eigenen Matches, 204 ohne eines. Ohne Turniere, ohne Training allein und ohne Matches, deren Teilnahme abgelehnt ist, also auch nach dem Zurücksetzen |
+| GET | `/me/last-match` | `LastMatch`: Regeln, Aufstellung und Ghost des zuletzt begonnenen eigenen Matches, 204 ohne eines. `playedAt` ist sein Ende oder die letzte Eingabe. Ohne Turniere, ohne Testdaten, ohne Training allein und ohne Matches, deren Teilnahme abgelehnt ist, also auch nach dem Zurücksetzen |
 | GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |
 | POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`, im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
 | DELETE | `/me/board` | 204, der Code gilt sofort nicht mehr |
@@ -59,7 +59,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | GET | `/players/{id}/achievements` | `Achievement[]`: je Art der beste Wert und fünf Stufen mit dem Match, in dem sie erstmals erreicht wurden. Sichtbar wie die Statistik, `matchId` nur in den eigenen Erfolgen, bei Turniersiegen immer `null` |
 | GET | `/rankings` | `RankingEntry[]`: die Kennzahlen aller Spieler mit Ergebnissen, berechnet wie in `PlayerStats`. Filter: `from`, `to`, `context`, `mode`. Ohne Plätze, die vergibt der Client je Kennzahl. Es fehlen archivierte Gäste und wer die eigene Statistik nur selbst sehen will; sich selbst sieht man immer |
 | POST | `/players/{guestId}/merge` | `{ into }` → 204. Alle Teilnahmen des Gasts gehen an das Profil `into`, der Gast verschwindet. Beide mit `canManage`, Administratoren in jedes Profil. 409 `claim_conflict` wie unten. Will der Besitzer von `into` Matches bestätigen, warten die Teilnahmen auf seine Zustimmung |
-| POST | `/players/{id}/reset` | 204. Allein oder nur gegen Dart Bot oder Ghost gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil, `canManage` oder Administrator |
+| POST | `/players/{id}/reset` | 204. Allein oder nur gegen Dart Bot oder Ghost gespielte Matches werden gelöscht, in gemeinsamen wird die eigene Teilnahme abgelehnt, laufende bleiben. Eigenes Profil mit `{ password }`, bei jedem Mal (422 ohne, 401 `invalid_credentials`). Andere mit `canManage` oder als Administrator nach `/me/confirm-password` |
 | GET | `/claims` | offene Zuordnungswünsche, die mich betreffen, `PlayerClaim[]` |
 | POST | `/players/{guestId}/claims` | „Dieser Gast bin ich“ → `PlayerClaim` |
 | POST | `/claims/{id}/approve` | durch Ersteller des Gasts oder Admin. 409 `claim_conflict`, wenn beide Profile im selben Match vorkommen |
@@ -78,6 +78,7 @@ Einladungs- und Reset-Links haben dieselbe Form (`/join#token`); `/links/inspect
 | POST | `/matches/{id}/events` | `AppendEventsRequest` → `MatchMeta` |
 | POST | `/matches/{id}/claim` | `{ deviceId, version?, leaseEpoch? }` → `MatchDetail`; übernimmt die Eingabe und erhöht `leaseEpoch`. Mit `version` oder `leaseEpoch` nur, wenn das Match noch diesen Stand hat, sonst 409 `version_conflict` oder `lease_lost` mit `match`, und die Eingabe bleibt, wo sie ist |
 | POST | `/matches/{id}/abort` | `{ deviceId, leaseEpoch }` → `MatchMeta`. Im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Solange Zusagen fehlen, von jedem ihrer Geräte |
+| POST | `/matches/{id}/close` | 204. Vom Ergebnis eines Remote-Matches zur Startseite: setzt `closed` in `MatchMeta`, und die anderen folgen. Nur beendet und bis eine Stunde danach. Wird das Ende zurückgenommen, fällt `closed` weg |
 | DELETE | `/matches/{id}` | nur `manage` |
 | PUT | `/matches/{id}/scorekeepers` | `{ userIds }` → `MatchMeta`, nur `manage` |
 | PUT | `/matches/{id}/participation` | `{ consent: 'accepted'\|'declined' }` für das eigene Profil |
@@ -160,7 +161,10 @@ Zu einem Dart-Set gehört ein Match, das in einem seiner Zeiträume begonnen hat
 | POST | `/admin/updates/check` | fragt GitHub neu ab → `UpdateStatus` |
 | POST | `/admin/updates/install` | `{ version }` → 202, sobald das Paket geprüft ist. Danach kurz 503; ob es geklappt hat, zeigen `/health` und `deployments` |
 | POST | `/admin/updates/rollback` | `{ version }` → 202. Zurück zu der Version, die `UpdateStatus.previous` nennt, jede andere ergibt 409 `rollback_unavailable`. Ablauf wie beim Update, ohne Download |
-| POST | `/admin/reset` | `{ guests }` → 204. Backup `pre-reset`, danach werden alle Matches gelöscht, mit `guests: true` auch alle Profile ohne Konto. 409 `data_changed`, wenn währenddessen gespielt wurde; dann ist nichts gelöscht |
+| GET | `/admin/test-data` | `TestData`: Anzahl der erfundenen Matches und Turniere |
+| POST | `/admin/test-data` | `{ part: 'matches'\|'knockout'\|'league', name? }` → `TestData`. Ein Teil je Anfrage: acht Matches oder ein Turnier, dafür ist `name` nötig |
+| DELETE | `/admin/test-data` | 204. Löscht nur Erfundenes. Echte Matches aus einem erfundenen Turnier bleiben |
+| POST | `/admin/reset` | `{ guests, accounts? }` → 204. Backup `pre-reset`, danach werden alle Matches gelöscht, mit `guests: true` auch alle Profile ohne Konto, mit `accounts: true` zusätzlich alle Konten außer dem eigenen. 409 `data_changed`, wenn währenddessen gespielt wurde; dann ist nichts gelöscht |
 | GET/POST | `/admin/backups` | Liste `BackupInfo[]` / Sicherung jetzt erstellen |
 | POST | `/admin/restore-code` | legt einen Code in einer Datei auf dem Webspace ab, gültig eine Stunde → `{ file }` |
 | POST | `/admin/backups/{name}/restore` | `{ code }` → 202, sobald das Backup geprüft ist. 422 `restore_code_wrong`, `backup_invalid`, 409 `update_running`; dann ist nichts verändert. Danach antwortet alles mit 503 `maintenance`, und jeder Aufruf erledigt einen Teil der Arbeit, bis `/health` wieder 200 liefert. Alle sind dann abgemeldet |
@@ -168,6 +172,6 @@ Zu einem Dart-Set gehört ein Match, das in einem seiner Zeiträume begonnen hat
 | GET | `/admin/backups/{name}/download` | ZIP ohne `.env` |
 | DELETE | `/admin/backups/{name}` | 204 |
 
-Rollenwechsel, Löschen, Zusammenführen, Zurücksetzen, Wiederherstellen, Reset-Links, Updates und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
+Rollenwechsel, Löschen, Zusammenführen, Zurücksetzen anderer, Testdaten, Wiederherstellen, Reset-Links, Updates und Backup-Downloads verlangen eine bestätigte Passworteingabe (`/me/confirm-password`), sonst 403 `password_confirmation_required`.
 
 Einladungen: `GET/POST /invitations`, `DELETE /invitations/{id}`. POST `{ role?, guestPlayerId?, expiresInDays? }` → `CreatedLink`. Mitglieder dürfen einladen, wenn `membersMayInvite` gesetzt ist, aber nur mit Rolle `user` und nur für eigene Gäste.

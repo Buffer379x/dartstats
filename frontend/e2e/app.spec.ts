@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoSidewaysScroll, PASSWORD, signIn } from './helpers'
+import { choosePlayers, expectNoSidewaysScroll, PASSWORD, signIn } from './helpers'
 
 test('wrong password is refused', async ({ page }) => {
   await page.goto('/')
@@ -158,9 +158,8 @@ test('a guest is merged into another player, whose values are then reset', async
     await expect(page.getByRole('button', { name })).toBeVisible()
   }
 
-  await page.goto('/play')
+  await choosePlayers(page, 'Ada', from)
   await page.getByRole('button', { name: '301', exact: true }).click()
-  await page.locator('.player-pool').getByRole('button', { name: from }).click()
   await page.getByRole('button', { name: 'Match starten' }).click()
   await expect(page).toHaveURL(/\/match\//)
   const match = page.url()
@@ -194,7 +193,8 @@ test('a guest is merged into another player, whose values are then reset', async
 test.describe('reset everything', () => {
   test.use({ serviceWorkers: 'block' })
 
-  test('an administrator is asked before everything is deleted', async ({ page }) => {
+  test('an administrator fills DartStats with test data and is asked before anything is deleted', async ({ page }) => {
+    test.slow()
     await signIn(page)
     // The other tests need the demo data. The deleting itself is tested in the backend.
     const asked: unknown[] = []
@@ -202,19 +202,72 @@ test.describe('reset everything', () => {
       asked.push(route.request().postDataJSON())
       await route.fulfill({ status: 204 })
     })
-    await page.goto('/admin?area=settings')
-    const open = page.getByRole('button', { name: 'Alles zurücksetzen' })
-    await open.click()
+    await page.goto('/admin?area=test-data')
+    // Nothing of it is to be seen without the password.
+    await expect(page.getByRole('button', { name: 'Zurücksetzen' })).toHaveCount(0)
+    await page.getByLabel('Passwort').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Öffnen' }).click()
+    const everything = page.getByRole('button', { name: 'Zurücksetzen' }).nth(1)
+    await everything.click()
     await page.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(asked).toEqual([])
-    await open.click()
-    await page.getByRole('dialog').getByText('Auch alle Gäste löschen').click()
+    await everything.click()
+    await page.getByRole('dialog').getByText('Auch alle anderen Konten löschen').click()
     await expectNoSidewaysScroll(page)
     await page.getByRole('dialog').getByRole('button', { name: 'Alles löschen' }).click()
-    await expect(page.getByText('Alles zurückgesetzt')).toBeVisible()
-    expect(asked).toEqual([{ guests: true }])
+    await expect(page.getByText('Zurückgesetzt', { exact: true })).toBeVisible()
+    expect(asked).toEqual([{ guests: true, accounts: true }])
+
+    await expect(page.getByText('Demo-Modus')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Erzeugen' }).click()
+    await expect(page.getByText('Testdaten erzeugt')).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByText(/^\d+ Matches, 2 Turniere$/)).toBeVisible()
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Demo-Modus' }).click()
+    await expect(page.getByRole('button', { name: 'Löschen' })).toBeVisible()
+    await expectNoSidewaysScroll(page)
+    await page.getByRole('button', { name: 'Löschen' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click()
+    await expect(page.getByRole('button', { name: 'Erzeugen' })).toBeVisible()
+    await expect(page.getByText('Demo-Modus')).toHaveCount(0)
   })
+})
+
+test('the own statistics are only reset with the password', async ({ page }) => {
+  await signIn(page, 'ben')
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Werte zurücksetzen' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Zurücksetzen' })).toBeDisabled()
+  await dialog.getByLabel('Passwort').fill('nicht das richtige')
+  await dialog.getByRole('button', { name: 'Zurücksetzen' }).click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+})
+
+test('the page about DartStats is there for everybody, in both languages', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Was kann DartStats?' }).click()
+  await expect(page).toHaveURL(/\/about$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Der ganze Dartabend auf einer Tafel' })).toBeVisible()
+  await expectNoSidewaysScroll(page)
+  // The leg can be finished, by the rules of the app.
+  for (const dart of ['T20', 'T20', 'Bull']) await page.getByRole('button', { name: `${dart} direkt eingeben` }).first().click()
+  await expect(page.getByText('Game Shot! 170, höher geht ein Checkout nicht.')).toBeVisible()
+  await page.getByRole('button', { name: 'Noch einmal' }).click()
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'The whole darts night on one scoreboard' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  const pictures = page.locator('.about-shot img:visible')
+  for (const picture of await pictures.all()) {
+    await picture.scrollIntoViewIfNeeded()
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  }
+  await expectNoSidewaysScroll(page)
+  await page.getByRole('link', { name: 'Sign in' }).first().click()
+  await expect(page.getByLabel('Username')).toBeVisible()
 })
 
 test.describe('update', () => {

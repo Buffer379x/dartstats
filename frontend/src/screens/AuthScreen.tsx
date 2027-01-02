@@ -135,6 +135,9 @@ export function AuthScreen({ bannerMessage }: { bannerMessage?: string | null })
         <Link to="/tv" className="btn btn-ghost btn-full">
           {t('codes.tvEntry')}
         </Link>
+        <Link to="/about" className="btn btn-ghost btn-full">
+          {t('auth.about')}
+        </Link>
       </div>
     </main>
   )

@@ -4,6 +4,31 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.14.0] - 2027-01-02
+
+### Neu
+
+- Seite `/about`: stellt DartStats auf Deutsch und Englisch vor, mit Bildern aus der App und einem Leg zum Ausprobieren. Sie ist ohne Anmeldung erreichbar und zeigt keine eigenen Daten
+- Bereich „Testdaten“ in der Verwaltung, mit dem Passwort geschützt: erfindet auf Knopfdruck Matches, Trainings, ein K.-o.-Turnier und eine Liga für die vorhandenen Spieler und löscht genau diese wieder. Solange es sie gibt, steht auf allen Geräten „Demo-Modus“
+- Alles zurücksetzen gibt es dort in zwei Stufen: nur die Werte, oder auch die Gäste und auf Wunsch alle anderen Konten
+- „Wie zuletzt“ auf der Seite für ein neues Match trägt Spieler und Einstellungen des letzten Matches ein. Der Button erscheint nur eine Zeit lang nach einem Match, im Profil einstellbar, voreingestellt sind 60 Minuten
+
+### Geändert
+
+- Ein einzelner Dart lässt sich an seinem Platz ändern: antippen, neu eingeben, fertig. Bisher rückte der neue Dart ans Ende
+- „Eingabe bestätigen“ steht für alle auf „Immer“, auch für bestehende Konten. Im Profil lässt es sich ändern
+- Nach einem Remote-Match gilt „Zur Startseite“ für alle, die noch das Ergebnis ansehen, ebenso eine Revanche
+- Einladungen zu einem Remote-Match erscheinen nach ein bis zwei Sekunden statt nach drei bis fünf, und das Match beginnt schneller, wenn jemand zusagt
+- Ein neues Match beginnt leer, ohne ausgewählte Spieler. „Wie zuletzt starten“ auf der Startseite ist entfallen
+- Erklärungen stehen hinter einem Fragezeichen statt auf der Seite
+- Gäste tragen ein orangefarbenes Kennzeichen
+- In Listen steht „Sieg“ oder „Niederlage“ vor dem Ergebnis, damit die Ergebnisse untereinander stehen. Das eigene steht immer links
+- Die eigenen Werte zurücksetzen verlangt jedes Mal das Passwort
+
+### Behoben
+
+- Bei englischer Browsersprache war die Anmeldeseite für Screenreader als deutsch ausgezeichnet
+
 ## [0.13.0] - 2027-01-02
 
 ### Neu

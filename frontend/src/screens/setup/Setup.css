@@ -39,12 +39,15 @@
   gap: 0;
 }
 
-.block-rows > .lineup-row {
+.block-rows > .lineup-row > .btn:last-child {
   margin-right: calc(-1 * var(--sp-3));
 }
 
 .lineup-name {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
   font-weight: 600;
   line-height: var(--leading-tight);
 }

@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../../api/endpoints', () => ({ api: mocks.api }))
 vi.mock('../../app/session', () => ({
-  useMe: () => ({ id: 1, name: 'Ada', playerId: 'p-ada' }),
+  useMe: () => ({ id: 1, name: 'Ada', playerId: 'p-ada', settings: { lastSetupMinutes: 30 } }),
   useSession: () => ({ state: { status: 'ready', offline: false } }),
 }))
 vi.mock('../../app/players', () => ({
@@ -42,6 +42,7 @@ const show = () =>
       </ToastProvider>
     </QueryClientProvider>,
   )
+const ada = async () => userEvent.click(await screen.findByRole('button', { name: /^Ada/ }))
 const ghost = () => screen.findByRole('button', { name: /^Ghost/ })
 
 beforeEach(async () => {
@@ -72,6 +73,7 @@ it('has no ghost to offer before the first leg, nor for rules without one', asyn
 it('throws random legs unless others are chosen, ten at most, in the order in which they were chosen', async () => {
   const user = userEvent.setup()
   show()
+  await ada()
   await waitFor(async () => expect(await ghost()).toBeEnabled())
   await user.click(await ghost())
   expect(screen.getByRole('button', { name: 'Zufällig' })).toHaveAttribute('aria-pressed', 'true')
@@ -88,10 +90,23 @@ it('throws random legs unless others are chosen, ten at most, in the order in wh
   expect(sent.ghost).toEqual({ kind: 'chosen', legs: [2, 0, 3, 4, 5, 6, 7, 8, 9].map((i) => legs[i]) })
 })
 
-it('begins with the legs that were chosen the last time', async () => {
-  const last: LastMatch = { startedAt: '2026-12-31T10:00:00.000Z', config, remote: false, ghost: { kind: 'chosen', legs: [legs[3]] }, sides: [{ name: null, playerIds: ['p-ada'] }, { name: null, playerIds: [GHOST_ID] }] }
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+
+it('begins empty and offers what was played last for as long as the account wants', async () => {
+  const last: LastMatch = { startedAt: ago(90), playedAt: ago(29), config, remote: false, ghost: { kind: 'chosen', legs: [legs[3]] }, sides: [{ name: null, playerIds: ['p-ada'] }, { name: null, playerIds: [GHOST_ID] }] }
+  mocks.api.lastMatch.mockResolvedValue({ ...last, playedAt: ago(31) })
+  show()
+  expect(await screen.findByRole('button', { name: 'Match starten' })).toBeDisabled()
+  await waitFor(() => expect(mocks.api.lastMatch).toHaveBeenCalled())
+  expect(screen.queryByRole('button', { name: 'Wie zuletzt' })).toBeNull()
+  cleanup()
+  await vault.remove('last-match')
   mocks.api.lastMatch.mockResolvedValue(last)
   show()
+  await userEvent.click(await screen.findByRole('button', { name: 'Wie zuletzt' }))
+  // Only filled in. The match is begun by whoever plays it.
+  expect(mocks.startMatch).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Match starten' })).toBeEnabled()
   expect(await screen.findByText(/^1 Leg, Average/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Auswahl ändern' }))
   expect((await screen.findAllByRole('button', { name: /gegen Cleo/ })).map((row) => row.getAttribute('aria-pressed')).indexOf('true')).toBe(3)

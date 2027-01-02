@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Hint } from './Hint'
 import { IconOffline, TopicMark, type Topic } from './icons'
 import './primitives.css'
 
@@ -42,11 +43,14 @@ export function Block({ className = '', ...props }: HTMLAttributes<HTMLDivElemen
 export function Section({
   title,
   topic,
+  hint,
   aside,
   className = '',
   children,
 }: {
   title?: string
+  /** Behind a question mark beside the heading. */
+  hint?: ReactNode
   /** What the figures on it are about. Marks the heading. */
   topic?: Topic
   /** Next to the heading: a link, a button or a short remark. */
@@ -61,6 +65,7 @@ export function Section({
           <div className="section-name">
             {topic ? <TopicMark topic={topic} /> : null}
             <h2 className="section-title">{title}</h2>
+            {hint ? <Hint about={title}>{hint}</Hint> : null}
           </div>
           {aside}
         </div>
@@ -76,7 +81,7 @@ export function Setting({ label, hint, wide = false, htmlFor, children }: { labe
     <div className="setting">
       <div className="setting-text">
         {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
-        {hint ? <span className="setting-hint">{hint}</span> : null}
+        {hint ? <Hint about={label}>{hint}</Hint> : null}
       </div>
       <div className={`setting-control ${wide ? 'setting-wide' : ''}`}>{children}</div>
     </div>
@@ -87,6 +92,12 @@ export type Outcome = 'won' | 'lost' | 'live' | 'neutral'
 
 export function OutcomeTag({ outcome, children }: { outcome: Outcome; children: ReactNode }) {
   return <span className={`outcome outcome-${outcome}`}>{children}</span>
+}
+
+/** Somebody without an account. Stands out, so that nobody takes them for a member. */
+export function GuestTag() {
+  const { t } = useTranslation()
+  return <span className="guest-tag">{t('common.guest')}</span>
 }
 
 /** A state in one word. Colour only where something has to be noticed. */
@@ -123,12 +134,16 @@ export function Figure({
 export function Field({
   label,
   htmlFor,
+  explanation,
   hint,
   error,
   children,
 }: {
   label: string
   htmlFor?: string
+  /** Behind a question mark. */
+  explanation?: ReactNode
+  /** What to watch out for while typing. */
   hint?: string
   error?: string | null
   children: ReactNode
@@ -137,9 +152,10 @@ export function Field({
   const Label = htmlFor ? 'label' : 'span'
   return (
     <div className="field">
-      <Label className="field-label" htmlFor={htmlFor}>
-        {label}
-      </Label>
+      <div className="field-label">
+        <Label htmlFor={htmlFor}>{label}</Label>
+        {explanation ? <Hint about={label}>{explanation}</Hint> : null}
+      </div>
       {children}
       {error ? (
         <span className="field-error" role="alert">
@@ -179,7 +195,8 @@ export function Toggle({
     <div className="toggle-row">
       <div className="setting-text">
         <label htmlFor={id}>{label}</label>
-        {hint ? <span id={id ? `${id}-hint` : undefined} className="setting-hint">{hint}</span> : null}
+        {hint ? <Hint about={label}>{hint}</Hint> : null}
+        {hint && id ? <span id={`${id}-hint`} hidden>{hint}</span> : null}
       </div>
       <button
         id={id}
@@ -261,12 +278,14 @@ export function Choices<T extends string>({
 
 export function Stepper({
   label,
+  hint,
   value,
   min,
   max,
   onStep,
 }: {
   label: string
+  hint?: ReactNode
   value: number
   min: number
   max: number
@@ -274,7 +293,10 @@ export function Stepper({
 }) {
   return (
     <div className="stepper-row">
-      <span>{label}</span>
+      <span className="setting-text">
+        {label}
+        {hint ? <Hint about={label}>{hint}</Hint> : null}
+      </span>
       <div className="stepper" role="group" aria-label={label}>
         <button type="button" className="stepper-btn" aria-label={`${label} -`} disabled={value <= min} onClick={() => onStep(-1)}>
           −

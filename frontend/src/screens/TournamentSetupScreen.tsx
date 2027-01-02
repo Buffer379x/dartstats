@@ -12,7 +12,7 @@ import { errorText, fmtDate } from '../ui/format'
 import { IconArrowUp, IconClose, IconPlus, IconShuffle } from '../ui/icons'
 import { PageHeader } from '../ui/PageHeader'
 import {
-  Block, Button, ErrorState, Field, LoadingState, Notice, OfflineBanner, Section, SegmentedControl, TextInput, Toggle,
+  Block, Button, ErrorState, Field, GuestTag, LoadingState, Notice, OfflineBanner, Section, SegmentedControl, TextInput, Toggle,
 } from '../ui/primitives'
 import { shuffled } from '../ui/shuffled'
 import { useToast } from '../ui/Toast'
@@ -141,7 +141,7 @@ function TournamentSetup({ previous }: { previous?: Tournament }) {
       {offline ? <OfflineBanner message={t('tournament.needsConnection')} /> : null}
       <div className="setup">
         <div className="setup-side">
-          <Section title={t('tournament.single')}>
+          <Section title={t('tournament.single')} hint={t(kind === 'knockout' ? 'tournament.knockoutHint' : 'tournament.leagueHint')}>
           <Field label={t('tournament.name')} htmlFor="tournament-name">
             <TextInput id="tournament-name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
@@ -158,11 +158,7 @@ function TournamentSetup({ previous }: { previous?: Tournament }) {
                   ]}
                 />
               )}
-              <p className="muted">
-                {previous && open > 0
-                  ? t('tournament.nextSeasonOpen', { season: previous.season, count: open })
-                  : t(kind === 'knockout' ? 'tournament.knockoutHint' : 'tournament.leagueHint')}
-              </p>
+              {previous && open > 0 ? <p className="muted">{t('tournament.nextSeasonOpen', { season: previous.season, count: open })}</p> : null}
               {kind === 'league' ? (
                 <Block className="block-rows">
                   <Toggle id="tournament-twice" label={t('tournament.twice')} checked={twice} onChange={setTwice} />
@@ -182,6 +178,7 @@ function TournamentSetup({ previous }: { previous?: Tournament }) {
         <div className="setup-side">
           <Section
             title={t('newMatch.participants')}
+            hint={kind === 'knockout' ? t('tournament.seeds') : undefined}
             aside={
               line.length > 1 ? (
                 <Button variant="ghost" size="sm" className="aside-btn" onClick={() => setChosen(shuffled(ids))}>
@@ -198,11 +195,14 @@ function TournamentSetup({ previous }: { previous?: Tournament }) {
             ) : (
               <div className="stack">
                 <Block className="block-rows">
-                  <Toggle id="tournament-pairs" label={t('tournament.pairs')} checked={pairs} onChange={setPairs} />
+                  <Toggle id="tournament-pairs" label={t('tournament.pairs')} hint={t('tournament.pairsHint')} checked={pairs} onChange={setPairs} />
                   {line.map((p, i) => (
                     <div key={p.id} className={`lineup-row ${pairs && i % 2 === 1 ? 'pair-second' : ''}`}>
                       <span className="grow">
-                        <span className="lineup-name truncate">{pairs ? p.name : `${i + 1}. ${p.name}`}</span>
+                        <span className="lineup-name">
+                          <span className="truncate">{pairs ? p.name : `${i + 1}. ${p.name}`}</span>
+                          {p.type === 'guest' ? <GuestTag /> : null}
+                        </span>
                         {pairs && i % 2 === 0 ? <span className="small muted">{t('newMatch.teamName', { index: i / 2 + 1 })}</span> : null}
                       </span>
                       {i > 0 ? (
@@ -222,16 +222,13 @@ function TournamentSetup({ previous }: { previous?: Tournament }) {
                   ))}
                 </Block>
                 {gone.length > 0 ? <p className="small muted">{t('tournament.gone', { names: gone.map((m) => m.name).join(', ') })}</p> : null}
-                {line.length > 1 && (pairs || kind === 'knockout') ? (
-                  <p className="small muted">{t(pairs ? 'tournament.pairsHint' : 'tournament.seeds')}</p>
-                ) : null}
                 {free.length > 0 ? (
                   <Field label={t('newMatch.addPlayer')}>
                     <div className="player-pool">
                       {free.map((p) => (
                         <button key={p.id} type="button" className="chip" onClick={() => setChosen([...ids, p.id])}>
                           <span className="grow truncate">{p.name}</span>
-                          {p.type === 'guest' ? <span className="small muted">{t('common.guest')}</span> : null}
+                          {p.type === 'guest' ? <GuestTag /> : null}
                           <IconPlus size={16} />
                         </button>
                       ))}

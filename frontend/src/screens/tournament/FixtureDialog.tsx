@@ -56,10 +56,7 @@ export function FixtureDialog({ tournament, fixture, offline, busy, canBeRemote,
             </div>
           </Section>
           {canBeRemote && !offline ? (
-            <div>
-              <Toggle id="fixture-remote" label={t('newMatch.remote')} checked={remote} onChange={setRemote} />
-              <p className="small muted">{t('newMatch.remoteHint')}</p>
-            </div>
+            <Toggle id="fixture-remote" label={t('newMatch.remote')} hint={t(remote ? 'newMatch.remoteOn' : 'newMatch.remoteHint')} checked={remote} onChange={setRemote} />
           ) : null}
           {tournament.canManage && !offline ? (
             <Button variant="ghost" full onClick={() => setDeciding(true)}>

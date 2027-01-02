@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -138,7 +138,7 @@ describe('QuickKeypad', () => {
 })
 
 describe('DetailedInput', () => {
-  it('supports modifiers, single-dart removal, and auto-commits on 3rd dart or finish', async () => {
+  it('supports modifiers, takes a single dart out, and auto-commits on 3rd dart or finish', async () => {
     const user = userEvent.setup()
     const onCommit = vi.fn()
 
@@ -157,8 +157,8 @@ describe('DetailedInput', () => {
 
     // Throw S10, then remove it, then finish with D20 on first dart (auto-commits without padding)
     await user.click(screen.getByRole('button', { name: '10' }))
-    const removeBtn = screen.getByRole('button', { name: /Dart entfernen S10/ })
-    await user.click(removeBtn)
+    await user.click(screen.getByRole('button', { name: 'Dart 1, S10, ändern' }))
+    await user.click(screen.getByRole('button', { name: 'Dart entfernen' }))
 
     await user.click(screen.getByRole('button', { name: 'Double' }))
     await user.click(screen.getByRole('button', { name: 'D20' }))
@@ -200,6 +200,44 @@ describe('DetailedInput', () => {
     })
   })
 
+  it('puts another dart in the place of the one that is changed, and cuts off what comes after the end', async () => {
+    const user = userEvent.setup()
+    const onCommit = vi.fn()
+    const show = (before: number) =>
+      render(
+        <DetailedInput confirm={() => null} onBoard={false} onSwitch={vi.fn()} participant="p1" before={before} opened config={x01Double} canUndo={false} onCommit={onCommit} onUndo={vi.fn()} />,
+        { wrapper: ToastProvider },
+      )
+    const done = async () => {
+      const button = await screen.findByRole('button', { name: 'Fertig' })
+      await waitFor(() => expect(button).toBeEnabled())
+      return button
+    }
+    const slots = () => screen.getAllByRole('button', { name: /^Dart \d, .*ändern$/ }).map((b) => b.textContent)
+
+    show(501)
+    for (const number of ['1', '2', '3']) await user.click(screen.getByRole('button', { name: number }))
+    await user.click(screen.getByRole('button', { name: 'Dart 1, S1, ändern' }))
+    expect(screen.getByRole('button', { name: 'Dart 1, S1, ändern' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: '19' }))
+    expect(slots()).toEqual(['19', '2', '3'])
+    // Touched twice it stays what it was.
+    await user.click(screen.getByRole('button', { name: 'Dart 2, S2, ändern' }))
+    await user.click(screen.getByRole('button', { name: 'Dart 2, S2, ändern' }))
+    await user.click(await done())
+    expect(onCommit).toHaveBeenLastCalledWith({ participant: 'p1', kind: 'darts', darts: ['S19', 'S2', 'S3'] })
+    cleanup()
+
+    // 20, 10 and 1 leave 9. With a double 20 as the first one the leg is over, and nobody threw on.
+    show(40)
+    for (const number of ['20', '10', '1']) await user.click(screen.getByRole('button', { name: number }))
+    await user.click(screen.getByRole('button', { name: 'Dart 1, S20, ändern' }))
+    await user.keyboard('d20{Enter}')
+    expect(slots()).toEqual(['D20'])
+    await user.click(await done())
+    expect(onCommit).toHaveBeenLastCalledWith({ participant: 'p1', kind: 'darts', darts: ['D20'] })
+  })
+
   it('takes back dart by dart before it touches the previous visit', async () => {
     const user = userEvent.setup()
     const onUndo = vi.fn()
@@ -209,7 +247,7 @@ describe('DetailedInput', () => {
     )
     await user.click(screen.getByRole('button', { name: '5' }))
     await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
-    expect(screen.queryByRole('button', { name: /Dart entfernen/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Dart \d, .*ändern$/ })).toBeNull()
     await user.keyboard('t20')
     await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
     expect(onUndo).not.toHaveBeenCalled()
@@ -225,7 +263,7 @@ describe('DetailedInput', () => {
       { wrapper: ToastProvider },
     )
     await user.keyboard('120{Enter}t25{Enter}')
-    expect(screen.queryByRole('button', { name: /Dart entfernen/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Dart \d, .*ändern$/ })).toBeNull()
     await user.keyboard('t20{Enter}20{Enter}50{Enter}')
     expect(onCommit).toHaveBeenCalledWith({ participant: 'p1', kind: 'darts', darts: ['T20', 'S20', 'DB'] })
   })
@@ -318,7 +356,9 @@ describe('NewMatchScreen validation', () => {
       </QueryClientProvider>,
     )
 
-    // Add Ben and Cleo -> 3 sides -> Best of must be disabled
+    // Nobody is chosen beforehand. Ada, Ben and Cleo -> 3 sides -> Best of must be disabled
+    await user.click(await screen.findByRole('button', { name: /Ada/ }))
+    expect(screen.getByRole('button', { name: 'Best of' })).toBeEnabled()
     await user.click(await screen.findByRole('button', { name: /Ben/ }))
     await user.click(screen.getByRole('button', { name: /Cleo/ }))
     expect(screen.getByRole('button', { name: 'Best of' })).toBeDisabled()

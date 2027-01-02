@@ -34,9 +34,13 @@ export interface MatchView {
   movedTo: string | null
 }
 
+/** While everybody looks at it until the last one has accepted. */
+const POLL_WAITING = 1_000
 const POLL_FAST = 2_000
 const POLL_SLOW = 5_000
 const SLOW_AFTER = 60_000
+/** After the end of a match that everybody plays on their own device. What one of them does next concerns the others. */
+const RESULT_FAST = 300_000
 const RETRY_MIN = 2_000
 const RETRY_MAX = 60_000
 
@@ -318,6 +322,15 @@ export class MatchSession {
     await this.persist()
   }
 
+  /** Goes home from the result and takes the others along. Nobody waits for that, and without a connection they stay. */
+  async close(): Promise<void> {
+    const { meta } = this.require()
+    if (!meta.remote || meta.closed) return
+    // The last visit may still be on its way.
+    await this.flush()
+    await api.closeMatch(this.id).catch(() => undefined)
+  }
+
   /** Says whether this account takes part in a match that waits for it. */
   async answer(consent: Exclude<Consent, 'pending'>): Promise<void> {
     await api.setParticipation(this.id, consent)
@@ -490,14 +503,14 @@ export class MatchSession {
       return
     } else if (now.meta.status === 'finished') {
       // The end can be taken back on the scoring device. Those who watch have to see that, and everybody a rematch
-      // that begins on the device of somebody else.
-      if (now.meta.controllerDeviceId !== deviceId() || this.view.otherTab || now.meta.remote) this.schedule(POLL_SLOW)
+      // that begins on the device of somebody else, or that they have gone home.
+      if (now.meta.remote) this.schedule(Date.now() - this.lastChange > RESULT_FAST ? POLL_SLOW : POLL_FAST)
+      else if (now.meta.controllerDeviceId !== deviceId() || this.view.otherTab) this.schedule(POLL_SLOW)
     } else if (this.holdsLease() && !this.view.otherTab && (!now.meta.remote || isUnsynced(now))) {
       // The scoring device only has to notice a takeover.
       this.schedule(isUnsynced(now) ? 0 : 15_000)
     } else {
-      // Everybody sits there and looks at it until the last one has accepted.
-      this.schedule(!now.meta.waiting && Date.now() - this.lastChange > SLOW_AFTER ? POLL_SLOW : POLL_FAST)
+      this.schedule(now.meta.waiting ? POLL_WAITING : Date.now() - this.lastChange > SLOW_AFTER ? POLL_SLOW : POLL_FAST)
     }
   }
 

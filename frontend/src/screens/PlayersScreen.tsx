@@ -13,7 +13,7 @@ import { LinkDialog } from '../ui/LinkDialog'
 import { useLayout } from '../ui/layout'
 import { Modal } from '../ui/Modal'
 import { PageHeader } from '../ui/PageHeader'
-import { Block, Button, ErrorState, Field, LoadingState, OfflineBanner, Section, Tag, TextInput, Toggle } from '../ui/primitives'
+import { Block, Button, ErrorState, Field, GuestTag, LoadingState, OfflineBanner, Section, Tag, TextInput, Toggle } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
 import { MergeDialog, ResetPlayerDialog } from './PlayerData'
 
@@ -198,6 +198,7 @@ export function PlayersScreen() {
                 {guests.map((g) => (
                   <button key={g.id} type="button" className="menu-row" onClick={() => setOpenGuest(g.id)}>
                     <span className="grow truncate">{g.name}</span>
+                    <GuestTag />
                     {g.archived ? <Tag>{t('common.archived')}</Tag> : null}
                     <IconMore size={20} />
                   </button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import i18n from '../i18n'
@@ -26,6 +26,9 @@ import { ToastProvider } from '../ui/Toast'
 import { PwaProvider } from './pwaContext'
 import { SessionProvider, useSession } from './session'
 import { Shell } from './Shell'
+
+/** Hardly anybody who uses the app comes by here. */
+const AboutScreen = lazy(() => import('../screens/AboutScreen').then((m) => ({ default: m.AboutScreen })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -58,6 +61,7 @@ function AppRoutes() {
         element={<JoinScreen onPasswordResetDone={(msg) => setAuthBanner(msg)} />}
       />
       <Route path="/tv" element={<TvScreen />} />
+      <Route path="/about" element={<Suspense><AboutScreen /></Suspense>} />
       <Route
         path="*"
         element={

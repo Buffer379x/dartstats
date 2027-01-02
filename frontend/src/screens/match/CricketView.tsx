@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MatchMeta, ScoreMeta } from '../../api/types'
 import {
@@ -12,6 +12,7 @@ import { sideDisplayName } from '../../ui/matchHelpers'
 import { ConfirmVisit, type Confirm } from './ConfirmVisit'
 import { DartSlots, type Redo } from './DartSlots'
 import { BoardInput, BoardKey, type OnBoard } from './DetailedInput'
+import { useVisitDarts } from './useVisitDarts'
 import { isComplete } from './visitLogic'
 
 /** One, two, three hits as on a chalkboard: a stroke, a cross, a cross in a circle. */
@@ -118,32 +119,32 @@ export function CricketInput({
   onBusyChange,
 }: DartInputProps) {
   const { t } = useTranslation()
-  const [darts, setDarts] = useState<DartCode[]>([])
+  const { darts, at, before, including, put, choose, takeOut } = useVisitDarts()
 
   useEffect(() => {
     onBusyChange?.(darts.length > 0)
   }, [darts.length, onBusyChange])
 
+  // The board shows what counted before the dart that is being replaced.
+  const upTo = before.length
   useEffect(() => {
-    onPreviewChange?.(darts)
-  }, [darts, onPreviewChange])
+    onPreviewChange?.(darts.slice(0, upTo))
+  }, [darts, upTo, onPreviewChange])
 
   const visit: DartsVisitInput = { participant, kind: 'darts', darts }
-  const complete = useMemo(() => confirm !== undefined && darts.length > 0 && isComplete(meta, events, participant, darts), [confirm, darts, meta, events, participant])
+  const complete = useMemo(() => confirm !== undefined && at === null && darts.length > 0 && isComplete(meta, events, participant, darts), [confirm, at, darts, meta, events, participant])
 
-  const addDart = useCallback(
-    (code: DartCode) => {
-      if (disabled || complete) return
-      const next = [...darts, code]
-      if (!confirm && isComplete(meta, events, participant, next)) {
-        onCommit({ participant, kind: 'darts', darts: next })
-        setDarts([])
-      } else {
-        setDarts(next)
-      }
-    },
-    [disabled, darts, complete, confirm, meta, events, onCommit, participant],
-  )
+  const addDart = (code: DartCode) => {
+    if (disabled || complete) return
+    const over = (all: DartCode[]) => isComplete(meta, events, participant, all)
+    const next = including(code, over)
+    if (!confirm && over(next)) {
+      onCommit({ participant, kind: 'darts', darts: next })
+      put([])
+    } else {
+      put(next)
+    }
+  }
 
   return (
     <div className="score-input">
@@ -152,7 +153,9 @@ export function CricketInput({
         disabled={disabled}
         canUndo={canUndo}
         redo={redo}
-        onRemove={(index) => setDarts((prev) => prev.filter((_, i) => i !== index))}
+        at={at}
+        onChoose={choose}
+        onTakeOut={takeOut}
         onUndo={onUndo}
       />
 

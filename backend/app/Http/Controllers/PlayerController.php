@@ -16,6 +16,7 @@ use App\Services\Rankings;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Symfony\Component\HttpFoundation\Response;
 
 final class PlayerController extends Controller
@@ -207,8 +208,14 @@ final class PlayerController extends Controller
 
     public function reset(string $id): Response
     {
-        Access::confirmed();
         $id = strtolower($id);
+        if ($id === Auth::user()->profile()->id) {
+            // Everything one has played is at stake. That it is really them is asked each time.
+            $d = Input::read(['password' => 'required|string|max:1024']);
+            ApiError::ensure(Hash::check($d['password'], Auth::user()->password), 'invalid_credentials', 401);
+        } else {
+            Access::confirmed();
+        }
         DB::transaction(function () use ($id) {
             $p = PlayerData::lock([$id])[$id];
             abort_unless($p->user_id === Auth::id() || $this->player($p)['canManage'] || Auth::user()->role === 'admin', 403);

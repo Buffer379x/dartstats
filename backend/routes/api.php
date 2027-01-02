@@ -30,7 +30,7 @@ Route::middleware('access')->group(function () {
     Route::get('players/{id}/stats', [Controllers\PlayerController::class, 'stats'])->whereUuid('id');
     Route::get('players/{id}/achievements', [Controllers\PlayerController::class, 'achievements'])->whereUuid('id');
     Route::post('players/{id}/merge', [Controllers\PlayerController::class, 'merge'])->whereUuid('id');
-    Route::post('players/{id}/reset', [Controllers\PlayerController::class, 'reset'])->whereUuid('id');
+    Route::post('players/{id}/reset', [Controllers\PlayerController::class, 'reset'])->whereUuid('id')->middleware('throttle:10,1,player-reset');
     Route::get('claims', [Controllers\PlayerController::class, 'claims']);
     Route::post('players/{id}/claims', [Controllers\PlayerController::class, 'claim'])->whereUuid('id');
     Route::post('claims/{id}/approve', [Controllers\PlayerController::class, 'approve'])->whereNumber('id');
@@ -44,6 +44,7 @@ Route::middleware('access')->group(function () {
     Route::post('matches/{id}/events', [Controllers\MatchController::class, 'append'])->whereUuid('id');
     Route::post('matches/{id}/claim', [Controllers\MatchController::class, 'claim'])->whereUuid('id');
     Route::post('matches/{id}/abort', [Controllers\MatchController::class, 'abort'])->whereUuid('id');
+    Route::post('matches/{id}/close', [Controllers\MatchController::class, 'close'])->whereUuid('id');
     Route::delete('matches/{id}', [Controllers\MatchController::class, 'destroy'])->whereUuid('id');
     Route::put('matches/{id}/scorekeepers', [Controllers\MatchController::class, 'scorekeepers'])->whereUuid('id');
     Route::put('matches/{id}/participation', [Controllers\MatchController::class, 'participation'])->whereUuid('id');
@@ -75,6 +76,9 @@ Route::prefix('admin')->middleware('access:admin')->group(function () {
     Route::post('updates/rollback', [Controllers\AdminController::class, 'rollback'])->middleware('throttle:10,1,update');
     Route::post('updates/install', [Controllers\AdminController::class, 'install'])->middleware('throttle:10,1,update');
     Route::post('reset', [Controllers\AdminController::class, 'reset'])->middleware('throttle:5,1,data-reset');
+    Route::get('test-data', [Controllers\AdminController::class, 'testData']);
+    Route::post('test-data', [Controllers\AdminController::class, 'invent'])->middleware('throttle:60,1,test-data');
+    Route::delete('test-data', [Controllers\AdminController::class, 'clear']);
     Route::get('backups', [Controllers\BackupController::class, 'index']);
     Route::post('backups', [Controllers\BackupController::class, 'store']);
     Route::get('backups/{name}/download', [Controllers\BackupController::class, 'download']);

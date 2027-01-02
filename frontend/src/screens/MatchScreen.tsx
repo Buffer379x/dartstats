@@ -149,6 +149,27 @@ function MatchScreenInner({ id }: { id: string }) {
     session.answer('accepted').catch(() => undefined)
   }, [comes, invited, session])
 
+  // What the others do once it is over goes for everybody who still looks at the result: one goes home, or the next
+  // match begins. Only what happens now, so that an old result can be looked at in peace.
+  const followed = useRef<{ closed: boolean; rematch: string | null } | null>(null)
+  const over = live?.status === 'finished' && ownConsent !== undefined
+  const known = live !== undefined
+  const closed = live?.closed === true
+  const rematch = live?.rematch ?? null
+  useEffect(() => {
+    if (!known) return
+    followed.current ??= { closed, rematch }
+    const before = followed.current
+    // Nobody is torn from what they are writing.
+    if (!over || busyAction || chat.open) return
+    if (rematch !== null && rematch !== before.rematch) void navigate(`/match/${rematch}`, { state: coming(me.id) })
+    else if (closed && !before.closed) {
+      toast.show(t('match.closedByOther'))
+      void navigate('/')
+    }
+    followed.current = { closed, rematch }
+  }, [known, over, closed, rematch, busyAction, chat.open, me.id, navigate, toast, t])
+
   useEffect(() => {
     if (!event) return
     const timer = setTimeout(() => setEvent(null), event.legWon ? 3200 : 1400)
@@ -560,7 +581,7 @@ function MatchScreenInner({ id }: { id: string }) {
   const idle = locked || waiting || waitsForOthers
   const throwing = meta.sides.flatMap((s) => s.members).find((m) => m.id === state.thrower)
   // Every account decides for itself. For a guest that is whoever enters.
-  const own = me.settings.confirmVisits
+  const own = me.settings.confirmVisits ?? 'always'
   const wanted = throwing?.type === 'user' && throwing.playerId !== me.playerId ? throwing.confirm === true : own === 'always' || (own === 'remote' && meta.remote)
   const wantsConfirm = entering ? confirming : wanted
   if (confirming !== wantsConfirm) setConfirming(wantsConfirm)
@@ -745,7 +766,10 @@ function MatchScreenInner({ id }: { id: string }) {
           canUndo={canUndo}
           onUndo={handleUndo}
           onRematch={handleRematch}
-          onBackHome={() => navigate('/')}
+          onBackHome={() => {
+            if (ownConsent !== undefined) void session.close()
+            navigate('/')
+          }}
           onTournament={meta.tournament ? () => navigate(`/tournaments/${meta.tournament!.id}`) : undefined}
           rematchBusy={busyAction}
           rematchBegun={Boolean(view.match.meta.rematch)}

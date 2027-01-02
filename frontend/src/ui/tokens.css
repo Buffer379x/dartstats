@@ -40,6 +40,9 @@
   --text-base: 1.0625rem; /* 17 */
   --text-lg: 1.25rem;     /* 20 */
   --text-xl: 1.75rem;     /* 28 */
+  /* Only for the page that introduces the app, /about */
+  --text-headline: clamp(1.75rem, 3.4vw, 2.75rem);
+  --text-display: clamp(2.375rem, 6vw, 4.25rem);
 
   /* Figures in lines and tables: the text face, strong, all digits equally wide. */
   --num-sm: var(--text-md);
@@ -173,6 +176,9 @@
   --danger-soft: #42231F;
   --warning: #E3AE45;
   --warning-soft: #3A2F18;
+  /* Somebody without an account */
+  --guest: #F0A04B;
+  --guest-soft: #3D2A16;
 
   --scrim: rgba(0, 0, 0, 0.6);
   --focus: #8FE0BC;
@@ -247,6 +253,8 @@
   --danger-soft: #F7E1DE;
   --warning: #835500;
   --warning-soft: #F5E9CF;
+  --guest: #93450A;
+  --guest-soft: #FBE6D2;
 
   --scrim: rgba(20, 24, 22, 0.42);
   --focus: #0B6B48;

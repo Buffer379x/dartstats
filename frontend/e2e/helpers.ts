@@ -6,8 +6,8 @@ export const PASSWORD = 'dartstats-demo'
 const begun = new WeakMap<TestInfo, number>()
 
 /**
- * All tests share one database. What the one before has played last must not be the line-up this one begins
- * with, so the server only tells of matches since the beginning of the test.
+ * All tests share one database. What the one before has played last must not be offered in this one, so the
+ * server only tells of matches since the beginning of the test.
  */
 async function forgetEarlierMatches(page: Page): Promise<void> {
   const info = test.info()
@@ -48,11 +48,16 @@ export async function inputMode(page: Page, mode: 'Summe' | 'Einzeldarts'): Prom
   if (await button.isVisible()) await button.click()
 }
 
+/** A new match begins empty. In the order in which they throw. */
+export async function choosePlayers(page: Page, ...names: string[]): Promise<void> {
+  await page.goto('/play')
+  for (const name of names) await page.locator('.player-pool').getByRole('button', { name: new RegExp(`^${name}`) }).click()
+}
+
 /** Straight in, double out, against the guest Cleo, entered as sums. Returns the match address. */
 export async function startMatch(page: Page, start = '301', legs = 1, mode: 'Summe' | null = 'Summe'): Promise<string> {
-  await page.goto('/play')
+  await choosePlayers(page, 'Ada', 'Cleo')
   await page.getByRole('button', { name: start, exact: true }).click()
-  await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()
   for (let i = 3; i > legs; i--) await page.getByRole('button', { name: 'Legs -' }).click()
   await page.getByRole('button', { name: 'Match starten' }).click()
   await expect(page).toHaveURL(/\/match\//)

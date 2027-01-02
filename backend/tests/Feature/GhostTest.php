@@ -236,11 +236,17 @@ class GhostTest extends TestCase
 
         $this->flushSession()->actingAs($user);
         $last()->assertOk()->assertExactJson([
-            'startedAt' => $ghost['startedAt'], 'config' => $ghost['config'], 'remote' => false, 'ghost' => $ghost['ghost'],
+            'startedAt' => $ghost['startedAt'], 'playedAt' => $this->getJson("/api/v1/matches/{$ghost['id']}")->json('finishedAt'), 'config' => $ghost['config'], 'remote' => false, 'ghost' => $ghost['ghost'],
             'sides' => [['name' => null, 'playerIds' => [$me]], ['name' => null, 'playerIds' => [Bots::GHOST]]],
         ]);
         $this->deleteJson("/api/v1/matches/{$ghost['id']}")->assertNoContent();
         $last()->assertJsonPath('sides.1.playerIds', [$other])->assertJsonPath('ghost', null);
+
+        // While it is running it is what was entered last that counts, and before that its beginning.
+        $running = $this->match([[$me], [$other]], context: 'match');
+        $this->postJson('/api/v1/matches', $running)->assertOk();
+        $last()->assertJsonPath('startedAt', $running['startedAt'])->assertJsonPath('playedAt', $running['startedAt']);
+        $this->deleteJson("/api/v1/matches/{$running['id']}")->assertNoContent();
 
         // That one stays for the guest, but not for the one who wants to begin anew.
         PlayerData::reset($me);

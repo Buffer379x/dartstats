@@ -26,6 +26,8 @@ export interface UserSettings {
   inputMode: 'quick' | 'detailed'
   /** When a visit that is complete waits for a last look before it counts. Missing in the answer of an older server. */
   confirmVisits?: ConfirmVisits
+  /** For how long after a match its setup is offered again, 1..1440. Missing in the answer of an older server. */
+  lastSetupMinutes?: number
   /** One for each period and kind at most. */
   goals: Goal[]
   /** 20 at most, each name once. */
@@ -56,6 +58,8 @@ export interface Me {
   playerId: string
   name: string
   settings: UserSettings
+  /** There are invented matches or tournaments, see TestData. */
+  demo?: boolean
 }
 
 /** Marks without a meaning of their own, compared with the ones before to notice changes made on other devices. */
@@ -134,6 +138,8 @@ export interface MatchMeta {
   remote: boolean
   /** Not everybody has accepted yet. Until then nobody can enter anything, and the first no ends the match. */
   waiting?: boolean
+  /** Somebody has gone home from the result. The others go with them. */
+  closed?: boolean
   /** The next one between the same players, if `remote` and it has begun and was not given up. */
   rematch: string | null
   permissions: MatchPermissions
@@ -188,10 +194,18 @@ export type GhostLegChoice = GhostLeg & { against: string[] }
 /** What the account has started last, to start it once more. */
 export interface LastMatch {
   startedAt: string
+  /** When it ended, or the last visit of one that is still running. Missing in the answer of an older server. */
+  playedAt?: string
   config: GameConfig
   sides: { name: string | null; playerIds: string[] }[]
   remote: boolean
   ghost: Ghost | null
+}
+
+/** How much there is of what was invented. */
+export interface TestData {
+  matches: number
+  tournaments: number
 }
 
 export interface MatchChanges {

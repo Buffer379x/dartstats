@@ -41,7 +41,10 @@ export function GhostFields({
   })
   const chosen = ghost.kind === 'chosen'
   return (
-    <Field label={t('ghost.which')}>
+    <Field
+      label={t('ghost.which')}
+      explanation={[ghost.kind === 'random' ? t('ghost.randomHint') : null, t('ghost.hint'), byDarts ? null : t('ghost.tie')].filter(Boolean).join(' ')}
+    >
       <Choices
         ariaLabel={t('ghost.which')}
         columns={2}
@@ -52,9 +55,6 @@ export function GhostFields({
       {/* A few of many say nothing about what comes, so at random there is no average. */}
       <p className="strong">
         {ghost.kind === 'random' ? t('ghost.fromLegs', { count: rules.total }) : `${t('ghost.legs', { count: ghost.legs.length })}, ${average}`}
-      </p>
-      <p className="small muted">
-        {[ghost.kind === 'random' ? t('ghost.randomHint') : null, t('ghost.hint'), byDarts ? null : t('ghost.tie')].filter(Boolean).join(' ')}
       </p>
       {chosen ? (
         <Button size="sm" onClick={() => setChoosing(true)}>

@@ -15,8 +15,11 @@ void i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 })
 
-i18n.on('languageChanged', (language) => {
+const announce = (language: string) => {
   document.documentElement.lang = language
-})
+}
+i18n.on('languageChanged', announce)
+// The first one is chosen before anybody listens.
+announce(i18n.language)
 
 export default i18n

@@ -168,6 +168,46 @@
   padding-top: var(--sp-4);
 }
 
+/* ---- Invented matches are part of the figures ------------------------------------- */
+
+.demo-bar {
+  display: block;
+  padding: calc(6px + var(--safe-top)) var(--gutter) 6px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.update-bar + .demo-bar {
+  padding-top: 6px;
+}
+
+.demo-bar + .page {
+  padding-top: var(--sp-4);
+}
+
+.demo-mark {
+  flex-shrink: 0;
+  margin-bottom: var(--sp-2);
+  padding: 6px var(--sp-3);
+  border-radius: var(--r-control);
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.shell-tablet .demo-mark {
+  max-width: 80px;
+  padding: 6px;
+  font-size: var(--text-xs);
+}
+
 /* For the keyboard: past the navigation. Only to be seen while it has the focus. */
 .skip-link {
   position: fixed;

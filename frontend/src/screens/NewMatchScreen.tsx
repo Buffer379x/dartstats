@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import type { GhostKind, GhostLeg, LastMatch, Player } from '../api/types'
 import { useGhosts } from '../app/ghosts'
-import { useLastSetup } from '../app/lastSetup'
+import { useRecentSetup } from '../app/lastSetup'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { EngineError, validateSetup } from '../engine'
@@ -19,6 +19,7 @@ import {
   Button,
   ErrorState,
   Field,
+  GuestTag,
   LoadingState,
   Notice,
   OfflineBanner,
@@ -41,22 +42,21 @@ interface TeamDraft {
 /** Somewhat below the average of a pub player, so that the first match is not lost at once. */
 const FIRST_BOT = 4
 
-/** Begins with what was played last. That is looked up first, because nothing may change below the finger later. */
+/** Begins empty. For a while after a match its setup can be taken over with one touch. */
 export function NewMatchScreen() {
-  const { t } = useTranslation()
-  const last = useLastSetup()
-  const [saved, setSaved] = useState<LastMatch | null>()
-  if (saved === undefined && !last.isFetching) setSaved(last.data ?? null)
-  if (saved !== undefined) return <MatchSetup saved={saved} />
+  const last = useRecentSetup()
+  const [filled, setFilled] = useState<{ from: LastMatch; times: number } | null>(null)
   return (
-    <div className="page setup-page">
-      <PageHeader title={t('newMatch.title')} back="/" />
-      <LoadingState />
-    </div>
+    <MatchSetup
+      // Filled in once more, all of it is as it was played again.
+      key={filled?.times ?? 0}
+      saved={filled?.from ?? null}
+      onFill={last ? () => setFilled((prev) => ({ from: last, times: (prev?.times ?? 0) + 1 })) : undefined}
+    />
   )
 }
 
-function MatchSetup({ saved }: { saved: LastMatch | null }) {
+function MatchSetup({ saved, onFill }: { saved: LastMatch | null; onFill?: () => void }) {
   const { t } = useTranslation()
   const me = useMe()
   const { state } = useSession()
@@ -72,14 +72,14 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
     if (saved && !savedTeams && saved.sides.length > 0) {
       return saved.sides.flatMap((s) => s.playerIds)
     }
-    return [me.playerId]
+    return []
   })
   const [teamDrafts, setTeamDrafts] = useState<TeamDraft[]>(() => {
     if (saved && savedTeams && saved.sides.length >= 2) {
       return saved.sides.map((s) => ({ name: s.name ?? '', playerIds: [...s.playerIds] }))
     }
     return [
-      { name: '', playerIds: [me.playerId] },
+      { name: '', playerIds: [] },
       { name: '', playerIds: [] },
     ]
   })
@@ -268,12 +268,15 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
     }
   }
 
-  const free = players.filter((p) => !selectedSet.has(p.id))
+  // Whoever holds the device is the one who plays most often.
+  const free = players.filter((p) => !selectedSet.has(p.id)).sort((a, b) => Number(b.isMe) - Number(a.isMe))
   const teamName = (idx: number) => validTeams[idx].name.trim() || t('newMatch.teamName', { index: idx + 1 })
 
   return (
     <div className="page setup-page">
-      <PageHeader title={t('newMatch.title')} back="/" />
+      <PageHeader title={t('newMatch.title')} back="/">
+        {onFill ? <Button onClick={onFill}>{t('newMatch.asLast')}</Button> : null}
+      </PageHeader>
 
       {offline ? <OfflineBanner /> : null}
 
@@ -346,7 +349,10 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
                     validSoloIds.map((id, idx) => (
                       <div key={id} className="lineup-row">
                         <span className="grow">
-                          <span className="lineup-name truncate">{playerMap.get(id)?.name}</span>
+                          <span className="lineup-name">
+                            <span className="truncate">{playerMap.get(id)?.name}</span>
+                            {playerMap.get(id)?.type === 'guest' ? <GuestTag /> : null}
+                          </span>
                           {idx === 0 ? <span className="small muted">{t('newMatch.starter')}</span> : null}
                         </span>
                         {idx > 1 ? (
@@ -420,8 +426,14 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
 
                 {chosenBot ? (
                   <Block>
-                    <Stepper label={t('bot.strength')} value={level} min={1} max={BOT_LEVELS} onStep={changeLevel} />
-                    <p className="small muted">{t('bot.hint', { average: fmtInt(BOT_AVERAGES[level - 1]) })}</p>
+                    <Stepper
+                      label={t('bot.strength')}
+                      hint={t('bot.hint', { average: fmtInt(BOT_AVERAGES[level - 1]) })}
+                      value={level}
+                      min={1}
+                      max={BOT_LEVELS}
+                      onStep={changeLevel}
+                    />
                   </Block>
                 ) : null}
 
@@ -462,7 +474,7 @@ function MatchSetup({ saved }: { saved: LastMatch | null }) {
                     {free.map((p) => (
                       <button key={p.id} type="button" className="chip" onClick={() => addPlayer(p.id)}>
                         <span className="grow truncate">{p.name}</span>
-                        {p.type === 'guest' ? <span className="small muted">{t('common.guest')}</span> : null}
+                        {p.type === 'guest' ? <GuestTag /> : null}
                         <IconPlus size={16} />
                       </button>
                     ))}

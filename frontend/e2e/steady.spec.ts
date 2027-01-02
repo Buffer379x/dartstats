@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { inputMode, signIn } from './helpers'
+import { choosePlayers, inputMode, signIn } from './helpers'
 
 /** Where the parts of the match lie, rounded to half a pixel. */
 const places = (page: Page) =>
@@ -15,10 +15,8 @@ const places = (page: Page) =>
 test('nothing moves above the input when it changes between keys, board and sum', async ({ page }) => {
   await signIn(page)
   for (const game of ['301', 'Cricket', 'Shanghai', 'Killer']) {
-    await page.goto('/play')
+    await choosePlayers(page, 'Ada', 'Cleo')
     await page.getByRole('button', { name: game, exact: true }).click()
-    // From the second game on the players are still chosen.
-    if (game === '301') await page.locator('.player-pool').getByRole('button', { name: /^Cleo/ }).click()
     await page.getByRole('button', { name: 'Match starten' }).click()
     await expect(page).toHaveURL(/\/match\//)
     if (game === '301') await inputMode(page, 'Einzeldarts')

@@ -77,26 +77,7 @@ final class TournamentController extends Controller
                 $players = array_merge(...array_column($d['entrants'], 'playerIds'));
                 ApiError::ensure(! array_filter($players, Bots::is(...)));
                 ApiError::ensure(DB::table('players')->whereIn('id', $players)->whereNull('merged_into_id')->whereNull('archived_at')->lockForUpdate()->count() === count($players));
-                DB::table('tournaments')->insert([
-                    'id' => $d['id'],
-                    'name' => $d['name'],
-                    'kind' => $d['kind'],
-                    'config' => json_encode($d['config']),
-                    'data' => json_encode([
-                        'names' => array_column($d['entrants'], 'name'),
-                        'times' => $d['times'] ?? 1,
-                        'third' => $d['third'] ?? false,
-                        'walkovers' => (object) [],
-                    ]),
-                    ...$league,
-                    'created_by' => $u->id,
-                    'created_at' => Input::now(),
-                ]);
-                foreach ($d['entrants'] as $i => $entrant) {
-                    foreach ($entrant['playerIds'] as $j => $player) {
-                        DB::table('tournament_players')->insert(['tournament_id' => $d['id'], 'player_id' => $player, 'entrant' => $i, 'position' => $j]);
-                    }
-                }
+                Tournaments::insert($d, $league, $u);
             }
 
             return Tournaments::resource(DB::table('tournaments')->where('id', $d['id'])->where('created_by', $u->id)->firstOrFail(), $u);

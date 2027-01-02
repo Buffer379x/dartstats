@@ -239,6 +239,21 @@ final class MatchController extends Controller
         });
     }
 
+    /**
+     * Somebody goes from the result to the home screen and takes the others with them. Only shortly after the end:
+     * who looks at an old match leaves it alone.
+     */
+    public function close(string $id): Response
+    {
+        $this->change($id, 'score', function ($m) {
+            if ($m->remote && ! $m->closed && $m->status === 'finished' && $m->finished_at > now()->subHour()->format('Y-m-d H:i:s.u')) {
+                DB::table('matches')->where('id', $m->id)->update(['closed' => true, 'revision' => $m->revision + 1]);
+            }
+        }, '');
+
+        return response()->noContent();
+    }
+
     public function destroy(string $id): Response
     {
         $this->change($id, 'manage', function ($m) {

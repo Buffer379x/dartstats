@@ -157,11 +157,15 @@ class PlayerDataTest extends TestCase
         $alone = $this->play([$a]);
         $shared = $this->play([$a, $b]);
         $running = $this->play([$a, $b], false);
-        $this->postJson("/api/v1/players/$a/reset")->assertForbidden()->assertJsonPath('code', 'password_confirmation_required');
+        $this->postJson("/api/v1/players/$a/reset")->assertUnprocessable();
         $this->signIn($ben);
         $this->postJson("/api/v1/players/$a/reset")->assertForbidden()->assertJsonPath('code', 'forbidden');
+        // For the own profile the password is asked each time, however recently it was confirmed.
         $this->signIn($ada);
-        $this->postJson("/api/v1/players/$a/reset")->assertNoContent();
+        $this->postJson("/api/v1/players/$a/reset")->assertUnprocessable();
+        $this->postJson("/api/v1/players/$a/reset", ['password' => 'wrongpassword'])->assertUnauthorized()->assertJsonPath('code', 'invalid_credentials');
+        $this->getJson("/api/v1/players/$a/stats")->assertJsonPath('matches.played', 1);
+        $this->postJson("/api/v1/players/$a/reset", ['password' => 'longpassword'])->assertNoContent();
         $this->getJson("/api/v1/players/$a/stats")->assertJsonPath('matches.played', 0)->assertJsonPath('x01.visits', 0)->assertJsonPath('darts', []);
         $this->getJson("/api/v1/players/$b/stats")->assertJsonPath('matches.lost', 1);
         // This is how other devices learn which of their copies are out of date.
@@ -204,5 +208,67 @@ class PlayerDataTest extends TestCase
         $this->assertSame(2, DB::table('players')->count());
         $this->assertDatabaseCount('users', 2);
         $this->getJson('/api/v1/players/'.$member->profile()->id.'/stats')->assertJsonPath('matches.played', 0);
+    }
+
+    public function test_emptying_everything_can_take_all_other_accounts(): void
+    {
+        [$member, $admin] = [$this->user(), $this->user('admin')];
+        $this->signIn($member);
+        $tom = $this->guest('Tom');
+        $this->play([$tom, $member->profile()->id]);
+        $this->putJson('/api/v1/equipment/'.Str::uuid(), ['name' => 'Arrows', 'barrel' => null, 'shaft' => null, 'flight' => null, 'weight' => null])->assertSuccessful();
+        // They were a guest once, somebody has asked for that, and have taken over another one.
+        $this->postJson("/api/v1/players/$tom/merge", ['into' => $this->guest('Kim')])->assertNoContent();
+        DB::table('players')->where('id', $tom)->update(['merged_into_id' => $member->profile()->id]);
+        DB::table('player_claims')->insert(['guest_id' => $member->profile()->id, 'user_id' => $admin->id, 'status' => 'rejected', 'created_at' => now()]);
+        $this->signIn($admin);
+        $this->postJson('/api/v1/admin/reset', ['guests' => false, 'accounts' => true])->assertUnprocessable();
+        $this->assertDatabaseCount('matches', 1);
+        $this->postJson('/api/v1/admin/reset', ['guests' => true, 'accounts' => true])->assertNoContent();
+        $this->assertSame([$admin->id], DB::table('users')->pluck('id')->all());
+        $this->assertSame([$admin->id], DB::table('players')->pluck('user_id')->all());
+        foreach (['matches', 'equipment', 'player_claims'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $this->getJson('/api/v1/session')->assertJsonPath('user.id', $admin->id);
+    }
+
+    public function test_test_data_is_marked_and_goes_without_what_was_really_played(): void
+    {
+        [$member, $admin] = [$this->user(), $this->user('admin')];
+        $member->forceFill(['settings' => ['consentMode' => 'confirm'] + $member->settings])->save();
+        $this->signIn($member);
+        $real = $this->play([$member->profile()->id, $this->guest('Tom')]);
+        $this->guest('Kim');
+        $this->getJson('/api/v1/session')->assertJsonPath('user.demo', false);
+        $this->postJson('/api/v1/admin/test-data', ['part' => 'matches'])->assertForbidden();
+        $this->signIn($admin, false);
+        foreach ([fn () => $this->getJson('/api/v1/admin/test-data'), fn () => $this->postJson('/api/v1/admin/test-data', ['part' => 'matches']), fn () => $this->deleteJson('/api/v1/admin/test-data')] as $request) {
+            $request()->assertForbidden()->assertJsonPath('code', 'password_confirmation_required');
+        }
+        $this->signIn($admin);
+        $this->getJson('/api/v1/admin/test-data')->assertExactJson(['matches' => 0, 'tournaments' => 0]);
+        $this->postJson('/api/v1/admin/test-data', ['part' => 'league'])->assertUnprocessable();
+        $before = $this->getJson('/api/v1/pulse')->json('account');
+        $this->postJson('/api/v1/admin/test-data', ['part' => 'matches'])->assertOk()->assertExactJson(['matches' => 8, 'tournaments' => 0]);
+        $this->assertNotSame($before, $this->getJson('/api/v1/pulse')->json('account'));
+        // Four players: a knockout with a match for the third place, and a league with one match to come.
+        $this->postJson('/api/v1/admin/test-data', ['part' => 'knockout', 'name' => 'Cup'])->assertOk()->assertExactJson(['matches' => 12, 'tournaments' => 1]);
+        $this->postJson('/api/v1/admin/test-data', ['part' => 'league', 'name' => 'League'])->assertOk()->assertExactJson(['matches' => 17, 'tournaments' => 2]);
+        $this->assertSame([], DB::table('matches')->where('status', '!=', 'finished')->get(['config', 'version', 'summary'])->all());
+        $this->assertSame(0, DB::table('matches')->where('finished_at', '>', now()->addSecond())->count());
+        $this->assertDatabaseMissing('match_participants', ['consent' => 'pending']);
+        $finished = array_column($this->getJson('/api/v1/tournaments')->assertOk()->json(), 'finished', 'name');
+        $this->assertSame([true, false], [$finished['Cup'], $finished['League']]);
+        // What was invented is not what was played last.
+        $this->getJson('/api/v1/me/last-match')->assertNoContent();
+        $this->flushSession()->actingAs($member)->getJson('/api/v1/session')->assertJsonPath('user.demo', true);
+        $this->signIn($admin);
+        $this->deleteJson('/api/v1/admin/test-data')->assertNoContent();
+        $this->assertSame([$real], DB::table('matches')->pluck('id')->all());
+        foreach (['tournaments', 'tournament_players'] as $table) {
+            $this->assertDatabaseCount($table, 0);
+        }
+        $this->getJson('/api/v1/session')->assertJsonPath('user.demo', false);
     }
 }

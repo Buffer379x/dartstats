@@ -16,3 +16,8 @@
 .profile-version {
   padding: 0 var(--pad);
 }
+
+.profile-number {
+  width: 84px;
+  text-align: right;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { InvitationCard } from './InvitationCard'
 import { useMe, useSession } from './session'
 import { usePwaUpdate } from './pwaContext'
@@ -85,6 +85,16 @@ export function Shell({ children }: { children: ReactNode }) {
     </NavLink>
   )
 
+  /** While there are invented matches, nobody is to take the figures for real ones. */
+  const demo = (className: string) =>
+    !me.demo ? null : me.role === 'admin' ? (
+      <Link to="/admin?area=test-data" className={className}>
+        {t('nav.demo')}
+      </Link>
+    ) : (
+      <span className={className}>{t('nav.demo')}</span>
+    )
+
   return (
     <div className={`shell shell-${layout} ${hasTabbar ? 'has-tabbar' : ''}`}>
       <p className="sr-only" aria-live="polite">
@@ -111,6 +121,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {link(tournaments)}
           <div className="sidebar-gap" />
           {offline ? <Tag tone="warning">{t('common.offline')}</Tag> : null}
+          {demo('demo-mark')}
           {more.map((item) => link(item))}
         </nav>
         </>
@@ -136,6 +147,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </Button>
           </div>
         ) : null}
+        {layout === 'phone' && !inMatch ? demo('demo-bar') : null}
         {children}
       </main>
 

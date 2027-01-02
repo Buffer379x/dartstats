@@ -8,11 +8,12 @@ use App\Http\Input;
 use App\Models\User;
 use App\Services\Accounts;
 use App\Services\Backups;
-use App\Services\MatchWriter;
 use App\Services\PlayerData;
 use App\Services\Settings;
+use App\Services\TestData;
 use App\Services\Updater;
 use App\Services\UpdateStatus;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -88,20 +89,7 @@ final class AdminController extends Controller
                 $links->where(fn ($q) => $q->where('role', 'admin')->orWhere('kind', 'password_reset'))->delete();
             }
             if ($delete) {
-                // Before the matches, like everywhere.
-                DB::table('tournaments')->where('created_by', $id)->update(['created_by' => null]);
-                DB::table('equipment')->where('user_id', $id)->delete();
-                Accounts::changed($user->profile()->id);
-                MatchWriter::withdraw($id, $user->profile()->id);
-                // They stay with the match, but are nobody's any more.
-                DB::table('match_messages')->where('user_id', $id)->update(['user_id' => null]);
-                DB::table('matches')
-                    ->where('controller_user_id', $id)
-                    ->orWhereIn('id', DB::table('match_scorekeepers')
-                        ->where('user_id', $id)
-                        ->select('match_id'))
-                    ->increment('revision');
-                $user->delete();
+                Accounts::delete($user);
 
                 return [];
             }
@@ -152,8 +140,43 @@ final class AdminController extends Controller
     public function reset(Backups $backups): Response
     {
         Access::confirmed();
-        $guests = Input::read(['guests' => 'required|boolean:strict'])['guests'];
-        PlayerData::resetAll($guests, fn () => $backups->create('pre-reset'));
+        $d = Input::read(['guests' => 'required|boolean:strict', 'accounts' => 'sometimes|required|boolean:strict']);
+        PlayerData::resetAll($d['guests'], fn () => $backups->create('pre-reset'), ($d['accounts'] ?? false) ? Auth::user() : null);
+
+        return response()->noContent();
+    }
+
+    /**
+     * How much of it there is.
+     *
+     * @return array<string, int>
+     */
+    public function testData(): array
+    {
+        Access::confirmed();
+
+        return TestData::count();
+    }
+
+    /**
+     * One part of it. The host ends what takes long, so the app asks for one after the other.
+     *
+     * @return array<string, int>
+     */
+    public function invent(TestData $data): array
+    {
+        Access::confirmed();
+        $d = Input::read(['part' => 'required|string|in:matches,knockout,league', 'name' => 'sometimes|'.Input::NAME]);
+        ApiError::ensure($d['part'] === 'matches' || isset($d['name']));
+        $d['part'] === 'matches' ? $data->matches(Auth::user()) : $data->tournament(Auth::user(), $d['part'], $d['name']);
+
+        return TestData::count();
+    }
+
+    public function clear(): Response
+    {
+        Access::confirmed();
+        TestData::clear();
 
         return response()->noContent();
     }

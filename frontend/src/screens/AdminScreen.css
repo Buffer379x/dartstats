@@ -51,12 +51,20 @@
   text-align: right;
 }
 
+.admin-locked {
+  max-width: 420px;
+}
+
 .backup-row {
   display: flex;
   align-items: center;
 }
 
-.block-rows > .backup-row {
+.block-rows > .admin-locked {
+  max-width: 420px;
+}
+
+.backup-row {
   padding-right: var(--sp-2);
 }
 

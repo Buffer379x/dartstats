@@ -16,6 +16,7 @@ import { pointsLabel, visitBalance, visitResult } from '../../ui/modes'
 import { Modal } from '../../ui/Modal'
 import { Button, Field, Notice, SegmentedControl, TextInput, Toggle } from '../../ui/primitives'
 import { DartSlots } from './DartSlots'
+import { useVisitDarts } from './useVisitDarts'
 import './VisitHistory.css'
 
 /**
@@ -167,7 +168,8 @@ function AmendForm({
   const [bust, setBust] = useState(visit.bust)
   const [dartsUsed, setDartsUsed] = useState<string>(String(visit.dartsThrown))
   const [attempts, setAttempts] = useState<string>(visit.doubleAttempts === null ? '' : String(visit.doubleAttempts))
-  const [darts, setDarts] = useState<DartCode[]>(visit.darts ?? [])
+  const { darts, at, including, put, choose, takeOut } = useVisitDarts(visit.darts ?? [])
+  const full = darts.length >= 3 && at === null
   const [mod, setMod] = useState<'S' | 'D' | 'T'>('S')
   const [error, setError] = useState<string | null>(null)
 
@@ -268,7 +270,7 @@ function AmendForm({
         </div>
       ) : (
         <div className="stack-sm">
-          <DartSlots darts={darts} onRemove={(index) => setDarts((prev) => prev.filter((_, i) => i !== index))} />
+          <DartSlots darts={darts} at={at} onChoose={choose} onTakeOut={takeOut} onUndo={() => undefined} />
           <div className="keys keys-three">
             {(['S', 'D', 'T'] as const).map((m) => (
               <button key={m} type="button" className="key key-word key-flat" aria-pressed={mod === m} onClick={() => setMod(m)}>
@@ -282,8 +284,8 @@ function AmendForm({
                 key={seg}
                 type="button"
                 className="key"
-                disabled={darts.length >= 3}
-                onClick={() => setDarts((prev) => [...prev, `${mod}${seg}`])}
+                disabled={full}
+                onClick={() => put(including(`${mod}${seg}`))}
               >
                 {mod === 'S' ? seg : `${mod}${seg}`}
               </button>
@@ -291,7 +293,7 @@ function AmendForm({
           </div>
           <div className="keys keys-three">
             {([['SB', t('match.outerBull')], ['DB', t('match.bull')], ['M', t(withTotal || mode === 'cricket' ? 'match.miss' : 'modes.missed')]] as const).map(([code, label]) => (
-              <button key={code} type="button" className="key key-word" disabled={darts.length >= 3} onClick={() => setDarts((prev) => [...prev, code])}>
+              <button key={code} type="button" className="key key-word" disabled={full} onClick={() => put(including(code))}>
                 {label}
               </button>
             ))}

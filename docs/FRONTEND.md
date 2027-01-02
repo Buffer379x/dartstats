@@ -28,6 +28,9 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Dart Bot | `botPlayer(stärke)`, `botLevel(playerId)`, `botsIn(match)`, `botVisit(meta, events, state, stärke)`; nicht in `usePlayers()` |
 | Ghost | `useGhosts()` (offline der zuletzt geladene Stand), `ghostRules(alle, config)`, `ghostOf(regeln, kind)`, `ghostVisit(match.ghost, state)`. Von Hand gewählte Legs: `GhostPicker`, `chosenGhost(legs)` |
 | Zuletzt gespielt | `useLastSetup()`: vom Server, damit es auf allen Geräten dasselbe ist, dazu noch nicht hochgeladene Matches dieses Geräts. Nichts davon getrennt speichern |
+| Aufstellung von zuletzt | `useRecentSetup()`, `null` nach Ablauf der Frist aus dem Profil |
+| Einzelne Darts einer Aufnahme eingeben und ändern | `useVisitDarts()` mit `<DartSlots>` |
+| Erklärung zu einem Bedienelement | `hint` am Baustein, sonst `<Hint about={…}>` |
 | Nach Löschen, Zurücksetzen oder Ablehnen | `forgetPlayed(queries)`, sonst bleiben Ghost und letztes Match ohne Verbindung stehen |
 | Zurücknehmen | `session.undo(undoSteps(match))`, damit die Aufnahme des Bots mitgeht |
 | Aufnahme eintragen | `session.score(visit)`, `undo()`, `amend(eventId, visit)`, `endPlaces()`; werfen `EngineError` mit `code` |

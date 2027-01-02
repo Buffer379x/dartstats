@@ -51,6 +51,26 @@ final class Accounts
         });
     }
 
+    /** The profile stays as a guest, with all that was played. */
+    public static function delete(User $user): void
+    {
+        $id = $user->id;
+        // Before the matches, like everywhere.
+        DB::table('tournaments')->where('created_by', $id)->update(['created_by' => null]);
+        DB::table('equipment')->where('user_id', $id)->delete();
+        self::changed($user->profile()->id);
+        MatchWriter::withdraw($id, $user->profile()->id);
+        // They stay with the match, but are nobody's any more.
+        DB::table('match_messages')->where('user_id', $id)->update(['user_id' => null]);
+        DB::table('matches')
+            ->where('controller_user_id', $id)
+            ->orWhereIn('id', DB::table('match_scorekeepers')
+                ->where('user_id', $id)
+                ->select('match_id'))
+            ->increment('revision');
+        $user->delete();
+    }
+
     public static function changed(string $id): void
     {
         DB::table('matches')

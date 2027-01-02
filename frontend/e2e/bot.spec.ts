@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enter, expectNoSidewaysScroll, inputMode, score, signIn } from './helpers'
+import { choosePlayers, enter, expectNoSidewaysScroll, inputMode, score, signIn } from './helpers'
 
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
 const chip = (page: Page) => page.locator('.player-pool').getByRole('button', { name: /^Dart Bot/ })
 
-/** Ada against the bot in sums. The last line-up is remembered, so the bot may be in it already. */
+/** Ada against the bot in sums. */
 async function startWithBot(page: Page, mode = '501'): Promise<void> {
-  await page.goto('/play')
+  await choosePlayers(page, 'Ada')
   await press(page, mode)
   await chip(page).click()
   await press(page, 'Match starten')
@@ -58,10 +58,11 @@ test('a reload in the middle of its visit changes nothing', async ({ page }) => 
 
 test('the strength can be chosen, and the match counts as training', async ({ page }) => {
   await signIn(page)
-  await page.goto('/play')
+  await choosePlayers(page, 'Ada')
   await press(page, 'High Score')
   await press(page, '5')
   await chip(page).click()
+  await press(page, 'Stärke des Dart Bots: Erklärung')
   await expect(page.getByText('Average etwa 43', { exact: false })).toBeVisible()
   await press(page, 'Stärke des Dart Bots +')
   await expect(page.locator('.lineup-name', { hasText: 'Dart Bot 5' })).toBeVisible()

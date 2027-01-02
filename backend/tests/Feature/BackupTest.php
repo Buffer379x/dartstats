@@ -103,9 +103,9 @@ class BackupTest extends TestCase
                 $zip = new ZipArchive;
                 $zip->open($bad);
                 $manifest = ['appVersion' => '0.0.9', 'lastMigration' => '2027_01_05_000000_add_remote_matches'] + $b->manifest($zip);
-                $rows = array_filter(explode("\n", $zip->getFromName('tables/migrations.jsonl')), fn ($row) => $row !== '' && ! preg_match('/add_(equipment|rematches|invitations)/', $row));
+                $rows = array_filter(explode("\n", $zip->getFromName('tables/migrations.jsonl')), fn ($row) => $row !== '' && ! preg_match('/add_(equipment|rematches|invitations)|confirm_always/', $row));
                 $migrations = implode("\n", $rows)."\n";
-                $matches = preg_replace('/,"rematch_of":null|,"waiting":(false|0)/', '', $zip->getFromName('tables/matches.jsonl'), -1, $changed);
+                $matches = preg_replace('/,"rematch_of":null|,"(waiting|closed|demo)":(false|0)/', '', $zip->getFromName('tables/matches.jsonl'), -1, $changed);
                 $this->assertGreaterThan(0, $changed);
                 foreach (['migrations' => $migrations, 'matches' => $matches] as $changed => $content) {
                     $zip->addFromString("tables/$changed.jsonl", $content);
@@ -131,6 +131,13 @@ class BackupTest extends TestCase
             DB::table('migrations')->where('migration', 'like', '%add_invitations%')->delete();
             $this->artisan('migrate', ['--force' => true])->assertSuccessful();
             $this->assertTrue(Schema::hasIndex('match_messages', ['match_id', 'message_id'], 'unique') && Schema::hasColumn('matches', 'waiting'));
+            // The same for the marks. Confirming visits becomes the rule once, for everybody.
+            $user->forceFill(['settings' => ['confirmVisits' => 'off', 'theme' => 'dark']])->save();
+            Schema::table('tournaments', fn ($t) => $t->dropIndex(['demo']));
+            DB::table('migrations')->where('migration', 'like', '%confirm_always%')->delete();
+            $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+            $this->assertTrue(Schema::hasIndex('tournaments', ['demo']));
+            $this->assertEquals(['confirmVisits' => 'always', 'theme' => 'dark'], $user->refresh()->settings);
             // An older version drops the tables it knows when it restores a backup. Nothing may hold on to them.
             $this->assertSame([], Schema::getForeignKeys('match_messages'));
             // A version that knew them has to have saved them.

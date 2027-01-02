@@ -33,12 +33,13 @@ import {
   Toggle,
 } from '../ui/primitives'
 import { useToast } from '../ui/Toast'
-import { ResetAllSection, ResetPlayerDialog } from './PlayerData'
+import { ResetPlayerDialog } from './PlayerData'
 import { takenAt } from '../app/restore'
 import { RestoreDialog } from './RestoreDialog'
+import { TestDataTab } from './TestDataTab'
 import './AdminScreen.css'
 
-const TABS = ['users', 'invitations', 'settings', 'backups', 'updates'] as const
+const TABS = ['users', 'invitations', 'settings', 'backups', 'updates', 'test-data'] as const
 type AdminTab = (typeof TABS)[number]
 
 export function AdminScreen() {
@@ -63,6 +64,7 @@ export function AdminScreen() {
     settings: t('admin.tabSettings'),
     backups: t('admin.tabBackups'),
     updates: t('admin.tabUpdates'),
+    'test-data': t('admin.tabTestData'),
   }
 
   return (
@@ -110,6 +112,8 @@ export function AdminScreen() {
             <SettingsTab />
           ) : tab === 'backups' ? (
             <BackupsTab />
+          ) : tab === 'test-data' ? (
+            <TestDataTab />
           ) : (
             <UpdatesTab />
           )}
@@ -422,16 +426,13 @@ function SettingsTab() {
   if (!query.data) return null
 
   return (
-    <>
-      <AdminSettingsForm
-        saved={query.data}
-        onSaved={(next) => {
-          queries.setQueryData(['admin', 'settings'], next)
-          toast.show(t('common.saved'), 'primary')
-        }}
-      />
-      <ResetAllSection />
-    </>
+    <AdminSettingsForm
+      saved={query.data}
+      onSaved={(next) => {
+        queries.setQueryData(['admin', 'settings'], next)
+        toast.show(t('common.saved'), 'primary')
+      }}
+    />
   )
 }
 

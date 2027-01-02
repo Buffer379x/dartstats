@@ -3,6 +3,7 @@ import type {
   Achievement, AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostLegChoice, GhostRules, Invitation, LastMatch, League,
   ChatMessage, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Pulse, RankingEntry, RestoreResult, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
+  TestData,
 } from './types'
 
 export interface StatsFilter {
@@ -52,7 +53,8 @@ export const api = {
   updateGuest: (id: string, body: { name?: string; archived?: boolean }) => patch<Player>(`/players/${id}`, body),
   /** A guest disappears into another profile. */
   mergeGuest: (id: string, into: string) => post<void>(`/players/${id}/merge`, { into }),
-  resetPlayer: (id: string) => post<void>(`/players/${id}/reset`),
+  /** For the own profile the password goes with it. For others it has to be confirmed before. */
+  resetPlayer: (id: string, password?: string) => post<void>(`/players/${id}/reset`, password === undefined ? undefined : { password }),
   stats: (id: string, filter: StatsFilter, signal?: AbortSignal) =>
     get<PlayerStats>(`/players/${id}/stats${query({ ...filter, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`, signal),
   achievements: (playerId: string, signal?: AbortSignal) => get<Achievement[]>(`/players/${playerId}/achievements`, signal),
@@ -82,6 +84,8 @@ export const api = {
   claimMatch: (id: string, deviceId: string, expected: ClaimExpectation = {}) =>
     post<MatchDetail>(`/matches/${id}/claim`, { deviceId, ...expected }),
   abortMatch: (id: string, body: { deviceId: string; leaseEpoch: number }) => post<MatchMeta>(`/matches/${id}/abort`, body),
+  /** From the result to the home screen, and the others with me. */
+  closeMatch: (id: string) => post<void>(`/matches/${id}/close`),
   deleteMatch: (id: string) => del(`/matches/${id}`),
   setScorekeepers: (id: string, userIds: number[]) => put<MatchMeta>(`/matches/${id}/scorekeepers`, { userIds }),
   setParticipation: (id: string, consent: Exclude<Consent, 'pending'>) =>
@@ -124,7 +128,12 @@ export const api = {
     installUpdate: (version: string) => post<{ version: string }>('/admin/updates/install', { version }),
     /** Likewise for the version before, which is still on the webspace. */
     rollback: (version: string) => post<{ version: string }>('/admin/updates/rollback', { version }),
-    resetAll: (guests: boolean) => post<void>('/admin/reset', { guests }),
+    /** accounts: all but the own one. Only together with the guests. */
+    resetAll: (body: { guests: boolean; accounts?: boolean }) => post<void>('/admin/reset', body),
+    testData: () => get<TestData>('/admin/test-data'),
+    /** Takes a few seconds for each part. */
+    inventTestData: (body: { part: 'matches' } | { part: 'knockout' | 'league'; name: string }) => post<TestData>('/admin/test-data', body),
+    clearTestData: () => del('/admin/test-data'),
     backups: () => get<BackupInfo[]>('/admin/backups'),
     createBackup: () => post<BackupInfo>('/admin/backups'),
     backupUrl: (name: string) => `${API_BASE}/admin/backups/${encodeURIComponent(name)}/download`,

@@ -47,6 +47,8 @@ test('the username can be changed and is used for signing in', async ({ page }) 
   await rename('ben.neu')
   try {
     await page.getByRole('button', { name: 'Abmelden' }).click()
+    // First the app looks for matches that have not been sent. Loading the page before that would stop it.
+    await expect(page.getByLabel('Benutzername')).toBeVisible()
     await signIn(page, 'Ben.Neu')
   } finally {
     await rename('ben')

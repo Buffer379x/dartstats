@@ -100,6 +100,13 @@ def trimmed(wave: np.ndarray, rate: int) -> np.ndarray:
     return wave
 
 
+def without_end(wave: np.ndarray, rate: int) -> tuple[np.ndarray, int]:
+    """Without the silence at its end: after that the model often takes the next text for finished as well and says nothing."""
+    step = rate // 50
+    level = np.sqrt((wave[: len(wave) // step * step].reshape(-1, step) ** 2).mean(axis=1))
+    return wave[: (np.flatnonzero(level > level.max() * 0.03)[-1] + 4) * step], rate
+
+
 def main(references: Path, clips: Path, wanted: list[str]) -> None:
     torch.set_num_threads(7)
     torch.manual_seed(180)
@@ -114,7 +121,7 @@ def main(references: Path, clips: Path, wanted: list[str]) -> None:
             folder = clips / f"{voice}-{lang}"
             folder.mkdir(parents=True, exist_ok=True)
             prompt = model.create_voice_clone_prompt(
-                ref_audio=str(references / f"{voice}-{lang}.wav"),
+                ref_audio=without_end(*sf.read(references / f"{voice}-{lang}.wav", dtype="float32")),
                 ref_text=(references / f"{lang}.txt").read_text().strip(),
             )
             entries = list(VOCABULARY[lang]().values())

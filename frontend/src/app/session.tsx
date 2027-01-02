@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ApiError, onUnauthenticated } from '../api/client'
+import { ApiError, onUnauthenticated, signedIn } from '../api/client'
 import { api } from '../api/endpoints'
 import type { Me, Session } from '../api/types'
 import { countUnsynced, uploadPending } from '../match/background'
@@ -88,10 +88,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const accept = useCallback((session: Session) => {
     turn.current++
+    signedIn()
+    // Nobody is left who could be signed out.
+    if (session.user) flag(false)
     return inTurn(() => enter(session))
   }, [enter, inTurn])
 
-  const check = useCallback(async () => {
+  const verify = useCallback(async () => {
     const asked = turn.current
     const inTime = (change: () => Promise<void>) => inTurn(async () => {
       if (turn.current === asked) await change()
@@ -107,9 +110,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       for (;;) {
         const known = edits.current
         const session = await api.session()
-        if (turn.current !== asked) return
-        if (edits.current !== known) continue
-        return await inTime(() => enter(session))
+        // Something may have been saved while this was waiting for its turn, too.
+        let old = false
+        await inTime(async () => {
+          old = edits.current !== known
+          if (!old) await enter(session)
+        })
+        if (!old) return
       }
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
@@ -142,11 +149,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [enter, inTurn, queries])
 
+  const checking = useRef<Promise<void> | null>(null)
+  const again = useRef(false)
+  /** One at a time, so that no older answer comes after a newer one. */
+  const check = useCallback((): Promise<void> => {
+    again.current = checking.current !== null
+    checking.current ??= (async () => {
+      try {
+        do {
+          again.current = false
+          await verify()
+        } while (again.current)
+      } finally {
+        checking.current = null
+      }
+    })()
+    return checking.current
+  }, [verify])
+
   useEffect(() => {
     queueMicrotask(() => void check())
     const online = () => void check()
     window.addEventListener('online', online)
-    return () => window.removeEventListener('online', online)
+    window.addEventListener('offline', online)
+    return () => {
+      window.removeEventListener('online', online)
+      window.removeEventListener('offline', online)
+    }
   }, [check])
 
   // The browser reports no "online" event when only the server was away.
@@ -184,7 +213,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Another account, or none: a reload drops the key and everything on the screen.
     const changed = ({ data }: MessageEvent<number | null>) => {
       const now = current.current
-      if (now.status === 'loading' || data === (now.status === 'ready' ? now.me.id : null)) return
+      if (now.status === 'loading') {
+        // What is under way may still be about the account before.
+        turn.current++
+        void check()
+        return
+      }
+      if (data === (now.status === 'ready' ? now.me.id : null)) return
       // Take the screens away first: no further input or requests with the other account's cookie.
       const stored = settleMatch()
       setState({ status: 'loading' })
@@ -192,7 +227,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     accounts.addEventListener('message', changed)
     return () => accounts.removeEventListener('message', changed)
-  }, [settleMatch])
+  }, [settleMatch, check])
 
   useEffect(
     () =>
@@ -213,11 +248,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       state,
       accept,
       setMe(me) {
-        // The answer may come after somebody else has signed in.
-        if (vault.owner() !== me.id) return
         edits.current++
-        void vault.save('cache', 'me', me)
-        setState((s) => (s.status === 'ready' && s.me.id === me.id ? { ...s, me } : s))
+        void inTurn(async () => {
+          // The answer may come after somebody else has signed in.
+          if (vault.owner() !== me.id) return
+          setState((s) => (s.status === 'ready' && s.me.id === me.id ? { ...s, me } : s))
+          await vault.save('cache', 'me', me).catch(() => undefined)
+        })
       },
       unsyncedMatches: countUnsynced,
       async signOut() {

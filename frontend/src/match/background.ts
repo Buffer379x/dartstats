@@ -59,6 +59,8 @@ export async function dropCopy(id: string, owner = vault.owner()): Promise<boole
 
 /** Replaces the copy of a match by what the server holds, unless this device has gone on with it since. */
 async function renewCopy(id: string, owner: number | null): Promise<boolean | null> {
+  // While another tab holds it there is no use in fetching it.
+  if ((await tryLockMatch(id, () => Promise.resolve(true))) === null) return null
   const server = await api.match(id)
   return tryLockMatch(id, async () => {
     if (!isStill(owner)) return false
@@ -106,7 +108,9 @@ export async function refreshCopies(): Promise<{ dropped: number; renewed: numbe
         result.due ||= done === null
       } catch (error) {
         // Asking again changes nothing. If it is gone by now, the next mark says so.
-        if (!(error instanceof ApiError) || error.isTransient) throw error
+        if (!(error instanceof ApiError) || error.status === 0 || error.status === 429) throw error
+        // One that the server has trouble with does not hold up the others.
+        result.due ||= error.isTransient
       }
     }
   } catch (error) {

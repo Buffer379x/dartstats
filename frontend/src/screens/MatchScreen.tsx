@@ -94,6 +94,13 @@ function MatchScreenInner({ id }: { id: string }) {
   /** What has been taken back since the last entry, the latest at the end, and everything that came before it. */
   const [takenBack, setTakenBack] = useState<{ before: string; visits: VisitInput[] }[]>([])
 
+  useEffect(() => {
+    const turned = matchMedia('(orientation: landscape)')
+    const forget = () => setOnBoard((shown) => shown && {})
+    turned.addEventListener('change', forget)
+    return () => turned.removeEventListener('change', forget)
+  }, [])
+
   useCaller(view.match?.meta, view.state)
 
   // Register active match session so PWA updates wait for session.settled()

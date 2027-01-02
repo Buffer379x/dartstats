@@ -23,6 +23,9 @@ export class ApiError extends Error {
 }
 
 type Listener = () => void
+/** Counts sign-ins. What was asked for under one says nothing about the session of the next. */
+let signIns = 0
+export const signedIn = () => void signIns++
 const unauthenticatedListeners = new Set<Listener>()
 
 /** Called whenever a request reveals that the session is gone. */
@@ -60,6 +63,7 @@ async function send(method: string, path: string, body: unknown, signal?: AbortS
 }
 
 export async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const asked = signIns
   let response = await send(method, path, body, signal)
   if (response.status === 419) {
     // The CSRF cookie expired. Any GET renews it, then the request is safe to repeat.
@@ -74,7 +78,7 @@ export async function request<T>(method: string, path: string, body?: unknown, s
     const error = (json ?? null) as ApiErrorBody | null
     const fallback = response.status >= 500 ? 'server_error' : 'request_failed'
     const signedOut = response.status === 401 && error?.code !== 'invalid_credentials'
-    if (signedOut || error?.code === 'account_disabled') {
+    if (asked === signIns && (signedOut || error?.code === 'account_disabled')) {
       unauthenticatedListeners.forEach((listener) => listener())
     }
     throw new ApiError(response.status, error?.code ?? fallback, error)

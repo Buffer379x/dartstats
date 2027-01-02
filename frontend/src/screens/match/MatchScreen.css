@@ -656,6 +656,8 @@
 
 .keys-board .key-switch {
   place-self: end;
+  min-width: 48px;
+  min-height: 44px;
 }
 
 /* Single, double and triple of the number, or the one field that counts. */

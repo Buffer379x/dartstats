@@ -1349,7 +1349,7 @@
       "goal": "Beende jeden Rest von 61 bis 100 in höchstens zwei Aufnahmen. Je weniger Darts, desto mehr Punkte.",
       "steps": [
         "Du beginnst mit Rest 61, danach kommt 62 und so weiter bis 100.",
-        "Für jeden Rest hast du sechs Darts. Der letzte muss ein Double treffen.",
+        "Für jeden Rest hast du zwei Aufnahmen. Der letzte Dart muss ein Double treffen.",
         "Triffst du zu viel, zählt die ganze Aufnahme nicht, und der Rest ist wieder wie vor ihr.",
         "Mit höchstens zwei Darts gibt es 3 Punkte, mit drei Darts 2, mit mehr 1. Ohne Checkout gibt es keinen."
       ],

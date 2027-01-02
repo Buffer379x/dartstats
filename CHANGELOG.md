@@ -20,6 +20,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 - Ein Match, das auf einem anderen Gerät beendet oder abgebrochen wurde, stand weiter als laufend auf der Startseite
 - Antworten des Servers, die erst nach dem Abmelden oder nach einem Kontowechsel eintreffen, ändern nichts mehr
+- Wer sich ohne Verbindung abgemeldet hatte, meldete damit auch das Konto wieder ab, das sich danach auf dem Gerät anmeldete
 - Ein Gast, der angelegt wurde, während die Spielerliste lud, konnte wieder aus ihr verschwinden
 - Auf dem Handy im Querformat war die Taste „Miss“ neben dem Board nur halb so hoch wie eine Fingerkuppe
 

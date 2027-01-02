@@ -30,12 +30,13 @@ export async function reloadQueries(queries: QueryClient, keys: readonly string[
   const concerned = (q: Query) => keys.includes(String(q.queryKey[0])) && q.state.dataUpdatedAt < older
   // The answer to a first request still under way would be taken for the new one, although it may be older.
   await Promise.allSettled(queries.getQueryCache().findAll({ predicate: concerned }).map((q) => (q.state.data === undefined ? q.promise : undefined)))
-  try {
-    await queries.invalidateQueries({ predicate: concerned }, { throwOnError: true })
-  } catch (error) {
-    // What the server refuses it will refuse again. The screen says so itself.
-    if (error instanceof ApiError && error.isTransient) throw error
-  }
+  const old = queries.getQueryCache().findAll({ predicate: concerned })
+  await queries.invalidateQueries({ predicate: (q) => old.includes(q), refetchType: 'none' })
+  const failed = await Promise.all(old.map((q) =>
+    queries.refetchQueries({ predicate: (other) => other === q, type: 'active' }, { throwOnError: true }).then(() => null, (error: unknown) => error)))
+  // What the server refuses it will refuse again. The screen says so itself.
+  const lost = failed.find((error) => error instanceof ApiError && error.isTransient)
+  if (lost) throw lost
 }
 
 /**
@@ -89,7 +90,8 @@ export function useLiveData(enabled: boolean, pathname: string): void {
         due.current ||= changed.includes('matches')
         if (due.current) {
           const copies = await refreshCopies()
-          due.current = copies.due
+          // The next one may have found out more in the meantime.
+          due.current = copies.due || stopped
           // What is not on the screen must not come back from the cache.
           if (copies.dropped > 0) queries.removeQueries({ type: 'inactive', predicate: (q) => ALL.includes(String(q.queryKey[0])) })
           if (copies.dropped > 0) await reloadQueries(queries, ALL)

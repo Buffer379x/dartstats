@@ -15,11 +15,14 @@ function queue<T>(name: string, run: () => Promise<T>): Promise<T> {
   return turn
 }
 
-/** Waits until nobody else holds the match. */
-export function lockMatch(id: string, run: () => Promise<void>): Promise<void> {
-  const name = nameOf(id)
-  return 'locks' in navigator ? navigator.locks.request(name, run) : queue(name, run)
+/** Runs what must not happen at the same time, one after the other. */
+export function inOrder(name: string, run: () => Promise<void>): Promise<void> {
+  const full = `dartstats-${name}`
+  return 'locks' in navigator ? navigator.locks.request(full, run) : queue(full, run)
 }
+
+/** Waits until nobody else holds the match. */
+export const lockMatch = (id: string, run: () => Promise<void>): Promise<void> => inOrder(`match-${id}`, run)
 
 /** Returns null at once if somebody else holds the match. */
 export function tryLockMatch<T>(id: string, run: () => Promise<T>): Promise<T | null> {

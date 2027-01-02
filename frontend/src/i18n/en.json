@@ -1352,7 +1352,7 @@
       "goal": "Finish every rest from 61 to 100 in two visits at most. The fewer darts, the more points.",
       "steps": [
         "You start with 61 left, then comes 62 and so on up to 100.",
-        "You have six darts for each. The last one has to hit a double.",
+        "You have two visits for each. The last dart has to hit a double.",
         "If you score too much, the whole visit does not count and the rest is what it was before.",
         "Two darts or fewer score 3 points, three darts 2, more darts 1. Without a checkout there is none."
       ],

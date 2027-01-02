@@ -27,7 +27,7 @@ final class Pulse
             'matches' => $matches,
             'results' => [$hidden, self::results($hidden)],
             'players' => [
-                self::rows(DB::table('players')->orderBy('id'), ['id', 'name', 'user_id', 'archived_at', 'merged_into_id']),
+                self::rows(DB::table('players')->whereNotIn('id', Bots::ids())->orderBy('id'), ['id', 'name', 'user_id', 'archived_at', 'merged_into_id']),
                 self::rows(PlayerData::claims($user)->orderBy('c.id'), ['c.id']),
             ],
             'tournaments' => [

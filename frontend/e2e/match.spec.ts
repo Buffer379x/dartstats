@@ -327,8 +327,13 @@ test('the key back lies exactly on the key to the board, in every game and both 
     for (const size of [{ width, height }, { width: height, height: width }]) {
       await page.setViewportSize(size)
       const place = async (name: string) => {
-        const { x, y, width: w, height: h } = (await page.getByRole('button', { name, exact: true }).boundingBox())!
-        return [x, y, x + w, y + h]
+        // After turning the device the layout takes a moment to come to rest.
+        for (let last = ''; ; await page.waitForTimeout(100)) {
+          const { x, y, width: w, height: h } = (await page.getByRole('button', { name, exact: true }).boundingBox())!
+          const edges = [x, y, x + w, y + h]
+          if (edges.join() === last) return edges
+          last = edges.join()
+        }
       }
       const there = await place('Board')
       await page.getByRole('button', { name: 'Board', exact: true }).click()
@@ -336,7 +341,12 @@ test('the key back lies exactly on the key to the board, in every game and both 
       there.forEach((edge, i) => expect(Math.abs(edge - back[i])).toBeLessThan(3))
       await page.getByRole('button', { name: 'Tasten', exact: true }).click()
     }
+    // Turning the device while the board is open leaves a key large enough to touch.
+    await page.getByRole('button', { name: 'Board', exact: true }).click()
     await page.setViewportSize({ width, height })
+    const key = page.getByRole('button', { name: 'Tasten', exact: true })
+    await expect(key).toBeInViewport({ ratio: 1 })
+    expect((await key.boundingBox())!.height).toBeGreaterThanOrEqual(41)
   }
 })
 

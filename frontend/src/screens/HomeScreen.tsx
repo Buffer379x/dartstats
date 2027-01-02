@@ -177,8 +177,9 @@ export function HomeScreen() {
   }
 
   const handleQuickStart = async () => {
-    // Played from home the last time, which takes a connection. It must not become another kind of match unasked.
-    if (!resolvedLastSetup || (offline && lastSetup?.remote)) {
+    // Played from home the last time, which takes a connection and two accounts. It must not become another kind of match unasked.
+    const accounts = resolvedLastSetup?.sides.flatMap((s) => s.players).filter((p) => p.type === 'user').length ?? 0
+    if (!resolvedLastSetup || (lastSetup?.remote && (offline || accounts < 2))) {
       navigate('/play')
       return
     }

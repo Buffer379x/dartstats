@@ -11,8 +11,8 @@ import { BIG_TREBLES, dartFromKeys, previewX01Darts, shortcutKeys } from './visi
 const SEGMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const
 const NO_ROUTE: DartCode[] = []
 
-/** Whether the board is shown, and then how large the key was that led to it. */
-export type OnBoard = false | { width: number; height: number }
+/** Whether the board is shown, and then how large the key was that led to it. Unknown after turning the device. */
+export type OnBoard = false | { width?: number; height?: number }
 
 interface DetailedInputProps {
   participant: string
@@ -210,7 +210,7 @@ export function BoardInput({
   onClose,
 }: {
   /** The size of the key that leads back. */
-  back: { width: number; height: number }
+  back: { width?: number; height?: number }
   disabled?: boolean
   highlight?: readonly number[]
   onSelect: (code: DartCode) => void

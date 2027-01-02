@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import type { GhostKind, Player } from '../api/types'
+import type { GhostKind, GhostLeg, LastMatch, Player } from '../api/types'
 import { useGhosts } from '../app/ghosts'
+import { useLastSetup } from '../app/lastSetup'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { EngineError, validateSetup } from '../engine'
 import { BOT_AVERAGES, BOT_LEVELS, botLevel, botPlayer, GHOST_ID, ghostPlayer, knownBot } from '../match/bots'
-import { canHaveGhost, ghostOf, ghostRules } from '../match/ghost'
+import { canHaveGhost, chosenGhost, ghostOf, ghostRules } from '../match/ghost'
 import { drawn, startMatch } from '../match/startMatch'
 import { errorText, fmtInt } from '../ui/format'
+import { programKey } from '../ui/modes'
 import { IconArrowUp, IconClose, IconPlus, IconQr, IconShuffle } from '../ui/icons'
 import { PageHeader } from '../ui/PageHeader'
 import {
@@ -29,7 +31,6 @@ import { shuffled } from '../ui/shuffled'
 import { useToast } from '../ui/Toast'
 import { InviteDialog } from './codes/InviteDialog'
 import { useLobby } from './codes/useLobby'
-import { loadLastSetup, saveLastSetup } from './setupStorage'
 import { GameFields } from './setup/GameFields'
 import { GhostFields } from './setup/GhostFields'
 import { soloWith, teamsWith, type TeamDraft } from './setup/lineup'
@@ -38,7 +39,22 @@ import { useGameSetup } from './setup/useGameSetup'
 /** Somewhat below the average of a pub player, so that the first match is not lost at once. */
 const FIRST_BOT = 4
 
+/** Begins with what was played last. That is looked up first, because nothing may change below the finger later. */
 export function NewMatchScreen() {
+  const { t } = useTranslation()
+  const last = useLastSetup()
+  const [saved, setSaved] = useState<LastMatch | null>()
+  if (saved === undefined && !last.isFetching) setSaved(last.data ?? null)
+  if (saved !== undefined) return <MatchSetup saved={saved} />
+  return (
+    <div className="page setup-page">
+      <PageHeader title={t('newMatch.title')} back="/" />
+      <LoadingState />
+    </div>
+  )
+}
+
+function MatchSetup({ saved }: { saved: LastMatch | null }) {
   const { t } = useTranslation()
   const me = useMe()
   const { state } = useSession()
@@ -48,16 +64,16 @@ export function NewMatchScreen() {
   const createGuest = useCreateGuest()
   const offline = state.status === 'ready' && state.offline
 
-  const saved = useMemo(() => loadLastSetup(), [])
-  const [teamsEnabled, setTeamsEnabled] = useState<boolean>(() => saved?.teams ?? false)
+  const savedTeams = saved?.sides.some((s) => s.playerIds.length > 1 || s.name !== null) ?? false
+  const [teamsEnabled, setTeamsEnabled] = useState<boolean>(savedTeams)
   const [soloIds, setSoloIds] = useState<string[]>(() => {
-    if (saved && !saved.teams && saved.sides.length > 0) {
+    if (saved && !savedTeams && saved.sides.length > 0) {
       return saved.sides.flatMap((s) => s.playerIds)
     }
     return [me.playerId]
   })
   const [teamDrafts, setTeamDrafts] = useState<TeamDraft[]>(() => {
-    if (saved?.teams && saved.sides.length >= 2) {
+    if (saved && savedTeams && saved.sides.length >= 2) {
       return saved.sides.map((s) => ({ name: s.name ?? '', playerIds: [...s.playerIds] }))
     }
     return [
@@ -114,10 +130,17 @@ export function NewMatchScreen() {
 
   // Asked for in any case, so that the legs are here when there is no connection later.
   const ghostsQuery = useGhosts()
-  const [ghostKind, setGhostKind] = useState<GhostKind>(saved?.ghost ?? 'recent')
+  const [ghostKind, setGhostKind] = useState<GhostKind>(saved?.ghost?.kind ?? 'random')
+  /** Chosen by hand, which goes for the rules they were played under. */
+  const [chosenLegs, setChosenLegs] = useState<{ rules: string; legs: GhostLeg[] } | null>(() =>
+    saved?.ghost?.kind === 'chosen' ? { rules: programKey(saved.config), legs: saved.ghost.legs } : null,
+  )
   const withGhost = !teamsEnabled && selectedSet.has(GHOST_ID)
   const ownGhosts = ghostRules(ghostsQuery.data, config)
-  const ghost = withGhost ? ghostOf(ownGhosts, ghostKind) : null
+  const byHand = ghostKind === 'chosen' && ownGhosts && chosenLegs?.rules === programKey(config) ? chosenGhost(chosenLegs.legs) : null
+  const ghost = withGhost ? (byHand ?? ghostOf(ownGhosts, ghostKind)) : null
+  /** Why there is no ghost to add. Without an answer it can be added, and says itself what is missing. */
+  const ghostMissing = ghostsQuery.isError || ownGhosts ? null : ghostsQuery.data?.length === 0 ? t('ghost.noneYet') : ghostsQuery.data ? t('ghost.noneHere') : t('ghost.yourself')
 
   const validationError = useMemo<string | null>(() => {
     if (remoteWanted && remoteMissing) return t(remoteMissing)
@@ -246,14 +269,6 @@ export function NewMatchScreen() {
             name: null,
             players: [playerMap.get(id)!].filter(Boolean),
           }))
-
-      saveLastSetup({
-        config,
-        teams: teamsEnabled,
-        sides: sides.map((s) => ({ name: s.name, playerIds: s.players.map((p) => p.id) })),
-        ...(ghost ? { ghost: ghost.kind } : {}),
-        remote,
-      })
 
       const id = await startMatch({ me, config, context: 'match', sides, ghost, lobby: lobby.code, remote })
       lobby.forget()
@@ -423,7 +438,17 @@ export function NewMatchScreen() {
                 ) : null}
 
                 {withGhost ? (
-                  <GhostFields config={config} rules={ownGhosts} ghost={ghost} query={ghostsQuery} onChange={setGhostKind} />
+                  <GhostFields
+                    config={config}
+                    rules={ownGhosts}
+                    ghost={ghost}
+                    query={ghostsQuery}
+                    onChange={setGhostKind}
+                    onChoose={(legs) => {
+                      setChosenLegs({ rules: programKey(config), legs })
+                      setGhostKind('chosen')
+                    }}
+                  />
                 ) : null}
 
                 <Field label={teamsEnabled ? t('newMatch.addToTeam', { team: teamName(activeTeam) }) : t('newMatch.addPlayer')}>
@@ -438,10 +463,10 @@ export function NewMatchScreen() {
                       </button>
                     )}
                     {withGhost || teamsEnabled || !canHaveGhost(config) ? null : (
-                      <button type="button" className="chip" onClick={() => addPlayer(GHOST_ID)}>
+                      <button type="button" className="chip" disabled={ghostMissing !== null} onClick={() => addPlayer(GHOST_ID)}>
                         <span className="chip-who">
                           <span className="grow truncate">{ghostPlayer.name}</span>
-                          <span className="small muted">{t('ghost.yourself')}</span>
+                          <span className="small muted">{ghostMissing ?? t('ghost.yourself')}</span>
                         </span>
                         <IconPlus size={16} />
                       </button>

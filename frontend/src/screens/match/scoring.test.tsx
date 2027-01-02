@@ -294,7 +294,7 @@ describe('NewMatchScreen validation', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    const teams = screen.getByRole('switch', { name: 'In Teams spielen' })
+    const teams = await screen.findByRole('switch', { name: 'In Teams spielen' })
     await user.click(teams)
     await user.click(screen.getByRole('button', { name: 'Anzahl der Teams +' }))
     await user.click(screen.getByRole('button', { name: 'Ada' }))
@@ -319,7 +319,7 @@ describe('NewMatchScreen validation', () => {
     )
 
     // Add Ben and Cleo -> 3 sides -> Best of must be disabled
-    await user.click(screen.getByRole('button', { name: /Ben/ }))
+    await user.click(await screen.findByRole('button', { name: /Ben/ }))
     await user.click(screen.getByRole('button', { name: /Cleo/ }))
     expect(screen.getByRole('button', { name: 'Best of' })).toBeDisabled()
 

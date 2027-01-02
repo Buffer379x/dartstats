@@ -26,7 +26,9 @@ React 19, TypeScript, Vite. Reines CSS mit Design-Tokens, keine UI-Bibliothek. G
 | Auslosen (Killer, zufällige Reste) | macht `startMatch()`, zum Prüfen einer Aufstellung vorher `drawn(config, sideCount)` |
 | Match anzeigen | `useMatch(id, me)` → `view` und `session`; Ansicht mit `key={id}` einbinden |
 | Dart Bot | `botPlayer(stärke)`, `botLevel(playerId)`, `botsIn(match)`, `botVisit(meta, events, state, stärke)`; nicht in `usePlayers()` |
-| Ghost | `useGhosts()` (offline der zuletzt geladene Stand), `ghostRules(alle, config)`, `ghostOf(regeln, kind)`, `ghostVisit(match.ghost, state)` |
+| Ghost | `useGhosts()` (offline der zuletzt geladene Stand), `ghostRules(alle, config)`, `ghostOf(regeln, kind)`, `ghostVisit(match.ghost, state)`. Von Hand gewählte Legs: `GhostPicker`, `chosenGhost(legs)` |
+| Zuletzt gespielt | `useLastSetup()`: vom Server, damit es auf allen Geräten dasselbe ist, dazu noch nicht hochgeladene Matches dieses Geräts. Nichts davon getrennt speichern |
+| Nach Löschen, Zurücksetzen oder Ablehnen | `forgetPlayed(queries)`, sonst bleiben Ghost und letztes Match ohne Verbindung stehen |
 | Zurücknehmen | `session.undo(undoSteps(match))`, damit die Aufnahme des Bots mitgeht |
 | Aufnahme eintragen | `session.score(visit)`, `undo()`, `amend(eventId, visit)`, `endPlaces()`; werfen `EngineError` mit `code` |
 | Eingabe übernehmen | `session.claim()`, wenn `view.canClaim` |

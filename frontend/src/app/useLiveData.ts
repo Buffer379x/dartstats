@@ -13,8 +13,8 @@ const SLOW_AFTER = 120_000
 
 /** What has to be loaded again when a mark has changed. */
 const QUERIES: Record<keyof Pulse, string[]> = {
-  matches: ['local-matches', 'matches', 'match-detail'],
-  results: ['stats', 'ghosts', 'equipment'],
+  matches: ['local-matches', 'matches', 'match-detail', 'last-setup'],
+  results: ['stats', 'ghosts', 'ghost-legs', 'equipment'],
   players: ['players', 'claims', 'stats', 'admin', 'invitations'],
   tournaments: ['tournaments'],
   account: ['equipment'],

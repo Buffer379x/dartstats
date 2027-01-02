@@ -77,8 +77,8 @@ export interface DartboardProps {
   darts?: readonly BoardPoint[]
   /** Fields that were hit, where nobody knows at which point. */
   lit?: readonly DartCode[]
-  /** Max width of the SVG in px. */
-  maxWidth?: number
+  /** Max width of the SVG in px, 'none' where the style sheet decides. */
+  maxWidth?: number | 'none'
   disabled?: boolean
 }
 

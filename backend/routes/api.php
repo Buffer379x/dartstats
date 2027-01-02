@@ -18,6 +18,8 @@ Route::middleware('access')->group(function () {
     Route::post('me/confirm-password', [Controllers\SessionController::class, 'confirm'])->middleware('throttle:5,1,confirm');
     Route::get('me/export', [Controllers\ExportController::class, 'download']);
     Route::get('me/ghosts', [Controllers\PlayerController::class, 'ghosts']);
+    Route::get('me/ghosts/legs', [Controllers\PlayerController::class, 'ghostLegs']);
+    Route::get('me/last-match', [Controllers\MatchController::class, 'last']);
     Route::get('invitations', [Controllers\LinkController::class, 'index']);
     Route::post('invitations', [Controllers\LinkController::class, 'store']);
     Route::delete('invitations/{id}', [Controllers\LinkController::class, 'destroy'])->whereNumber('id');

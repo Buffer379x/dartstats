@@ -163,11 +163,12 @@ textarea {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--sp-2) var(--sp-3);
-  min-height: var(--touch);
   padding-left: var(--sp-1);
 }
 
+/* As high as the switch that stands here on some pages, so that the title is at the same place on all of them. */
 .page-heading {
+  min-height: calc(var(--touch) + 4px);
   display: flex;
   align-items: center;
   flex: 1 1 auto;

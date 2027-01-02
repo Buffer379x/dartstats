@@ -17,9 +17,19 @@ export const ghostRules = (all: readonly GhostRules[] | undefined, config: GameC
 
 /** The ghost of this kind, or the first one there is. */
 export function ghostOf(rules: GhostRules | undefined, kind: GhostKind): Ghost | null {
-  const found = rules?.kinds.find((k) => k.kind === kind) ?? rules?.kinds.find((k) => k.kind === 'recent') ?? rules?.kinds[0]
+  const found = rules?.kinds.find((k) => k.kind === kind) ?? rules?.kinds.find((k) => k.kind === 'random') ?? rules?.kinds[0]
   return rules && found ? { kind: found.kind, legs: found.legs.map((i) => rules.legs[i]) } : null
 }
+
+/** Chosen by hand, without what is only there to recognise them by. */
+export const chosenGhost = (legs: readonly GhostLeg[]): Ghost => ({
+  kind: 'chosen',
+  legs: legs.map(({ date, result, darts, visits }) => ({ date, result, darts, visits })),
+})
+
+/** Tells legs apart. Two that are alike in all of it throw the same. */
+export const legKey = (leg: GhostLeg) =>
+  `${leg.date}/${leg.visits.map((v) => (v.kind === 'darts' ? v.darts.join() : `${v.total}:${v.dartsUsed}`)).join(' ')}`
 
 /** What the legs amount to on average: three darts in X01, darts around the clock, otherwise points. */
 export function ghostAverage(config: GameConfig, legs: readonly GhostLeg[]): number {

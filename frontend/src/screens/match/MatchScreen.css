@@ -87,6 +87,7 @@
 /* ---- Arrangement --------------------------------------------------------------------- */
 
 .stage {
+  --key: clamp(42px, 6.3dvh, 64px);
   flex: 1;
   min-height: 0;
   display: grid;
@@ -524,7 +525,6 @@
 /* ---- Keys ------------------------------------------------------------------------------------- */
 
 .score-input {
-  --key: clamp(42px, 6.3dvh, 64px);
   --key-max: 112px;
   --gap: 6px;
   display: flex;
@@ -788,8 +788,7 @@
 }
 
 .input-board .dartboard-svg {
-  width: min(100%, 46dvh);
-  max-width: none;
+  width: min(100%, var(--board, 46dvh));
 }
 
 .keys-board {
@@ -1137,6 +1136,98 @@
   }
 }
 
+/* ---- Keys below the board: whatever they are, they are as high as the dartboard ------------------------------- */
+
+@media (orientation: portrait) {
+  /*
+   * Changing between the sum, the single darts and the dartboard must not move anything above them. So all
+   * of them have the height of the dartboard, which is at least as large as the keys for single darts need.
+   * The last row with the key that changes stays as it is, the rows above it share what there is.
+   */
+  .stage {
+    --last: max(44px, var(--key));
+    --board: max(min(100vw - 16px, 46dvh, 340px), 118px + 4 * var(--key));
+    --input: calc(72px + var(--last) + var(--board) + var(--safe-bottom));
+  }
+
+  .score-input {
+    min-height: var(--input);
+    justify-content: end;
+  }
+
+  .input-board {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  /* A row of keys weighs one, the gaps inside a block come on top. */
+  .score-input > :is(.keys-segments, .keys-numbers) {
+    flex: 4 0 auto;
+  }
+
+  .score-input > :is(.keys-cricket, .keys-target, .keys-killer) {
+    flex: 3 0 auto;
+  }
+
+  .score-input > :is(.keys-segments, .keys-numbers, .keys-cricket, .keys-target, .keys-killer) {
+    grid-auto-rows: minmax(var(--key), 1fr);
+  }
+
+  .score-input :is(.keys-rest, .keys-cricket-rest, .keys-target-rest, .keys-board) {
+    grid-auto-rows: var(--last);
+  }
+
+  .score-input > :is(.keys-segments, .keys-numbers, .keys-cricket, .keys-target, .keys-killer, .keys-rest, .keys-cricket-rest, .keys-target-rest) .key {
+    height: auto;
+  }
+
+  .match-phone .keys-target {
+    grid-auto-flow: row;
+  }
+
+  /*
+   * In Cricket the marks need the room. There the keys stay low, and the dartboard lies over the last rows
+   * of the marks, which can be scrolled out from below it.
+   */
+  .match-phone .stage-cricket:not(.stage-watch) {
+    --low: calc(84px + 3 * var(--key) + var(--last) + var(--safe-bottom));
+    grid-template-rows: minmax(0, 1fr) var(--low);
+  }
+
+  .match-phone .stage-cricket .stage-board {
+    position: relative;
+  }
+
+  .match-phone .stage-cricket .stage-input {
+    position: relative;
+    align-self: end;
+  }
+
+  .match-phone .stage-cricket .score-input {
+    min-height: var(--low);
+  }
+
+  .match-phone .stage-cricket:has(.input-board) .stage-board::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    width: 1px;
+    height: calc(var(--input) - var(--low));
+  }
+}
+
+@media (orientation: portrait) and (max-width: 743px) and (max-height: 720px) {
+  .stage-many {
+    --board: max(min(100vw - 16px, 40dvh), 68px + 4 * var(--key));
+  }
+}
+
+@media (orientation: portrait) and (max-height: 600px) {
+  .match-phone .stage {
+    --board: max(min(100vw - 16px, 46dvh), 68px + 4 * var(--key));
+  }
+}
+
 /* ---- Keys beside the board: they share the height of the column --------------------------------------------- */
 
 @media (orientation: landscape) {
@@ -1301,6 +1392,15 @@
   .match:not(.match-phone) .stage {
     grid-template: minmax(0, 1.05fr) minmax(0, 1fr) auto / minmax(0, 1fr);
     grid-template-areas: "board" "more" "input";
+  }
+
+  .match:not(.match-phone) .stage {
+    --board: calc(130px + 4 * var(--key));
+    --input: calc(86px + var(--last) + var(--board) + var(--safe-bottom));
+  }
+
+  .match:not(.match-phone) .stage-cricket {
+    --board: 340px;
   }
 
   .match:not(.match-phone) .stage-many {

@@ -23,6 +23,39 @@ final class MatchData
         return array_map(fn ($m) => self::resource($m, $user, 'list', $members[$m->id]->all()), $matches);
     }
 
+    /**
+     * The line-up and rules of the latest match this person has started. Not from a tournament, where the next one
+     * is chosen there, nor an exercise, and not what does not count for them any more.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function lastSetup(User $user): ?array
+    {
+        $m = DB::table('matches')
+            ->where('created_by', $user->id)
+            ->whereNull('tournament_id')
+            ->where(fn ($q) => $q->where('context', 'match')->orWhere('side_count', '>', 1))
+            ->whereNotIn('id', DB::table('match_participants')->select('match_id')->where('player_id', $user->profile()->id)->where('consent', 'declined'))
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->first();
+        if (! $m) {
+            return null;
+        }
+        $sides = array_map(fn ($name) => ['name' => $name, 'playerIds' => []], json_decode($m->side_names, true));
+        foreach (self::participants($m->id) as $p) {
+            $sides[$p->side]['playerIds'][] = $p->player_id;
+        }
+
+        return [
+            'startedAt' => Input::iso($m->started_at),
+            'config' => json_decode($m->config, true),
+            'sides' => $sides,
+            'remote' => (bool) $m->remote,
+            'ghost' => $m->ghost === null ? null : json_decode($m->ghost, true),
+        ];
+    }
+
     private static function participantQuery(): Builder
     {
         return DB::table('match_participants as p')

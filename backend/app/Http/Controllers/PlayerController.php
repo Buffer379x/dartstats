@@ -111,6 +111,20 @@ final class PlayerController extends Controller
     }
 
     /**
+     * All of them under one set of rules, to choose from.
+     *
+     * @return array<mixed>
+     */
+    public function ghostLegs(): array
+    {
+        $d = Input::read(['rules' => 'required|string|json|max:2000', 'sort' => 'sometimes|string|in:recent,best', 'offset' => 'sometimes|integer|min:0|max:1000000']);
+        $rules = json_decode($d['rules'], true);
+        ApiError::ensure(is_array($rules) && in_array($rules['mode'] ?? null, Ghosts::MODES, true));
+
+        return Ghosts::pick(Auth::user()->profile()->id, $rules, ($d['sort'] ?? null) === 'best', (int) ($d['offset'] ?? 0));
+    }
+
+    /**
      * @return array<mixed>
      */
     public function stats(string $id, PlayerStats $stats): array

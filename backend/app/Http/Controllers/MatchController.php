@@ -57,6 +57,16 @@ final class MatchController extends Controller
     }
 
     /**
+     * What the account has started last, on whatever device, to start it once more. 204 if there is nothing.
+     */
+    public function last(): Response
+    {
+        $last = MatchData::lastSetup(Auth::user());
+
+        return $last ? response()->json($last) : response()->noContent();
+    }
+
+    /**
      * Which of these matches still exist. A device asks for the copies it keeps.
      *
      * @return array<mixed>

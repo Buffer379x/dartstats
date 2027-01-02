@@ -205,6 +205,167 @@ export function TrendLineChart({
   )
 }
 
+/** Six players can be told apart by colour, from the third on by the strokes of the line as well. */
+const STROKES = [undefined, undefined, '7 5', '2 5', '11 4 2 4', '4 3']
+const lineOf = (n: number) =>
+  n < STROKES.length ? { stroke: `var(--chart-${n + 1})`, strokeDasharray: STROKES[n] } : { stroke: 'var(--text-muted)', strokeDasharray: '1 4' }
+
+/** How the points of everybody came together, visit by visit. Each name shows and hides its line. */
+export function CourseChart({
+  title,
+  series,
+  goal = null,
+  roundLabel,
+  note,
+}: {
+  title: string
+  /** Before the first visit and after each one. */
+  series: { name: string; points: readonly number[] }[]
+  /** What has to be reached. */
+  goal?: number | null
+  roundLabel: (round: number) => string
+  /** What belongs to a number of points, shown next to it. */
+  note?: (points: number) => string
+}) {
+  const [ref, width] = useWidth(560)
+  const [hoverRound, setHover] = useState<number | null>(null)
+  const [hidden, setHidden] = useState<readonly number[]>([])
+  const rounds = Math.max(...series.map((s) => s.points.length))
+  const hover = hoverRound !== null && hoverRound < rounds ? hoverRound : null
+  const keys = useArrowKeys(rounds, hover, setHover)
+  const shown = series.map((s, n) => ({ ...s, n })).filter(({ n }) => !hidden.includes(n))
+
+  const height = 232
+  const values = series.flatMap((s) => s.points)
+  const top = Math.max(goal ?? 1, ...values)
+  const low = Math.min(0, ...values)
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((size) => (top - low) / size <= 5) ?? 1000
+  const yMin = Math.floor(low / step) * step
+  const yMax = goal === null ? Math.ceil(top / step) * step : top
+  const pad = { top: 12, right: 12, bottom: 26, left: 14 + 7 * fmtInt(yMax).length }
+  const innerW = width - pad.left - pad.right
+  const innerH = height - pad.top - pad.bottom
+  const xAt = (round: number) => pad.left + (rounds === 1 ? 0 : (round / (rounds - 1)) * innerW)
+  const yOf = (points: number) => pad.top + innerH - ((points - yMin) / (yMax - yMin)) * innerH
+  // The goal has its own line, and a figure needs room below it.
+  const ticks = Array.from({ length: Math.floor((yMax - yMin) / step) + 1 }, (_, i) => yMin + i * step).filter(
+    (tick) => goal === null || yOf(tick) - yOf(goal) >= 16,
+  )
+  const every = [1, 2, 5, 10, 20, 50, 100].find((n) => (rounds - 1) / n <= (innerW > 420 ? 10 : 6)) ?? 200
+  const marks = Array.from({ length: Math.floor((rounds - 1) / every) + 1 }, (_, i) => i * every)
+
+  const follow = (e: PointerEvent<SVGSVGElement>) => {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left
+    setHover(Math.max(0, Math.min(rounds - 1, Math.round(((x - pad.left) / innerW) * (rounds - 1)))))
+  }
+
+  return (
+    <div>
+      {series.length > 1 ? (
+        <div className="course-names">
+          {series.map((s, n) => (
+            <button
+              key={n}
+              type="button"
+              className="course-name"
+              aria-pressed={!hidden.includes(n)}
+              // One line always stays.
+              disabled={shown.length === 1 && shown[0].n === n}
+              onClick={() => setHidden(hidden.includes(n) ? hidden.filter((other) => other !== n) : [...hidden, n])}
+            >
+              <svg width={22} height={4} aria-hidden="true">
+                <line x1={1} x2={21} y1={2} y2={2} strokeWidth={3} {...lineOf(n)} />
+              </svg>
+              <span className="truncate">{s.name}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="chart" ref={ref}>
+        <svg
+          className="chart-svg"
+          height={height}
+          role="img"
+          aria-label={title}
+          {...keys}
+          onPointerMove={follow}
+          onPointerDown={follow}
+          onPointerLeave={() => setHover(null)}
+        >
+          <rect width={width} height={height} fill="transparent" />
+          {[...ticks, ...(goal === null ? [] : [goal])].map((tick) => (
+            <g key={tick}>
+              <line x1={pad.left} x2={width - pad.right} y1={yOf(tick)} y2={yOf(tick)} className={tick === goal ? 'chart-goal' : 'chart-grid'} />
+              <text x={pad.left - 8} y={yOf(tick) + 4} textAnchor="end" className="chart-text">
+                {fmtInt(tick)}
+              </text>
+            </g>
+          ))}
+          {marks.map((round) => (
+            <text key={round} x={xAt(round)} y={height - 6} textAnchor="middle" className="chart-text">
+              {round}
+            </text>
+          ))}
+          {hover !== null ? <line x1={xAt(hover)} x2={xAt(hover)} y1={pad.top} y2={pad.top + innerH} className="chart-cross" /> : null}
+          {shown.map(({ n, points }) => (
+            <g key={n}>
+              <path
+                d={points.map((value, round) => `${round ? 'L' : 'M'}${xAt(round).toFixed(1)} ${yOf(value).toFixed(1)}`).join('')}
+                fill="none"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                {...lineOf(n)}
+              />
+              {points.map((value, round) =>
+                round === hover || round === points.length - 1 ? (
+                  <circle key={round} cx={xAt(round)} cy={yOf(value)} r={5} fill={lineOf(n).stroke} className="chart-point" />
+                ) : null,
+              )}
+            </g>
+          ))}
+        </svg>
+        {hover !== null ? (
+          <Tip x={xAt(hover)} width={width}>
+            <div>{roundLabel(hover)}</div>
+            {shown.map(({ n, name, points }) =>
+              hover < points.length ? (
+                <div key={n} className="course-value">
+                  {series.length > 1 ? <span className="truncate">{name}</span> : null}
+                  <b>{fmtInt(points[hover])}</b>
+                  {note ? <span>{note(points[hover])}</span> : null}
+                </div>
+              ) : null,
+            )}
+          </Tip>
+        ) : null}
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <td />
+              {series.map((s, n) => (
+                <th key={n}>{s.name}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: rounds }, (_, round) => (
+              <tr key={round}>
+                <th>{roundLabel(round)}</th>
+                {series.map((s, n) => (
+                  <td key={n}>{round < s.points.length ? [fmtInt(s.points[round]), note?.(s.points[round])].filter(Boolean).join(', ') : NULL_DISPLAY}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export interface RangeBucket {
   from: number
   to: number

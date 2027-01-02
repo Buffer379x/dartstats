@@ -44,7 +44,9 @@ export async function startMatch(input: {
   const config = drawn(input.config, input.sides.length)
   validateSetup(config, input.sides.map((s) => ({ members: s.players.map((p) => p.id) })))
   const context = input.sides.some((s) => s.players.some((p) => p.type === 'bot')) ? 'training' : input.context
-  const match = newLocalMatch({ ...input, config, context, deviceId: deviceId(), newGuests: await pendingGuests() })
+  // At random means another order each time, also where the legs are known from before.
+  const ghost = input.ghost?.kind === 'random' ? { ...input.ghost, legs: shuffled(input.ghost.legs) } : input.ghost
+  const match = newLocalMatch({ ...input, ghost, config, context, deviceId: deviceId(), newGuests: await pendingGuests() })
   if (match.create && match.rematchOf && match.guests.length === 0) {
     // Two devices may ask at the same moment. The server decides which one begins, so it is asked before anybody throws.
     const owner = vault.owner()

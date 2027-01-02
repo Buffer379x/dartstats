@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/endpoints'
 import type { MatchListItem, Player } from '../api/types'
-import { forgetGhosts, ghostsQuery } from '../app/ghosts'
+import { forgetPlayed, ghostsQuery } from '../app/ghosts'
+import { useLastSetup } from '../app/lastSetup'
 import { usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { GoalRow } from '../goals/GoalRow'
@@ -27,7 +28,6 @@ import { useToast } from '../ui/Toast'
 import { SharedBoardNotice } from './codes/ShareBoardDialog'
 import { useSharedBoard } from './codes/useSharedBoard'
 import { MatchRow } from './MatchRow'
-import { loadLastSetup } from './setupStorage'
 import { TournamentRow } from './TournamentsScreen'
 import { useWaited } from '../ui/useWaited'
 import './HomeScreen.css'
@@ -55,7 +55,8 @@ export function HomeScreen() {
   const [showAllRunning, setShowAllRunning] = useState(false)
   const [quickBusy, setQuickBusy] = useState(false)
 
-  const lastSetup = useMemo(() => loadLastSetup(), [])
+  const lastQuery = useLastSetup()
+  const lastSetup = lastQuery.data ?? null
   const from30d = useMemo(() => thirtyDaysAgoIso(), [])
 
   const localQuery = useQuery({
@@ -105,7 +106,7 @@ export function HomeScreen() {
     onSuccess: () => {
       void queries.invalidateQueries({ queryKey: ['matches'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
-      forgetGhosts(queries)
+      forgetPlayed(queries)
     },
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
@@ -117,7 +118,7 @@ export function HomeScreen() {
       void queries.invalidateQueries({ queryKey: ['claims'] })
       void queries.invalidateQueries({ queryKey: ['players'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
-      forgetGhosts(queries)
+      forgetPlayed(queries)
     },
     onError: (err) => toast.show(errorText(err), 'danger'),
   })
@@ -167,7 +168,7 @@ export function HomeScreen() {
       await uploadPending()
       await queries.invalidateQueries({ queryKey: ['local-matches'] })
       await queries.invalidateQueries({ queryKey: ['matches'] })
-      void queries.invalidateQueries({ queryKey: ['ghosts'] })
+      for (const key of ['ghosts', 'ghost-legs', 'last-setup']) void queries.invalidateQueries({ queryKey: [key] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
     } catch (err) {
       toast.show(errorText(err), 'danger')
@@ -187,7 +188,9 @@ export function HomeScreen() {
     try {
       const { config, sides } = resolvedLastSetup
       const withGhost = sides.some((s) => s.players.some((p) => p.id === GHOST_ID))
-      const ghost = withGhost ? ghostOf(ghostRules(await queries.fetchQuery(ghostsQuery), config), lastSetup?.ghost ?? 'recent') : null
+      const before = lastSetup?.ghost
+      const now = withGhost ? ghostOf(ghostRules(await queries.fetchQuery(ghostsQuery), config), before?.kind ?? 'random') : null
+      const ghost = now && before?.kind === 'chosen' ? before : now
       // Its legs may have been deleted since. The setup says what is missing.
       if (withGhost && !ghost) return navigate('/play')
       const id = await startMatch({
@@ -216,7 +219,7 @@ export function HomeScreen() {
   const waited = useWaited()
   const board = useSharedBoard(!offline)
   const arriving = board.isLoading || localQuery.isLoading || liveServerQuery.isLoading || recentServerQuery.isLoading
-    || tournamentsQuery.isLoading || claimsQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
+    || tournamentsQuery.isLoading || claimsQuery.isLoading || lastQuery.isLoading || (lastSetup !== null && playersQuery.isLoading)
   const open = (m: MatchListItem) => navigate(m.status === 'live' ? `/match/${m.id}` : `/history?match=${m.id}`)
 
   return (
@@ -248,6 +251,14 @@ export function HomeScreen() {
               <IconTraining size={24} />
               {t('nav.training')}
             </button>
+            <button type="button" className="home-tile" onClick={() => navigate('/lobby')}>
+              <IconQr size={24} />
+              {t('codes.joinTitle')}
+            </button>
+            <button type="button" className="home-tile" onClick={() => navigate('/tournaments')}>
+              <IconTrophy size={24} />
+              {t('nav.tournaments')}
+            </button>
             {resolvedLastSetup ? (
               <button type="button" className="home-last" disabled={quickBusy} onClick={handleQuickStart}>
                 <span className="grow">
@@ -260,14 +271,6 @@ export function HomeScreen() {
                 <IconPlay size={22} />
               </button>
             ) : null}
-            <button type="button" className="home-tile" onClick={() => navigate('/lobby')}>
-              <IconQr size={24} />
-              {t('codes.joinTitle')}
-            </button>
-            <button type="button" className="home-tile" onClick={() => navigate('/tournaments')}>
-              <IconTrophy size={24} />
-              {t('nav.tournaments')}
-            </button>
           </div>
 
           {runningTournaments.length > 0 ? (

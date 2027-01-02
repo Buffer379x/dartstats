@@ -144,7 +144,7 @@ export interface MatchDetail extends MatchMeta {
 }
 
 /** months3: the latest legs that are at least three months old. */
-export type GhostKind = 'best' | 'recent' | 'months1' | 'months3' | 'months6' | 'months12'
+export type GhostKind = 'random' | 'best' | 'recent' | 'months1' | 'months3' | 'months6' | 'months12' | 'chosen'
 
 /** As it was entered. */
 export type GhostVisit = Omit<DartsVisitInput, 'participant'> | Omit<TotalVisitInput, 'participant'>
@@ -170,6 +170,20 @@ export interface GhostRules {
   /** Indexes of legs, in the order they are thrown. */
   kinds: { kind: GhostKind; legs: number[] }[]
   legs: GhostLeg[]
+  /** All of them there are, also those no ghost throws. */
+  total: number
+}
+
+/** One of the own legs to choose, and the names of those it was played against. */
+export type GhostLegChoice = GhostLeg & { against: string[] }
+
+/** What the account has started last, to start it once more. */
+export interface LastMatch {
+  startedAt: string
+  config: GameConfig
+  sides: { name: string | null; playerIds: string[] }[]
+  remote: boolean
+  ghost: Ghost | null
 }
 
 export interface MatchChanges {

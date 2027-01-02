@@ -17,7 +17,8 @@ final class Ghosts
 {
     const MODES = ['x01', 'shanghai', 'highscore', 'halveit', 'baseball', 'clock'];
 
-    const KINDS = ['best', 'recent', 'months1', 'months3', 'months6', 'months12'];
+    /** 'chosen' is never offered: the player has picked those legs, see pick(). */
+    const KINDS = ['random', 'best', 'recent', 'months1', 'months3', 'months6', 'months12', 'chosen'];
 
     /** More legs than that start over. */
     const LEGS = 10;
@@ -26,6 +27,9 @@ final class Ghosts
     const VISITS = 500;
 
     private const RULES = 20;
+
+    /** So many legs to choose from at a time. */
+    private const PAGE = 30;
 
     /**
      * Every set of rules the player has played lately, with the legs of each ghost.
@@ -38,8 +42,51 @@ final class Ghosts
         return DB::transaction(fn () => self::find($player));
     }
 
-    /** @return list<array<string, mixed>> */
-    private static function find(string $player): array
+    /**
+     * Every leg played to the end under these rules, to choose from, a page at a time.
+     *
+     * @param  array<mixed>  $rules
+     * @return array{legs: list<array<string, mixed>>, total: int}
+     */
+    public static function pick(string $player, array $rules, bool $best, int $offset): array
+    {
+        return DB::transaction(function () use ($player, $rules, $best, $offset) {
+            $ended = self::played($player)[Input::canonical($rules)]['ended'] ?? [];
+            $legs = $ended ? self::legs($rules, $ended) : [];
+            $page = array_slice($best ? self::sorted($rules, $legs) : $legs, $offset, self::PAGE);
+            if (! $page) {
+                return ['legs' => [], 'total' => count($legs)];
+            }
+            // Whom it was played against says more than the date.
+            $others = DB::table('match_participants as p')
+                ->join('match_participants as o', fn ($j) => $j->on('o.match_id', 'p.match_id')->on('o.id', '!=', 'p.id'))
+                ->join('players as n', 'n.id', 'o.player_id')
+                ->whereIn('p.id', array_unique(array_column($page, 'participant')))
+                ->orderBy('o.side')->orderBy('o.position')
+                ->get(['p.id', 'n.name'])
+                ->groupBy('id');
+            $used = [];
+            foreach ($page as $leg) {
+                $used[self::key($leg)] = $leg;
+            }
+
+            return [
+                'legs' => array_map(
+                    fn ($leg, $of) => $leg + ['against' => $others->get($of['participant'], collect())->pluck('name')->all()],
+                    self::withVisits($rules, $used),
+                    $page,
+                ),
+                'total' => count($legs),
+            ];
+        });
+    }
+
+    /**
+     * The matches of a player by their rules, the latest first.
+     *
+     * @return array<string, array{config: array<mixed>, ended: array<string, string>}>
+     */
+    private static function played(string $player): array
     {
         $matches = DB::table('matches')
             ->join('match_participants as p', 'p.match_id', 'matches.id')
@@ -63,8 +110,15 @@ final class Ghosts
             $played[$key] ??= ['config' => $rules, 'ended' => []];
             $played[$key]['ended'][$m->id] = $m->finished_at;
         }
+
+        return $played;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function find(string $player): array
+    {
         $ghosts = [];
-        foreach (array_slice($played, 0, self::RULES) as ['config' => $rules, 'ended' => $ended]) {
+        foreach (array_slice(self::played($player), 0, self::RULES) as ['config' => $rules, 'ended' => $ended]) {
             $legs = self::legs($rules, $ended);
             if ($legs) {
                 $ghosts[] = ['config' => $rules] + self::choose($rules, $legs);
@@ -131,11 +185,9 @@ final class Ghosts
      */
     private static function choose(array $rules, array $legs): array
     {
-        $sign = self::byRounds($rules) ? -1 : 1;
-        $best = $legs;
-        // Sorting is stable, so of equal legs the latest comes first.
-        usort($best, fn ($a, $b) => $sign * ($a['result'] <=> $b['result']));
-        $chosen = ['best' => $best, 'recent' => $legs];
+        $random = $legs;
+        shuffle($random);
+        $chosen = ['random' => $random, 'best' => self::sorted($rules, $legs), 'recent' => $legs];
         foreach ([1, 3, 6, 12] as $months) {
             $until = now()->subMonthsNoOverflow($months)->format('Y-m-d H:i:s.u');
             $chosen["months$months"] = array_values(array_filter($legs, fn ($leg) => $leg['date'] <= $until));
@@ -148,17 +200,38 @@ final class Ghosts
             if (! $list || $list === $previous) {
                 continue;
             }
-            $previous = $list;
+            $previous = $kind === 'random' ? null : $list;
             $indexes = [];
             foreach ($list as $leg) {
-                $key = "{$leg['participant']}/{$leg['set']}/{$leg['leg']}";
+                $key = self::key($leg);
                 $used[$key] ??= ['index' => count($used)] + $leg;
                 $indexes[] = $used[$key]['index'];
             }
             $kinds[] = ['kind' => $kind, 'legs' => $indexes];
         }
 
-        return ['kinds' => $kinds, 'legs' => self::withVisits($rules, $used)];
+        return ['kinds' => $kinds, 'legs' => self::withVisits($rules, $used), 'total' => count($legs)];
+    }
+
+    /** @param array{participant: string, set: int, leg: int} $leg */
+    private static function key(array $leg): string
+    {
+        return "{$leg['participant']}/{$leg['set']}/{$leg['leg']}";
+    }
+
+    /**
+     * The best first. Sorting is stable, so of equal legs the latest comes first.
+     *
+     * @param  array<mixed>  $rules
+     * @param  list<array{participant: string, set: int, leg: int, date: string, result: int, darts: int}>  $legs
+     * @return list<array{participant: string, set: int, leg: int, date: string, result: int, darts: int}>
+     */
+    private static function sorted(array $rules, array $legs): array
+    {
+        $sign = self::byRounds($rules) ? -1 : 1;
+        usort($legs, fn ($a, $b) => $sign * ($a['result'] <=> $b['result']));
+
+        return $legs;
     }
 
     /**

@@ -1,6 +1,6 @@
 import { API_BASE, del, get, patch, post, put, query } from './client'
 import type {
-  Achievement, AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostRules, Invitation, League,
+  Achievement, AdminSettings, AdminUser, AppendEventsRequest, BackupInfo, BoardView, ClaimExpectation, Consent, CreatedLink, Equipment, EquipmentInput, CreateMatchRequest, CreateTournamentRequest, GhostLegChoice, GhostRules, Invitation, LastMatch, League,
   Lobby, Locale, MatchChanges, MatchDetail, MatchListItem, MatchMeta, Me, Page, Player, PlayerClaim, PlayerStats, Pulse, RankingEntry, RestoreResult, Role,
   Session, SetWalkoverRequest, SharedBoard, Tournament, TournamentSummary, UpdateStatus, UserSettings,
 } from './types'
@@ -40,6 +40,10 @@ export const api = {
   exportUrl: (format: 'json' | 'csv') => `${API_BASE}/me/export?format=${format}`,
 
   ghosts: () => get<GhostRules[]>('/me/ghosts'),
+  /** All own legs under these rules, a page at a time. */
+  ghostLegs: (rules: GhostRules['config'], sort: 'recent' | 'best', offset: number, signal?: AbortSignal) =>
+    get<{ legs: GhostLegChoice[]; total: number }>(`/me/ghosts/legs${query({ rules: JSON.stringify(rules), sort, offset })}`, signal),
+  lastMatch: (signal?: AbortSignal) => get<LastMatch | undefined>('/me/last-match', signal),
 
   players: () => get<Player[]>('/players'),
   createGuest: (body: { id: string; name: string }) => post<Player>('/players', body),

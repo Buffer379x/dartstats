@@ -81,7 +81,11 @@ class GhostTest extends TestCase
         $this->assertEquals(self::X100, $ghosts[0]['config']);
         $legs = $ghosts[0]['legs'];
         $by = array_column($ghosts[0]['kinds'], 'legs', 'kind');
-        $this->assertSame(['best', 'recent', 'months1'], array_keys($by));
+        $this->assertSame(['random', 'best', 'recent', 'months1'], array_keys($by));
+        $this->assertSame(3, $ghosts[0]['total']);
+        $random = $by['random'];
+        sort($random);
+        $this->assertSame([0, 1, 2], $random);
         $darts = fn ($kind) => array_map(fn ($i) => $legs[$i]['darts'], $by[$kind]);
         $this->assertSame([2, 4, 5], $darts('best'));
         $this->assertSame([4, 2, 5], $darts('recent'));
@@ -92,6 +96,18 @@ class GhostTest extends TestCase
             ['kind' => 'total', 'total' => null, 'bust' => true, 'dartsUsed' => 1],
             ['kind' => 'total', 'total' => 40, 'dartsUsed' => 1, 'doubleAttempts' => 1],
         ], array_map(fn ($v) => array_diff_key($v, $v['total'] === 60 || $v['total'] === null ? ['doubleAttempts' => 0] : []), $legs[$by['months1'][0]]['visits']));
+
+        // To choose from: every leg, and whom it was played against.
+        $choose = fn (array $more = []) => $this->getJson('/api/v1/me/ghosts/legs?'.http_build_query(['rules' => json_encode($ghosts[0]['config'])] + $more));
+        $choose()->assertOk()->assertJsonPath('total', 3)->assertJsonPath('legs.*.darts', [4, 2, 5])->assertJsonPath('legs.0.against', ['Cleo']);
+        $choose(['sort' => 'best'])->assertOk()->assertJsonPath('legs.*.darts', [2, 4, 5])->assertJsonPath('legs.0.visits', [['kind' => 'darts', 'darts' => ['T20', 'D20']]]);
+        $choose(['offset' => 2])->assertOk()->assertJsonPath('legs.*.darts', [5]);
+        $choose(['offset' => 3])->assertOk()->assertExactJson(['legs' => [], 'total' => 3]);
+        $choose(['sort' => 'worst'])->assertStatus(422);
+        foreach (['{"mode":"cricket"}', '7', '[', '{"mode":"x01","start":900}'] as $i => $rules) {
+            $answer = $this->getJson('/api/v1/me/ghosts/legs?'.http_build_query(['rules' => $rules]));
+            $i < 3 ? $answer->assertStatus(422) : $answer->assertOk()->assertExactJson(['legs' => [], 'total' => 0]);
+        }
 
         // All of it can be entered again, the bust too.
         $again = $this->match([[$me->id], [Bots::GHOST]]) + ['ghost' => ['kind' => 'recent', 'legs' => $legs]];
@@ -105,6 +121,7 @@ class GhostTest extends TestCase
         // Only the own ones, and only while they count.
         $this->flushSession()->actingAs(User::factory()->create());
         $this->getJson('/api/v1/me/ghosts')->assertOk()->assertExactJson([]);
+        $choose()->assertOk()->assertJsonPath('total', 0);
         DB::table('match_participants')->where('player_id', $me->id)->update(['consent' => 'declined']);
         $this->flushSession()->actingAs(User::findOrFail($me->user_id));
         $this->getJson('/api/v1/me/ghosts')->assertOk()->assertExactJson([]);
@@ -192,5 +209,42 @@ class GhostTest extends TestCase
         PlayerData::reset($me);
         $this->assertSame([$shared['id']], DB::table('matches')->whereNull('ghost')->pluck('id')->all());
         $this->assertDatabaseCount('matches', 1);
+    }
+
+    public function test_the_last_match_is_the_same_on_every_device_and_gone_after_a_reset(): void
+    {
+        $user = User::factory()->create();
+        $me = $user->profile()->id;
+        $this->actingAs($user);
+        $last = fn () => $this->getJson('/api/v1/me/last-match');
+        $last()->assertNoContent();
+        $other = $this->guest();
+
+        $this->travel(-3)->hours();
+        $this->play($this->match([[$me], [$other]], context: 'match'), [[0, ['T20', 'D20']]]);
+        $this->travel(1)->hours();
+        $legs = $this->getJson('/api/v1/me/ghosts')->json('0.legs');
+        $ghost = $this->match([[$me], [Bots::GHOST]], legs: 2) + ['ghost' => ['kind' => 'chosen', 'legs' => $legs]];
+        $this->play($ghost, [[0, ['T20', 'D20']], [1, ['T20', 'D20']], [0, ['T20', 'D20']]]);
+        $this->travelBack();
+        // An exercise is started from the training screen, and the match of somebody else is theirs.
+        $this->play($this->match([[$me]], ['start' => 200] + self::X100), [[0, ['T20', 'T20', 'S20']]], 'live');
+        $friend = User::factory()->create();
+        $this->flushSession()->actingAs($friend);
+        $last()->assertNoContent();
+        $this->play($this->match([[$friend->profile()->id], [$me]], context: 'match'), [[0, ['T20', 'D20']]]);
+
+        $this->flushSession()->actingAs($user);
+        $last()->assertOk()->assertExactJson([
+            'startedAt' => $ghost['startedAt'], 'config' => $ghost['config'], 'remote' => false, 'ghost' => $ghost['ghost'],
+            'sides' => [['name' => null, 'playerIds' => [$me]], ['name' => null, 'playerIds' => [Bots::GHOST]]],
+        ]);
+        $this->deleteJson("/api/v1/matches/{$ghost['id']}")->assertNoContent();
+        $last()->assertJsonPath('sides.1.playerIds', [$other])->assertJsonPath('ghost', null);
+
+        // That one stays for the guest, but not for the one who wants to begin anew.
+        PlayerData::reset($me);
+        $this->assertDatabaseCount('matches', 3);
+        $last()->assertNoContent();
     }
 }

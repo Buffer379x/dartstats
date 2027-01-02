@@ -37,7 +37,7 @@ DartStats liegt während des Spiels zwei bis drei Meter entfernt auf einem Tisch
 
 Hell und Dunkel sind getrennt festgelegt. Grund, Feld und Bedienfläche sind drei Stufen: im Dunkeln jede heller als die vorige, im Hellen grau, weiß und wieder grau. In einem Feld zeigen die Variablen `--surface*` deshalb auf die Werte für Bedienflächen, Bausteine müssen nicht wissen, worauf sie liegen. Das Grün hat in beiden dieselbe Aufgabe, aber eigene Werte, damit weiße Schrift darauf überall mindestens 4,5:1 erreicht.
 
-Diagramme haben höchstens zwei Reihen: die Farbe des Themas für den betrachteten Spieler, Blau für den Vergleich. Beide Paare sind auch bei Farbfehlsichtigkeit unterscheidbar. Die Heatmap verwendet einen Farbton in Stufen. Verglichen wird auf dem Board ein Spieler nach dem anderen, in der Trefferverteilung stehen beide untereinander. Jedes Diagramm zeigt genaue Werte beim Berühren und mit den Pfeiltasten, Pos1 und Ende, und enthält für Screenreader eine Tabelle. Auf der Heatmap führen links und rechts um das Board, oben zum Rand und unten zum Bull. Beim Wechsel der Ansicht wird deren Überschrift vorgelesen, der erste Tab-Sprung führt an der Navigation vorbei.
+Diagramme haben höchstens zwei Reihen: die Farbe des Themas für den betrachteten Spieler, Blau für den Vergleich. Beide Paare sind auch bei Farbfehlsichtigkeit unterscheidbar. Nur der Punkteverlauf eines Matches zeigt alle zugleich: sechs Farben (`--chart-1` bis `--chart-6`), ab der dritten Linie dazu ein eigenes Strichmuster, ab der siebten grau. Jeder behält seine Farbe, auch wenn andere ausgeblendet sind. Die Heatmap verwendet einen Farbton in Stufen. Verglichen wird auf dem Board ein Spieler nach dem anderen, in der Trefferverteilung stehen beide untereinander. Jedes Diagramm zeigt genaue Werte beim Berühren und mit den Pfeiltasten, Pos1 und Ende, und enthält für Screenreader eine Tabelle. Auf der Heatmap führen links und rechts um das Board, oben zum Rand und unten zum Bull. Beim Wechsel der Ansicht wird deren Überschrift vorgelesen, der erste Tab-Sprung führt an der Navigation vorbei.
 
 Über längere Zeit werden Tage zu Wochen und Monaten zusammengefasst, die Checkout-Quote früher als der Average, weil ein Tag nur wenige Versuche hat. Zusammengefasst wird aus den Summen, nie aus Mittelwerten, und was gilt, steht neben dem Diagramm. Hinter jeder Quote steht beim Berühren, woraus sie entstand (`2/10`).
 
@@ -68,6 +68,8 @@ Handy hoch      iPad hoch            iPad quer, Desktop        Handy quer
 ```
 
 Neben der Tafel teilen sich die Tasten die Höhe der Spalte. Im Hellen liegen sie auf einem dunkleren Grund (`--keypad`), wie bei der Tastatur des Systems. Auf dem Handy im Querformat stehen die Zahlen der Einzeldarts in sieben Spalten.
+
+Unter der Tafel haben Summe, Einzeldarts und Board dieselbe Höhe (`--input`), damit sich beim Wechsel darüber nichts bewegt. Die Zahlenreihen teilen sich, was übrig ist, die letzte Zeile mit der Taste zum Wechseln bleibt gleich hoch. In Cricket brauchen auf dem Handy die Marks den Platz: Dort bleiben die Tasten niedrig, und das Board legt sich über die unteren Reihen, die sich darunter hervorscrollen lassen. `e2e/steady.spec.ts` prüft beides, auch dass der Titel auf jeder Seite auf derselben Höhe steht.
 
 Ab drei Seiten wird aus den Hälften eine Zeile je Spieler, ab sechs entfällt auf dem Handy die Spalte „zuletzt“. Nichts verschiebt sich während der Eingabe: Der Leg-Gewinn erscheint in der Kopfzeile an der Stelle des Titels.
 

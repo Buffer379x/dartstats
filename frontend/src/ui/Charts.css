@@ -73,3 +73,66 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+
+/* What has to be reached. */
+.chart-goal {
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+}
+
+/* The names tell the lines apart, and show and hide them. */
+.course-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin: 0 calc(-1 * var(--sp-2)) var(--sp-1);
+}
+
+.course-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 100%;
+  min-height: 36px;
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+.course-name svg {
+  flex-shrink: 0;
+}
+
+.course-name[aria-pressed="false"] {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.course-name[aria-pressed="false"] svg {
+  opacity: 0.35;
+}
+
+@media (pointer: coarse) {
+  .course-name {
+    min-height: var(--touch);
+  }
+}
+
+@media (hover: hover) {
+  .course-name:hover:not(:disabled) {
+    background: var(--fill-hover);
+  }
+}
+
+.course-value {
+  display: flex;
+  gap: 6px;
+}
+
+.course-value > .truncate {
+  flex: 1;
+  max-width: 110px;
+}

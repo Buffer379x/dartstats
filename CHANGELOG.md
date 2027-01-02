@@ -4,6 +4,24 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.12.0] - 2027-01-02
+
+### Neu
+
+- Punkteverlauf in der Match-Statistik: eine Linie für jeden Spieler zeigt, wie sich die Punkte Aufnahme für Aufnahme summiert haben, mit Ziel und für jedes Leg. In X01, Cricket Standard, Around the Clock, allen Rundenspielen und den Trainingsprogrammen mit Punkten. Ein Tipp auf einen Namen blendet dessen Linie aus
+- Dem Ghost lassen sich bestimmte eigene Legs vorgeben, bis zu zehn in der gewünschten Reihenfolge, sortiert nach Datum oder Ergebnis
+
+### Geändert
+
+- Der Ghost wirft jetzt als Erstes zufällige eigene Legs statt der letzten. Ohne ein eigenes Leg mit den gewählten Regeln ist er ausgegraut
+- „Wie zuletzt starten“ zeigt auf allen Geräten dasselbe, nämlich das zuletzt begonnene eigene Match, und steht unter „Mit Code beitreten“ und „Turniere“
+
+### Behoben
+
+- „Wie zuletzt starten“ blieb nach dem Zurücksetzen der Werte stehen, zeigte auf jedem Gerät etwas anderes und fehlte auf Geräten, auf denen noch kein Match begonnen wurde
+- Beim Wechsel zwischen Tasten, Summe und Board sprang die Anzeige darüber, im Hochformat auf Handy und Tablet. Jetzt bleibt alles an seinem Platz
+- Der Titel der Statistik stand etwas höher oder tiefer als auf den anderen Seiten
+
 ## [0.11.0] - 2027-01-02
 
 ### Neu

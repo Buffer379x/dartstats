@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Ghost, GhostLeg, GhostRules, GhostVisit } from '../api/types'
 import { replay, type GameConfig, type MatchEvent } from '../engine'
 import { botLevel, botsIn, GHOST_ID, ghostPlayer, knownBot, undoSteps } from './bots'
-import { canHaveGhost, ghostAverage, ghostOf, ghostRules, ghostVisit, nextGhost } from './ghost'
+import { canHaveGhost, chosenGhost, ghostAverage, ghostOf, ghostRules, ghostVisit, legKey, nextGhost } from './ghost'
 import type { LocalMatch } from './localMatch'
 
 const format = { type: 'first_to', legs: 2, sets: 1 } as const
@@ -60,17 +60,26 @@ describe('the ghost', () => {
   it('is found by the rules, whatever the format', () => {
     const rules: GhostRules = {
       config: { out: 'double', in: 'straight', start: 100, mode: 'x01' } as GhostRules['config'],
-      kinds: [{ kind: 'best', legs: [1, 0] }, { kind: 'recent', legs: [0, 1] }],
+      kinds: [{ kind: 'random', legs: [1, 0] }, { kind: 'best', legs: [1, 0] }, { kind: 'recent', legs: [0, 1] }],
       legs: [long, short],
+      total: 2,
     }
     expect(ghostRules([rules], x100)).toBe(rules)
     expect(ghostRules([rules], { ...x100, out: 'straight' } as GameConfig)).toBeUndefined()
     expect(ghostOf(rules, 'best')).toEqual({ kind: 'best', legs: [short, long] })
-    expect(ghostOf(rules, 'months12')?.kind).toBe('recent')
+    expect(ghostOf(rules, 'months12')?.kind).toBe('random')
     expect(ghostOf(undefined, 'best')).toBeNull()
     expect(ghostAverage(x100, rules.legs)).toBe(100)
     expect(ghostAverage({ mode: 'clock', hit: 'any', format }, rules.legs)).toBe(3)
     expect([x100, { mode: 'cricket', variant: 'noscore', format } as GameConfig].map(canHaveGhost)).toEqual([true, false])
+  })
+
+  it('throws chosen legs in their order, without what was only shown with them', () => {
+    expect(chosenGhost([{ ...long, against: ['Cleo'] } as GhostLeg, short])).toEqual({ kind: 'chosen', legs: [long, short] })
+    // The server may give the fields back in another order.
+    const again = { ...long, visits: [{ total: 60, kind: 'total' }, { doubleAttempts: 1, dartsUsed: 1, total: 40, kind: 'total' }] } as GhostLeg
+    expect(legKey(again)).toBe(legKey(long))
+    expect(legKey(short)).not.toBe(legKey(long))
   })
 
   it('goes on with its next leg in a rematch, unless it is the best one', () => {

@@ -111,7 +111,7 @@ function MatchScreenInner({ id }: { id: string }) {
       setVisitInProgress(false)
       // Lists and statistics elsewhere have to show what was just played.
       void session.settled().then(() => {
-        for (const key of ['local-matches', 'matches', 'match-detail', 'stats', 'ghosts', 'tournaments']) {
+        for (const key of ['local-matches', 'matches', 'match-detail', 'stats', 'ghosts', 'ghost-legs', 'last-setup', 'tournaments']) {
           void queries.invalidateQueries({ queryKey: [key] })
         }
       })
@@ -341,9 +341,12 @@ function MatchScreenInner({ id }: { id: string }) {
       let ghost: Ghost | null = null
       if ([...bots.values()].includes('ghost')) {
         // Always the legs of whoever starts the match, as they are now: the others may belong to somebody
-        // else or may have been deleted. Without any, the setup says what is missing.
+        // else or may have been deleted. Without any, the setup says what is missing. What was chosen by
+        // hand stays, as long as it is the choice of the same person and there still are legs at all.
         const all = await queries.fetchQuery({ ...ghostsQuery, staleTime: 0 })
-        const own = ghostOf(ghostRules(all, view.match.meta.config), view.match.ghost?.kind ?? 'recent')
+        const before = view.match.ghost
+        const now = ghostOf(ghostRules(all, view.match.meta.config), before?.kind ?? 'random')
+        const own = now && before?.kind === 'chosen' && view.match.meta.createdBy === me.id ? before : now
         if (!own) return navigate('/play')
         ghost = nextGhost(own, view.state?.legs.length ?? 0)
       }

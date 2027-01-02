@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../api/endpoints'
 import type { CreatedLink, Player } from '../api/types'
-import { forgetGhosts } from '../app/ghosts'
+import { forgetPlayed } from '../app/ghosts'
 import { useCreateGuest, usePlayers } from '../app/players'
 import { useMe, useSession } from '../app/session'
 import { errorText, fmtDay } from '../ui/format'
@@ -71,7 +71,7 @@ export function PlayersScreen() {
       void queries.invalidateQueries({ queryKey: ['claims'] })
       void queries.invalidateQueries({ queryKey: ['players'] })
       void queries.invalidateQueries({ queryKey: ['stats'] })
-      forgetGhosts(queries)
+      forgetPlayed(queries)
     },
     onError: (err) => toast.show(errorText(err), 'danger'),
   })

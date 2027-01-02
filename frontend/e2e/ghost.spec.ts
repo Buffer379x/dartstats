@@ -6,6 +6,7 @@ const ghost = (page: Page) => page.locator('.player-pool').getByRole('button', {
 /** Only who is asked for, whatever the match before was. */
 async function onlyAda(page: Page): Promise<void> {
   await page.goto('/play')
+  await expect(page.getByRole('button', { name: 'Ada entfernen' })).toBeVisible()
   for (const other of await page.getByRole('button', { name: /^(?!Ada).* entfernen$/ }).all()) await other.click()
 }
 
@@ -15,7 +16,8 @@ test('the ghost throws the own earlier legs, and undo takes its visit along', as
   await press(page, '501')
   await ghost(page).click()
   const kinds = page.getByRole('group', { name: 'Welcher Ghost' })
-  await expect(kinds.getByRole('button', { name: 'Zuletzt' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(kinds.getByRole('button', { name: 'Zufällig' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText(/^Aus \d+ Legs?$/)).toBeVisible()
   await kinds.getByRole('button', { name: 'Bestleistung' }).click()
   await expect(page.getByText(/^\d+ Legs?, Average \d+/)).toBeVisible()
   await expectNoSidewaysScroll(page)
@@ -46,10 +48,9 @@ test('a leg just played is the next ghost, and its sums stay sums', async ({ pag
   const start = String(180 + ['iphone', 'ipad-portrait', 'ipad-landscape', 'desktop-chromium', 'desktop-webkit'].indexOf(test.info().project.name))
   await press(page, 'X01')
   await page.getByLabel('Startwert').fill(start)
-  await ghost(page).click()
-  await expect(page.getByText(/noch kein Leg zu Ende gespielt/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Match starten' })).toBeDisabled()
-  await press(page, 'Ghost entfernen')
+  // Without a leg there is nothing it could throw.
+  await expect(ghost(page)).toBeDisabled()
+  await expect(ghost(page)).toContainText('noch kein Leg mit diesen Regeln')
   await page.getByRole('button', { name: 'Legs -' }).click()
   await page.getByRole('button', { name: 'Legs -' }).click()
   await press(page, 'Match starten')
@@ -63,7 +64,7 @@ test('a leg just played is the next ghost, and its sums stay sums', async ({ pag
 
   await page.goto('/play')
   await ghost(page).click()
-  await expect(page.getByText(/^1 Leg, Average/)).toBeVisible()
+  await expect(page.getByText(/^Aus 1 Leg$/)).toBeVisible()
   await press(page, 'Match starten')
   await inputMode(page, 'Summe')
   await enter(page, 1)
@@ -80,10 +81,69 @@ test('a leg just played is the next ghost, and its sums stay sums', async ({ pag
   await press(page, 'Überspringen')
   await expect(score(page, 0)).toHaveText('40')
 
-  // The same line-up from the start page.
+  // The same line-up from the start page, as it was the last time.
+  await expect(page.getByText('Synchron').first()).toBeAttached()
   await page.goto('/')
-  await page.getByRole('button', { name: /Ada – Ghost/ }).click()
-  await expect(score(page, 0)).toHaveText(start)
+  await page.getByRole('button', { name: /Ghost – Ada/ }).click()
+  await expect(score(page, 1)).toHaveText(start)
+})
+
+test('the legs the ghost throws can be chosen, and the line-up is the same on another device until the match is gone', async ({ page, browser }) => {
+  await signIn(page)
+  await onlyAda(page)
+  await press(page, '501')
+  await ghost(page).click()
+  await press(page, 'Selbst auswählen')
+  const picker = page.getByRole('dialog', { name: 'Legs für den Ghost' })
+  const legs = picker.locator('.ghost-leg')
+  await expect(legs.nth(2)).toBeVisible()
+  const text = (i: number) => legs.nth(i).locator('.ghost-leg-figures').innerText()
+  const latest = await text(0)
+  await picker.getByRole('button', { name: 'Beste zuerst' }).click()
+  await expect.poll(() => text(0)).not.toBe(latest)
+  await legs.nth(2).click()
+  await legs.nth(0).click()
+  await expect(legs.nth(0).locator('.ghost-leg-place')).toHaveText('2')
+  await expectNoSidewaysScroll(page)
+  await picker.getByRole('button', { name: '2 Legs übernehmen' }).click()
+  const kinds = page.getByRole('group', { name: 'Welcher Ghost' })
+  await expect(kinds.getByRole('button', { name: 'Selbst auswählen' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText(/^2 Legs, Average/)).toBeVisible()
+  // They go with the rules they were played under.
+  await press(page, 'Shanghai')
+  await press(page, '501')
+  await expect(page.getByText(/^2 Legs, Average/)).toBeVisible()
+  await press(page, 'Match starten')
+  await inputMode(page, 'Summe')
+  await enter(page, 60)
+  await expect(page.locator('.bot').getByText(/^Leg vom /)).toBeVisible()
+  await press(page, 'Überspringen')
+  const answer = await score(page, 1).textContent()
+  await expect(page.getByText('Synchron').first()).toBeAttached()
+
+  const other = await browser.newContext()
+  const phone = await other.newPage()
+  await signIn(phone)
+  const again = phone.getByRole('button', { name: /Wie zuletzt starten/ })
+  await expect(again).toContainText('Ada – Ghost, 501')
+  await again.click()
+  await inputMode(phone, 'Summe')
+  await enter(phone, 60)
+  await press(phone, 'Überspringen')
+  await expect(score(phone, 1)).toHaveText(answer!)
+  await expect(phone.getByText('Synchron').first()).toBeAttached()
+  const second = phone.url().split('/').pop()!
+  const first = page.url().split('/').pop()!
+  for (const id of [second, first]) {
+    expect(await phone.evaluate(async (match) => {
+      const token = decodeURIComponent(/XSRF-TOKEN=([^;]*)/.exec(document.cookie)![1])
+      return (await fetch(`/api/v1/matches/${match}`, { method: 'DELETE', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } })).status
+    }, id)).toBe(204)
+  }
+  await phone.goto('/')
+  await expect(phone.getByRole('button', { name: 'Turniere' })).toBeVisible()
+  await expect(again).toHaveCount(0)
+  await other.close()
 })
 
 test('there is no ghost where the others decide what a visit is worth, nor in teams', async ({ page }) => {

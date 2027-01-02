@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/endpoints'
 import type { Player } from '../api/types'
-import { forgetGhosts } from '../app/ghosts'
+import { forgetPlayed } from '../app/ghosts'
 import { errorText } from '../ui/format'
 import { Modal } from '../ui/Modal'
 import { usePasswordConfirm } from '../ui/PasswordConfirm'
@@ -20,7 +20,7 @@ function useFinalAction<T>(run: (input: T) => Promise<void>, message: string, on
     networkMode: 'always',
     mutationFn: (input: T) => withPasswordConfirm(() => run(input)),
     onSuccess: () => {
-      forgetGhosts(queries)
+      forgetPlayed(queries)
       void queries.invalidateQueries()
       toast.show(message, 'primary')
       onDone()

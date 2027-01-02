@@ -6,7 +6,6 @@ import type { Me, Session } from '../api/types'
 import { countUnsynced, uploadPending } from '../match/background'
 import { usePwaUpdate } from './pwaContext'
 import * as vault from '../offline/vault'
-import { restoreLastSetup } from '../screens/setupStorage'
 
 export type SessionState =
   | { status: 'loading' }
@@ -76,13 +75,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (current.current.status === 'ready' && current.current.me.id !== session.user.id) queries.clear()
     await vault.unlock(session.user.id, session.offlineKey, session.sessionLifetimeMinutes)
     await vault.save('cache', 'me', session.user)
-    await restoreLastSetup()
     const known = current.current.status === 'ready' ? current.current.me.id : null
     if (known !== session.user.id) accounts?.postMessage(session.user.id)
     setState({ status: 'ready', me: session.user, offline: false })
     void uploadPending().then(({ sent }) => {
       // What was played offline can be the next ghost, and it counts from now on.
-      for (const key of ['ghosts', ...(sent > 0 ? ['stats', 'equipment', 'matches', 'local-matches'] : [])]) void queries.invalidateQueries({ queryKey: [key] })
+      for (const key of ['ghosts', 'last-setup', ...(sent > 0 ? ['stats', 'equipment', 'matches', 'local-matches'] : [])]) void queries.invalidateQueries({ queryKey: [key] })
     })
   }, [queries])
 
@@ -143,7 +141,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return inTime(async () => {
         const userId = flag() ? null : await vault.resume()
         const me = userId === null ? null : await vault.load<Me>('me')
-        if (me) await restoreLastSetup()
         setState(me ? { status: 'ready', me, offline: true } : { status: 'anonymous', expired: false, offline: true })
       })
     }

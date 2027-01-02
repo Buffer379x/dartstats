@@ -1,0 +1,70 @@
+import { QueryClient } from '@tanstack/react-query'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/client'
+import type { LastMatch, Me, MatchContext, Player } from '../api/types'
+import type { GameConfig } from '../engine'
+import { newLocalMatch, saveLocal } from '../match/localMatch'
+import * as vault from '../offline/vault'
+import { forgetPlayed } from './ghosts'
+import { lastSetupQuery } from './lastSetup'
+
+const lastMatch = vi.hoisted(() => vi.fn())
+vi.mock('../api/endpoints', () => ({ api: { lastMatch } }))
+
+const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))
+const config: GameConfig = { mode: 'x01', start: 501, in: 'straight', out: 'double', format: { type: 'first_to', legs: 3, sets: 1 } }
+const server: LastMatch = { startedAt: '2026-12-01T10:00:00.000Z', config, sides: [{ name: null, playerIds: ['ada'] }, { name: null, playerIds: ['cleo'] }], remote: false, ghost: null }
+const load = () => new QueryClient().fetchQuery({ ...lastSetupQuery, retry: false })
+const offline = () => lastMatch.mockRejectedValue(new ApiError(0, 'offline'))
+
+/** Played on this device. `uploaded`: the server has it. */
+async function local(opponent: string, startedAt: string, more: { uploaded?: boolean; by?: number; context?: MatchContext; alone?: boolean } = {}) {
+  const player = (id: string) => ({ id, name: id, type: 'guest' }) as Player
+  const match = newLocalMatch({
+    me: { id: more.by ?? 1, name: 'Ada' } as Me, deviceId: 'd', config, context: more.context ?? 'match', newGuests: [],
+    sides: ['ada', ...(more.alone ? [] : [opponent])].map((id) => ({ name: null, players: [player(id)] })),
+  })
+  match.meta.startedAt = startedAt
+  if (more.uploaded) match.create = null
+  await saveLocal(match)
+}
+const opponent = async () => (await load())?.sides[1]?.playerIds[0] ?? null
+
+beforeEach(async () => {
+  lastMatch.mockReset()
+  await vault.wipe()
+  await vault.unlock(1, KEY, 60)
+})
+
+it('is what the server knows, and nothing if it knows nothing', async () => {
+  lastMatch.mockResolvedValue(server)
+  await local('dora', '2026-12-31T10:00:00.000Z', { uploaded: true })
+  expect(await load()).toEqual(server)
+  // Reset on another device. The copy that is still here does not bring it back.
+  lastMatch.mockResolvedValue(undefined)
+  expect(await load()).toBeNull()
+  offline()
+  expect(await opponent()).toBe('dora')
+})
+
+it('is a newer match the server does not have yet, but no exercise and nothing of somebody else', async () => {
+  lastMatch.mockResolvedValue(server)
+  await local('early', '2026-11-30T10:00:00.000Z')
+  await local('', '2026-12-04T10:00:00.000Z', { context: 'training', alone: true })
+  await local('foreign', '2026-12-05T10:00:00.000Z', { by: 2 })
+  expect(await opponent()).toBe('cleo')
+  await local('new', '2026-12-03T10:00:00.000Z')
+  expect(await opponent()).toBe('new')
+})
+
+it('is the last known one without a connection, until it is forgotten', async () => {
+  offline()
+  expect(await load()).toBeNull()
+  lastMatch.mockResolvedValue(server)
+  await load()
+  offline()
+  expect(await opponent()).toBe('cleo')
+  forgetPlayed(new QueryClient())
+  await vi.waitFor(async () => expect(await vault.load('last-match')).toBeNull())
+  expect(await load()).toBeNull()
+})

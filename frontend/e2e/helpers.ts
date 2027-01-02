@@ -1,8 +1,31 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 export const PASSWORD = 'dartstats-demo'
 
+/** When a test began to use the app. */
+const begun = new WeakMap<TestInfo, number>()
+
+/**
+ * All tests share one database. What the one before has played last must not be the line-up this one begins
+ * with, so the server only tells of matches since the beginning of the test.
+ */
+async function forgetEarlierMatches(page: Page): Promise<void> {
+  const info = test.info()
+  if (!begun.has(info)) begun.set(info, Date.now())
+  // Not with route(), which sees nothing in WebKit once the service worker is there.
+  await page.addInitScript((since) => {
+    const ask = window.fetch.bind(window)
+    window.fetch = async (input, init) => {
+      const response = await ask(input, init)
+      if (!String(input).endsWith('/me/last-match') || response.status !== 200) return response
+      const { startedAt } = (await response.clone().json()) as { startedAt: string }
+      return Date.parse(startedAt) < since ? new Response(null, { status: 204 }) : response
+    }
+  }, begun.get(info)!)
+}
+
 export async function signIn(page: Page, username = 'ada'): Promise<void> {
+  await forgetEarlierMatches(page)
   await page.goto('/')
   await page.getByLabel('Benutzername').fill(username)
   await page.getByLabel('Passwort').fill(PASSWORD)

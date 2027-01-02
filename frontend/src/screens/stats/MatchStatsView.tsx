@@ -9,6 +9,8 @@ import { fmtDec, fmtInt } from '../../ui/format'
 import { isClassic } from '../../ui/modes'
 import { Section, SegmentedControl, SelectInput } from '../../ui/primitives'
 import { Comparison } from './Comparison'
+import { CourseSection } from './CourseSection'
+import { hasCourse } from './course'
 import { CheckoutSection, DoublesSection, StatLines } from './StatsSections'
 import { HeatmapSection } from './HeatmapSection'
 
@@ -38,6 +40,7 @@ export function MatchStatsView({ meta, state }: { meta: Pick<MatchMeta, 'config'
       <Section title={t('stats.compared')} topic="games">
         <Comparison meta={meta} state={state} full />
       </Section>
+      {hasCourse(meta.config) ? <CourseSection meta={meta} state={state} /> : null}
 
       {participants.length > 3 ? (
         <SelectInput aria-label={t('stats.player')} value={current.id} onChange={(e) => setChosen(e.target.value)}>

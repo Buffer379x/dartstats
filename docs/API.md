@@ -38,7 +38,9 @@ Nicht sichtbare Matches und Spieler antworten mit 404, nicht mit 403.
 | PUT | `/me/password` | `{ currentPassword, password }` → 204, beendet andere Sitzungen |
 | POST | `/me/confirm-password` | `{ password }` → 204, gilt 10 Minuten |
 | GET | `/pulse` | `Pulse`: je Bereich eine Marke ohne eigene Bedeutung. Eine andere als zuvor heißt, dass sich dort etwas geändert hat, was ich sehen darf |
-| GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs` |
+| GET | `/me/ghosts` | `GhostRules[]`: eigene zu Ende gespielte Legs für den Ghost, je Regelsatz (höchstens 20, der zuletzt gespielte zuerst). `kinds` verweist auf Einträge in `legs`, `random` ist bei jeder Anfrage eine andere Auswahl. `total` zählt alle Legs dieser Regeln, auch die nicht mitgeschickten |
+| GET | `/me/ghosts/legs` | `{ legs: GhostLegChoice[], total }`: alle eigenen Legs zum Auswählen, 30 auf einmal. `rules` ist `config` aus `/me/ghosts` als JSON, `sort` `recent` oder `best`, `offset` die Zahl der schon geladenen. `against` nennt die Gegner und gehört nicht in `CreateMatchRequest` |
+| GET | `/me/last-match` | `LastMatch`: Regeln, Aufstellung und Ghost des zuletzt begonnenen eigenen Matches, 204 ohne eines. Ohne Turniere, ohne Training allein und ohne Matches, deren Teilnahme abgelehnt ist, also auch nach dem Zurücksetzen |
 | GET | `/me/board` | eigene Anzeige für den Fernseher, `SharedBoard`, sonst 204. `matchId` nennt das Match, das sie gerade zeigt |
 | POST | `/me/board` | `{ matchId }` → `SharedBoard`, verlangt `permissions.score`, im Remote-Spiel nur Ersteller, bestimmte Scorekeeper und Admins. Eine offene Anzeige behält Code und Ablauf und zeigt ab jetzt dieses Match |
 | DELETE | `/me/board` | 204, der Code gilt sofort nicht mehr |
@@ -95,7 +97,7 @@ In einer Transaktion mit Zeilensperre auf das Match, in dieser Reihenfolge:
 
 Dart Bots haben feste Player-IDs `b0700000-0000-4000-8000-0000000000NN`, NN = Stärke 01 bis 10, und als Teilnehmer `type: 'bot'`. Der Server legt ihr Profil mit dem ersten Match an. Ein Match mit Bot braucht `context: 'training'` und mindestens eine andere Person, sonst 422. Alle Endpunkte unter `/players/{id}` antworten für Bots mit 404.
 
-Der Ghost hat die feste Player-ID `b0700000-0000-4000-8000-000000000099`, für ihn gilt dasselbe. Dazu braucht `CreateMatchRequest` genau dann `ghost`, wenn er mitspielt: `{ kind, legs }` mit 1 bis 10 Legs aus `/me/ghosts`. Jedes muss mit den Regeln des Matches genau bis zum Ende spielbar sein, der Ghost steht allein auf einer Seite, sonst 422. Ob die Legs wirklich so geworfen wurden, prüft der Server nicht. `ghost` steht nur in `MatchDetail`, nicht in `MatchMeta` und Listen. Wer das Match sehen darf, sieht auch diese Legs.
+Der Ghost hat die feste Player-ID `b0700000-0000-4000-8000-000000000099`, für ihn gilt dasselbe. Dazu braucht `CreateMatchRequest` genau dann `ghost`, wenn er mitspielt: `{ kind, legs }` mit 1 bis 10 Legs aus `/me/ghosts` oder `/me/ghosts/legs`, bei von Hand gewählten mit `kind: 'chosen'`. Jedes muss mit den Regeln des Matches genau bis zum Ende spielbar sein, der Ghost steht allein auf einer Seite, sonst 422. Ob die Legs wirklich so geworfen wurden, prüft der Server nicht. `ghost` steht nur in `MatchDetail`, nicht in `MatchMeta` und Listen. Wer das Match sehen darf, sieht auch diese Legs.
 
 Zeiten aus der Zukunft (vorgehende Geräteuhr) werden auf die Serverzeit gesetzt. Wurde ein Gast inzwischen zusammengeführt, wird das neue Profil eingetragen. Stünde es dadurch zweimal im Match, zählt es nur einmal: Der andere Teilnehmer bleibt das alte Gastprofil, mit `consent: 'declined'`.
 

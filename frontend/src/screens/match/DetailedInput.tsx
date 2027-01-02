@@ -219,7 +219,7 @@ export function BoardInput({
   const { t } = useTranslation()
   return (
     <div className="input-board">
-      <Dartboard onSelect={onSelect} highlightSegments={highlight} disabled={disabled} />
+      <Dartboard maxWidth="none" onSelect={onSelect} highlightSegments={highlight} disabled={disabled} />
       <div className="keys keys-board">
         <button type="button" className="key key-word" disabled={disabled} onClick={() => onSelect('M')}>
           {t('match.miss')}

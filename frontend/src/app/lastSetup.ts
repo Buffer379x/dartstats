@@ -11,17 +11,17 @@ const PATIENCE = 3_000
 /** How soon to ask again after an answer did not come in time. */
 const AGAIN = 15_000
 
-/** `asked`: when, by the clock of this device. */
 interface Answer {
-  asked: number
   last: LastMatch | null
+  /** Matches on this device that the server had when it was asked, so it has taken them into account. */
+  known: string[]
 }
 
 async function ask(): Promise<Answer> {
-  const asked = Date.now()
+  const known = (await loadAllLocal()).filter((m) => m.create === null).map((m) => m.id)
   const late = AbortSignal.timeout(PATIENCE)
   try {
-    return { asked, last: (await api.lastMatch(late)) ?? null }
+    return { known, last: (await api.lastMatch(late)) ?? null }
   } catch (error) {
     throw late.aborted ? new ApiError(0, 'offline') : error
   }
@@ -44,8 +44,8 @@ async function loadLastSetup(): Promise<{ last: LastMatch | null; cached: boolea
     if (error instanceof ApiError && error.isTransient) return { value: null, cached: true }
     throw error
   })
-  // Of the uploaded ones only those its last answer cannot have known. The others may have been left out of it on purpose.
-  const local = own.filter((m) => m.create !== null || (cached && value && Date.parse(m.meta.startedAt) > value.asked)).map((m): LastMatch => ({
+  // Of the uploaded ones only those its last answer cannot tell of. The others may have been left out of it on purpose.
+  const local = own.filter((m) => m.create !== null || (cached && value && !value.known.includes(m.id))).map((m): LastMatch => ({
     startedAt: m.meta.startedAt,
     config: m.meta.config,
     sides: m.meta.sides.map((side) => ({ name: side.name, playerIds: side.members.map((member) => member.playerId) })),

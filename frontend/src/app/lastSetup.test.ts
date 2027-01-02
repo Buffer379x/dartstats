@@ -45,8 +45,8 @@ it('is what the server knows, and nothing if it knows nothing', async () => {
   expect(await load()).toBeNull()
   offline()
   expect(await load()).toBeNull()
-  // Begun after that answer, so the server could not have told of it.
-  await local('eva', new Date(Date.now() + 1000).toISOString(), { uploaded: true })
+  // That one came after the answer, whatever the clocks say.
+  await local('eva', '2026-12-30T10:00:00.000Z', { uploaded: true })
   expect(await opponent()).toBe('eva')
 })
 
@@ -56,6 +56,8 @@ it('does not miss a match that is uploaded while the server is being asked', asy
     for (const match of await loadAllLocal()) await saveLocal({ ...match, create: null })
     return server
   })
+  expect(await opponent()).toBe('new')
+  offline()
   expect(await opponent()).toBe('new')
 })
 

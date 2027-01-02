@@ -43,7 +43,12 @@ it('keeps the newer of two answers, whichever comes first', async () => {
 })
 
 it('does not keep an answer that comes too late', async () => {
-  for (const meanwhile of [async (q: QueryClient) => forgetPlayed(q), () => vault.unlock(2, OTHER_KEY, 60)]) {
+  for (const meanwhile of [
+    async (q: QueryClient) => forgetPlayed(q),
+    () => vault.unlock(2, OTHER_KEY, 60),
+    // Signed out and in again.
+    () => vault.wipe().then(() => vault.unlock(1, KEY, 60)),
+  ]) {
     await vault.unlock(1, KEY, 60)
     const queries = new QueryClient()
     let answer = (_: GhostRules[]) => {}

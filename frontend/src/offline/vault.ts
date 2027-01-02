@@ -39,6 +39,8 @@ interface Schema extends DBSchema {
 let database: Promise<IDBPDatabase<Schema>> | null = null
 let active: KeyRecord | null = null
 const saving = new Set<Promise<void>>()
+/** Counts how often the cache was emptied. */
+let emptied = 0
 
 function db() {
   database ??= openDB<Schema>('dartstats', 1, {
@@ -85,6 +87,7 @@ export async function lock(): Promise<void> {
   // Input entered a moment ago must reach the disk before the key goes away.
   await Promise.allSettled(saving)
   active = null
+  emptied++
   const tx = (await db()).transaction(['keys', 'records'], 'readwrite')
   await tx.objectStore('keys').clear()
   for (const entry of await tx.objectStore('records').getAll()) {
@@ -98,6 +101,7 @@ export async function wipe(): Promise<void> {
   await Promise.allSettled(saving)
   const userId = active?.userId
   active = null
+  emptied++
   const tx = (await db()).transaction(['keys', 'records'], 'readwrite')
   await tx.objectStore('keys').clear()
   for (const entry of await tx.objectStore('records').getAll()) {
@@ -115,6 +119,8 @@ export function expired(): boolean {
 
 /** Whose vault is open. What was asked for under one account must not be kept under the next. */
 export const owner = (): number | null => active?.userId ?? null
+/** The same again after signing out and in: what was asked for before must not be kept either. */
+export const era = (): string => `${owner()}/${emptied}`
 /** Locked is not taken over: the same account may sign in again. */
 export const takenOver = (from: number | null): boolean => active !== null && active.userId !== from
 

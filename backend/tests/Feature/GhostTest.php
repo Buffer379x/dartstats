@@ -104,9 +104,9 @@ class GhostTest extends TestCase
         $choose(['offset' => 2])->assertOk()->assertJsonPath('legs.*.darts', [5]);
         $choose(['offset' => 3])->assertOk()->assertExactJson(['legs' => [], 'total' => 3]);
         $choose(['sort' => 'worst'])->assertStatus(422);
-        foreach (['{"mode":"cricket"}', '7', '[', '{"mode":"x01","start":900}'] as $i => $rules) {
+        foreach (['{"mode":"cricket"}', '7', '[', '{"mode":"x01","start":1e309}', '{"mode":"x01","start":900}'] as $i => $rules) {
             $answer = $this->getJson('/api/v1/me/ghosts/legs?'.http_build_query(['rules' => $rules]));
-            $i < 3 ? $answer->assertStatus(422) : $answer->assertOk()->assertExactJson(['legs' => [], 'total' => 0]);
+            $i < 4 ? $answer->assertStatus(422) : $answer->assertOk()->assertExactJson(['legs' => [], 'total' => 0]);
         }
 
         // All of it can be entered again, the bust too.

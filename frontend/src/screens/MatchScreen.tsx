@@ -106,6 +106,8 @@ function MatchScreenInner({ id }: { id: string }) {
   // Register active match session so PWA updates wait for session.settled()
   useEffect(() => {
     registerMatchSession(session)
+    // This may be the last match now. Who goes back to the setup begins with it.
+    void queries.invalidateQueries({ queryKey: ['last-setup'], refetchType: 'none' })
     return () => {
       registerMatchSession(null)
       setVisitInProgress(false)

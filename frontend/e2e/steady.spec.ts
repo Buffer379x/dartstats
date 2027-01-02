@@ -50,8 +50,11 @@ test('the title is at the same height on every page', async ({ page }) => {
     heights[path] = Math.round((await title.boundingBox())!.y * 2) / 2
   }
   // One with a line below its title.
-  await page.goto('/tournaments')
-  await page.locator('main .list button').first().click()
+  await page.goto('/tournaments/new')
+  await page.getByLabel('Name', { exact: true }).fill('Wasserwaage')
+  for (const name of ['Cleo', 'Dimitri']) await page.locator('.player-pool').getByRole('button', { name: new RegExp(`^${name}`) }).click()
+  await page.getByRole('button', { name: 'Turnier anlegen' }).click()
+  await expect(page.getByRole('heading', { name: 'Wasserwaage' })).toBeVisible()
   await expect(page.locator('.page-sub')).toBeVisible()
   await page.waitForLoadState('networkidle')
   heights.tournament = Math.round((await page.getByRole('heading', { level: 1 }).boundingBox())!.y * 2) / 2

@@ -1409,6 +1409,11 @@
     --board: 340px;
   }
 
+  /* One gap more than beside the dartboard. */
+  .match:not(.match-phone) .score-input > .keys-killer {
+    max-height: calc(var(--board) - 2px);
+  }
+
   .match:not(.match-phone) .stage-many {
     grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr) auto;
   }

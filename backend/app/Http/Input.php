@@ -36,11 +36,21 @@ final class Input
         }
         // Laravel skips non-implicit rules for blank strings, including boolean:strict.
         array_walk_recursive($data, static function ($value): void {
-            ApiError::ensure(! is_float($value) || is_finite($value));
             ApiError::ensure(! is_string($value) || trim($value) !== '');
         });
+        self::finite($data);
 
         return Validator::make($data, $rules)->validate();
+    }
+
+    /**
+     * 1e309 is valid JSON, but no number here.
+     *
+     * @param  array<mixed>  $data
+     */
+    public static function finite(array $data): void
+    {
+        array_walk_recursive($data, static fn ($value) => ApiError::ensure(! is_float($value) || is_finite($value)));
     }
 
     public static function date(mixed $value, bool $client = true): string

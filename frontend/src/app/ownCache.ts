@@ -9,22 +9,26 @@ export function ownCache<T>(name: string, ask: () => Promise<T>) {
   /** Counts the questions. Only an answer to a newer one than the last that was kept may be kept. */
   let asked = 0
   let kept = 0
-  let writing: Promise<void> = Promise.resolve()
+  /** One after the other, because encrypting takes its time and the last one has to win. */
+  let writing: Promise<unknown> = Promise.resolve()
+  const inTurn = (era: string, write: () => Promise<void>) =>
+    (writing = writing.then(() => (vault.era() === era ? write() : undefined)).catch(() => undefined))
 
   return {
     async load(): Promise<{ value: T; cached: boolean }> {
-      const owner = vault.owner()
+      const era = vault.era()
       const own = ++asked
       try {
         const value = await ask()
-        if (vault.owner() === owner && own > kept) {
+        await inTurn(era, async () => {
+          if (own <= kept) return
           kept = own
-          writing = vault.save('cache', name, value).catch(() => undefined)
-          await writing
-        }
+          await vault.save('cache', name, value)
+        })
         return { value, cached: false }
       } catch (error) {
         if (!(error instanceof ApiError) || !error.isTransient) throw error
+        await writing
         const known = await vault.load<T>(name)
         if (!known) throw error
         return { value: known, cached: true }
@@ -33,8 +37,7 @@ export function ownCache<T>(name: string, ask: () => Promise<T>) {
     /** Also what is still under way is worth nothing any more. */
     forget(): void {
       kept = asked
-      const owner = vault.owner()
-      void writing.then(() => (vault.owner() === owner ? vault.remove(name) : undefined)).catch(() => undefined)
+      void inTurn(vault.era(), () => vault.remove(name))
     },
   }
 }

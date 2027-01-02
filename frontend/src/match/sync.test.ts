@@ -684,6 +684,8 @@ describe('match sync', () => {
       server.current.online = false
       const session = await openSession(id, false)
       expect(session.getView().match?.create).not.toBeNull()
+      await expect(session.abort()).rejects.toThrow('offline')
+      expect(await loadLocal(id)).toBeTruthy()
       server.current.online = true
       await session.abort()
       expect(stored(id)?.status).toBe('aborted')

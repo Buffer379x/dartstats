@@ -302,7 +302,11 @@ export class MatchSession {
     await this.syncing
     if (this.require().create) {
       // Or the answer got lost. Then others can see it, and may be waiting for it.
-      const created = await api.match(this.id).catch(() => null)
+      const created = await api.match(this.id).catch((error) => {
+        // Without an answer nobody knows. Then they must not be left waiting.
+        if (this.require().meta.waiting && !(error instanceof ApiError && error.status === 404)) throw error
+        return null
+      })
       if (!created) return this.drop()
       this.apply({ ...this.require(), meta: fromDetail(created).meta, create: null })
       await this.persist()

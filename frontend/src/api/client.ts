@@ -68,7 +68,8 @@ export async function request<T>(method: string, path: string, body?: unknown, s
   if (response.status === 419) {
     // The CSRF cookie expired. Any GET renews it, then the request is safe to repeat.
     await send('GET', '/session', undefined, signal)
-    response = await send(method, path, body, signal)
+    // Unless somebody else has signed in since: it was not asked for in their name.
+    if (asked === signIns) response = await send(method, path, body, signal)
   }
   if (response.status === 204) return undefined as T
   const json = response.headers.get('content-type')?.includes('json')

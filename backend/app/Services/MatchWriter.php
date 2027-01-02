@@ -147,6 +147,20 @@ final class MatchWriter
         return $m->waiting && $m->status === 'live' && $m->version === 0;
     }
 
+    /** A guest becomes somebody with an account. Nobody is taken into a match that waits for everybody without having been asked. */
+    public static function ask(string $guest, int $user): void
+    {
+        DB::table('match_participants')
+            ->where('player_id', $guest)
+            ->whereIn('match_id', DB::table('matches')
+                ->select('id')
+                ->where('waiting', true)
+                ->where('status', 'live')
+                ->where('version', 0)
+                ->where(fn ($q) => $q->whereNull('created_by')->orWhere('created_by', '!=', $user)))
+            ->update(['consent' => 'pending']);
+    }
+
     /** An account goes. What it was invited to or has invited others to can no longer begin. */
     public static function withdraw(int $user, string $player): void
     {

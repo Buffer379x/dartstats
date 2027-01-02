@@ -44,6 +44,7 @@ final class Accounts
                     ->where('status', 'pending')
                     ->update(['status' => 'rejected', 'decided_at' => Input::now()]);
                 self::changed($guest);
+                MatchWriter::ask($guest, $user->id);
             }
 
             return $user;

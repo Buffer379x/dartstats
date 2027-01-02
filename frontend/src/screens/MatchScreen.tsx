@@ -84,6 +84,8 @@ function MatchScreenInner({ id }: { id: string }) {
   /** The visit being entered. It belongs to one turn only: another device may take over in the middle of it. */
   const [preview, setPreview] = useState<{ turn: string; points: number | null; dartsLeft: number; opened?: boolean; darts?: DartCode[] } | null>(null)
   const [entering, setEntering] = useState(false)
+  /** Whether this visit has to be confirmed. Settled with its first dart, whatever is changed on another device. */
+  const [confirming, setConfirming] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [statsOpen, setStatsOpen] = useState(false)
@@ -559,7 +561,9 @@ function MatchScreenInner({ id }: { id: string }) {
   const throwing = meta.sides.flatMap((s) => s.members).find((m) => m.id === state.thrower)
   // Every account decides for itself. For a guest that is whoever enters.
   const own = me.settings.confirmVisits
-  const wantsConfirm = throwing?.type === 'user' && throwing.playerId !== me.playerId ? throwing.confirm === true : own === 'always' || (own === 'remote' && meta.remote)
+  const wanted = throwing?.type === 'user' && throwing.playerId !== me.playerId ? throwing.confirm === true : own === 'always' || (own === 'remote' && meta.remote)
+  const wantsConfirm = entering ? confirming : wanted
+  if (confirming !== wantsConfirm) setConfirming(wantsConfirm)
   const entry = {
     canUndo,
     redo,

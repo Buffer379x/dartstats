@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Game\MatchEngine;
 use App\Models\User;
+use App\Services\Accounts;
 use App\Services\PlayerStats;
 use App\Services\Projection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -209,6 +210,14 @@ class MatchTest extends TestCase
         $this->postJson("/api/v1/players/$guest/merge", ['into' => $c->profile()->id])->assertNoContent();
         $signIn($b)->putJson($url.'/participation', ['consent' => 'accepted'])->assertNoContent();
         $this->getJson($url)->assertJsonPath('waiting', true)->assertJsonPath('sides.2.members.0.consent', 'pending');
+
+        $guest = (string) Str::uuid();
+        $signIn($a)->postJson('/api/v1/players', ['id' => $guest, 'name' => 'Dimitri'])->assertOk();
+        $other = ['remote' => true, 'invite' => true] + $this->setupGame($a, $b);
+        $other['sides'][] = ['name' => null, 'members' => [['id' => (string) Str::uuid(), 'playerId' => $guest]]];
+        $this->postJson('/api/v1/matches', $other)->assertOk();
+        Accounts::create(['username' => 'dimitri', 'name' => 'Dimitri', 'password' => 'password123'], 'user', $guest);
+        $this->getJson("/api/v1/matches/$other[id]")->assertJsonPath('sides.2.members.0.consent', 'pending');
 
         // Nobody waits for an account that is gone. What it wrote stays, but the next owner of the profile does not get it.
         $this->postJson($url.'/messages', ['id' => (string) Str::uuid(), 'text' => 'Bis gleich'])->assertOk();

@@ -79,10 +79,7 @@ final class PlayerData
                 $played->clone()->where('consent', 'accepted')->update(['consent' => 'pending']);
             }
             if ($owner) {
-                // Nobody is taken into a match that waits for everybody without having been asked.
-                $played->clone()
-                    ->whereIn('match_id', DB::table('matches')->select('id')->where('waiting', true)->where('status', 'live')->where('version', 0)->where(fn ($q) => $q->whereNull('created_by')->orWhere('created_by', '!=', $owner->id)))
-                    ->update(['consent' => 'pending']);
+                MatchWriter::ask($guest, $owner->id);
             }
             $played->update(['player_id' => $target]);
             DB::table('match_messages')->where('player_id', $guest)->update(['player_id' => $target]);
